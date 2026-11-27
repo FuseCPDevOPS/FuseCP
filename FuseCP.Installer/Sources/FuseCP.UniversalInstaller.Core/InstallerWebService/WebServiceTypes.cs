@@ -1,4 +1,4 @@
-// Copyright (C) 2025 FuseCP
+// Copyright (C) 2026 FuseCP
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -35,6 +35,10 @@ namespace FuseCP.UniversalInstaller
 		public int id { get; set; }
 		public string fullFilePath { get; set; }
 		public string upgradeFilePath { get; set; }
+		public string fullFile { get; set; }
+		public string updateFile { get; set; }
+		public string fullSha256 { get; set; }
+		public string updateSha256 { get; set; }
 		public string installerPath { get; set; }
 		public string installerType { get; set; }
 		public string version { get; set; }
@@ -54,8 +58,10 @@ namespace FuseCP.UniversalInstaller
 			ComponentDescription = json.description;
 			ComponentCode = json.code;
 			ComponentName = json.name;
-			FullFilePath = json.fullFilePath;
-			UpgradeFilePath = json.upgradeFilePath;
+			FullFilePath = json.fullFilePath ?? json.fullFile;
+			UpgradeFilePath = json.upgradeFilePath ?? json.updateFile;
+			FullSha256 = json.fullSha256;
+			UpgradeSha256 = json.updateSha256;
 			InstallerPath = json.installerPath;
 			InstallerType = json.installerType;
 			Platforms = json.platforms;
@@ -70,6 +76,8 @@ namespace FuseCP.UniversalInstaller
 		public string ComponentName { get; set; }
 		public string FullFilePath { get; set; }
 		public string UpgradeFilePath { get; set; }
+		public string FullSha256 { get; set; }
+		public string UpgradeSha256 { get; set; }
 		public string InstallerPath { get; set; }
 		public string InstallerType { get; set; }
         public string Platforms { get; set; }
@@ -83,6 +91,8 @@ namespace FuseCP.UniversalInstaller
 			ReleaseFileId = raw.ReleaseFileId;
 			FullFilePath = raw.FullFilePath;
 			UpgradeFilePath = raw.UpgradeFilePath;
+			FullSha256 = raw.FullSha256;
+			UpgradeSha256 = raw.UpgradeSha256;
 			InstallerPath = raw.InstallerPath;
 			InstallerType = raw.InstallerType;
 			if (string.IsNullOrEmpty(raw.Platforms)) Platforms = Platforms.Windows;
@@ -90,18 +100,23 @@ namespace FuseCP.UniversalInstaller
 				Platforms = default;
 				foreach (var platformToken in raw.Platforms.Split(','))
 				{
-					Platforms platform;
-					if (Enum.TryParse(platformToken, out platform)) Platforms |= platform;
+					if (!Enum.TryParse(platformToken.Trim(), true, out Platforms platform) ||
+						platform == Platforms.Undefined || (platform & ~Platforms.All) != 0)
+						throw new FormatException($"Invalid installer platform: {platformToken}.");
+					Platforms |= platform;
 				}
 			}
 		}
 		public int ReleaseFileId { get; set; }
 		public string FullFilePath { get; set; }
 		public string UpgradeFilePath { get; set; }
+		public string FullSha256 { get; set; }
+		public string UpgradeSha256 { get; set; }
 		public string InstallerPath { get; set; }
 		public string InstallerType { get; set; }
 		public Platforms Platforms { get; set; }
 		public bool GitHub { get; set; }
+		public bool Mirror { get; set; }
 	}
 
 	public class RemoteFile
@@ -116,6 +131,7 @@ namespace FuseCP.UniversalInstaller
 		public ComponentUpdateInfo Release { get; set; }
 		public bool FullFile { get; set; }
 		public string File => FullFile ? Release.FullFilePath : Release.UpgradeFilePath;
+		public string Sha256 => FullFile ? Release.FullSha256 : Release.UpgradeSha256;
 		public string DownloadUrl { get; set; }
 	}
 
@@ -126,14 +142,17 @@ namespace FuseCP.UniversalInstaller
 		{
 			this.Beta = info.Beta;
 			this.FullFilePath = info.FullFilePath;
+			this.FullSha256 = info.FullSha256;
 			this.InstallerPath = info.InstallerPath;
 			this.InstallerType = info.InstallerType;
 			this.Platforms = info.Platforms;
 			this.ReleaseFileId = info.ReleaseFileId;
 			this.UpgradeFilePath = info.UpgradeFilePath;
+			this.UpgradeSha256 = info.UpgradeSha256;
 			this.Version = info.Version;
 			this.VersionName = info.VersionName;
 			this.GitHub = info.GitHub;
+			this.Mirror = info.Mirror;
 		}
 		public ComponentUpdateInfo(ReleaseFileInfo info, string release)
 		{
@@ -142,14 +161,17 @@ namespace FuseCP.UniversalInstaller
 			if (vm.Success) Version.TryParse(vm.Value, out version);
 			this.Beta = Regex.IsMatch(release, "beta|alpha", RegexOptions.IgnoreCase);
 			this.FullFilePath = info.FullFilePath;
+			this.FullSha256 = info.FullSha256;
 			this.InstallerPath = info.InstallerPath;
 			this.InstallerType = info.InstallerType;
 			this.Platforms = info.Platforms;
 			this.ReleaseFileId = info.ReleaseFileId;
 			this.UpgradeFilePath = info.UpgradeFilePath;
+			this.UpgradeSha256 = info.UpgradeSha256;
 			this.Version = version;
 			this.VersionName = release;
 			this.GitHub = info.GitHub;
+			this.Mirror = info.Mirror;
 		}
 
 		public ComponentUpdateInfo(ElementInfo raw): base(raw)
@@ -173,14 +195,17 @@ namespace FuseCP.UniversalInstaller
 		{
 			this.Beta = update.Beta;
 			this.FullFilePath = update.FullFilePath;
+			this.FullSha256 = update.FullSha256;
 			this.InstallerPath = update.InstallerPath;
 			this.InstallerType = update.InstallerType;
 			this.Platforms = update.Platforms;
 			this.ReleaseFileId = update.ReleaseFileId;
 			this.UpgradeFilePath = update.UpgradeFilePath;
+			this.UpgradeSha256 = update.UpgradeSha256;
 			this.Version = update.Version;
 			this.VersionName = update.VersionName;
 			this.GitHub = update.GitHub;
+			this.Mirror = update.Mirror;
 			this.ApplicationName = component.ApplicationName;
 			this.Component = component.Component;
 			this.ComponentCode = component.ComponentCode;

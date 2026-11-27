@@ -119,7 +119,7 @@ namespace FuseCP.UniversalInstaller.Controls
 
 			string componentName = element.ComponentName;
 			string componentCode = element.ComponentCode;
-			string release = element.Version.ToString();		
+			string release = element.VersionName ?? element.Version.ToString();
 	
 			// call web service
 			ComponentUpdateInfo info;
@@ -127,8 +127,7 @@ namespace FuseCP.UniversalInstaller.Controls
 			{
 				Log.WriteInfo(string.Format("Checking {0} {1}", componentName, release));
 				//
-				var webService = Installer.Current.InstallerWebService;
-				info = webService.GetComponentUpdate(componentCode, release);
+				info = Installer.Current.Releases.GetComponentUpdate(componentCode, release);
 				//
 				Log.WriteEnd("Component update checked");
 				AppContext.AppForm.FinishProgress();
@@ -144,16 +143,13 @@ namespace FuseCP.UniversalInstaller.Controls
 			string appName = AppContext.AppForm.Text;
 			if (info != null)
 			{
-				string newVersion = info.Version.ToString();
+				string newVersion = info.VersionName;
 				Log.WriteInfo(string.Format("Version {0} is available for download", newVersion)); 
 
 				string message = string.Format("{0} {1} is available now.\nWould you like to install new version?", componentName, newVersion);
 				if (MessageBox.Show(AppContext.AppForm, message, appName, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
 				{
-					string fileToDownload = info.UpgradeFilePath;
-					string installerPath = info.InstallerPath;
-					string installerType = info.InstallerType;
-					UpdateComponent(fileToDownload, installerPath, installerType, newVersion);
+					UpdateComponent(info);
 				}
 			}
 			else
@@ -164,7 +160,7 @@ namespace FuseCP.UniversalInstaller.Controls
 			}
 		}
 
-		delegate void UpdateComponentCallback(string fileName, string path, string type, string version);
+		delegate void UpdateComponentCallback(ComponentUpdateInfo update);
 
 		/// <summary>
 		/// Runs component update
@@ -172,7 +168,7 @@ namespace FuseCP.UniversalInstaller.Controls
 		/// <param name="fileName"></param>
 		/// <param name="path"></param>
 		/// <param name="type"></param>
-		private void UpdateComponent(string fileName, string path, string type, string version)
+		private void UpdateComponent(ComponentUpdateInfo update)
 		{
 			// InvokeRequired required compares the thread ID of the
 			// calling thread to the thread ID of the creating thread.
@@ -180,7 +176,7 @@ namespace FuseCP.UniversalInstaller.Controls
 			if (this.InvokeRequired)
 			{
 				UpdateComponentCallback callBack = new UpdateComponentCallback(UpdateComponent);
-				Invoke(callBack, new object[] { fileName, path, type, version });
+				Invoke(callBack, new object[] { update });
 			}
 			else
 			{
@@ -192,7 +188,7 @@ namespace FuseCP.UniversalInstaller.Controls
 				{
 					Log.WriteInfo(string.Format("Updating {0}", element.ComponentName));
 					//download installer
-					var result = Installer.Current.Update(element);
+					var result = Installer.Current.Update(new ComponentInfo(element, update));
 					Log.WriteInfo(string.Format("Installer returned {0}", result));
 					Log.WriteEnd("Installer finished");
 					Update();

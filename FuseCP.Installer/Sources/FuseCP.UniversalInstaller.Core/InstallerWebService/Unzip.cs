@@ -30,7 +30,7 @@ public class Unzip
 	public static void UnzipFile(string zipFile, string destFolder, Func<string, bool> filter = null, Stream stream = null,
 		Action<long, long> progress = null)
 	{
-		if (zipFile.EndsWith(".7z")) Unzip7zFile(zipFile, destFolder, filter, stream, progress);
+		if (zipFile.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)) Unzip7zFile(zipFile, destFolder, filter, stream, progress);
 		else UnzipZipFile(zipFile, destFolder, filter, stream, progress);
 	}
 	public static void Unzip7zFile(string zipFile, string destFolder, Func<string, bool> filter = null, Stream stream = null,

@@ -481,19 +481,28 @@
 		<PropertyGroup>
 			<InstallerProjectRoot>$(RootFolder)\FuseCP.Installer\Sources\</InstallerProjectRoot>
 			<InstallerEntryProject>$(InstallerProjectRoot)FuseCP.UniversalInstaller\FuseCP.UniversalInstaller.csproj</InstallerEntryProject>
-			<InstallerProjectBin Condition="Exists('$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(Platform)\$(BuildConfiguration)\net10.0\FuseCP.Installer.dll')">$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(Platform)\$(BuildConfiguration)\net10.0</InstallerProjectBin>
-			<InstallerProjectBin Condition="'$(InstallerProjectBin)' == '' and Exists('$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(Platform)\$(BuildConfiguration)\net10.0-windows\FuseCP.Installer.dll')">$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(Platform)\$(BuildConfiguration)\net10.0-windows</InstallerProjectBin>
-			<InstallerProjectBin Condition="'$(InstallerProjectBin)' == '' and Exists('$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(BuildConfiguration)\net10.0\FuseCP.Installer.dll')">$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(BuildConfiguration)\net10.0</InstallerProjectBin>
-			<InstallerProjectBin Condition="'$(InstallerProjectBin)' == '' and Exists('$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(BuildConfiguration)\net10.0-windows\FuseCP.Installer.dll')">$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(BuildConfiguration)\net10.0-windows</InstallerProjectBin>
-			<InstallerProjectBin Condition="'$(InstallerProjectBin)' == ''">$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(Platform)\$(BuildConfiguration)\net10.0-windows</InstallerProjectBin>
+			<SetupProject>$(InstallerProjectRoot)FuseCP.Setup\FuseCP.Setup.csproj</SetupProject>
+			<InstallerArtifactFramework Condition="'$(InstallerTargetFramework)' == ''">net10.0-windows</InstallerArtifactFramework>
+			<InstallerArtifactFramework Condition="'$(InstallerTargetFramework)' != ''">$(InstallerTargetFramework)</InstallerArtifactFramework>
 		</PropertyGroup>
 
 		<Exec Command="dotnet restore /p:BuildWithNetFrameworkHostedCompiler=true &quot;$(InstallerEntryProject)&quot;" Condition="'$(BuildInstallerSolution)' == 'true'" />
+		<Exec Command="dotnet restore /p:BuildWithNetFrameworkHostedCompiler=true &quot;$(SetupProject)&quot;" Condition="'$(BuildInstallerSolution)' == 'true'" />
 		<!--<Exec Command="dotnet restore /p:BuildWithNetFrameworkHostedCompiler=true $(InstallerProjectRoot)FuseCP.Installer.Legacy.sln" />-->
 
 		<!-- compile Installer in single-proc mode to avoid transient WinForms .resources file locks -->
 		<Exec Command="dotnet msbuild &quot;$(InstallerEntryProject)&quot; /m:1 /nr:false /p:&quot;Configuration=$(BuildConfiguration);Platform=$(Platform);VisualStudioVersion=$(VisualStudioVersion)&quot;" Condition="'$(BuildInstallerSolution)' == 'true'" />
+		<Exec Command="dotnet msbuild &quot;$(SetupProject)&quot; /m:1 /nr:false /p:&quot;Configuration=$(BuildConfiguration);Platform=$(Platform);VisualStudioVersion=$(VisualStudioVersion)&quot;" Condition="'$(BuildInstallerSolution)' == 'true'" />
 		<!--<MSBuild Projects="$(InstallerProjectRoot)FuseCP.Installer.Legacy.sln" Properties="Configuration=$(BuildConfiguration);Platform=$(Platform);VisualStudioVersion=17.12.4" />-->
+
+		<PropertyGroup Condition="'$(BuildInstallerSolution)' == 'true'">
+			<InstallerProjectBin Condition="Exists('$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(Platform)\$(BuildConfiguration)\$(InstallerArtifactFramework)\FuseCP.Installer.dll')">$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(Platform)\$(BuildConfiguration)\$(InstallerArtifactFramework)</InstallerProjectBin>
+			<InstallerProjectBin Condition="'$(InstallerProjectBin)' == '' and Exists('$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(BuildConfiguration)\$(InstallerArtifactFramework)\FuseCP.Installer.dll')">$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(BuildConfiguration)\$(InstallerArtifactFramework)</InstallerProjectBin>
+			<SetupProjectBin Condition="Exists('$(InstallerProjectRoot)FuseCP.Setup\bin\$(Platform)\$(BuildConfiguration)\$(InstallerArtifactFramework)\Setup2.dll')">$(InstallerProjectRoot)FuseCP.Setup\bin\$(Platform)\$(BuildConfiguration)\$(InstallerArtifactFramework)</SetupProjectBin>
+			<SetupProjectBin Condition="'$(SetupProjectBin)' == '' and Exists('$(InstallerProjectRoot)FuseCP.Setup\bin\$(BuildConfiguration)\$(InstallerArtifactFramework)\Setup2.dll')">$(InstallerProjectRoot)FuseCP.Setup\bin\$(BuildConfiguration)\$(InstallerArtifactFramework)</SetupProjectBin>
+		</PropertyGroup>
+		<Error Condition="'$(BuildInstallerSolution)' == 'true' and '$(InstallerProjectBin)' == ''" Text="Installer build did not produce FuseCP.Installer.dll." />
+		<Error Condition="'$(BuildInstallerSolution)' == 'true' and '$(SetupProjectBin)' == ''" Text="Installer build did not produce Setup2.dll." />
 
 		<!-- copy installer binaries for upgrade -->
 		<ItemGroup Condition="'$(BuildInstallerSolution)' == 'true'">
@@ -501,10 +510,8 @@
 			<InstallerBinaries Include="$(InstallerProjectBin)\**\*.exe" />
 			<InstallerBinaries Include="$(InstallerProjectBin)\**\*.Installer.deps.json" />
 			<InstallerBinaries Include="$(InstallerProjectBin)\**\*.runtimeconfig.json" />
-			<SetupDll Include="$(InstallerProjectRoot)FuseCP.Setup\bin\$(Platform)\$(BuildConfiguration)\**\Setup2.dll" />
-			<SetupDll Include="$(InstallerProjectRoot)FuseCP.Setup\bin\$(Platform)\$(BuildConfiguration)\**\Setup2.pdb" />
-			<SetupDll Include="$(InstallerProjectRoot)FuseCP.Setup\bin\$(BuildConfiguration)\**\Setup2.dll" />
-			<SetupDll Include="$(InstallerProjectRoot)FuseCP.Setup\bin\$(BuildConfiguration)\**\Setup2.pdb" />
+			<SetupDll Include="$(SetupProjectBin)\Setup2.dll" />
+			<SetupDll Include="$(SetupProjectBin)\Setup2.pdb" Condition="Exists('$(SetupProjectBin)\Setup2.pdb')" />
 		</ItemGroup>
 		<Copy SourceFiles="@(InstallerBinaries)" DestinationFolder="$(InstallerBuild)\%(RecursiveDir)" Condition="'$(BuildInstallerSolution)' == 'true'" />
 		<Copy SourceFiles="@(SetupDll)" DestinationFolder="$(SetupBuildFolder)" Condition="'$(BuildInstallerSolution)' == 'true'" />

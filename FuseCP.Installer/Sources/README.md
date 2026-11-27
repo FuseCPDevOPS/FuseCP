@@ -1,3 +1,75 @@
 # Installer
 
 There is a programmers introduction video about the Installer on youtube [here](https://youtu.be/P1YzOntzIVk).
+
+The installer defaults to its Windows target. To build the portable installer
+and setup assemblies for development, run:
+
+```powershell
+dotnet build FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FuseCP.UniversalInstaller.csproj -p:InstallerTargetFramework=net10.0 -p:EmbedReferences=false -p:UseAppHost=false
+```
+
+This portable build is not yet a tested Linux or macOS installation package.
+
+Release discovery uses exactly one source. The default is GitHub releases at
+`https://github.com/FuseCPDevOPS/FuseCP`. Set `Installer.GitHubUrl` in
+`installer.settings.json` to `https://github.com/FuseCP/FuseCP` when releases
+move to the main project. GitHub discovery excludes prereleases by default;
+set `Installer.IncludePrereleases` to `true` to include them.
+
+To explicitly select the stable mirror instead, set
+`Installer.ReleaseSource` to `StableMirror` in `installer.settings.json`
+(`GitHub` selects GitHub). The mirror never offers prereleases, even when
+`IncludePrereleases` is true, and may be older than GitHub. There is no
+automatic fallback between sources or to the legacy installer service.
+The Windows source/channel selection UI is not implemented yet.
+
+GitHub component packages require `fullSha256` and, when an update package is
+used, `updateSha256` in the component's `release.json` entry. Each value is the
+64-character hexadecimal SHA-256 of the corresponding archive or file. The
+installer checks the complete download before extracting it; missing or
+incorrect checksums cause the download to fail. Release publishing generates
+these fields. Automatic installer self-update is disabled until it can retain
+release identity and verify its downloads; install a newly downloaded installer
+manually instead. Existing legacy component versions must be present in the
+selected source to run their setup or uninstall package. Checksums from the
+release source detect corruption but do not independently authenticate a
+compromised release source.
+
+The planned stable mirror uses `https://download.fusecp.com/releases/`. Its
+`latest.json` index contains a stable tag, for example
+`{"version":"v2.0.0"}`. The corresponding immutable `v2.0.0/` directory
+contains the release's `release.json` and named packages. Publish the complete
+version directory before atomically replacing `latest.json`; never republish a
+version directory with different contents. The mirror client validates the
+stable tag, manifest identity, package names, and package SHA-256 checksums.
+No real stable release or mirror deployment has yet been validated end to end;
+do not deploy the mirror for installer use yet.
+
+## Publishing a release
+
+After the workflow is merged into the default branch, open **Actions → Publish
+release → Run workflow**, select a trusted branch, and enter a version such as
+`2.0.0-beta.1` or `2.0.0`. An optional `v` prefix is accepted. Prerelease
+versions are marked as GitHub prereleases automatically; plain versions are
+stable. Build metadata (`+...`) is not supported, and each numeric component
+must be at most 65534 to fit the assembly version.
+
+The workflow builds the selected commit, runs installer tests, checks the
+archives, and generates `release.json` and `SHA256SUMS` with package checksums. It then creates
+the tag and a draft release, uploads the assets, and publishes the draft. It
+will not overwrite an existing tag. If publishing fails after the tag is
+created, inspect the tag and any draft release before retrying.
+
+Currently the workflow produces Windows x64 full packages and an installer archive,
+not an MSI. It does not publish differential updates or Linux/macOS packages;
+those have not been validated. The Windows source selector, live mirror
+deployment, and installer self-update verification remain incomplete, so the
+published release is not yet an end-to-end replacement for the existing
+installer service.
+
+Run the installer tests from the repository root:
+
+```powershell
+dotnet test FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Tests\FuseCP.UniversalInstaller.Tests.csproj
+```

@@ -18,6 +18,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 using FuseCP.Providers.OS;
 using FuseCP.EnterpriseServer.Data;
 
@@ -169,6 +170,9 @@ namespace FuseCP.UniversalInstaller
 
 	}
 
+	[JsonConverter(typeof(StringEnumConverter))]
+	public enum ReleaseSource { GitHub, StableMirror }
+
 	public class InstallerSpecificSettings
 	{
 		public List<ComponentInfo> InstalledComponents { get; set; } = new List<ComponentInfo>();
@@ -184,6 +188,8 @@ namespace FuseCP.UniversalInstaller
 		public Version Version { get; set; }
 		public string WebServiceUrl { get; set; }
 		public string GitHubUrl { get; set; }
+		public ReleaseSource ReleaseSource { get; set; } = ReleaseSource.GitHub;
+		public bool IncludePrereleases { get; set; }
 		public bool CheckForUpdate { get; set; }
 		public ProxySettings Proxy { get; set; }
 		public string UI { get; set; }

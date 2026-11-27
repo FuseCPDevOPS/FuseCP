@@ -22,11 +22,12 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using NuGet.Versioning;
 using Octokit;
 
 namespace FuseCP.UniversalInstaller
 {
-	public class GitHubReleases: Octokit.GitHubClient
+	public class GitHubReleases: Octokit.GitHubClient, IReleaseSource
 	{
 		public class ComponentWithRelease
 		{
@@ -41,115 +42,154 @@ namespace FuseCP.UniversalInstaller
 		}
 
 		const string ApplicationId = "FuseCPInstaller";
+		private readonly Func<HttpClient> createAssetClient;
+		private readonly IDisposable ownedConnectionClient;
 		public string Url { get; set; } 
 		public string Owner => new Uri(Url).AbsolutePath.Split('/').Skip(1).FirstOrDefault();
 		public string Repo => new Uri(Url).AbsolutePath.Split('/').Skip(2).FirstOrDefault();
-		public GitHubReleases(string url): base(new ProductHeaderValue(ApplicationId)) { Url = url; }
+		public GitHubReleases(string url) : this(url,
+			new Octokit.Internal.HttpClientAdapter(() => Releases.CreateHttpHandler(true))) { }
+
+		private GitHubReleases(string url, Octokit.Internal.HttpClientAdapter adapter) : this(url,
+			new Connection(new ProductHeaderValue(ApplicationId), adapter),
+			() => new HttpClient(Releases.CreateHttpHandler(true)))
+		{
+			ownedConnectionClient = adapter;
+		}
+
+		public GitHubReleases(string url, IConnection connection, Func<HttpClient> createAssetClient) : base(connection)
+		{
+			Url = url;
+			this.createAssetClient = createAssetClient ?? throw new ArgumentNullException(nameof(createAssetClient));
+		}
+		public void Dispose() => ownedConnectionClient?.Dispose();
 
 		private async Task<IEnumerable<ComponentWithRelease>> ReleaseComponentsAsync(Release release)
 		{
-			try
+			if (release == null) return Enumerable.Empty<ComponentWithRelease>();
+
+			var releaseJsonAsset = release.Assets.FirstOrDefault(asset => asset.Name.Equals("release.json", StringComparison.OrdinalIgnoreCase));
+
+			if (releaseJsonAsset == null)
+				throw new InvalidDataException($"Release {release.TagName} has no release.json asset.");
+
+			using (var httpClient = createAssetClient())
 			{
-				if (release == null) return Enumerable.Empty<ComponentWithRelease>();
-
-				var releaseJsonAsset = release.Assets.FirstOrDefault(asset => asset.Name.Equals("release.json", StringComparison.OrdinalIgnoreCase));
-
-				if (releaseJsonAsset != null)
+				httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(ApplicationId);
+				var json = await httpClient.GetStringAsync(releaseJsonAsset.BrowserDownloadUrl);
+				var elements = JsonConvert.DeserializeObject<ElementJson[]>(json, new VersionConverter(), new StringEnumConverter())
+					?? throw new InvalidDataException($"Release {release.TagName} has an empty release.json manifest.");
+				return elements.Select(e =>
 				{
-					using (var httpClient = new HttpClient())
-					{
-						var json = await httpClient.GetStringAsync(releaseJsonAsset.Url);
-						return JsonConvert.DeserializeObject<ElementJson[]>(json, new VersionConverter(), new StringEnumConverter())
-							.Select(e =>
-							{
-								e.version = release.Name;
-								var component = new ComponentInfo(new ElementInfo(e));
-								component.GitHub = true;
-								return new ComponentWithRelease(component, release);
-							});
-					}
-				}
+					e.version = release.TagName;
+					e.beta = release.Prerelease || IsPrerelease(release.TagName);
+					var component = new ComponentInfo(new ElementInfo(e));
+					component.GitHub = true;
+					return new ComponentWithRelease(component, release);
+				}).ToArray();
 			}
-			catch (Exception) { }
-			return Enumerable.Empty<ComponentWithRelease>();
 		}
 
 		public async Task<IEnumerable<Release>> GetAllAsync()
 		{
 			return (await Repository.Release.GetAll(Owner, Repo))
-				.Where(release => release.Assets.Any(asset => asset.Name.Equals("release.json", StringComparison.OrdinalIgnoreCase)));
+				.Where(release => !release.Draft && release.Assets.Any(asset => asset.Name.Equals("release.json", StringComparison.OrdinalIgnoreCase)));
 		}
+
+		private static string VersionText(string tag) =>
+			!string.IsNullOrEmpty(tag) && (tag[0] == 'v' || tag[0] == 'V') ? tag.Substring(1) : tag;
+
+		private static bool IsPrerelease(string tag) =>
+			NuGetVersion.TryParse(VersionText(tag), out var version) && version.IsPrerelease;
+
+		public static Release SelectLatest(IEnumerable<Release> releases, bool includePrereleases)
+		{
+			return releases
+				.Where(release => !release.Draft)
+				.Select(release => new
+				{
+					Release = release,
+					Version = NuGetVersion.TryParse(VersionText(release.TagName), out var version) ? version : null
+				})
+				.Where(item => item.Version != null &&
+					(includePrereleases || (!item.Release.Prerelease && !item.Version.IsPrerelease)))
+				.OrderByDescending(item => item.Version)
+				.Select(item => item.Release)
+				.FirstOrDefault();
+		}
+
 		public async Task<Release> GetLatestAsync()
 		{
-			return (await GetAllAsync())
-				.Select(release =>
-				{
-					var vm = Regex.Match(release.Name, "[0-9][0-9.]+");
-					if (vm.Success)
-					{
-						return new
-						{
-							Release = release,
-							Version = Version.Parse(vm.Value)
-						};
-					}
-					else return null;
-				})
-				.Where(r => r != null)
-				.OrderByDescending(r => r.Version)
-				.FirstOrDefault()
-				?.Release;
+			return SelectLatest(await GetAllAsync(), Installer.Current.Settings.Installer.IncludePrereleases);
 		}
 		public async Task<Release> GetReleaseAsync(string release)
 		{
 			if (string.IsNullOrEmpty(release)) return null;
-			Version version = default;
-			var vm = Regex.Match(release, "[0-9][0-9.]+");
-			if (vm.Success) version = Version.Parse(vm.Value);
-			else return null;
-			var releases = await GetAllAsync();
+			return FindRelease(await GetAllAsync(), release);
+		}
 
-			return releases
-				.FirstOrDefault(release =>
-				{
-					vm = Regex.Match(release.Name, "[0-9][0-9.]+");
-					return vm.Success && Version.Parse(vm.Value) == version;
-				});
-	 
+		public static Release FindRelease(IEnumerable<Release> releases, string release)
+		{
+			if (string.IsNullOrWhiteSpace(release))
+				throw new ArgumentException("A release tag is required.", nameof(release));
+
+			var candidates = releases.Where(candidate => !candidate.Draft).ToArray();
+			var tagged = candidates.FirstOrDefault(candidate =>
+				string.Equals(VersionText(candidate.TagName), VersionText(release), StringComparison.Ordinal));
+			if (tagged != null) return tagged;
+
+			var named = candidates.Where(candidate => string.Equals(candidate.Name, release, StringComparison.Ordinal)).ToArray();
+			if (named.Length > 1)
+				throw new InvalidDataException($"Release name {release} is ambiguous.");
+			return named.FirstOrDefault();
 		}
 
 		public async Task<List<ComponentInfo>> GetAvailableComponentsAsync()
 		{
-			try
-			{
-				var latest = await GetLatestAsync();
+			var latest = await GetLatestAsync();
 					
-				if (latest != null)
-				{
-					return (await ReleaseComponentsAsync(latest))
-						.Select(c => c.Component)
-						.ToList();
-				}
-			} catch (Exception) { }
-			return null;
+			if (latest != null)
+			{
+				return SelectAvailableComponents(await ReleaseComponentsAsync(latest));
+			}
+			return new List<ComponentInfo>();
 		}
 
 		public async Task<ComponentUpdateInfo> GetComponentUpdateAsync(string componentCode, string version)
 		{
-			//Version version = default;
-			//var vm = Regex.Match(release, "[0-9][0-9.]+");
-			//if (vm.Success) version = Version.Parse(vm.Value);
-			var release = await GetReleaseAsync(version);
+			var release = await GetLatestAsync();
 
-			if (release != null)
+			if (release != null && IsUpdateAvailable(version, release.TagName))
 			{
-				var component = (await ReleaseComponentsAsync(release))
-					.Where(component => component.Component.ComponentCode == componentCode)
-					.Select(component => new ComponentUpdateInfo(component.Component))
-					.FirstOrDefault();
-				return component;
+				return SelectComponentUpdate(await ReleaseComponentsAsync(release), componentCode);
 			}
 			else return null;
+		}
+
+		public static List<ComponentInfo> SelectAvailableComponents(IEnumerable<ComponentWithRelease> components) =>
+			components.Select(item => item.Component)
+				.Where(component => !string.Equals(component.ComponentCode, "setup2", StringComparison.OrdinalIgnoreCase))
+				.ToList();
+
+		public static ComponentUpdateInfo SelectComponentUpdate(IEnumerable<ComponentWithRelease> components, string componentCode) =>
+			components.Where(item => item.Component.ComponentCode == componentCode &&
+					!string.IsNullOrWhiteSpace(item.Component.UpgradeFilePath))
+				.Select(item => new ComponentUpdateInfo(item.Component))
+				.FirstOrDefault();
+
+		public static bool IsUpdateAvailable(string installedVersion, string candidateVersion)
+		{
+			var installedText = VersionText(installedVersion);
+			if (!NuGetVersion.TryParse(installedText, out var installed))
+			{
+				var legacyVersion = Regex.Match(installedVersion ?? string.Empty,
+					@"\d+\.\d+(?:\.\d+)?(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?");
+				if (!legacyVersion.Success || !NuGetVersion.TryParse(legacyVersion.Value, out installed))
+					throw new InvalidDataException($"Invalid installed version: {installedVersion}.");
+			}
+			if (!NuGetVersion.TryParse(VersionText(candidateVersion), out var candidate))
+				throw new InvalidDataException($"Invalid release version: {candidateVersion}.");
+			return candidate > installed;
 		}
 
 		public async Task<ComponentUpdateInfo> GetLatestComponentUpdateAsync(string componentCode)
@@ -167,7 +207,7 @@ namespace FuseCP.UniversalInstaller
 			return null;
 		}
 
-		public async Task<ReleaseFileInfo> GetReleaseFileInfoAsync(string componentCode, string release)
+		public async Task<ComponentUpdateInfo> GetReleaseFileInfoAsync(string componentCode, string release)
 		{
 			var ghrelease = await GetReleaseAsync(release);
 			var component = (await ReleaseComponentsAsync(ghrelease))
@@ -178,18 +218,30 @@ namespace FuseCP.UniversalInstaller
 
 		public async Task<string> GetDownloadUrl(RemoteFile file)
 		{
-			var componentTasks = (await Repository.Release.GetAll(Owner, Repo))
-				.Select(release => ReleaseComponentsAsync(release));
-			var component = (await Task.WhenAll(componentTasks))
-				.SelectMany(component => component)
-				.FirstOrDefault(component => component.Component.Version == file.Release.Version &&
-					component.Component.FullFilePath == file.Release.FullFilePath &&
-					component.Component.UpgradeFilePath == file.Release.UpgradeFilePath);
-			var filename = file.FullFile ? component.Component.FullFilePath : component.Component.UpgradeFilePath;
-			filename = filename.Split('/').LastOrDefault();
-			return component.Release.Assets.FirstOrDefault(asset => asset.Name.EndsWith(filename))?.Url;
+			var release = await GetReleaseAsync(file.Release.VersionName)
+				?? throw new InvalidDataException($"GitHub release {file.Release.VersionName} was not found.");
+			return GetAssetDownloadUrl(release, file.File);
 		}
-        public async Task GetFileAsync(RemoteFile file, string destinationFile, Action<long, long> progress = null)
+
+		public static string GetAssetDownloadUrl(Release release, string packagePath)
+		{
+			var filename = Path.GetFileName(packagePath?.Replace('\\', '/'));
+			if (string.IsNullOrEmpty(filename))
+				throw new InvalidDataException($"No package is specified for release {release.TagName}.");
+			var asset = release.Assets.FirstOrDefault(item => item.Name.Equals(filename, StringComparison.Ordinal));
+			return asset?.BrowserDownloadUrl
+				?? throw new InvalidDataException($"Package {filename} was not found in release {release.TagName}.");
+		}
+		public Task DownloadAsync(RemoteFile file, string destination, Action<long, long> progress, CancellationToken cancellationToken)
+		{
+			if (file?.Release?.GitHub != true || file.Release.Mirror || !string.IsNullOrEmpty(file.DownloadUrl))
+				throw new ArgumentException("A GitHub release package is required.", nameof(file));
+			return Releases.DownloadVerifiedFileAsync(destination, file.Sha256,
+				temporaryFile => GetFileAsync(file, temporaryFile, progress, cancellationToken), cancellationToken);
+		}
+
+        public async Task GetFileAsync(RemoteFile file, string destinationFile, Action<long, long> progress = null,
+			CancellationToken cancellationToken = default)
 		{
 			var destinationPath = Path.GetDirectoryName(destinationFile);
 			if (!Directory.Exists(destinationPath)) Directory.CreateDirectory(destinationPath);
@@ -198,30 +250,32 @@ namespace FuseCP.UniversalInstaller
 
 			const int BufferSize = 8 * 1024;
 
-			using (var httpClient = new HttpClient())
+			using (var httpClient = createAssetClient())
 			using (var dest = new FileStream(destinationFile, System.IO.FileMode.Create, FileAccess.Write, FileShare.None, BufferSize))
-			using (var response = await httpClient.GetAsync(url))
 			{
+				httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(ApplicationId);
+				using var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 				response.EnsureSuccessStatusCode();
 				var sizestr = response.Content.Headers.FirstOrDefault(h => h.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault() ?? "0";
 				long size = 0, read = 0;
 				long.TryParse(sizestr, out size);
-				if (size == 0) size = 100 * 1024 * 1024;
 				var buff = new byte[BufferSize];
 				using (var src = await response.Content.ReadAsStreamAsync())
 				{
-					var n = await src.ReadAsync(buff, 0, BufferSize);
+					var n = await src.ReadAsync(buff, 0, BufferSize, cancellationToken);
 					while (n > 0)
 					{
-						await dest.WriteAsync(buff, 0, n);
+						await dest.WriteAsync(buff, 0, n, cancellationToken);
 						read += n;
-						progress(Math.Min(read, size), size);
+						if (size > 0) progress?.Invoke(read, size);
 						
-						Installer.Current.Cancel.Token.ThrowIfCancellationRequested();
+						cancellationToken.ThrowIfCancellationRequested();
 
-						n = await src.ReadAsync(buff, 0, BufferSize);
+						n = await src.ReadAsync(buff, 0, BufferSize, cancellationToken);
 					}
+					cancellationToken.ThrowIfCancellationRequested();
 				}
+				if (size <= 0) progress?.Invoke(read, read);
 			}
 		}
 	}

@@ -1517,63 +1517,9 @@ There is a new version {component.ComponentName}, {update.VersionName} available
 
 	public override bool CheckForInstallerUpdate(bool appStartup = false)
 	{
-		if (appStartup &&
-			(!Settings.Installer.CheckForUpdate ||
-			Environment.GetCommandLineArgs().Any(arg => arg.Equals("nockeck", StringComparison.OrdinalIgnoreCase))))
-			return false;
-
-		var release = Installer.Current.Releases;
-		var version = Settings.Installer.Version;
-		ComponentUpdateInfo update;
-		var hasUpdate = Installer.Current.CheckForInstallerUpdate(out update) && update != null;
-		if (!hasUpdate)
-		{
-			if (!appStartup)
-			{
-				var title = $"FuseCP Installer, {version}";
-				var form = new ConsoleForm($@"{title}
-{new string('=', title.Length)}
-
-Component is already the newest version, there are no updates available;
-
-[  Back  ]
-")
-					.ShowDialog();
-				ApplicationSettings();
-			}
-		}
-		else
-		{
-			var title = $"FuseCP Installer, {update.Version}";
-			var form = new ConsoleForm($@"{title}
-{new string('=', title.Length)}
-
-There is a new version FuseCP Installer, {update.Version}, available that can be installed.
-
-[  Install  ]  [  Back  ]
-")
-				.ShowDialog();
-			if (form["Back"].Clicked)
-			{
-				if (!appStartup) ApplicationSettings();
-			}
-			else
-			{
-				try
-				{
-					Installer.Current.DownloadInstallerUpdate(update);
-					Installer.Current.Exit();
-				}
-				catch (Exception ex)
-				{
-					form = new ConsoleForm($@"There was an error updating the installer: {ex.Message}
-
-[  Ok  ]");
-					form.ShowDialog();
-				}
-			}
-		}
-		return hasUpdate;
+		if (!appStartup) ShowWarning(FuseCP.UniversalInstaller.Installer.SelfUpdateUnavailableMessage);
+		else Log.WriteInfo(FuseCP.UniversalInstaller.Installer.SelfUpdateUnavailableMessage);
+		return false;
 	}
 
 	public override string GetRootPassword()
@@ -2088,22 +2034,27 @@ FuseCP cannot be installed on this System.
 		ConsoleForm.Current?.Show();
 	}
 
-	bool downloadComplete = false;
 	int maxProgress = 200;
 	public override bool DownloadSetup(RemoteFile file, bool setupOnly = false)
 	{
+		maxProgress = 200;
+		delta = 0;
+		var completion = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
 		var loader = new Core.SetupLoader(file);
 		loader.ProgressChanged += DownloadProgressChanged;
 		ShowInstallationProgress("Download and Extract Setup");
-		loader.OperationCompleted += DownloadAndUnzipCompleted;
+		loader.OperationCompleted += (sender, args) => completion.TrySetResult(null);
+		loader.OperationFailed += (sender, args) => completion.TrySetResult(args.EventData ?? new IOException("Download failed."));
 		loader.DownloadComplete += DownloadCompleted;
 		loader.NoUnzipStatus += (sender, args) => maxProgress = 100;
 		loader.SetupOnly = setupOnly;
 		loader.LoadAppDistributive();
 
-		while (!downloadComplete) Thread.Sleep(100);
-
-		return true;
+		var error = completion.Task.GetAwaiter().GetResult();
+		InstallationProgress.Close();
+		if (error == null) return true;
+		ShowError(error);
+		return false;
 	}
 
 	float delta = 0;
@@ -2114,12 +2065,6 @@ FuseCP cannot be installed on this System.
 	void DownloadProgressChanged(object sender, Core.LoaderEventArgs<int> args)
 	{
 		InstallationProgress.Progress.Value = (float)args.EventData / maxProgress + delta;
-	}
-
-	void DownloadAndUnzipCompleted(object sender, EventArgs args)
-	{
-		InstallationProgress.Close();
-		downloadComplete = true;
 	}
 
 	public override bool ExecuteSetup(string path, string installerType, string method, object[] args)
@@ -2181,16 +2126,6 @@ FuseCP cannot be installed on this System.
 
 	public override void DownloadInstallerUpdate()
 	{
-		var form = new ConsoleForm(@"
-Download Update
-===============
-
-[%Progress                                                                               ]")
-			.Show();
-
-		new Updater().Update((downloaded, size) =>
-		{
-			((PercentField)form["Progress"]).Value = (float)downloaded / (float)size;
-		});
+		throw new NotSupportedException(FuseCP.UniversalInstaller.Installer.SelfUpdateUnavailableMessage);
 	}
 }

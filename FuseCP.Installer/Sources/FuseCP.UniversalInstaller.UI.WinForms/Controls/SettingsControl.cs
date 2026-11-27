@@ -114,11 +114,7 @@ namespace FuseCP.UniversalInstaller.Controls
 		/// <param name="e"></param>
 		private void OnCheckClick(object sender, EventArgs e)
 		{
-			//start check in the separated thread
-			AppContext.AppForm.StartAsyncProgress("Connecting...", true);
-			ThreadStart threadDelegate = new ThreadStart(StartCheck);
-			Thread newThread = new Thread(threadDelegate);
-			newThread.Start();
+			AppContext.AppForm.ShowInfo(Installer.SelfUpdateUnavailableMessage);
 		}
 
 		/// <summary>

@@ -166,21 +166,8 @@ namespace FuseCP.UniversalInstaller {
 
 		public override bool CheckForInstallerUpdate(bool appSetup = false)
 		{
-			ComponentUpdateInfo component;
-			if (appSetup && Installer.Settings.Installer.CheckForUpdate &&
-				!Environment.GetCommandLineArgs().Any(arg => arg.Equals("nockech", StringComparison.OrdinalIgnoreCase)) &&
-				Installer.Current.CheckForInstallerUpdate(out component))
-			{
-				if (MessageBox.Show("There is an update for FuseCP Installer available. Do you want to install the update?",
-					"Update for Installer available", MessageBoxButtons.YesNo) == DialogResult.Yes)
-				{
-					if (Installer.Current.DownloadInstallerUpdate(component))
-					{
-						Installer.Current.Exit();
-					}
-				}
-				return true;
-			}
+			if (!appSetup) ShowWarning(FuseCP.UniversalInstaller.Installer.SelfUpdateUnavailableMessage);
+			else Log.WriteInfo(FuseCP.UniversalInstaller.Installer.SelfUpdateUnavailableMessage);
 			return false;
 		}
 		
@@ -345,7 +332,7 @@ namespace FuseCP.UniversalInstaller {
 		public override void EndWaitCursor() => Cursor.Current = Cursors.Default;
 		public override void DownloadInstallerUpdate()
 		{
-			Application.Run(new UpdaterForm());
+			throw new NotSupportedException(FuseCP.UniversalInstaller.Installer.SelfUpdateUnavailableMessage);
 		}
 	}
 }

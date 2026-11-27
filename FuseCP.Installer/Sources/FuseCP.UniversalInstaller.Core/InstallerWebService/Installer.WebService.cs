@@ -85,7 +85,7 @@ namespace FuseCP.UniversalInstaller
 			}
 		}
 
-		public const string GitHubUrl = "https://github.com/FuseCP/FuseCP";
+		public const string GitHubUrl = "https://github.com/FuseCPDevOPS/FuseCP";
  		public GitHubReleases GitHub => new GitHubReleases(Settings.Installer.GitHubUrl ?? GitHubUrl);
 		public Releases Releases => new Releases();
 	}

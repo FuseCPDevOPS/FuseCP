@@ -19,120 +19,120 @@ using System.Diagnostics;
 using System.IO;
 using System.Buffers;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using NeoSmart.AsyncLock;
 
 namespace FuseCP.UniversalInstaller;
 
 public class Releases
 {
-	public GitHubReleases GitHub => Installer.Current.GitHub;
-	public IInstallerWebService WebService = Installer.Current.InstallerWebService;
+	public const string StableMirrorUrl = "https://download.fusecp.com/releases/";
+	private readonly InstallerSpecificSettings settings;
+	private readonly Func<ReleaseSource, IReleaseSource> sourceFactory;
+
+	public Releases() : this(Installer.Current.Settings.Installer, CreateSource) { }
+
+	public Releases(InstallerSpecificSettings settings, Func<ReleaseSource, IReleaseSource> sourceFactory)
+	{
+		this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+		this.sourceFactory = sourceFactory ?? throw new ArgumentNullException(nameof(sourceFactory));
+	}
+
+	private static IReleaseSource CreateSource(ReleaseSource source) => source switch
+	{
+		ReleaseSource.GitHub => Installer.Current.GitHub,
+		ReleaseSource.StableMirror => new StableMirrorReleases(new Uri(StableMirrorUrl),
+			new HttpClient(CreateHttpHandler(false)), ownsClient: true),
+		_ => throw new InvalidOperationException($"Unknown release source: {source}.")
+	};
+
+	private IReleaseSource SelectedSource(ReleaseSource selected)
+	{
+		if (!Enum.IsDefined(selected))
+			throw new InvalidOperationException($"Unknown release source: {selected}.");
+		return sourceFactory(selected)
+			?? throw new InvalidOperationException("The selected release source is unavailable.");
+	}
+
+	public void EnsureSelectedSource(RemoteFile file) => EnsureSelectedSource(file, settings.ReleaseSource);
+
+	private static void EnsureSelectedSource(RemoteFile file, ReleaseSource selected)
+	{
+		if (file?.Release == null || !string.IsNullOrEmpty(file.DownloadUrl) ||
+			file.Release.GitHub == file.Release.Mirror ||
+			(selected == ReleaseSource.GitHub && !file.Release.GitHub) ||
+			(selected == ReleaseSource.StableMirror && !file.Release.Mirror) ||
+			!Enum.IsDefined(selected))
+			throw new InvalidOperationException("The package does not belong to the selected release source. Select it again before downloading.");
+	}
 
 	public const int MB = 1024 * 1024;
 	public const long ChunkSize = 2 * MB;
 
-	public CancellationTokenSource Cancel = Installer.Current.Cancel;
+	public CancellationTokenSource Cancel => Installer.Current.Cancel;
 
 	public static AsyncLock Lock = new AsyncLock();
 	public ComponentUpdateInfo GetComponentUpdate(string componentCode, string release)
-		=> GetComponentUpdateAsync(componentCode, release).Result;
+		=> Task.Run(() => GetComponentUpdateAsync(componentCode, release)).GetAwaiter().GetResult();
 	public async Task<ComponentUpdateInfo> GetComponentUpdateAsync(string componentCode, string release)
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			var infos = new[] {
-				GitHub.GetComponentUpdateAsync(componentCode, release),
-				WebService.GetComponentUpdateAsync(componentCode, release)
-			};
-			var info = await infos[0];
-			if (info == null) return await infos[1];
-			return info;
+			using var source = SelectedSource(settings.ReleaseSource);
+			return await source.GetComponentUpdateAsync(componentCode, release);
 		}
 	}
-	public List<ComponentInfo> GetAvailableComponents() => GetAvailableComponentsAsync().Result;
+	public List<ComponentInfo> GetAvailableComponents() => Task.Run(GetAvailableComponentsAsync).GetAwaiter().GetResult();
 	public async Task<List<ComponentInfo>> GetAvailableComponentsAsync()
 	{
 		using (var alock = await Lock.LockAsync()) {
-			var components = new[]
-			{
-				GitHub.GetAvailableComponentsAsync(),
-				WebService.GetAvailableComponentsAsync()
-			};
-			await Task.WhenAll(components);
-			var ghcomponents = await components[0];
-			var wscomponents = await components[1];
-			if (ghcomponents != null && ghcomponents.Count > 0 &&
-				(wscomponents == null || wscomponents.Count == 0 ||
-				ghcomponents[0].Version > wscomponents[0].Version)) return ghcomponents;
-			else return wscomponents;
+			using var source = SelectedSource(settings.ReleaseSource);
+			return await source.GetAvailableComponentsAsync();
 		}
 	}
 	public ComponentUpdateInfo GetLatestComponentUpdate(string componentCode) =>
-		GetLatestComponentUpdateAsync(componentCode).Result;
+		Task.Run(() => GetLatestComponentUpdateAsync(componentCode)).GetAwaiter().GetResult();
 	public async Task<ComponentUpdateInfo> GetLatestComponentUpdateAsync(string componentCode)
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			var infos = new[]
-			{
-				GitHub.GetLatestComponentUpdateAsync(componentCode),
-				WebService.GetLatestComponentUpdateAsync(componentCode)
-			};
-			var ghinfo = await infos[0];
-			var wsinfo = await infos[1];
-			if (ghinfo != null &&
-				(wsinfo == null || ghinfo.Version > wsinfo.Version)) return ghinfo;
-			else return wsinfo;
+			using var source = SelectedSource(settings.ReleaseSource);
+			return await source.GetLatestComponentUpdateAsync(componentCode);
 		}
 	}
 	public ComponentUpdateInfo GetReleaseFileInfo(string componentCode, string version) =>
-		GetReleaseFileInfoAsync(componentCode, version).Result;
+		Task.Run(() => GetReleaseFileInfoAsync(componentCode, version)).GetAwaiter().GetResult();
 
-	public async Task<ComponentUpdateInfo> GetReleaseFileInfoAsync(string componentCode, string version)
+	public ComponentUpdateInfo GetReleaseFileInfo(string componentCode, string version, RemoteFile originatingFile) =>
+		Task.Run(() => GetReleaseFileInfoAsync(componentCode, version, originatingFile)).GetAwaiter().GetResult();
+
+	public async Task<ComponentUpdateInfo> GetReleaseFileInfoAsync(string componentCode, string version, RemoteFile originatingFile = null)
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			var infos = new[]
-			{
-				GitHub.GetReleaseFileInfoAsync(componentCode, version),
-				WebService.GetReleaseFileInfoAsync(componentCode, version)
-			};
-			var info = await infos[0] ?? await infos[1];
-			return info != null ? new ComponentUpdateInfo(info, version) : null;
+			var selected = settings.ReleaseSource;
+			if (originatingFile != null) EnsureSelectedSource(originatingFile, selected);
+			using var source = SelectedSource(selected);
+			return await source.GetReleaseFileInfoAsync(componentCode, version);
 		}
 	}
-
-	public async Task<string> GetDownloadUrlAsync(RemoteFile file)
+	public static HttpClientHandler CreateHttpHandler(bool allowRedirects)
 	{
-		if (!string.IsNullOrEmpty(file.DownloadUrl)) return file.DownloadUrl;
-		if (file.Release?.GitHub == true) return await GitHub.GetDownloadUrl(file);
-		else
+		var handler = new HttpClientHandler { AllowAutoRedirect = allowRedirects };
+		var settings = Installer.Current.Settings.Installer.Proxy;
+		if (settings != null && !string.IsNullOrEmpty(settings.Address))
 		{
-			var uri = new Uri(WebService.Url);
-			return file.File.Replace("~", $"{uri.Scheme}://{uri.Authority}");
+			var proxy = new WebProxy(settings.Address, false);
+			if (!string.IsNullOrEmpty(settings.Username))
+				proxy.Credentials = new NetworkCredential(settings.Username, settings.Password);
+			handler.Proxy = proxy;
+			handler.UseProxy = true;
 		}
-    }
-	HttpClientHandler ProxyHandler()
-	{
-		if (Installer.Current.Settings.Installer.Proxy != null && !string.IsNullOrEmpty(Installer.Current.Settings.Installer.Proxy.Address))
-		{
-			var settings = Installer.Current.Settings.Installer.Proxy;
-			var proxy = new WebProxy(settings.Address, false);  // proxy address + port
-			if (!string.IsNullOrEmpty(settings.Username) && !string.IsNullOrEmpty(settings.Password))
-			{
-				proxy.Credentials = new NetworkCredential(settings.Username, settings.Password); // if proxy needs auth
-			}
-
-			// Attach proxy to handler
-			return new HttpClientHandler
-			{
-				Proxy = proxy,
-				UseProxy = true
-			};
-		}
-		return null;
+		return handler;
 	}
+	HttpClientHandler ProxyHandler() => CreateHttpHandler(true);
 	public async Task<long> DownloadFileChunkAsync(string url, long offset, long length, byte[] buffer)
 	{
 		if (length <= 0) return 0;
@@ -176,68 +176,77 @@ public class Releases
 
 	public void GetFile(RemoteFile file, string destinationFile, Action<long, long> progress = null) =>
 		Task.Run(() => GetFileAsync(file, destinationFile, progress)).Wait();
-	public async Task GetFileAsync(RemoteFile file, string destinationFile, Action<long, long> progress = null)
+
+	public static async Task DownloadVerifiedFileAsync(string destinationFile, string sha256, Func<string, Task> download,
+		CancellationToken cancellationToken = default)
+	{
+		if (string.IsNullOrEmpty(sha256) || !Regex.IsMatch(sha256, @"\A[0-9a-fA-F]{64}\z"))
+			throw new InvalidDataException("A valid SHA-256 checksum is required for the release package.");
+
+		var destination = Path.GetFullPath(destinationFile);
+		Directory.CreateDirectory(Path.GetDirectoryName(destination));
+		var temporaryFile = destination + "." + Guid.NewGuid().ToString("N") + ".download";
+		try
+		{
+			await download(temporaryFile);
+			byte[] actual;
+			using (var stream = File.OpenRead(temporaryFile))
+				actual = await SHA256.HashDataAsync(stream, cancellationToken);
+
+			if (!CryptographicOperations.FixedTimeEquals(actual, Convert.FromHexString(sha256)))
+				throw new InvalidDataException("The release package SHA-256 checksum does not match.");
+
+			cancellationToken.ThrowIfCancellationRequested();
+			File.Move(temporaryFile, destination, true);
+		}
+		finally
+		{
+			if (File.Exists(temporaryFile)) File.Delete(temporaryFile);
+		}
+	}
+
+	public static async Task DownloadVerifiedArchiveAsync(string destinationFile, string destinationPath, string sha256,
+		Func<string, Task> download, Func<string, bool> filter = null, Action<long, long> progress = null)
+	{
+		await DownloadVerifiedFileAsync(destinationFile, sha256, download);
+		if (string.IsNullOrEmpty(destinationPath)) destinationPath = Path.GetDirectoryName(Path.GetFullPath(destinationFile));
+		Directory.CreateDirectory(destinationPath);
+		Unzip.UnzipFile(destinationFile, destinationPath, filter, progress: progress);
+		Installer.Current.Cancel.Token.ThrowIfCancellationRequested();
+	}
+
+	public async Task GetFileAsync(RemoteFile file, string destinationFile, Action<long, long> progress = null,
+		CancellationToken cancellationToken = default)
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			if (file.Release?.GitHub == true) await GitHub.GetFileAsync(file, destinationFile, progress);
-			else
-			{
-				var url = await GetDownloadUrlAsync(file);
-
-				var destinationPath = Path.GetDirectoryName(destinationFile);
-				if (!Directory.Exists(destinationPath)) Directory.CreateDirectory(destinationPath);
-
-				long downloaded = 0;
-				long fileSize = await GetFileSizeAsync(url);
-
-				if (fileSize == 0)
-				{
-					throw new FileNotFoundException("Service returned empty file.", file.File);
-				}
-
-				using (var fileStream = new FileStream(destinationFile, FileMode.Create, FileAccess.Write))
-				{
-					while (downloaded < fileSize)
-					{
-						// Throw OperationCancelledException if there is an incoming cancel request
-						Installer.Current.Cancel.Token.ThrowIfCancellationRequested();
-
-						var size = await DownloadFileChunkAsync(url, downloaded, ChunkSize, fileStream);
-
-						downloaded += size;
-
-						progress?.Invoke(downloaded, fileSize);
-
-						if (size < ChunkSize) break;
-					}
-				}
-			}
+			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Installer.Current.Cancel.Token, cancellationToken);
+			cancellation.Token.ThrowIfCancellationRequested();
+			var selected = settings.ReleaseSource;
+			EnsureSelectedSource(file, selected);
+			using var source = SelectedSource(selected);
+			await source.DownloadAsync(file, destinationFile, progress, cancellation.Token);
 		}
 	}
 	public async Task GetFileAndUnzipAsync(RemoteFile file, string destinationFile, string destinationPath, Func<string, bool> filter = null, 
-		Action<long, long> progress = null)
+		Action<long, long> progress = null, CancellationToken cancellationToken = default)
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			var url = await GetDownloadUrlAsync(file);
-
-			if (string.IsNullOrEmpty(destinationPath)) destinationPath = Path.GetDirectoryName(destinationFile);
-			if (!Directory.Exists(destinationPath)) Directory.CreateDirectory(destinationPath);
-
-			if (url.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) ||
-				url.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Installer.Current.Cancel.Token, cancellationToken);
+			cancellation.Token.ThrowIfCancellationRequested();
+			var selected = settings.ReleaseSource;
+			EnsureSelectedSource(file, selected);
+			using var source = SelectedSource(selected);
+			await source.DownloadAsync(file, destinationFile, progress, cancellation.Token);
+			cancellation.Token.ThrowIfCancellationRequested();
+			if (file.File.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) ||
+				file.File.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
 			{
-				var singleFile = url.EndsWith(".dll.zip", StringComparison.OrdinalIgnoreCase) ||
-					url.EndsWith(".dll.7z", StringComparison.OrdinalIgnoreCase);				
-				using (var stream = new SeekableDownloadStream(this, url, destinationFile + ".tmp", true, singleFile ? progress : null))
-				{
-					Unzip.UnzipFile(destinationFile, destinationPath, filter, stream, singleFile ?  null : progress);
-				}
-			}
-			else
-			{
-				await GetFileAsync(file, destinationFile, progress);
+				if (string.IsNullOrEmpty(destinationPath)) destinationPath = Path.GetDirectoryName(Path.GetFullPath(destinationFile));
+				Directory.CreateDirectory(destinationPath);
+				Unzip.UnzipFile(destinationFile, destinationPath, filter, progress: progress);
+				cancellation.Token.ThrowIfCancellationRequested();
 			}
 		}
 	}

@@ -2,7 +2,8 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <TargetFramework>net10.0-windows</TargetFramework>
+        <TargetFramework Condition="'$(InstallerTargetFramework)' == ''">net10.0-windows</TargetFramework>
+        <TargetFramework Condition="'$(InstallerTargetFramework)' != ''">$(InstallerTargetFramework)</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>disable</Nullable>
         <LangVersion>13</LangVersion>
@@ -10,15 +11,15 @@
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
         <StartupObject>FuseCP.UniversalInstaller.Program</StartupObject>
         <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
-        <ApplicationIcon>Resources\FuseCP.ico</ApplicationIcon>
+        <ApplicationIcon Condition="'$(TargetFramework)' == 'net10.0-windows'">Resources\FuseCP.ico</ApplicationIcon>
         <EmbedReferences>true</EmbedReferences>
-        <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+        <GenerateRuntimeConfigurationFiles Condition="'$(TargetFramework)' == 'net10.0-windows'">false</GenerateRuntimeConfigurationFiles>
         <DefineConstants Condition="$(EmbedReferences) == 'true'">$(DefineConstants);Costura</DefineConstants>
         <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
         <RestoreSources>$(RestoreSources);../../Lib;https://api.nuget.org/v3/index.json</RestoreSources>
-        <ApplicationManifest>FuseCP.Installer.manifest</ApplicationManifest>
+        <ApplicationManifest Condition="'$(TargetFramework)' == 'net10.0-windows'">FuseCP.Installer.manifest</ApplicationManifest>
         <UseAppHost>true</UseAppHost>
-        <AppHostRuntimeIdentifier>win-x64</AppHostRuntimeIdentifier>
+        <AppHostRuntimeIdentifier Condition="'$(TargetFramework)' == 'net10.0-windows' and '$(RuntimeIdentifier)' == ''">win-x64</AppHostRuntimeIdentifier>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
@@ -46,9 +47,10 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
         <ProjectReference Include="..\FuseCP.UniversalInstaller.Core\FuseCP.UniversalInstaller.Core.csproj" />
-        <!--<ProjectReference Include="..\FuseCP.UniversalInstaller.Runtime\FuseCP.UniversalInstaller.Runtime.csproj">
+        <ProjectReference Include="..\FuseCP.UniversalInstaller.Runtime\FuseCP.UniversalInstaller.Runtime.csproj">
             <SetTargetFramework>TargetFramework=net10.0</SetTargetFramework>
-        </ProjectReference>-->
+            <Aliases>runtimeonly</Aliases>
+        </ProjectReference>
         <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.Avalonia\FuseCP.UniversalInstaller.UI.Avalonia.csproj" />
         <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.Console\FuseCP.UniversalInstaller.UI.Console.csproj" />
     </ItemGroup>

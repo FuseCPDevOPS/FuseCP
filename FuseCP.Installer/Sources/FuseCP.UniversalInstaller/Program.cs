@@ -346,8 +346,7 @@ public class Program
 
 			if (args.Any(arg => arg.Equals("-update", StringComparison.OrdinalIgnoreCase)))
 			{
-				Installer.Current.UI.DownloadInstallerUpdate();
-				return;
+				throw new NotSupportedException("The legacy installer updater is disabled because it cannot verify release packages.");
 			}
 
 			Installer.Current.OnExit += Loader.Unload;

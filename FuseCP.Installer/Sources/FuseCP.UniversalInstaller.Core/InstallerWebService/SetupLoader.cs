@@ -193,6 +193,7 @@ public class SetupLoader
 			string tmpFolder;
 			// Retrieve local storage configuration
 			GetLocalStorageInfo(out dataFolder, out tmpFolder);
+			Installer.Current.Releases.EnsureSelectedSource(remoteFile);
 			// Initialize storage
 			InitializeLocalStorage(dataFolder, tmpFolder);
 
@@ -210,34 +211,14 @@ public class SetupLoader
 
 			var progressFile = Path.Combine(Path.GetDirectoryName(tmpFolder), DownloadProgressFile);
 
-			if (File.Exists(setupFileName) && File.GetLastWriteTimeUtc(exeFile) <= File.GetLastWriteTimeUtc(setupFileName))
-			{
-				var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(setupFileName);
-				var version = assembly.Name.Version;
-				if (version.Major == remoteFile.Release.Version.Major &&
-					version.Minor == remoteFile.Release.Version.Minor &&
-					version.Build == remoteFile.Release.Version.Build)
-				{
-					RaiseNoUzipStatusEvent();
-					RaiseSetMaximumProgressEvent(100);
-					RaiseOnProgressChangedEvent(100);
-					RaiseDownloadCompleteEvent();
-					RaiseOnOperationCompletedEvent();
-
-					if (!SetupOnly) StartDownloadAsyncRelease(remoteFile, tmpFile, destinationFile, tmpFolder, installerPath, token);
-					else
-					{
-						File.Delete(progressFile);
-					}
-
-					return;
-				}
-			}
-
 			// Check for setup file
-			var info = Installer.Current.Releases.GetReleaseFileInfo(Path.GetFileNameWithoutExtension(setupFileName).ToLower(), remoteFile.Release.VersionName);
+			var info = Installer.Current.Releases.GetReleaseFileInfo(Path.GetFileNameWithoutExtension(setupFileName).ToLower(), remoteFile.Release.VersionName, remoteFile);
 			if (info != null)
 			{
+				Installer.Current.Releases.EnsureSelectedSource(new RemoteFile(info, true));
+				if (info.GitHub != remoteFile.Release.GitHub || info.Mirror != remoteFile.Release.Mirror ||
+					!string.Equals(info.VersionName, remoteFile.Release.VersionName, StringComparison.Ordinal))
+					throw new InvalidDataException("The setup package does not match the selected release.");
 				try
 				{
 					Task downloadSetupTask;
@@ -251,21 +232,37 @@ public class SetupLoader
 
 					downloadSetupTask = GetDownloadFileTask(new RemoteFile(info, true), setupFileName, exeFolder, null, token);
 
-					var downloadComponentTask = downloadSetupTask.ContinueWith(task =>
+					downloadSetupTask.ContinueWith(task =>
 					{
-						RaiseDownloadCompleteEvent();
-						RaiseOnOperationCompletedEvent();
-
-						if (!SetupOnly) StartDownloadAsyncRelease(remoteFile, tmpFile, destinationFile, tmpFolder, installerPath, token);
-						else
+						try
 						{
-							var progressFile = Path.Combine(Path.GetDirectoryName(tmpFolder), DownloadProgressFile);
-							File.Delete(progressFile);
+							if (!SetupOnly) StartDownloadAsyncRelease(remoteFile, tmpFile, destinationFile, tmpFolder, installerPath, token);
+							else
+							{
+								var progressFile = Path.Combine(Path.GetDirectoryName(tmpFolder), DownloadProgressFile);
+								File.Delete(progressFile);
+								RaiseDownloadCompleteEvent();
+								RaiseOnOperationCompletedEvent();
+							}
 						}
-					}, token);
-					downloadSetupTask.Start();
+						catch (Exception ex)
+						{
+							Log.WriteError("Could not prepare the setup files", ex);
+							RaiseOnOperationFailedEvent(ex);
+						}
+					}, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+					downloadSetupTask.ContinueWith(task =>
+					{
+						var error = task.Exception?.GetBaseException() ?? new OperationCanceledException(token);
+						Log.WriteError("Could not download the setup file", error);
+						RaiseOnOperationFailedEvent(error);
+					}, CancellationToken.None, TaskContinuationOptions.NotOnRanToCompletion, TaskScheduler.Default);
 				}
-				catch (Exception) { }
+				catch (Exception ex)
+				{
+					Log.WriteError("Could not start the setup download", ex);
+					RaiseOnOperationFailedEvent(ex);
+				}
 
 				return;
 			}
@@ -292,31 +289,28 @@ public class SetupLoader
 				// Download the file requested
 				Task downloadFileTask = GetDownloadFileTask(remoteFile, tmpFile, tmpFolder, null, token);
 
-				var notifyCompletionTask = downloadFileTask.ContinueWith(t =>
+				downloadFileTask.ContinueWith(t =>
 				{
-					RaiseDownloadCompleteEvent();
-					RaiseOnOperationCompletedEvent();
+					try
+					{
+						var error = t.IsCanceled ? new OperationCanceledException(token) : t.Exception?.GetBaseException();
+						progressStream.Close();
+						ProgressChanged -= handler;
+						File.Delete(progressFile);
+						if (t.IsCanceled) CancelDownload(tmpFile);
+						if (error != null) throw error;
 
-					var nofFilesFile = Path.Combine(Path.GetDirectoryName(tmpFolder), NofFilesFile);
-					File.WriteAllText(nofFilesFile, Installer.Current.Files.ToString());
-					progressStream.Close();
-					File.Delete(progressFile);
-					ProgressChanged -= handler;
-				}, CancellationToken.None, TaskContinuationOptions.NotOnCanceled | TaskContinuationOptions.NotOnFaulted,
-				TaskScheduler.Current);
-
-				var failedTask = downloadFileTask.ContinueWith(t =>
-				{
-					RaiseOnOperationFailedEvent(t.Exception);
-					var nofFilesFile = Path.Combine(Path.GetDirectoryName(tmpFolder), NofFilesFile);
-					File.WriteAllText(nofFilesFile, Installer.Current.Files.ToString());
-					progressStream.Close();
-					File.Delete(progressFile);
-					ProgressChanged -= handler;
-				}, CancellationToken.None, TaskContinuationOptions.NotOnRanToCompletion, TaskScheduler.Current);
-
-				downloadFileTask.Start();
-				downloadFileTask.Wait();
+						var nofFilesFile = Path.Combine(Path.GetDirectoryName(tmpFolder), NofFilesFile);
+						File.WriteAllText(nofFilesFile, Installer.Current.Files.ToString());
+						RaiseDownloadCompleteEvent();
+						RaiseOnOperationCompletedEvent();
+					}
+					catch (Exception ex)
+					{
+						Log.WriteError("Could not download the file", ex);
+						RaiseOnOperationFailedEvent(ex);
+					}
+				}, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 			}
 			catch (AggregateException ae)
 			{
@@ -376,33 +370,32 @@ public class SetupLoader
 				catch { }
 			};
 			loader.ProgressChanged += handler;
+			loader.ProgressChanged += (sender, args) => RaiseOnProgressChangedEvent(args.EventData, args.Cancellable);
+			loader.StatusChanged += (sender, args) => RaiseOnStatusChangedEvent(args.StatusMessage, args.EventData, args.Cancellable);
 
 			// Download the file requested
 			Task downloadFileTask = loader.GetDownloadFileTask(remoteFile, tmpFile, tmpFolder, null, token);
-			var faultDownloadFileTask = downloadFileTask.ContinueWith(t =>
+			downloadFileTask.ContinueWith(t =>
 			{
-				progressStream.Close();
-				File.Delete(progressFile);
-				loader.ProgressChanged -= handler;
-				RaiseOnOperationFailedEvent(t.Exception);
-			}, TaskContinuationOptions.NotOnRanToCompletion);
-			var successDownloadFileTask = downloadFileTask.ContinueWith(t =>
-			{
-				progressStream.Close();
-				File.WriteAllText(nofFilesFile, Installer.Current.Files.ToString());
-				File.Delete(progressFile);
-				loader.ProgressChanged -= handler;
-				RaiseDownloadCompleteEvent();
-				RaiseOnOperationCompletedEvent();
-			}, CancellationToken.None, TaskContinuationOptions.NotOnCanceled | TaskContinuationOptions.NotOnFaulted,
-			TaskScheduler.Current);
-			//
+				try
+				{
+					var error = t.IsCanceled ? new OperationCanceledException(token) : t.Exception?.GetBaseException();
+					progressStream.Close();
+					loader.ProgressChanged -= handler;
+					File.Delete(progressFile);
+					if (t.IsCanceled) CancelDownload(tmpFile);
+					if (error != null) throw error;
 
-			try
-			{
-				downloadFileTask.Start();
-			}
-			catch { }
+					File.WriteAllText(nofFilesFile, Installer.Current.Files.ToString());
+					RaiseDownloadCompleteEvent();
+					RaiseOnOperationCompletedEvent();
+				}
+				catch (Exception ex)
+				{
+					Log.WriteError("Could not download the file", ex);
+					RaiseOnOperationFailedEvent(ex);
+				}
+			}, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 		}
 		catch (AggregateException ae)
 		{
@@ -433,54 +426,40 @@ public class SetupLoader
 
 	protected virtual Task GetDownloadFileTask(RemoteFile sourceFile, string tmpFile, string destPath, Func<string, bool> filter, CancellationToken ct)
 	{
-		var downloadFileTask = new Task(async () =>
+		return Task.Run(async () =>
 		{
-			if (!File.Exists(tmpFile))
+			ct.ThrowIfCancellationRequested();
+			RaiseSetMaximumProgressEvent(100);
+			RaiseOnProgressChangedEvent(0);
+			RaiseOnStatusChangedEvent(DownloadingSetupFilesMessage);
+
+			Log.WriteStart("Downloading file");
+			Log.WriteInfo(string.Format("Downloading file \"{0}\" to \"{1}\"", sourceFile.File, tmpFile));
+
+			long downloadedSize = 0;
+			await DownloadFileAsync(sourceFile, tmpFile, destPath, filter, (downloaded, fileSize) =>
 			{
-				RaiseSetMaximumProgressEvent(100);
-				RaiseOnProgressChangedEvent(0);
-				RaiseOnStatusChangedEvent(DownloadingSetupFilesMessage);
-
-				Log.WriteStart("Downloading file");
-				Log.WriteInfo(string.Format("Downloading file \"{0}\" to \"{1}\"", sourceFile.File, tmpFile));
-
-				long downloadedSize = 0;
-				if (sourceFile.File.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) ||
-					sourceFile.File.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-				{
-					await Installer.Current.Releases.GetFileAndUnzipAsync(sourceFile, tmpFile, destPath, filter,
-						(downloaded, fileSize) =>
-						{
-							downloadedSize = downloaded;
-							// Update download progress
-							RaiseOnStatusChangedEvent(DownloadingSetupFilesMessage,
-								string.Format(DownloadProgressMessage, downloaded / 1024, fileSize / 1024));
-
-							RaiseOnProgressChangedEvent((int)(downloaded * 100 / fileSize));
-						});
-				}
-				else
-				{
-					await Installer.Current.Releases.GetFileAsync(sourceFile, tmpFile,
-						(downloaded, fileSize) =>
-						{
-							downloadedSize = downloaded;
-							// Update download progress
-							RaiseOnStatusChangedEvent(DownloadingSetupFilesMessage,
-								string.Format(DownloadProgressMessage, downloaded / 1024, fileSize / 1024));
-
-							RaiseOnProgressChangedEvent((int)(downloaded * 100 / fileSize));
-						});
-				}
-				RaiseOnProgressChangedEvent(100);
-				RaiseOnStatusChangedEvent(DownloadingSetupFilesMessage, "100%");
-				Log.WriteEnd(string.Format("Downloaded {0} bytes", downloadedSize));
-				RaiseDownloadCompleteEvent();
-				RaiseOnOperationCompletedEvent();
-			}
+				downloadedSize = downloaded;
+				RaiseOnStatusChangedEvent(DownloadingSetupFilesMessage,
+					string.Format(DownloadProgressMessage, downloaded / 1024, fileSize / 1024));
+				if (fileSize > 0) RaiseOnProgressChangedEvent((int)(downloaded * 100 / fileSize));
+			}, ct);
+			ct.ThrowIfCancellationRequested();
+			RaiseOnProgressChangedEvent(100);
+			RaiseOnStatusChangedEvent(DownloadingSetupFilesMessage, "100%");
+			Log.WriteEnd(string.Format("Downloaded {0} bytes", downloadedSize));
 		}, ct);
+	}
 
-		return downloadFileTask;
+	protected virtual Task DownloadFileAsync(RemoteFile sourceFile, string tmpFile, string destPath,
+		Func<string, bool> filter, Action<long, long> progress, CancellationToken cancellationToken)
+	{
+		if (string.IsNullOrEmpty(sourceFile.File))
+			throw new InvalidDataException("No installer package was specified.");
+		if (sourceFile.File.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) ||
+			sourceFile.File.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+			return Installer.Current.Releases.GetFileAndUnzipAsync(sourceFile, tmpFile, destPath, filter, progress, cancellationToken);
+		return Installer.Current.Releases.GetFileAsync(sourceFile, tmpFile, progress, cancellationToken);
 	}
 
 	private static void InitializeLocalStorage(string dataFolder, string tmpFolder)

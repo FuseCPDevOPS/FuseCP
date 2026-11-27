@@ -320,12 +320,7 @@ public abstract partial class Installer
 						}
 					}
 				}
-				var fileInfo = Installer.Current.InstallerWebService.GetReleaseFileInfo(info.ComponentCode, info.VersionName);
-				info.FullFilePath = fileInfo.FullFilePath;
-				info.UpgradeFilePath = fileInfo.UpgradeFilePath;
-				info.ReleaseFileId = fileInfo.ReleaseFileId;
-				info.Platforms = fileInfo.Platforms;
-
+				Log.WriteInfo("Imported legacy component {0} {1}; its original package is not available from the selected release source.", info.ComponentCode, info.VersionName);
 				Settings.Installer.InstalledComponents.Add(info);
 			}
 		}
@@ -433,17 +428,6 @@ public abstract partial class Installer
 	}
 	public bool RunSetup(ComponentInfo info, SetupActions action)
 	{
-		Settings.Installer.Component = info;
-		Settings.Installer.Action = action;
-
-		info.FullFilePath = info.FullFilePath?.Replace('\\', Path.DirectorySeparatorChar);
-		info.UpgradeFilePath = info.UpgradeFilePath?.Replace('\\', Path.DirectorySeparatorChar);
-		info.InstallerPath = info.InstallerPath?.Replace('\\', Path.DirectorySeparatorChar);
-
-		RemoteFile file = new RemoteFile(info, action != SetupActions.Update);
-		string installerPath = info.InstallerPath;
-		string installerType = info.InstallerType;
-
 		if (action == SetupActions.Install && info.IsInstalled)
 		{
 			UI.Current.ShowWarning(Global.Messages.ComponentIsAlreadyInstalled);
@@ -456,6 +440,21 @@ public abstract partial class Installer
 		}
 		try
 		{
+			if (action == SetupActions.Setup || action == SetupActions.Uninstall)
+			{
+				var release = Releases.GetReleaseFileInfo(info.ComponentCode, info.VersionName)
+					?? throw new InvalidDataException($"The selected source does not have {info.ComponentCode} {info.VersionName}.");
+				info = new ComponentInfo(info, release);
+			}
+			Settings.Installer.Component = info;
+			Settings.Installer.Action = action;
+			info.FullFilePath = info.FullFilePath?.Replace('\\', Path.DirectorySeparatorChar);
+			info.UpgradeFilePath = info.UpgradeFilePath?.Replace('\\', Path.DirectorySeparatorChar);
+			info.InstallerPath = info.InstallerPath?.Replace('\\', Path.DirectorySeparatorChar);
+			var file = new RemoteFile(info, action != SetupActions.Update);
+			string installerPath = info.InstallerPath;
+			string installerType = info.InstallerType;
+
 			// download installer
 			var tmpFolder = ComponentTempPath;
 
@@ -1442,104 +1441,16 @@ public abstract partial class Installer
 		}
 	}
 
+	public const string SelfUpdateUnavailableMessage = "Automatic installer updates are not available yet. Download the installer from the selected release source.";
+
 	public bool CheckForInstallerUpdate(out ComponentUpdateInfo component)
 	{
-		bool ret = false;
-		Log.WriteStart("Checking for a new version");
-		//
-		UI.ShowWaitCursor();
-		var webService = Installer.Current.InstallerWebService;
-		component = webService.GetLatestComponentUpdate(OSInfo.IsWindows ? Global.InstallerProductCode : Global.InstallerProductUnixCode);
-		UI.EndWaitCursor();
-		//
-		Log.WriteEnd("Checked for a new version");
-		if (component != null)
-		{
-			Version currentVersion = GetType().Assembly.GetName().Version;
-			Version newVersion = null;
-			if (component.Version != default) newVersion = component.Version;
-			else
-			{
-				Log.WriteError("Version error");
-				return false;
-			}
-			if (newVersion > currentVersion)
-			{
-				ret = true;
-				Log.WriteInfo(string.Format("Version {0} is available for download", newVersion));
-			}
-		}
-		return ret;
+		component = null;
+		throw new NotSupportedException(SelfUpdateUnavailableMessage);
 	}
 
 	public bool DownloadInstallerUpdate(ComponentUpdateInfo component)
 	{
-		Log.WriteStart("Starting updater");
-		string entry = Installer.Current.GetEntryAssembly().Location;
-		string tmpFile = Path.ChangeExtension(Path.GetTempFileName(), Path.GetExtension(entry));
-		
-		File.Copy(entry, tmpFile);
-
-		//
-		string url = Releases.GetDownloadUrlAsync(new RemoteFile(component, false)).Result;
-		//
-		string proxyServer = string.Empty;
-		string user = string.Empty;
-		string password = string.Empty;
-
-		// check if we need to add a proxy to access Internet
-		bool useProxy = Installer.Current.Settings.Installer.Proxy != null;
-		if (useProxy)
-		{
-			proxyServer = Installer.Current.Settings.Installer.Proxy.Address;
-			user = Installer.Current.Settings.Installer.Proxy.Username;
-			password = Installer.Current.Settings.Installer.Proxy.Password;
-		}
-
-		//prepare command line args
-		StringBuilder sb = new StringBuilder();
-
-		ProcessStartInfo info = new ProcessStartInfo();
-		var isExe = Path.GetExtension(tmpFile).Equals(".exe", StringComparison.OrdinalIgnoreCase);
-		var winconsole = UI.IsConsole && OSInfo.IsWindows;
-		if (isExe) info.FileName = tmpFile;
-		else
-		{
-			var runtime = Path.ChangeExtension(entry, ".runtimeconfig.json");
-			var runtimedest = Path.ChangeExtension(tmpFile, ".runtimeconfig.json");
-			File.Copy(runtime, runtimedest);
-			info.FileName = Shell.Find(OSInfo.IsWindows ? "dotnet.exe" : "dotnet");
-			sb.Append($"\"{tmpFile}\" ");
-		}
-		sb.Append("-update ");
-		sb.Append($"-ui={UI.Current.GetType().Name.Replace("UI", "").ToLower()} ");
-		sb.AppendFormat("-url:\"{0}\" ", url);
-		sb.AppendFormat("-target:\"{0}\" ", entry);
-		//sb.AppendFormat("-file:\"{0}\" ", component.UpgradeFilePath);
-		sb.AppendFormat("-proxy:\"{0}\" ", proxyServer);
-		sb.AppendFormat("-user:\"{0}\" ", user);
-		sb.AppendFormat("-password:\"{0}\" ", password);
-		info.Arguments = sb.ToString();
-		info.UseShellExecute = winconsole;
-		info.CreateNoWindow = !winconsole;
-
-		Process process = Process.Start(info);
-		if (process.Handle != IntPtr.Zero)
-		{
-			User32.SetForegroundWindow(process.Handle);
-		}
-		Log.WriteEnd("Updater started");
-
-		if (UI.IsConsole && !Providers.OS.OSInfo.IsWindows)
-		{
-			UI.ShowWaitCursor();
-			process.WaitForExit();
-			UI.EndWaitCursor();
-
-			Console.WriteLine("FuseCP Installer has been updated. Please restart it...");
-			Installer.Current.Exit();
-		}
-
-		return (process.Handle != IntPtr.Zero);
+		throw new NotSupportedException(SelfUpdateUnavailableMessage);
 	}
 }

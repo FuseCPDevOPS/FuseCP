@@ -883,9 +883,7 @@ namespace FuseCP.UniversalInstaller
 		}
 		public static string GetDistributiveLocationInfo(string ccode, string cversion)
 		{
-			var service = Installer.Current.InstallerWebService;
-
-			var info = service.GetReleaseFileInfo(ccode, cversion);
+			var info = Installer.Current.Releases.GetReleaseFileInfo(ccode, cversion);
 
 			if (info == null)
 			{
