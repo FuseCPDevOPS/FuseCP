@@ -34,6 +34,54 @@ $packages = @(
 )
 New-Item -ItemType Directory -Path $directory | Out-Null
 try {
+    $workflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\publish-release.yaml') -Raw
+    $pattern = '(?m)^ {6}- name: Validate release version\r?\n(?:[^\r\n]*\r?\n)*? {8}run: \|\r?\n(?<body>(?: {10}[^\r\n]*\r?\n)+)'
+    $match = [regex]::Match($workflow, $pattern)
+    Assert-True $match.Success 'Could not find the release version validation step.'
+    $body = ($match.Groups['body'].Value -split '\r?\n' | Where-Object { $_ -ne '' } |
+        ForEach-Object { $_.Substring(10) }) -join "`n"
+    $mockGit = @'
+$ErrorActionPreference = 'Stop'
+function git {
+    switch ($env:FUSECP_TEST_TAG_STATE) {
+        'missing' { $global:LASTEXITCODE = if ($args -contains '--exit-code') { 2 } else { 0 } }
+        'existing' { $global:LASTEXITCODE = 0; 'abc123 refs/tags/v2.0.0-beta.1' }
+        'failure' { $global:LASTEXITCODE = 128 }
+    }
+}
+'@
+    $runnerEpilogue = 'if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit $LASTEXITCODE }'
+    $runnerScript = $mockGit + "`n" + $body + "`n" + $runnerEpilogue
+    foreach ($state in @('missing', 'existing', 'failure')) {
+        $runnerOutput = Join-Path $directory "workflow-$state.txt"
+        $start = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+        $start.ArgumentList.Add('-NoProfile')
+        $start.ArgumentList.Add('-Command')
+        $start.ArgumentList.Add($runnerScript)
+        $start.WorkingDirectory = $repository
+        $start.UseShellExecute = $false
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        $start.Environment['INPUT_VERSION'] = '2.0.0-beta.1'
+        $start.Environment['GITHUB_OUTPUT'] = $runnerOutput
+        $start.Environment['FUSECP_TEST_TAG_STATE'] = $state
+        $process = [System.Diagnostics.Process]::Start($start)
+        $stdout = $process.StandardOutput.ReadToEnd()
+        $stderr = $process.StandardError.ReadToEnd()
+        $process.WaitForExit()
+        if ($state -eq 'missing') {
+            Assert-True ($process.ExitCode -eq 0) "Missing-tag validation failed: $stdout $stderr"
+            $outputs = Get-Content -LiteralPath $runnerOutput -Raw
+            Assert-True ($outputs -match '(?m)^tag=v2\.0\.0-beta\.1\r?$' -and
+                $outputs -match '(?m)^prerelease=true\r?$') 'Release step produced incorrect outputs.'
+        }
+        else {
+            $expected = if ($state -eq 'existing') { 'already exists' } else { 'Could not check the remote tag' }
+            Assert-True ($process.ExitCode -ne 0 -and $stderr.Contains($expected)) "Validation did not report $state tag state."
+        }
+        $process.Dispose()
+    }
+
     foreach ($package in $packages) {
         Set-Content -LiteralPath (Join-Path $directory $package) -Value $package -Encoding utf8NoBOM
     }
@@ -76,6 +124,10 @@ finally {
     if (Test-Path -LiteralPath $manifestPath) { Remove-Item -LiteralPath $manifestPath }
     $checksumsPath = Join-Path $directory 'SHA256SUMS'
     if (Test-Path -LiteralPath $checksumsPath) { Remove-Item -LiteralPath $checksumsPath }
+    foreach ($state in @('missing', 'existing', 'failure')) {
+        $runnerOutput = Join-Path $directory "workflow-$state.txt"
+        if (Test-Path -LiteralPath $runnerOutput) { Remove-Item -LiteralPath $runnerOutput }
+    }
     Remove-Item -LiteralPath $directory
 }
 

@@ -54,10 +54,10 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           $release = & .\FuseCP\Tools\Get-ReleaseVersion.ps1 -Version $env:INPUT_VERSION
-          git ls-remote --exit-code origin "refs/tags/$($release.Tag)"
+          $existingTag = @(git ls-remote --refs origin "refs/tags/$($release.Tag)")
           $result = $LASTEXITCODE
-          if ($result -eq 0) { throw "Tag $($release.Tag) already exists; releases cannot overwrite tags." }
-          if ($result -ne 2) { throw "Could not check the remote tag (git exit $result)." }
+          if ($result -ne 0) { throw "Could not check the remote tag (git exit $result)." }
+          if ($existingTag.Count -ne 0) { throw "Tag $($release.Tag) already exists; releases cannot overwrite tags." }
           "version=$($release.Version)" >> $env:GITHUB_OUTPUT
           "tag=$($release.Tag)" >> $env:GITHUB_OUTPUT
           "file_version=$($release.FileVersion)" >> $env:GITHUB_OUTPUT
