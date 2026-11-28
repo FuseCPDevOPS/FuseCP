@@ -113,7 +113,7 @@ jobs:
             $entries = @($listing | Where-Object { $_ -like 'Path = *' } |
               ForEach-Object { $_.Substring(7).Replace('/', '\') })
             $required = if ($package -eq 'FuseCP-Installer.zip') {
-              @('FuseCP.Installer.exe', 'FuseCP.Installer.dll', 'FuseCP.Installer.runtimeconfig.json')
+              @('FuseCP.Installer.exe', 'FuseCP.Installer.Console.exe', 'FuseCP.Installer.dll', 'FuseCP.Installer.runtimeconfig.json')
             } elseif ($package -eq 'Setup2.dll.7z') {
               @('Setup2.dll')
             } else {
@@ -136,9 +136,23 @@ jobs:
           New-Item -ItemType Directory -Path $inspection | Out-Null
           $installerDll = Join-Path $inspection 'FuseCP.Installer.dll'
           & $sevenZip e -y "-o$inspection" (Join-Path $assets 'FuseCP-Installer.zip') `
-            'FuseCP.Installer.dll' 'FuseCP.Installer.exe' 'FuseCP.Installer.runtimeconfig.json'
+            'FuseCP.Installer.dll' 'FuseCP.Installer.exe' 'FuseCP.Installer.Console.exe' 'FuseCP.Installer.runtimeconfig.json'
           if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $installerDll)) {
             throw 'Could not inspect the packaged installer.'
+          }
+          foreach ($entry in @(
+            @{ Name = 'FuseCP.Installer.exe'; Subsystem = 2 },
+            @{ Name = 'FuseCP.Installer.Console.exe'; Subsystem = 3 }
+          )) {
+            $stream = [System.IO.File]::OpenRead((Join-Path $inspection $entry.Name))
+            try {
+              $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+              try {
+                if ([int]$pe.PEHeaders.PEHeader.Subsystem -ne $entry.Subsystem) {
+                  throw "Incorrect Windows subsystem for $($entry.Name)."
+                }
+              } finally { $pe.Dispose() }
+            } finally { $stream.Dispose() }
           }
           $setupDll = Join-Path $inspection 'Setup2.dll'
           & $sevenZip e -y "-o$inspection" (Join-Path $assets 'Setup2.dll.7z') 'Setup2.dll'
@@ -170,10 +184,28 @@ jobs:
             $env:TMP = $smokeTemp
             Push-Location $inspection
             try {
-              $output = & .\FuseCP.Installer.exe '-emergency=help' 2>&1 | Out-String
-              if ($LASTEXITCODE -ne 0 -or $output -notmatch 'Emergency modes:') {
-                throw "Packaged installer startup failed: $output"
+              foreach ($executable in @('.\FuseCP.Installer.exe', '.\FuseCP.Installer.Console.exe')) {
+                $output = & $executable '-emergency=help' 2>&1 | Out-String
+                if ($LASTEXITCODE -ne 0 -or $output -notmatch 'Emergency modes:') {
+                  throw "Packaged installer startup failed for ${executable}: $output"
+                }
               }
+              $start = [System.Diagnostics.ProcessStartInfo]::new((Join-Path $inspection 'FuseCP.Installer.Console.exe'))
+              $start.UseShellExecute = $false
+              $start.RedirectStandardOutput = $true
+              $start.RedirectStandardError = $true
+              $start.Environment['TEMP'] = $installerDll
+              $start.Environment['TMP'] = $installerDll
+              $start.ArgumentList.Add('-emergency=help')
+              $process = [System.Diagnostics.Process]::Start($start)
+              try {
+                $stdout = $process.StandardOutput.ReadToEnd()
+                $stderr = $process.StandardError.ReadToEnd()
+                $process.WaitForExit()
+                if ($process.ExitCode -eq 0 -or $stderr -notmatch 'FuseCP Installer could not start') {
+                  throw "Installer did not report a startup failure: $stdout $stderr"
+                }
+              } finally { $process.Dispose() }
             } finally { Pop-Location }
           } finally {
             $env:TEMP = $oldTemp
@@ -194,7 +226,7 @@ jobs:
           git push origin "refs/tags/${tag}:refs/tags/${tag}"
           if ($LASTEXITCODE -ne 0) { throw "Could not push tag $tag; it may already exist." }
 
-          $notes = 'Windows x64 full packages only. The installer source selector, verified self-update, component updates, and Linux/macOS packages are not yet complete.'
+          $notes = 'Windows x64 full packages only. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. For command-line use, run FuseCP.Installer.Console.exe. The installer source selector, verified self-update, component updates, and Linux/macOS packages are not yet complete.'
           $releaseArgs = @('release', 'create', $tag, '--verify-tag', '--draft', '--title', "FuseCP $tag", '--notes', $notes)
           if ($env:RELEASE_PRERELEASE -eq 'true') { $releaseArgs += '--prerelease' }
           & gh @releaseArgs

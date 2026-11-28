@@ -95,7 +95,7 @@ public class AssemblyLoader
 	public static AssemblyLoader Current { get; private set; } = null;
 	public string AssembliesPath { get; set; } = null;
 
-	public int NetVersion = 8;
+	public int NetVersion = Environment.Version.Major;
 	static string desktopRuntimePath = null;
 	public string DesktopRuntimePath {
 		get

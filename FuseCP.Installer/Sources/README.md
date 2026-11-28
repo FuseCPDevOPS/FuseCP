@@ -2,6 +2,18 @@
 
 There is a programmers introduction video about the Installer on youtube [here](https://youtu.be/P1YzOntzIVk).
 
+## Windows prerequisites
+
+The Windows x64 installer is framework-dependent. Before running it, install
+both the x64 **ASP.NET Core Runtime 10** and **.NET Desktop Runtime 10** from
+the [.NET 10 downloads page](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+The ASP.NET Core Runtime includes the .NET Runtime; the SDK is not required.
+Verify both `Microsoft.AspNetCore.App` and `Microsoft.WindowsDesktop.App` 10.x
+appear in `dotnet --list-runtimes`. Extract the complete installer archive
+before starting `FuseCP.Installer.exe`.
+If a required runtime is missing, Windows displays a .NET installation dialog.
+For command-line and emergency modes, use `FuseCP.Installer.Console.exe` instead.
+
 The installer defaults to its Windows target. To build the portable installer
 and setup assemblies for development, run:
 

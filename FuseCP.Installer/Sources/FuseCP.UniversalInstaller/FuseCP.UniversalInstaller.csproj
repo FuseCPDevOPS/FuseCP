@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <OutputType>Exe</OutputType>
         <TargetFramework Condition="'$(InstallerTargetFramework)' == ''">net10.0-windows</TargetFramework>
         <TargetFramework Condition="'$(InstallerTargetFramework)' != ''">$(InstallerTargetFramework)</TargetFramework>
+        <OutputType Condition="'$(TargetFramework)' == 'net10.0-windows'">WinExe</OutputType>
+        <OutputType Condition="'$(TargetFramework)' != 'net10.0-windows'">Exe</OutputType>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>disable</Nullable>
         <LangVersion>13</LangVersion>
@@ -139,6 +140,7 @@
         <ItemGroup>
             <DllsToKeep Include="$(OutputPath)\**\Setup2.*" />
             <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.exe" />
+            <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.Console.exe" />
             <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.dll" />
             <DllsToKeep Include="$(OutputPath)\**\installer.settings.json" />
             <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.runtimeconfig.json" />
@@ -150,6 +152,17 @@
         <Delete Files="@(DllsToDelete)" />
 
         <!-- Keep output directories in place to avoid transient file-lock warnings during post-build cleanup. -->
+    </Target>
+
+    <Target Name="CreateConsoleAppHost" AfterTargets="Build"
+            Condition="'$(TargetFramework)' == 'net10.0-windows' and '$(UseAppHost)' == 'true'">
+        <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                       AppHostDestinationPath="$(OutputPath)FuseCP.Installer.Console.exe"
+                       AppBinaryName="$(AssemblyName)$(TargetExt)"
+                       IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                       WindowsGraphicalUserInterface="false"
+                       Retries="$(CopyRetryCount)"
+                       RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" />
     </Target>
 
     <Target Name="CopyOutput" AfterTargets="Build" Condition="$(TargetFramework) == 'net10.0-windows'">

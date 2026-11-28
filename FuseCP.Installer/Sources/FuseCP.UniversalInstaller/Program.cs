@@ -26,12 +26,6 @@ namespace FuseCP.UniversalInstaller;
 public class Program
 {
 	static AssemblyLoader Loader = null;
-	static Program()
-	{
-		ShowWaitCursor();
-
-		Loader = AssemblyLoader.Init();
-	}
 
 	public static void ImportDlls()
 	{
@@ -110,11 +104,30 @@ public class Program
 	{
 		try
 		{
+			ShowWaitCursor();
+			Loader = AssemblyLoader.Init();
 			ImportDlls();
 			if (TryRunEmergencyMode(args))
 				return;
 			StartMain(args);
-		} catch { }
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+		{
+			Console.Error.WriteLine($"FuseCP Installer could not start: {ex}");
+			Environment.ExitCode = 1;
+#if WINDOWS
+			if (OperatingSystem.IsWindowsVersionAtLeast(6, 1) &&
+				!string.Equals(Path.GetFileName(Environment.ProcessPath), "FuseCP.Installer.Console.exe", StringComparison.OrdinalIgnoreCase) &&
+				!args.Any(arg => arg.StartsWith("-emergency=", StringComparison.OrdinalIgnoreCase) ||
+				arg.StartsWith("-unattended=", StringComparison.OrdinalIgnoreCase) ||
+				arg.Equals("-ui=console", StringComparison.OrdinalIgnoreCase)))
+			{
+				System.Windows.Forms.MessageBox.Show(
+					$"FuseCP Installer could not start.\n\n{ex.Message}",
+					"FuseCP Installer", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+			}
+#endif
+		}
 	}
 
 	private static bool TryRunEmergencyMode(string[] args)
@@ -318,55 +331,49 @@ public class Program
 
 	public static void StartMain(string[] args)
 	{
+		if (args.Any(arg => arg.Equals("-ui=winforms", StringComparison.OrdinalIgnoreCase))) UI.Current = UI.WinFormsUI;
+		else if (args.Any(arg => arg.Equals("-ui=avalonia", StringComparison.OrdinalIgnoreCase))) UI.Current = UI.AvaloniaUI;
+		else if (args.Any(arg => arg.Equals("-ui=console", StringComparison.OrdinalIgnoreCase))) UI.Current = UI.ConsoleUI;
+
+		var unattendedInstallPackages = args.Select(arg => Regex.Match(arg, @"(?<=-unattended=).*$"))
+			.Where(match => match.Success)
+			.Select(match => match.Value)
+			.FirstOrDefault();
+		var unattendedAction = args.Select(arg => Regex.Match(arg, @"(?<=-action=).*$"))
+			.Where(match => match.Success)
+			.Select(match => match.Value)
+			.FirstOrDefault()
+			?? "Install";
+
+		if (unattendedInstallPackages != null)
+		{
+			Installer.Current.Settings.Installer.UnattendedInstallPackages = unattendedInstallPackages;
+			SetupActions action;
+			if (!Enum.TryParse<SetupActions>(unattendedAction, out action)) action = SetupActions.Install;
+			Installer.Current.Settings.Installer.Action = action;
+		}
+
+		Installer.Current.UI.Init();
+
+		if (args.Any(arg => arg.Equals("-update", StringComparison.OrdinalIgnoreCase)))
+		{
+			throw new NotSupportedException("The legacy installer updater is disabled because it cannot verify release packages.");
+		}
+
+		Installer.Current.OnExit += Loader.Unload;
+
+		EndWaitCursor();
 		try
 		{
-			if (args.Any(arg => arg.Equals("-ui=winforms", StringComparison.OrdinalIgnoreCase))) UI.Current = UI.WinFormsUI;
-			else if (args.Any(arg => arg.Equals("-ui=avalonia", StringComparison.OrdinalIgnoreCase))) UI.Current = UI.AvaloniaUI;
-			else if (args.Any(arg => arg.Equals("-ui=console", StringComparison.OrdinalIgnoreCase))) UI.Current = UI.ConsoleUI;
-
-			var unattendedInstallPackages = args.Select(arg => Regex.Match(arg, @"(?<=-unattended=).*$"))
-				.Where(match => match.Success)
-				.Select(match => match.Value)
-				.FirstOrDefault();
-			var unattendedAction = args.Select(arg => Regex.Match(arg, @"(?<=-action=).*$"))
-				.Where(match => match.Success)
-				.Select(match => match.Value)
-				.FirstOrDefault()
-				?? "Install";
-
-			if (unattendedInstallPackages != null)
-			{
-				Installer.Current.Settings.Installer.UnattendedInstallPackages = unattendedInstallPackages;
-				SetupActions action;
-				if (!Enum.TryParse<SetupActions>(unattendedAction, out action)) action = SetupActions.Install;
-				Installer.Current.Settings.Installer.Action = action;
-			}
-
-			Installer.Current.UI.Init();
-
-			if (args.Any(arg => arg.Equals("-update", StringComparison.OrdinalIgnoreCase)))
-			{
-				throw new NotSupportedException("The legacy installer updater is disabled because it cannot verify release packages.");
-			}
-
-			Installer.Current.OnExit += Loader.Unload;
-
-			EndWaitCursor();
-			try
-			{
-				Console.Clear();
-			}
-			catch
-			{
-				// Running without an attached console (GUI context)
-			}
-
-			Installer.Current.UI.PrintInstallerVersion();
-			Installer.Current.StartMain();
+			Console.Clear();
 		}
-		catch (Exception ex) {
-			Console.WriteLine(ex.ToString());
+		catch
+		{
+			// Running without an attached console (GUI context)
 		}
+
+		Installer.Current.UI.PrintInstallerVersion();
+		Installer.Current.StartMain();
 	}
 }
 

@@ -18,6 +18,24 @@ namespace FuseCP.UniversalInstaller.Tests;
 [TestClass]
 public class SetupLoaderTests
 {
+	[TestMethod]
+	public void FindsDesktopRuntimeForCurrentDotNetVersion()
+	{
+		if (!OperatingSystem.IsWindows())
+			Assert.Inconclusive("Windows Desktop Runtime is only available on Windows.");
+
+		var runtimeRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+			"dotnet", "shared", "Microsoft.WindowsDesktop.App");
+		if (!Directory.Exists(runtimeRoot) ||
+			!Array.Exists(Directory.GetDirectories(runtimeRoot), dir =>
+				Version.TryParse(Path.GetFileName(dir), out var version) && version.Major == Environment.Version.Major))
+			Assert.Inconclusive("The current Windows Desktop Runtime is not installed.");
+
+		var path = new AssemblyLoader().DesktopRuntimePath;
+		Assert.IsNotNull(path);
+		Assert.AreEqual(Environment.Version.Major, Version.Parse(Path.GetFileName(path)).Major);
+	}
+
 	private sealed class ControlledLoader : SetupLoader
 	{
 		public readonly TaskCompletionSource<bool> Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
