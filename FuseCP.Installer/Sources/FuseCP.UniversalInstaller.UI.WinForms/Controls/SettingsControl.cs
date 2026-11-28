@@ -122,7 +122,8 @@ namespace FuseCP.UniversalInstaller.Controls
 				AppContext.AppForm.ShowError("Could not save settings. See the installer log for details.");
 				return;
 			}
-			AppContext.AppForm.ShowInfo("Settings saved. Select Components and click View Available Components to refresh the list.");
+			var settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Installer.Current.InstallerSettingsFile);
+			AppContext.AppForm.ShowInfo($"Settings saved to {settingsPath}. Select Components and click View Available Components to refresh the list.");
 		}
 
 		/// <summary>

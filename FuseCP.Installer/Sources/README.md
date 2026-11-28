@@ -30,7 +30,9 @@ move to the main project. GitHub discovery excludes prereleases by default.
 In the Windows installer, select **Application Settings**, check **Include
 prereleases**, and save. Then select **Components** and click **View Available
 Components** to refresh the list. Prereleases may be unstable. Alternatively,
-set `Installer.IncludePrereleases` to `true` in `installer.settings.json`.
+set `Installer.IncludePrereleases` to `true` in `installer.settings.json` next
+to the running installer executable. The runtime configuration file
+`FuseCP.Installer.runtimeconfig.json` is not the installer settings file.
 
 To explicitly select the stable mirror instead, set
 `Installer.ReleaseSource` to `StableMirror` in `installer.settings.json`

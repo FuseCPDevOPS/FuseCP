@@ -105,8 +105,8 @@ namespace FuseCP.UniversalInstaller
 		{
 			SetAppDomainUnhandledException();
 
-			ImportLegacySettings();
 			LoadSettings();
+			ImportLegacySettings();
 			UI.Current.CheckForInstallerUpdate(true);
 			//
 			//Utils.FixConfigurationSectionDefinition();

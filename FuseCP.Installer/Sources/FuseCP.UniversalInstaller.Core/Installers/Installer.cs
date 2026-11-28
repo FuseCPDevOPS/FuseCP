@@ -59,6 +59,7 @@ public abstract partial class Installer
 	public virtual bool CanInstallEnterpriseServer => true;
 	public virtual bool CanInstallPortal => true;
 	public virtual string InstallerSettingsFile => "installer.settings.json";
+	protected virtual string LegacySettingsFile => GetEntryAssembly().Location + ".config";
 	public virtual string CertificateFolder => "Certificates";
 	public virtual string TempPath => Settings.Installer.TempPath;
 	public virtual string BackupPath => Path.Combine(TempPath, "Backup");
@@ -172,8 +173,7 @@ public abstract partial class Installer
 
 	public void ImportLegacySettings()
 	{
-		var exe = GetEntryAssembly().Location;
-		var configFile = exe + ".config";
+		var configFile = LegacySettingsFile;
 		if (Settings.Installer.OldConfigImported || !File.Exists(configFile)) return;
 
 		Settings.Installer.OldConfigImported = true;

@@ -1,0 +1,104 @@
+// Copyright (C) 2026 FuseCP
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+using System;
+using System.IO;
+using FuseCP.UniversalInstaller;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json;
+
+namespace FuseCP.UniversalInstaller.Tests;
+
+[TestClass]
+[DoNotParallelize]
+public class InstallerSettingsStartupTests
+{
+	private sealed class TestInstaller : WindowsInstaller
+	{
+		private readonly string root;
+		public TestInstaller(string root) => this.root = root;
+		public override string InstallerSettingsFile => Path.Combine(root, "installer.settings.json");
+		protected override string LegacySettingsFile => Path.Combine(root, "legacy.config");
+		public override Version Version => new Version(1, 0);
+		public override void SetAppDomainUnhandledException() { }
+		public override bool CheckSecurity() => false;
+		public override void RestartAsAdmin() { }
+	}
+
+	private sealed class TestUI : NotAvailableUI
+	{
+		public override bool CheckForInstallerUpdate(bool appStartup = false) => false;
+	}
+
+	[TestMethod]
+	[DataRow(false)]
+	[DataRow(true)]
+	public void StartupPreservesSavedPrereleasePreferenceDuringLegacyImport(bool alreadyImported)
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-settings-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		var settingsFile = Path.Combine(root, "installer.settings.json");
+		var legacyFile = Path.Combine(root, "legacy.config");
+		var previousUi = UI.Current;
+		try
+		{
+			UI.Current = new TestUI();
+			File.WriteAllText(legacyFile, "<installer><settings><add key=\"Web.AutoCheck\" value=\"true\" /></settings></installer>");
+			var installer = new TestInstaller(root);
+			installer.Settings.Installer.IncludePrereleases = true;
+			installer.Settings.Installer.OldConfigImported = alreadyImported;
+			installer.SaveSettings();
+
+			var restarted = new TestInstaller(root);
+			restarted.StartMain();
+
+			Assert.IsTrue(restarted.Settings.Installer.IncludePrereleases);
+			Assert.IsTrue(restarted.Settings.Installer.OldConfigImported);
+			Assert.AreEqual(!alreadyImported, restarted.Settings.Installer.CheckForUpdate);
+			var persisted = JsonConvert.DeserializeObject<InstallerSettings>(File.ReadAllText(settingsFile));
+			Assert.IsTrue(persisted.Installer.IncludePrereleases);
+			Assert.IsTrue(persisted.Installer.OldConfigImported);
+			Assert.AreEqual(!alreadyImported, persisted.Installer.CheckForUpdate);
+		}
+		finally
+		{
+			UI.Current = previousUi;
+			File.Delete(settingsFile);
+			File.Delete(legacyFile);
+			Directory.Delete(root);
+		}
+	}
+
+	[TestMethod]
+	public void StartupImportsLegacySettingsWhenSettingsFileDoesNotExist()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-settings-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		var settingsFile = Path.Combine(root, "installer.settings.json");
+		var legacyFile = Path.Combine(root, "legacy.config");
+		var previousUi = UI.Current;
+		try
+		{
+			UI.Current = new TestUI();
+			File.WriteAllText(legacyFile, "<installer><settings><add key=\"Web.AutoCheck\" value=\"true\" /></settings></installer>");
+			var installer = new TestInstaller(root);
+			installer.StartMain();
+
+			var persisted = JsonConvert.DeserializeObject<InstallerSettings>(File.ReadAllText(settingsFile));
+			Assert.IsTrue(persisted.Installer.OldConfigImported);
+			Assert.IsTrue(persisted.Installer.CheckForUpdate);
+			Assert.IsFalse(persisted.Installer.IncludePrereleases);
+		}
+		finally
+		{
+			UI.Current = previousUi;
+			File.Delete(settingsFile);
+			File.Delete(legacyFile);
+			Directory.Delete(root);
+		}
+	}
+}
