@@ -64,7 +64,8 @@ will not overwrite an existing tag. If publishing fails after the tag is
 created, inspect the tag and any draft release before retrying.
 
 Currently the workflow produces Windows x64 full packages and an installer archive,
-not an MSI. It does not publish differential updates or Linux/macOS packages;
+not an MSI; it skips WiX-based localization toolkit packaging as well. It does
+not publish differential updates or Linux/macOS packages;
 those have not been validated. The Windows source selector, live mirror
 deployment, and installer self-update verification remain incomplete, so the
 published release is not yet an end-to-end replacement for the existing

@@ -35,6 +35,46 @@ $packages = @(
 New-Item -ItemType Directory -Path $directory | Out-Null
 try {
     $workflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\publish-release.yaml') -Raw
+    foreach ($setting in @('BuildLegacyPackaging', 'BuildInstallerMsi', 'BuildLocalizationToolkitMsi')) {
+        Assert-True ($workflow -match "(?m)^ {6}${setting}: `"false`"\r?$") "Release workflow must disable $setting."
+    }
+
+    [xml] $build = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\build.xml') -Raw
+    $ns = [System.Xml.XmlNamespaceManager]::new($build.NameTable)
+    $ns.AddNamespace('m', 'http://schemas.microsoft.com/developer/msbuild/2003')
+    $default = $build.SelectSingleNode('//m:BuildLocalizationToolkitMsi', $ns)
+    $task = $build.SelectSingleNode("//m:Target[@Name='CreateLocalizationToolkitBuild']/m:MSBuild[contains(@Projects, 'LocalizationToolkit.Wix')]", $ns)
+    $copy = $build.SelectSingleNode("//m:Target[@Name='CreateLocalizationToolkitBuild']/m:Copy[@SourceFiles='@(LocalizationToolkitMsi)']", $ns)
+    Assert-True ($null -ne $default -and $null -ne $task -and $null -ne $copy) 'Could not find localization toolkit packaging configuration.'
+    $task.SetAttribute('Projects', '$(StubProject)')
+    $stubProject = Join-Path $directory 'localization-stub.proj'
+    $testProject = Join-Path $directory 'localization-test.proj'
+    $marker = Join-Path $directory 'localization-built.txt'
+    $output = Join-Path $directory 'localization-output'
+    @'
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="Build" Returns="$(Marker)">
+    <WriteLinesToFile File="$(Marker)" Lines="built" Overwrite="true" />
+  </Target>
+</Project>
+'@ | Set-Content -LiteralPath $stubProject -Encoding utf8NoBOM
+    $namespace = ' xmlns="http://schemas.microsoft.com/developer/msbuild/2003"'
+    $project = '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><PropertyGroup>' +
+        $default.OuterXml.Replace($namespace, '') + '</PropertyGroup><Target Name="Build">' +
+        $task.OuterXml.Replace($namespace, '') + $copy.OuterXml.Replace($namespace, '') + '</Target></Project>'
+    Set-Content -LiteralPath $testProject -Value $project -Encoding utf8NoBOM
+    $previousLocalizationMsi = $env:BuildLocalizationToolkitMsi
+    try {
+        $env:BuildLocalizationToolkitMsi = ''
+        & dotnet msbuild $testProject '-nologo' '-v:quiet' "-p:StubProject=$stubProject" "-p:Marker=$marker" "-p:LocalizationToolkitBuild=$output" '-p:BuildLocalizationToolkitMsi=false'
+        Assert-True ($LASTEXITCODE -eq 0 -and !(Test-Path -LiteralPath $marker) -and !(Test-Path -LiteralPath $output)) 'Disabled localization MSI packaging must not run.'
+        & dotnet msbuild $testProject '-nologo' '-v:quiet' "-p:StubProject=$stubProject" "-p:Marker=$marker" "-p:LocalizationToolkitBuild=$output"
+        Assert-True ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $marker) -and (Test-Path -LiteralPath (Join-Path $output 'localization-built.txt'))) 'Default localization MSI packaging must remain enabled.'
+    }
+    finally {
+        $env:BuildLocalizationToolkitMsi = $previousLocalizationMsi
+    }
+
     $pattern = '(?m)^ {6}- name: Validate release version\r?\n(?:[^\r\n]*\r?\n)*? {8}run: \|\r?\n(?<body>(?: {10}[^\r\n]*\r?\n)+)'
     $match = [regex]::Match($workflow, $pattern)
     Assert-True $match.Success 'Could not find the release version validation step.'
@@ -141,6 +181,12 @@ finally {
     if (Test-Path -LiteralPath $checksumsPath) { Remove-Item -LiteralPath $checksumsPath }
     $legacyTemplatePath = Join-Path $directory 'legacy-template.json'
     if (Test-Path -LiteralPath $legacyTemplatePath) { Remove-Item -LiteralPath $legacyTemplatePath }
+    foreach ($file in @('localization-stub.proj', 'localization-test.proj', 'localization-built.txt', 'localization-output\localization-built.txt')) {
+        $path = Join-Path $directory $file
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
+    }
+    $output = Join-Path $directory 'localization-output'
+    if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output }
     foreach ($state in @('missing', 'existing', 'failure')) {
         $runnerOutput = Join-Path $directory "workflow-$state.txt"
         if (Test-Path -LiteralPath $runnerOutput) { Remove-Item -LiteralPath $runnerOutput }

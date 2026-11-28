@@ -112,6 +112,7 @@
 		<!-- Build legacy MSI package (.vdproj) with devenv.com (requires full Visual Studio + Installer Projects extension) -->
 		<BuildInstallerMsi Condition="'$(BuildInstallerMsi)' == '' and '$(BuildInstallerSolution)' == 'true' and Exists('$(DevEnv)')">true</BuildInstallerMsi>
 		<BuildInstallerMsi Condition="'$(BuildInstallerMsi)' == ''">false</BuildInstallerMsi>
+		<BuildLocalizationToolkitMsi Condition="'$(BuildLocalizationToolkitMsi)' == ''">true</BuildLocalizationToolkitMsi>
 
 		<!-- Build legacy database sql script from install_db.sql & update_db.sql -->
 		<BuildLegacyDatabaseScript Condition="'$(BuildLegacyDatabaseScript)' == ''">false</BuildLegacyDatabaseScript>
@@ -467,12 +468,12 @@
 		<Exec Command="dotnet &quot;$(TrunkFolder)\Sources\Tools\FuseCP.LocalizationToolkit\bin\$(BuildConfiguration)\LocalizationToolkit.dll&quot; -L &quot;$(PortalSrc)&quot;"/>
 
 		<!-- build MSI package -->
-		<MSBuild Projects="$(TrunkFolder)\Sources\Tools\FuseCP.LocalizationToolkit.Wix\FuseCP.LocalizationToolkit.Wix.sln" Properties="Configuration=$(BuildConfiguration);Platform=$(Platform);DefineSolutionProperties=false">
+		<MSBuild Projects="$(TrunkFolder)\Sources\Tools\FuseCP.LocalizationToolkit.Wix\FuseCP.LocalizationToolkit.Wix.sln" Properties="Configuration=$(BuildConfiguration);Platform=$(Platform);DefineSolutionProperties=false" Condition="'$(BuildLocalizationToolkitMsi)' == 'true'">
 			<Output
                 TaskParameter="TargetOutputs"
                 ItemName="LocalizationToolkitMsi" />
 		</MSBuild>
-		<Copy SourceFiles="@(LocalizationToolkitMsi)" DestinationFolder="$(LocalizationToolkitBuild)\%(RecursiveDir)" />
+		<Copy SourceFiles="@(LocalizationToolkitMsi)" DestinationFolder="$(LocalizationToolkitBuild)\%(RecursiveDir)" Condition="'$(BuildLocalizationToolkitMsi)' == 'true'" />
 		<Copy SourceFiles="$(TrunkFolder)\Sources\Tools\FuseCP.LocalizationToolkit\bin\$(BuildConfiguration)\Data\en-US\Resources.xml" DestinationFolder="$(RootFolder)\Languages" />
 	</Target>
 
