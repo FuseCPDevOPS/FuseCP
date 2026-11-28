@@ -36,6 +36,7 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 - `.github/AI_CLEANUP_DIRECTIVE.md` — mandatory checklist for feature/provider removals
 - `TESTING_ENVIRONMENT.md` — environment prerequisites
 - `DATABASE_WORKFLOW_COMPLETE.md` — full EF/database workflow reference
+- `FuseCP.Installer/Sources/README.md` — installer sources, release publishing, and current limitations
 - `FuseCP/Sources/POWERSHELL_HOSTING_TROUBLESHOOTING.md` — read first for provider-side PowerShell hosting, runspaces, module loading, or IIS-hosted execution behavior
 - `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md` — manual panel & provider test results, per-check findings, and last-tested dates (source of truth for manual test coverage)
 
@@ -46,7 +47,7 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 - **Database**: Entity Framework Core on .NET 10, EF 6 (via packages, e.g. `EntityFramework6.Npgsql`); SqlServer/MySQL/PostgreSQL/SQLite
 - **Testing**: MSTest (`Microsoft.VisualStudio.TestTools.UnitTesting`)
 - **Build**: MSBuild orchestration (`build.xml`), `dotnet build` for individual solutions
-- **Installer**: WiX, Avalonia UI
+- **Installer**: Universal Installer with WinForms, Avalonia, and console UIs; WiX is limited to legacy tooling
 - **Frontend**: LESS/CSS, Bootstrap 5.3 (migrating from 3), jQuery, Bootstrap Icons
 
 ## C# Coding Conventions
@@ -70,6 +71,13 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 - Runtime auth config: write to `appsettings.hardened.json` as narrow overlay, not base `appsettings.json`.
 - Avoid introducing insecure defaults. Flag security-sensitive changes for maintainer review.
 - Never delete `FuseCP.Installer/Sources/FuseCP.InstallPackages/src/bin/fusecp-installer` unless explicitly requested.
+
+## Installer and Releases
+
+- The new installer and release workflow must not depend on WiX. Existing WiX tooling elsewhere is outside this restriction.
+- Preserve the ability to migrate existing SolidCP installations; do not remove legacy migration paths before a replacement is validated.
+- Keep release sources explicitly selected, pin downloads to the selected version, and verify package checksums before extraction. Do not silently fall back to another source.
+- Follow `FuseCP.Installer/Sources/README.md` for release publishing and unvalidated installer features.
 
 ## Build & Validation
 
@@ -217,6 +225,9 @@ Module prefix + imperative summary:
 - `Enterprise: handle null quota rows`
 - `Server: retry app pool recycle`
 - `Shared:` for multi-module commits
+
+### Push Approval
+- Obtain explicit human approval for the commits before pushing them to any remote repository. Local commits may be prepared without approval.
 
 ## PR Hygiene
 
