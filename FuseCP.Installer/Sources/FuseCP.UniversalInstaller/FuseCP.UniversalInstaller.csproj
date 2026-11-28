@@ -12,7 +12,7 @@
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
         <StartupObject>FuseCP.UniversalInstaller.Program</StartupObject>
         <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
-        <ApplicationIcon Condition="'$(TargetFramework)' == 'net10.0-windows'">Resources\FuseCP.ico</ApplicationIcon>
+        <ApplicationIcon Condition="'$(TargetFramework)' == 'net10.0-windows'">..\FuseCP.UniversalInstaller.UI.WinForms\Resources\FuseCP.ico</ApplicationIcon>
         <EmbedReferences>true</EmbedReferences>
         <GenerateRuntimeConfigurationFiles Condition="'$(TargetFramework)' == 'net10.0-windows'">false</GenerateRuntimeConfigurationFiles>
         <DefineConstants Condition="$(EmbedReferences) == 'true'">$(DefineConstants);Costura</DefineConstants>

@@ -64,6 +64,8 @@ namespace FuseCP.UniversalInstaller.Controls
 		{
 			var appConfig = Installer.Current.Settings.Installer;
 			chkAutoUpdate.Checked = appConfig.CheckForUpdate;
+			chkIncludePrereleases.Checked = appConfig.IncludePrereleases;
+			chkIncludePrereleases.Enabled = appConfig.ReleaseSource == ReleaseSource.GitHub;
 			var hasProxy = appConfig.Proxy != null;
 			chkUseHTTPProxy.Checked = hasProxy;
 			if (hasProxy)
@@ -92,7 +94,11 @@ namespace FuseCP.UniversalInstaller.Controls
 		private void OnUpdateClick(object sender, EventArgs e)
 		{
 			var settings = Installer.Current.Settings.Installer;
+			var previousAutoUpdate = settings.CheckForUpdate;
+			var previousIncludePrereleases = settings.IncludePrereleases;
+			var previousProxy = settings.Proxy;
 			settings.CheckForUpdate = chkAutoUpdate.Checked;
+			settings.IncludePrereleases = chkIncludePrereleases.Checked;
 			if (!chkUseHTTPProxy.Checked) settings.Proxy = null;
 			else
 			{
@@ -103,8 +109,20 @@ namespace FuseCP.UniversalInstaller.Controls
 					Password = txtPassword.Text
 				};
 			}
-			//
-			AppConfigManager.SaveConfiguration(true);
+			try
+			{
+				Installer.Current.SaveSettings();
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				settings.CheckForUpdate = previousAutoUpdate;
+				settings.IncludePrereleases = previousIncludePrereleases;
+				settings.Proxy = previousProxy;
+				Log.WriteError("Failed to save application settings", ex);
+				AppContext.AppForm.ShowError("Could not save settings. See the installer log for details.");
+				return;
+			}
+			AppContext.AppForm.ShowInfo("Settings saved. Select Components and click View Available Components to refresh the list.");
 		}
 
 		/// <summary>

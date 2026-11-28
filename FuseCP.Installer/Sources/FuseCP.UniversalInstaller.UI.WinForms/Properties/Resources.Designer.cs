@@ -76,15 +76,15 @@ namespace FuseCP.UniversalInstaller.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        ///   Looks up a localized resource of type System.Drawing.Icon similar to (Icon).
         /// </summary>
-        internal static System.Drawing.Bitmap BannerImage {
+        internal static System.Drawing.Icon FuseCP {
             get {
-                object obj = ResourceManager.GetObject("BannerImage", resourceCulture);
-                return ((System.Drawing.Bitmap)(obj));
+                object obj = ResourceManager.GetObject("FuseCP", resourceCulture);
+                return ((System.Drawing.Icon)(obj));
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Icon similar to (Icon).
         /// </summary>
@@ -131,16 +131,6 @@ namespace FuseCP.UniversalInstaller.Properties {
         internal static System.Drawing.Bitmap Icons_MenuFileOpenIcon {
             get {
                 object obj = ResourceManager.GetObject("Icons_MenuFileOpenIcon", resourceCulture);
-                return ((System.Drawing.Bitmap)(obj));
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized resource of type System.Drawing.Bitmap.
-        /// </summary>
-        internal static System.Drawing.Bitmap MarginImage {
-            get {
-                object obj = ResourceManager.GetObject("MarginImage", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }

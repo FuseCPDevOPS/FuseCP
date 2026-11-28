@@ -92,8 +92,8 @@ namespace FuseCP.UniversalInstaller
             this.imgLogo.Image = ((System.Drawing.Image)(resources.GetObject("imgLogo.Image")));
             this.imgLogo.Location = new System.Drawing.Point(3, 3);
             this.imgLogo.Name = "imgLogo";
-            this.imgLogo.Size = new System.Drawing.Size(632, 63);
-            this.imgLogo.SizeMode = System.Windows.Forms.PictureBoxSizeMode.AutoSize;
+            this.imgLogo.Size = new System.Drawing.Size(280, 55);
+            this.imgLogo.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
             this.imgLogo.TabIndex = 0;
             this.imgLogo.TabStop = false;
             // 

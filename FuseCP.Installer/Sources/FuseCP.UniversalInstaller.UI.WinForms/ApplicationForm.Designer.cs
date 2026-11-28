@@ -220,7 +220,7 @@ partial class ApplicationForm
     this.Controls.Add(this.splitContainer);
     this.Controls.Add(this.statusBar);
     this.Controls.Add(this.topLogoControl);
-    this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
+    this.Icon = global::FuseCP.UniversalInstaller.Properties.Resources.FuseCP;
     this.MinimumSize = new System.Drawing.Size(640, 480);
     this.Name = "ApplicationForm";
     this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;

@@ -102,19 +102,15 @@ namespace FuseCP.UniversalInstaller.WinForms
             args.Graphics.FillRectangle(SystemBrushes.Window, clientRect);
             args.Graphics.DrawLine(SystemPens.ControlDark, clientRect.Left, clientRect.Bottom, clientRect.Right, clientRect.Bottom);
             args.Graphics.DrawLine(SystemPens.ControlLightLight, clientRect.Left, clientRect.Bottom + 1, clientRect.Right, clientRect.Bottom + 1);
-            int margin = (this.topMargin - 0x31) / 2;
-            Rectangle imageRect = clientRect;
-            imageRect.X = imageRect.Right - (0x31 + margin);
-            imageRect.Y += margin;
-            imageRect.Size = new Size(0x31, 0x31);
-            clientRect.Width -= 0x31 + margin;
             if (this.BannerImage != null)
             {
+                int margin = (this.topMargin - 0x31) / 2;
+                Rectangle imageRect = clientRect;
+                imageRect.X = imageRect.Right - (0x31 + margin);
+                imageRect.Y += margin;
+                imageRect.Size = new Size(0x31, 0x31);
+                clientRect.Width -= 0x31 + margin;
                 args.Graphics.DrawImage(this.BannerImage, imageRect);
-            }
-            else
-            {
-                args.Graphics.FillRectangle(Brushes.DarkBlue, imageRect);
             }
             using (StringFormat format = new StringFormat(StringFormat.GenericDefault))
             {
@@ -185,28 +181,21 @@ namespace FuseCP.UniversalInstaller.WinForms
         private void DrawMarginPage(PaintEventArgs args)
         {
             Rectangle clientRect = base.ClientRectangle;
-            clientRect.Width = 0xa4;
-            clientRect.Height -= this.bottomMargin + 2;
+            int marginWidth = this.MarginImage != null ? 0xa4 : 0;
 			if (this.MarginImage != null)
 			{
 				args.Graphics.DrawImage(this.MarginImage, new Rectangle(0, 0, this.MarginImage.Width, this.MarginImage.Height));
 			}
-			else
-			{
-				args.Graphics.FillRectangle(Brushes.DarkBlue, clientRect);
-				
-			}
-            clientRect = base.ClientRectangle;
-            clientRect.X += 0xa4;
-            clientRect.Width -= 0xa4;
+            clientRect.X += marginWidth;
+            clientRect.Width -= marginWidth;
             clientRect.Height -= this.bottomMargin + 2;
             using (SolidBrush brush = new SolidBrush(this.SelectedPage.BackColor))
             {
                 args.Graphics.FillRectangle(brush, clientRect);
             }
             clientRect = base.ClientRectangle;
-            clientRect.X += 0xa4 + Control.DefaultFont.Height;
-            clientRect.Width -= 0xa4 + (Control.DefaultFont.Height * 2);
+            clientRect.X += marginWidth + Control.DefaultFont.Height;
+            clientRect.Width -= marginWidth + (Control.DefaultFont.Height * 2);
             clientRect.Y += Control.DefaultFont.Height;
             using (StringFormat format = new StringFormat(StringFormat.GenericDefault))
             {
@@ -635,8 +624,9 @@ namespace FuseCP.UniversalInstaller.WinForms
             {
                 Rectangle clientRect = base.ClientRectangle;
                 clientRect.Height -= this.bottomMargin + 2;
-                clientRect.X += 0xa4;
-                clientRect.Width -= 0xa4;
+                int marginWidth = this.MarginImage != null ? 0xa4 : 0;
+                clientRect.X += marginWidth;
+                clientRect.Width -= marginWidth;
                 int num1 = (this.textFont.Height * 2) + Control.DefaultFont.Height;
                 clientRect.Y += num1;
                 clientRect.Height -= num1;
@@ -719,7 +709,7 @@ namespace FuseCP.UniversalInstaller.WinForms
                 this.marginImage = value;
                 if (this.SelectedPage is MarginWizardPage)
                 {
-                    base.Invalidate();
+                    this.Redraw();
                 }
             }
         }

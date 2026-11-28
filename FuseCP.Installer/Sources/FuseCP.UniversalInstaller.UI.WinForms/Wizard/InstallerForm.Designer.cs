@@ -51,13 +51,11 @@ namespace FuseCP.UniversalInstaller.WinForms
 			// 
 			// wizard
 			// 
-			this.wizard.BannerImage = global::FuseCP.UniversalInstaller.Properties.Resources.BannerImage;
 			this.wizard.CancelText = "&Cancel";
 			this.wizard.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.wizard.FinishText = "&Finish";
 			this.wizard.Location = new System.Drawing.Point(0, 0);
 			this.wizard.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
-			this.wizard.MarginImage = global::FuseCP.UniversalInstaller.Properties.Resources.MarginImage;
 			this.wizard.Name = "wizard";
 			this.wizard.Size = new System.Drawing.Size(660, 441);
 			this.wizard.TabIndex = 0;
@@ -71,7 +69,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.ClientSize = new System.Drawing.Size(660, 441);
 			this.Controls.Add(this.wizard);
 			this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
-			this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
+			this.Icon = global::FuseCP.UniversalInstaller.Properties.Resources.FuseCP;
 			this.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
 			this.MaximizeBox = false;
 			this.MinimizeBox = false;

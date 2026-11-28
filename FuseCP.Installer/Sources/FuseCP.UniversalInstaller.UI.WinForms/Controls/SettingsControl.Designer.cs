@@ -47,6 +47,7 @@ namespace FuseCP.UniversalInstaller.Controls
 			this.grpWebUpdate = new System.Windows.Forms.GroupBox();
 			this.btnCheck = new System.Windows.Forms.Button();
 			this.chkAutoUpdate = new System.Windows.Forms.CheckBox();
+			this.chkIncludePrereleases = new System.Windows.Forms.CheckBox();
 			this.btnUpdate = new System.Windows.Forms.Button();
 			this.grpProxy = new System.Windows.Forms.GroupBox();
 			this.txtPassword = new System.Windows.Forms.TextBox();
@@ -67,10 +68,11 @@ namespace FuseCP.UniversalInstaller.Controls
 						| System.Windows.Forms.AnchorStyles.Right)));
 			this.grpWebUpdate.Controls.Add(this.btnCheck);
 			this.grpWebUpdate.Controls.Add(this.chkAutoUpdate);
+			this.grpWebUpdate.Controls.Add(this.chkIncludePrereleases);
 			this.grpWebUpdate.Font = new System.Drawing.Font("Tahoma", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
 			this.grpWebUpdate.Location = new System.Drawing.Point(14, 3);
 			this.grpWebUpdate.Name = "grpWebUpdate";
-			this.grpWebUpdate.Size = new System.Drawing.Size(379, 83);
+			this.grpWebUpdate.Size = new System.Drawing.Size(379, 108);
 			this.grpWebUpdate.TabIndex = 0;
 			this.grpWebUpdate.TabStop = false;
 			this.grpWebUpdate.Text = "Web update";
@@ -79,10 +81,10 @@ namespace FuseCP.UniversalInstaller.Controls
 			// 
 			this.btnCheck.Image = ((System.Drawing.Image)(resources.GetObject("btnCheck.Image")));
 			this.btnCheck.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.btnCheck.Location = new System.Drawing.Point(19, 44);
+			this.btnCheck.Location = new System.Drawing.Point(19, 69);
 			this.btnCheck.Name = "btnCheck";
 			this.btnCheck.Size = new System.Drawing.Size(128, 28);
-			this.btnCheck.TabIndex = 1;
+			this.btnCheck.TabIndex = 2;
 			this.btnCheck.Text = "&Check For Updates";
 			this.btnCheck.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
 			this.btnCheck.UseVisualStyleBackColor = true;
@@ -98,12 +100,19 @@ namespace FuseCP.UniversalInstaller.Controls
 			this.chkAutoUpdate.TabIndex = 0;
 			this.chkAutoUpdate.Text = "Automatically check for updates";
 			this.chkAutoUpdate.UseVisualStyleBackColor = true;
+			// chkIncludePrereleases
+			this.chkIncludePrereleases.AutoSize = true;
+			this.chkIncludePrereleases.Location = new System.Drawing.Point(19, 44);
+			this.chkIncludePrereleases.Name = "chkIncludePrereleases";
+			this.chkIncludePrereleases.TabIndex = 1;
+			this.chkIncludePrereleases.Text = "Include prereleases (GitHub only; may be unstable)";
+			this.chkIncludePrereleases.UseVisualStyleBackColor = true;
 			// 
 			// btnUpdate
 			// 
 			this.btnUpdate.Image = ((System.Drawing.Image)(resources.GetObject("btnUpdate.Image")));
 			this.btnUpdate.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.btnUpdate.Location = new System.Drawing.Point(14, 236);
+			this.btnUpdate.Location = new System.Drawing.Point(14, 261);
 			this.btnUpdate.Name = "btnUpdate";
 			this.btnUpdate.Size = new System.Drawing.Size(128, 28);
 			this.btnUpdate.TabIndex = 2;
@@ -122,7 +131,7 @@ namespace FuseCP.UniversalInstaller.Controls
 			this.grpProxy.Controls.Add(this.lblAddress);
 			this.grpProxy.Controls.Add(this.chkUseHTTPProxy);
 			this.grpProxy.Font = new System.Drawing.Font("Tahoma", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-			this.grpProxy.Location = new System.Drawing.Point(14, 91);
+			this.grpProxy.Location = new System.Drawing.Point(14, 116);
 			this.grpProxy.Name = "grpProxy";
 			this.grpProxy.Size = new System.Drawing.Size(379, 139);
 			this.grpProxy.TabIndex = 1;
@@ -201,7 +210,7 @@ namespace FuseCP.UniversalInstaller.Controls
 			// 
 			this.btnViewLog.Image = ((System.Drawing.Image)(resources.GetObject("btnViewLog.Image")));
 			this.btnViewLog.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.btnViewLog.Location = new System.Drawing.Point(148, 236);
+			this.btnViewLog.Location = new System.Drawing.Point(148, 261);
 			this.btnViewLog.Name = "btnViewLog";
 			this.btnViewLog.Size = new System.Drawing.Size(128, 28);
 			this.btnViewLog.TabIndex = 3;
@@ -219,6 +228,7 @@ namespace FuseCP.UniversalInstaller.Controls
 			this.Name = "SettingsControl";
 			this.Size = new System.Drawing.Size(406, 327);
 			this.grpWebUpdate.ResumeLayout(false);
+			this.grpWebUpdate.PerformLayout();
 			this.grpProxy.ResumeLayout(false);
 			this.grpProxy.PerformLayout();
 			this.ResumeLayout(false);
@@ -230,6 +240,7 @@ namespace FuseCP.UniversalInstaller.Controls
 		private System.Windows.Forms.GroupBox grpWebUpdate;
 		private System.Windows.Forms.Button btnUpdate;
 		private System.Windows.Forms.CheckBox chkAutoUpdate;
+		private System.Windows.Forms.CheckBox chkIncludePrereleases;
 		private System.Windows.Forms.Button btnCheck;
 		private System.Windows.Forms.GroupBox grpProxy;
 		private System.Windows.Forms.TextBox txtPassword;

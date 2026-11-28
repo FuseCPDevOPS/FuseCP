@@ -26,15 +26,18 @@ This portable build is not yet a tested Linux or macOS installation package.
 Release discovery uses exactly one source. The default is GitHub releases at
 `https://github.com/FuseCPDevOPS/FuseCP`. Set `Installer.GitHubUrl` in
 `installer.settings.json` to `https://github.com/FuseCP/FuseCP` when releases
-move to the main project. GitHub discovery excludes prereleases by default;
-set `Installer.IncludePrereleases` to `true` to include them.
+move to the main project. GitHub discovery excludes prereleases by default.
+In the Windows installer, select **Application Settings**, check **Include
+prereleases**, and save. Then select **Components** and click **View Available
+Components** to refresh the list. Prereleases may be unstable. Alternatively,
+set `Installer.IncludePrereleases` to `true` in `installer.settings.json`.
 
 To explicitly select the stable mirror instead, set
 `Installer.ReleaseSource` to `StableMirror` in `installer.settings.json`
 (`GitHub` selects GitHub). The mirror never offers prereleases, even when
 `IncludePrereleases` is true, and may be older than GitHub. There is no
 automatic fallback between sources or to the legacy installer service.
-The Windows source/channel selection UI is not implemented yet.
+The Windows source selection UI is not implemented yet.
 
 GitHub component packages require `fullSha256` and, when an update package is
 used, `updateSha256` in the component's `release.json` entry. Each value is the
