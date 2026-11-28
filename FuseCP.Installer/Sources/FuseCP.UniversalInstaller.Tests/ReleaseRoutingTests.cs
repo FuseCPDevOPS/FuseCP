@@ -201,7 +201,8 @@ public class ReleaseRoutingTests
 			"{\"name\":\"portal.zip\",\"browser_download_url\":\"https://github.com/assets/portal.zip\"}]}]");
 		var legacyId = includeLegacyId ? "\"id\":250," : "";
 		handler.Responses["/assets/release.json"] = Encoding.UTF8.GetBytes(
-			$"[{{{legacyId}\"code\":\"portal\",\"version\":\"v2.0.0\",\"fullFile\":\"portal.zip\",\"fullSha256\":\"{hash}\"}}]");
+			$"[{{{legacyId}\"code\":\"portal\",\"version\":\"v2.0.0\",\"fullFile\":\"portal.zip\",\"fullSha256\":\"{hash}\"}}," +
+			$"{{\"code\":\"setup2\",\"version\":\"v2.0.0\",\"fullFile\":\"portal.zip\",\"fullSha256\":\"{hash}\"}}]");
 		handler.Responses["/assets/portal.zip"] = data;
 		var settings = new InstallerSpecificSettings { ReleaseSource = ReleaseSource.GitHub };
 		var router = new Releases(settings, source =>
@@ -218,6 +219,9 @@ public class ReleaseRoutingTests
 			var component = (await router.GetAvailableComponentsAsync())[0];
 			Assert.IsTrue(component.GitHub);
 			Assert.AreEqual("v2.0.0", component.VersionName);
+			var setup = await router.GetReleaseFileInfoAsync("setup2", component.VersionName, new RemoteFile(component, true));
+			Assert.AreEqual("portal.zip", setup.FullFilePath);
+			Assert.AreEqual(hash, setup.FullSha256);
 			await router.GetFileAsync(new RemoteFile(component, true), destination);
 			CollectionAssert.AreEqual(data, await File.ReadAllBytesAsync(destination));
 			handler.Responses["/assets/portal.zip"] = Encoding.UTF8.GetBytes("corrupted");

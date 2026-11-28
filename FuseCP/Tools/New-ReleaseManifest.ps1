@@ -36,11 +36,8 @@ $components = @(
         $component
     }
     [ordered]@{
-        application = 'FuseCP'
-        name = 'Setup'
         code = 'setup2'
         platforms = 'windows'
-        description = 'Installer setup assembly.'
         fullFile = 'Setup2.dll.7z'
         version = $release.Tag
         beta = $release.Prerelease

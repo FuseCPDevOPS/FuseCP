@@ -89,6 +89,11 @@ function git {
     $path = & $manifestScript -Version '2.0.0-beta.1' -AssetDirectory $directory -TemplatePath $template
     $manifest = @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable)
     Assert-True ($manifest.Count -eq 5) 'Unexpected number of release manifest entries.'
+    $setup = @($manifest | Where-Object { $_.code -ceq 'setup2' })
+    Assert-True ($setup.Count -eq 1) 'Expected exactly one setup package.'
+    foreach ($field in @('application', 'name', 'description')) {
+        Assert-True (!$setup[0].Contains($field)) "Setup package must not include unused $field metadata."
+    }
     foreach ($component in $manifest) {
         Assert-True (!$component.Contains('id') -and ![string]::IsNullOrWhiteSpace($component.code)) 'Manifest must identify components by code, without numeric IDs.'
         $actual = (Get-FileHash -LiteralPath (Join-Path $directory $component.fullFile) -Algorithm SHA256).Hash
