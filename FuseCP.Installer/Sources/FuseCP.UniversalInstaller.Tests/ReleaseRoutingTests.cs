@@ -188,7 +188,9 @@ public class ReleaseRoutingTests
 	}
 
 	[TestMethod]
-	public async Task GitHubRoutingDiscoversAndDownloadsTheSelectedRelease()
+	[DataRow(false)]
+	[DataRow(true)]
+	public async Task GitHubRoutingDiscoversAndDownloadsTheSelectedRelease(bool includeLegacyId)
 	{
 		var data = Encoding.UTF8.GetBytes("github package");
 		var hash = Convert.ToHexString(SHA256.HashData(data));
@@ -197,8 +199,9 @@ public class ReleaseRoutingTests
 			"[{\"id\":1,\"tag_name\":\"v2.0.0\",\"name\":\"v2.0.0\",\"draft\":false,\"prerelease\":false," +
 			"\"assets\":[{\"name\":\"release.json\",\"browser_download_url\":\"https://github.com/assets/release.json\"}," +
 			"{\"name\":\"portal.zip\",\"browser_download_url\":\"https://github.com/assets/portal.zip\"}]}]");
+		var legacyId = includeLegacyId ? "\"id\":250," : "";
 		handler.Responses["/assets/release.json"] = Encoding.UTF8.GetBytes(
-			$"[{{\"code\":\"portal\",\"version\":\"v2.0.0\",\"fullFile\":\"portal.zip\",\"fullSha256\":\"{hash}\"}}]");
+			$"[{{{legacyId}\"code\":\"portal\",\"version\":\"v2.0.0\",\"fullFile\":\"portal.zip\",\"fullSha256\":\"{hash}\"}}]");
 		handler.Responses["/assets/portal.zip"] = data;
 		var settings = new InstallerSpecificSettings { ReleaseSource = ReleaseSource.GitHub };
 		var router = new Releases(settings, source =>

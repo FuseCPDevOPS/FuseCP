@@ -90,11 +90,21 @@ function git {
     $manifest = @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable)
     Assert-True ($manifest.Count -eq 5) 'Unexpected number of release manifest entries.'
     foreach ($component in $manifest) {
+        Assert-True (!$component.Contains('id') -and ![string]::IsNullOrWhiteSpace($component.code)) 'Manifest must identify components by code, without numeric IDs.'
         $actual = (Get-FileHash -LiteralPath (Join-Path $directory $component.fullFile) -Algorithm SHA256).Hash
         Assert-True ($component.fullSha256 -ieq $actual) 'Package checksum did not match.'
         Assert-True ($component.version -ceq 'v2.0.0-beta.1' -and $component.beta) 'Release identity was not preserved.'
         Assert-True ($component.platforms -ceq 'windows') 'Unverified platform was advertised.'
         Assert-True (!$component.Contains('updateFile') -and !$component.Contains('upgradeFilePath')) 'Differential update was advertised.'
+    }
+    $legacyTemplatePath = Join-Path $directory 'legacy-template.json'
+    $legacyTemplate = @(Get-Content -LiteralPath $template -Raw | ConvertFrom-Json -AsHashtable)
+    foreach ($component in $legacyTemplate) { $component['id'] = 250 }
+    ConvertTo-Json -InputObject $legacyTemplate -Depth 10 | Set-Content -LiteralPath $legacyTemplatePath -Encoding utf8NoBOM
+    $legacyPath = & $manifestScript -Version '2.0.0-beta.1' -AssetDirectory $directory -TemplatePath $legacyTemplatePath
+    $legacyManifest = @(Get-Content -LiteralPath $legacyPath -Raw | ConvertFrom-Json -AsHashtable)
+    foreach ($component in $legacyManifest) {
+        Assert-True (!$component.Contains('id')) 'Legacy template IDs must not appear in published manifests.'
     }
     $checksums = @(Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS'))
     Assert-True ($checksums.Count -eq 7) 'Checksum file does not list every published asset.'
@@ -124,6 +134,8 @@ finally {
     if (Test-Path -LiteralPath $manifestPath) { Remove-Item -LiteralPath $manifestPath }
     $checksumsPath = Join-Path $directory 'SHA256SUMS'
     if (Test-Path -LiteralPath $checksumsPath) { Remove-Item -LiteralPath $checksumsPath }
+    $legacyTemplatePath = Join-Path $directory 'legacy-template.json'
+    if (Test-Path -LiteralPath $legacyTemplatePath) { Remove-Item -LiteralPath $legacyTemplatePath }
     foreach ($state in @('missing', 'existing', 'failure')) {
         $runnerOutput = Join-Path $directory "workflow-$state.txt"
         if (Test-Path -LiteralPath $runnerOutput) { Remove-Item -LiteralPath $runnerOutput }

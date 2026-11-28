@@ -24,6 +24,7 @@ $components = @(
             throw "Release template must contain exactly one '$code' component."
         }
         $component = $entries[0]
+        $null = $component.Remove('id')
         $null = $component.Remove('updateFile')
         $null = $component.Remove('upgradeFilePath')
         $null = $component.Remove('updateSha256')
@@ -35,7 +36,6 @@ $components = @(
         $component
     }
     [ordered]@{
-        id = 0
         application = 'FuseCP'
         name = 'Setup'
         code = 'setup2'

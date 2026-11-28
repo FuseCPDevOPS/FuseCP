@@ -29,12 +29,14 @@ used, `updateSha256` in the component's `release.json` entry. Each value is the
 64-character hexadecimal SHA-256 of the corresponding archive or file. The
 installer checks the complete download before extracting it; missing or
 incorrect checksums cause the download to fail. Release publishing generates
-these fields. Automatic installer self-update is disabled until it can retain
-release identity and verify its downloads; install a newly downloaded installer
-manually instead. Existing legacy component versions must be present in the
-selected source to run their setup or uninstall package. Checksums from the
-release source detect corruption but do not independently authenticate a
-compromised release source.
+these fields. Manifest entries are identified by their `code` and release
+version; newly published manifests omit the unused numeric `id` field. Older
+manifests containing an `id` remain readable. Automatic installer self-update is
+disabled until it can retain release identity and verify its downloads; install
+a newly downloaded installer manually instead. Existing legacy component
+versions must be present in the selected source to run their setup or uninstall
+package. Checksums from the release source detect corruption but do not
+independently authenticate a compromised release source.
 
 The planned stable mirror uses `https://download.fusecp.com/releases/`. Its
 `latest.json` index contains a stable tag, for example

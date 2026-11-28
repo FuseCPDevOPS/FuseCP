@@ -1,6 +1,5 @@
 [
     {
-        "id": 200,
         "application": "FuseCP",
         "name": "Standalone Server Setup",
         "code": "standalone",
@@ -11,7 +10,6 @@
         "installerType": "FuseCP.Setup.StandaloneServer200"
     },
     {
-        "id": 250,
         "application": "FuseCP",
         "name": "Portal",
         "code": "portal",
@@ -23,7 +21,6 @@
         "installerType": "FuseCP.Setup.Portal200"
     },
     {
-        "id": 350,
         "application": "FuseCP",
         "name": "Enterprise Server",
         "code": "enterprise server",
@@ -35,7 +32,6 @@
         "installerType": "FuseCP.Setup.EnterpriseServer200"
     },
     {
-        "id": 450,
         "application": "FuseCP",
         "name": "Server",
         "code": "server",
@@ -47,7 +43,6 @@
         "installerType": "FuseCP.Setup.Server200"
     },
     {
-        "id": 550,
         "application": "FuseCP",
         "name": "Cloud Storage Portal",
         "code": "WebDavPortal",
