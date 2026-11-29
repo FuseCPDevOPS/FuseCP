@@ -53,7 +53,7 @@
                         <tr>
                             <td colspan="8" class="hiddenRow">
                                 <div class="accordion-body collapse" id="infoRow-<%# Container.DataItemIndex %>">
-                                    <pre><%# Eval("Message") %></pre>
+                                    <pre><%# System.Web.HttpUtility.HtmlEncode((string)Eval("Message")) %></pre>
                                 </div>
                             </td>
                         </tr>

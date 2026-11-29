@@ -23,6 +23,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
+        <ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
         <ProjectReference Include="..\FuseCP.Server\WebServices\FuseCP.Build\FuseCP.Server.Client.csproj" />
         <ProjectReference Include="..\FuseCP.Tests\FuseCP.Tests.csproj" />
     </ItemGroup>

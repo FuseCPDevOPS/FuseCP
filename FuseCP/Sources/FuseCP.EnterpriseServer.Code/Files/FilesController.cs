@@ -124,12 +124,57 @@ public class FilesController: ControllerBase
     public string CorrectRelativePath(string relativePath)
     {
         if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive) < 0) return null;
-        // clean path
-        string correctedPath = Regex.Replace(relativePath.Replace("/", "\\"),
-                @"\.\\|\.\.|\\\\|\?|\:|\""|\<|\>|\||%|\$\\", "");
-        if (correctedPath.StartsWith("\\"))
-            correctedPath = correctedPath.Substring(1);
-        return correctedPath;
+        if (String.IsNullOrEmpty(relativePath))
+            return String.Empty;
+
+        // GHSA-7xf6-qr5g-m4m8: sanitize per path segment so character stripping can
+        // never produce a new traversal sequence; traversal ("..") and dot/space-only
+        // segments are dropped entirely instead of being rewritten
+        List<string> safeSegments = new List<string>();
+        foreach (string segment in relativePath.Replace('/', '\\').Split('\\'))
+        {
+            // remove characters that are not valid in file or folder names
+            string cleaned = Regex.Replace(segment, @"[\?\:\""\<\>\|%\$]", "");
+            // drop empty, "." , ".." and any other dot/space-only segments
+            if (cleaned.Trim('.', ' ').Length == 0)
+                continue;
+            safeSegments.Add(cleaned);
+        }
+        return String.Join("\\", safeSegments);
+    }
+
+    // GHSA-7xf6-qr5g-m4m8: canonicalizes a path at string level (independent of the
+    // panel server OS) so it can be compared against the package home folder
+    private static string NormalizePathForContainmentCheck(string path)
+    {
+        if (String.IsNullOrEmpty(path))
+            return String.Empty;
+
+        bool unc = path.StartsWith("\\\\") || path.StartsWith("//");
+        List<string> segments = new List<string>();
+        foreach (string segment in path.Replace('/', '\\').Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (segment == "..")
+            {
+                if (segments.Count > 0)
+                    segments.RemoveAt(segments.Count - 1);
+                continue;
+            }
+            // ignore "." and dot/space-only segments (Win32 trims trailing dots/spaces)
+            string normalized = segment.TrimEnd('.', ' ');
+            if (normalized.Length == 0)
+                continue;
+            segments.Add(normalized);
+        }
+        return (unc ? "\\\\" : "\\") + String.Join("\\", segments);
+    }
+
+    private static bool IsPathUnderRoot(string rootPath, string path)
+    {
+        string normalizedRoot = NormalizePathForContainmentCheck(rootPath);
+        string normalizedPath = NormalizePathForContainmentCheck(path);
+        return normalizedRoot.Length > 1 &&
+            normalizedPath.StartsWith(normalizedRoot + "\\", StringComparison.OrdinalIgnoreCase);
     }
 
     public List<SystemFile> GetFiles(int packageId, string path, bool includeFiles)
@@ -1110,9 +1155,26 @@ public class FilesController: ControllerBase
 
         try
         {
+            // GHSA-7xf6-qr5g-m4m8: only directories strictly inside the package home
+            // folder may be deleted; accept an absolute path under the home folder or
+            // resolve the value as a package-relative path
+            string homeFolder = GetHomeFolder(packageId);
+            if (String.IsNullOrEmpty(homeFolder))
+                return BusinessErrorCodes.ERROR_FILE_GENERIC_LOGGED;
+
+            string targetPath = rootPath;
+            if (!IsPathUnderRoot(homeFolder, targetPath))
+            {
+                targetPath = GetFullPackagePath(packageId, rootPath);
+                if (!IsPathUnderRoot(homeFolder, targetPath))
+                {
+                    TaskManager.WriteError("Attempt to delete a directory outside of the package home folder: " + rootPath);
+                    return BusinessErrorCodes.ERROR_FILE_GENERIC_LOGGED;
+                }
+            }
 
             OS.OperatingSystem os = GetOS(packageId);
-            os.DeleteDirectoryRecursive(rootPath);
+            os.DeleteDirectoryRecursive(targetPath);
 
             return 0;
         }

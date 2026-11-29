@@ -800,8 +800,41 @@ namespace FuseCP.Providers.Utils
 
         public static string[] UnzipFiles(string zipFile, string destFolder)
         {
-            ZipFile.ExtractToDirectory(zipFile, destFolder);
-			
+            // GHSA-7xf6-qr5g-m4m8: validate every archive entry stays inside the
+            // destination folder (Zip Slip) instead of relying on
+            // ZipFile.ExtractToDirectory alone
+            string normalizedDestination = Path.GetFullPath(destFolder);
+            string destinationRoot = normalizedDestination
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            Directory.CreateDirectory(normalizedDestination);
+
+            using (ZipArchive archive = ZipFile.OpenRead(zipFile))
+            {
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    string entryName = entry.FullName
+                        .Replace('/', Path.DirectorySeparatorChar)
+                        .Replace('\\', Path.DirectorySeparatorChar);
+                    string destinationPath = Path.GetFullPath(Path.Combine(destinationRoot, entryName));
+                    if (!destinationPath.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException(
+                            String.Format("Archive entry '{0}' would extract outside of the destination folder.", entry.FullName));
+
+                    if (String.IsNullOrEmpty(entry.Name))
+                    {
+                        // directory entry
+                        Directory.CreateDirectory(destinationPath);
+                        continue;
+                    }
+
+                    string destinationDirectory = Path.GetDirectoryName(destinationPath);
+                    if (!String.IsNullOrEmpty(destinationDirectory))
+                        Directory.CreateDirectory(destinationDirectory);
+
+                    entry.ExtractToFile(destinationPath, true);
+                }
+            }
+
 			List<string> files = new List<string>();
 			foreach(SystemFile systemFile in GetFiles(destFolder))
 			{
