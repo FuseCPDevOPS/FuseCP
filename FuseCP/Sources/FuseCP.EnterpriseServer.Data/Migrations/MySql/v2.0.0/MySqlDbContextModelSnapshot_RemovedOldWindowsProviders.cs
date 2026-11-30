@@ -10005,6 +10005,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
                         .HasColumnType("varchar(100)")
                         .HasColumnName("ADUsername");
 
+                    b.Property<string>("CertificateFingerprint")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
                     b.Property<string>("Comments")
                         .HasColumnType("TEXT");
 

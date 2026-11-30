@@ -104,6 +104,33 @@ namespace FuseCP.Portal {
         protected global::FuseCP.Portal.ServerPasswordControl serverPassword;
         
         /// <summary>
+        /// lblCertificateFingerprint control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblCertificateFingerprint;
+        
+        /// <summary>
+        /// txtCertificateFingerprint control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.TextBox txtCertificateFingerprint;
+        
+        /// <summary>
+        /// locCertificateFingerprintHelp control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Localize locCertificateFingerprintHelp;
+        
+        /// <summary>
         /// cbAutoDiscovery control.
         /// </summary>
         /// <remarks>

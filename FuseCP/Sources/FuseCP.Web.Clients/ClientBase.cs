@@ -148,6 +148,37 @@ namespace FuseCP.Web.Clients
 			}
 		}
 		public UserNamePasswordCredentials Credentials { get; set; } = new UserNamePasswordCredentials();
+
+		/// <summary>
+		/// Optional SHA-256 fingerprint of the remote server's TLS certificate. When set, the client
+		/// trusts exactly the matching certificate instead of the machine trust store and fails closed
+		/// on any mismatch. Requires an https URL.
+		/// </summary>
+		public string ServerCertificateFingerprint { get; set; }
+
+		/// <summary>
+		/// Normalizes a SHA-256 certificate fingerprint to 64 uppercase hexadecimal digits.
+		/// Returns null for empty input; throws <see cref="ArgumentException"/> for malformed input.
+		/// </summary>
+		public static string NormalizeCertificateFingerprint(string fingerprint)
+		{
+			if (string.IsNullOrWhiteSpace(fingerprint)) return null;
+			var hex = Regex.Replace(fingerprint, @"[\s:\-]", "");
+			if (!Regex.IsMatch(hex, "^[0-9A-Fa-f]{64}$"))
+				throw new ArgumentException(
+					"The server certificate fingerprint must be the certificate's SHA-256 hash: " +
+					"64 hexadecimal digits, optionally separated by colons, dashes or spaces.");
+			return hex.ToUpperInvariant();
+		}
+
+		public static bool MatchesCertificateFingerprint(System.Security.Cryptography.X509Certificates.X509Certificate2 certificate, string fingerprint)
+		{
+			var normalized = NormalizeCertificateFingerprint(fingerprint);
+			if (certificate == null || normalized == null) return false;
+			var actual = certificate.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
+			return string.Equals(actual, normalized, StringComparison.OrdinalIgnoreCase);
+		}
+
 		public object SoapHeader { get; set; } = null;
 
 		public V Header<V>() => (V)SoapHeader;
@@ -367,6 +398,7 @@ namespace FuseCP.Web.Clients
 #endif
 		static readonly Dictionary<string, ChannelFactory<T>> FactoryPool = new Dictionary<string, ChannelFactory<T>>();
 		ChannelFactory<T> factory;
+		bool pinnedFactory = false;
 
 		T client = null;
 
@@ -616,25 +648,44 @@ namespace FuseCP.Web.Clients
 
 					var endpoint = new EndpointAddress(serviceurl);
 
-					lock (FactoryPool)
+					var pinnedFingerprint = NormalizeCertificateFingerprint(ServerCertificateFingerprint);
+					if (pinnedFingerprint != null)
 					{
-						if (!FactoryPool.TryGetValue(serviceurl, out factory))
-						{
-							factory = new ChannelFactory<T>(binding, endpoint);
-						}
-						else
-						{
-							FactoryPool[_url] = null;
-						}
-					}
+						if (!IsSsl)
+							throw new NotSupportedException("A pinned server certificate fingerprint requires an https server URL.");
 
-					if (TrustAllCertificates)
-					{
+						// Pinned factories are never pooled: their certificate validation is bound to this client.
+						pinnedFactory = true;
+						factory = new ChannelFactory<T>(binding, endpoint);
 						factory.Credentials.ServiceCertificate.SslCertificateAuthentication =
 							new System.ServiceModel.Security.X509ServiceCertificateAuthentication()
 							{
-								CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.None
+								CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.Custom,
+								CustomCertificateValidator = new PinnedCertificateValidator(pinnedFingerprint)
 							};
+					}
+					else
+					{
+						lock (FactoryPool)
+						{
+							if (!FactoryPool.TryGetValue(serviceurl, out factory))
+							{
+								factory = new ChannelFactory<T>(binding, endpoint);
+							}
+							else
+							{
+								FactoryPool[_url] = null;
+							}
+						}
+
+						if (TrustAllCertificates)
+						{
+							factory.Credentials.ServiceCertificate.SslCertificateAuthentication =
+								new System.ServiceModel.Security.X509ServiceCertificateAuthentication()
+								{
+									CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.None
+								};
+						}
 					}
 
 					if (SoapHeader != null || Credentials != null && Credentials.Password != null && (IsSecureProtocol || IsLocal))
@@ -689,14 +740,25 @@ namespace FuseCP.Web.Clients
 
 		public override void Close()
 		{
-			lock (FactoryPool)
+			if (!pinnedFactory)
 			{
-				FactoryPool[_url] = factory;
-				factory = null;
+				lock (FactoryPool)
+				{
+					FactoryPool[_url] = factory;
+					factory = null;
+				}
 			}
 			if (client != null && client is IClientChannel channel &&
 				(channel.State == CommunicationState.Opening || channel.State == CommunicationState.Opened))
 				channel.Close();
+			if (pinnedFactory && factory != null)
+			{
+				// Pinned factories are not returned to the shared pool; release them here.
+				try { factory.Close(); }
+				catch (CommunicationException) { factory.Abort(); }
+				catch (TimeoutException) { factory.Abort(); }
+				factory = null;
+			}
 		}
 
 		public ClientBase(): base() { }

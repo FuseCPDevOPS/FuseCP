@@ -25,8 +25,7 @@ using System.Threading.Tasks;
 namespace FuseCP.Web.Clients
 {
 	public class CertificateValidator
-	{
-		private static bool ValidateRemoteCertificate(object sender, X509Certificate cert, X509Chain chain, SslPolicyErrors error)
+	{		private static bool ValidateRemoteCertificate(object sender, X509Certificate cert, X509Chain chain, SslPolicyErrors error)
 		{
 #if DEBUG
 			//return true;
@@ -43,5 +42,27 @@ namespace FuseCP.Web.Clients
 			ServicePointManager.ServerCertificateValidationCallback += ValidateRemoteCertificate;
 		#endif
 		} 
+	}
+
+	/// <summary>
+	/// Validates the remote TLS certificate against a single pinned SHA-256 fingerprint.
+	/// Any mismatch fails closed; the machine trust store is not consulted.
+	/// </summary>
+	public class PinnedCertificateValidator : System.IdentityModel.Selectors.X509CertificateValidator
+	{
+		private readonly string fingerprint;
+
+		public PinnedCertificateValidator(string normalizedFingerprint)
+		{
+			fingerprint = ClientBase.NormalizeCertificateFingerprint(normalizedFingerprint)
+				?? throw new ArgumentNullException(nameof(normalizedFingerprint));
+		}
+
+		public override void Validate(X509Certificate2 certificate)
+		{
+			if (!ClientBase.MatchesCertificateFingerprint(certificate, fingerprint))
+				throw new System.IdentityModel.Tokens.SecurityTokenValidationException(
+					"The server TLS certificate does not match the pinned SHA-256 fingerprint configured for this server.");
+		}
 	}
 }

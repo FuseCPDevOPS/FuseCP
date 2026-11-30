@@ -109,14 +109,17 @@ namespace FuseCP.EnterpriseServer
 			// set if server is running on net core
 			cnfg.IsCore = server.IsCore;
 
-			var authenticationMode = ResolveServerAuthenticationMode(serverId, server.ServerUrl, server.PasswordIsSHA256);
+			// pin the server TLS certificate when a fingerprint was enrolled
+			cnfg.ServerCertificateFingerprint = server.CertificateFingerprint;
+
+			var authenticationMode = ResolveServerAuthenticationMode(serverId, server.ServerUrl, server.PasswordIsSHA256, server.CertificateFingerprint);
 			cnfg.PasswordIsSHA256 = authenticationMode.PasswordIsSHA256;
 			cnfg.UseServerRequestAuthentication = authenticationMode.UseServerRequestAuthentication;
 
 			return ServerInit(proxy, cnfg, server.ServerUrl, server.Password);
 		}
 
-		CachedServerAuthenticationMode ResolveServerAuthenticationMode(int serverId, string encryptedServerUrl, bool defaultPasswordIsSHA256)
+		CachedServerAuthenticationMode ResolveServerAuthenticationMode(int serverId, string encryptedServerUrl, bool defaultPasswordIsSHA256, string certificateFingerprint = null)
 		{
 			if (ServerAuthenticationCache.TryGetValue(serverId, out var cached) &&
 				(DateTime.UtcNow - cached.CachedUtc).TotalSeconds <= ServerAuthenticationCacheSeconds)
@@ -132,7 +135,7 @@ namespace FuseCP.EnterpriseServer
 			try
 			{
 				var autoDiscovery = new AutoDiscovery();
-				ServerInit(autoDiscovery, encryptedServerUrl, string.Empty, false);
+				ServerInit(autoDiscovery, encryptedServerUrl, string.Empty, false, certificateFingerprint);
 
 				var info = autoDiscovery.GetServerAuthenticationInfo();
 				if (info != null)
@@ -147,7 +150,7 @@ namespace FuseCP.EnterpriseServer
 				try
 				{
 					var autoDiscovery = new AutoDiscovery();
-					ServerInit(autoDiscovery, encryptedServerUrl, string.Empty, false);
+					ServerInit(autoDiscovery, encryptedServerUrl, string.Empty, false, certificateFingerprint);
 					resolved.PasswordIsSHA256 = autoDiscovery.GetServerPasswordIsSHA256();
 					resolved.UseServerRequestAuthentication = false;
 					TryRecordServerAuthAttempt(encryptedServerUrl, serverId, succeeded: true);
@@ -215,9 +218,13 @@ namespace FuseCP.EnterpriseServer
 		}
 
 		public FuseCP.Web.Clients.ClientBase ServerInit(FuseCP.Web.Clients.ClientBase proxy,
-			 string serverUrl, string serverPassword, bool sha256Password)
+			 string serverUrl, string serverPassword, bool sha256Password, string certificateFingerprint = null)
 		{
-			return ServerInit(proxy, new ServerProxyConfigurator() { PasswordIsSHA256 = sha256Password }, serverUrl, serverPassword);
+			return ServerInit(proxy, new ServerProxyConfigurator()
+			{
+				PasswordIsSHA256 = sha256Password,
+				ServerCertificateFingerprint = certificateFingerprint
+			}, serverUrl, serverPassword);
 		}
 
 		public FuseCP.Web.Clients.ClientBase ServerInit(FuseCP.Web.Clients.ClientBase proxy, int serverId)

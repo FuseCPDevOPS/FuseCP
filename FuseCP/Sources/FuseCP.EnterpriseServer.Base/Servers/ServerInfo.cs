@@ -149,5 +149,11 @@ namespace FuseCP.EnterpriseServer
 		}
 
 		public bool PasswordIsSHA256 { get; set; } = false;
+
+		/// <summary>
+		/// SHA-256 fingerprint of the server's TLS certificate pinned at enrollment.
+		/// Null or empty when the server relies on standard chain validation.
+		/// </summary>
+		public string CertificateFingerprint { get; set; }
 	}
 }

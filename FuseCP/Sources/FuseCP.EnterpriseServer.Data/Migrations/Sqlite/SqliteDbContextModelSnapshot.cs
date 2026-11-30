@@ -9912,6 +9912,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("ADUsername");
 
+                    b.Property<string>("CertificateFingerprint")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Comments")
                         .HasColumnType("TEXT");
 

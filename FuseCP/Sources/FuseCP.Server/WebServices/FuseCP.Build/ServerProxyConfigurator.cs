@@ -98,6 +98,13 @@ namespace FuseCP.Server.Client
 
 		public bool PasswordIsSHA256 { get; set; } = false;
 		public bool UseServerRequestAuthentication { get; set; } = true;
+
+		/// <summary>
+		/// Optional SHA-256 fingerprint pinning the server's TLS certificate for this connection.
+		/// Null or empty disables pinning.
+		/// </summary>
+		public string ServerCertificateFingerprint { get; set; } = string.Empty;
+
 		public int Timeout
 		{
 			get { return this.timeout; }
@@ -119,6 +126,10 @@ namespace FuseCP.Server.Client
 
 			// set proxy timeout
 			proxy.Timeout = (timeout == -1) ? null : TimeSpan.FromMilliseconds(timeout * 1000);
+
+			// pin the server TLS certificate when a fingerprint is configured
+			if (!String.IsNullOrEmpty(ServerCertificateFingerprint))
+				proxy.ServerCertificateFingerprint = ServerCertificateFingerprint;
 
 			// setup security assertion
 			if (!String.IsNullOrEmpty(serverPassword) && proxy.IsAuthenticated)

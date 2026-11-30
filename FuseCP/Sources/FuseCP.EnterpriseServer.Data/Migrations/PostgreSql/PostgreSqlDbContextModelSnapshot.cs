@@ -10006,6 +10006,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
                         .HasColumnType("character varying(100)")
                         .HasColumnName("ADUsername");
 
+                    b.Property<string>("CertificateFingerprint")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.Property<string>("Comments")
                         .HasColumnType("TEXT");
 

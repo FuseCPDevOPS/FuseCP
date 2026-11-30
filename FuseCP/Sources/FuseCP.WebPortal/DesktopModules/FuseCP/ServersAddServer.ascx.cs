@@ -44,6 +44,7 @@ namespace FuseCP.Portal
             server.ServerName = txtName.Text.Trim();
             server.ServerUrl = txtUrl.Text.Trim();
             server.Password = serverPassword.Password;
+            server.CertificateFingerprint = txtCertificateFingerprint.Text.Trim();
             server.Comments = "";
             server.VirtualServer = false;
 

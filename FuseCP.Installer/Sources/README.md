@@ -80,6 +80,13 @@ renewal and failure handling must be implemented and tested before enabling
 the option. DNS-01 and private-CA or fingerprint-based trust remain future
 work, not implemented features.
 
+For a Windows Server installation using an installer-generated self-signed
+certificate, the setup completion log displays its SHA-256 fingerprint.
+Obtain it through a trusted channel and enter it in the Portal's add-server
+page: Enterprise Server then pins exactly that certificate for its
+connections to that Server and fails closed on any mismatch. Private-CA
+certificate issuance on top of this verified channel remains future work.
+
 Release discovery uses exactly one source. The default is GitHub releases at
 `https://github.com/FuseCPDevOPS/FuseCP`. Set `Installer.GitHubUrl` in
 `installer.settings.json` to `https://github.com/FuseCP/FuseCP` when releases

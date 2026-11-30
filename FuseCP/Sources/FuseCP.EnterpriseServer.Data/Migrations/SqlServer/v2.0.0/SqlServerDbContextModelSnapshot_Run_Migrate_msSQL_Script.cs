@@ -10023,6 +10023,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("ADUsername");
 
+                    b.Property<string>("CertificateFingerprint")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<string>("Comments")
                         .HasColumnType("ntext");
 

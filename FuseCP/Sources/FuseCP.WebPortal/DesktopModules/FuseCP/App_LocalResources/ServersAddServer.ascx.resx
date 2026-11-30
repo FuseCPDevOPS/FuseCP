@@ -135,6 +135,12 @@
   <data name="lblServerName.Text" xml:space="preserve">
     <value>Server name:</value>
   </data>
+  <data name="lblCertificateFingerprint.Text" xml:space="preserve">
+    <value>Certificate fingerprint:</value>
+  </data>
+  <data name="locCertificateFingerprintHelp.Text" xml:space="preserve">
+    <value>Optional SHA-256 fingerprint of the server's TLS certificate, shown by the installer. When provided, the connection trusts exactly that certificate and fails on any mismatch. Obtain it through a trusted channel; requires an https:// server URL.</value>
+  </data>
   <data name="lblServerPassword.Text" xml:space="preserve">
     <value>Server password:</value>
   </data>

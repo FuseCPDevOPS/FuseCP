@@ -10016,5 +10016,180 @@ BEGIN
     VALUES ('20261007142836_AddWebAuthnCredentials', '9.0.9');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DROP TABLE public."LyncUsers";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DROP TABLE public."SfBUserPlans";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DROP TABLE public."SfBUsers";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DROP TABLE public."LyncUserPlans";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DELETE FROM "ServiceDefaultProperties" WHERE "ProviderID" IN (13, 20, 22, 1306, 1404);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    UPDATE "Services" SET "ProviderID" = 63 WHERE "ProviderID" = 20;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    UPDATE "Services" SET "ProviderID" = 63 WHERE "ProviderID" = 22;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    UPDATE "Services" SET "ProviderID" = 61 WHERE "ProviderID" = 13;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    UPDATE "Services" SET "ProviderID" = 1711 WHERE "ProviderID" = 1306;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DELETE FROM "Services" WHERE "ProviderID" = 1404;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    UPDATE "ServiceDefaultProperties" SET "ProviderID" = 63 WHERE "ProviderID" = 20;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    UPDATE "ServiceDefaultProperties" SET "ProviderID" = 63 WHERE "ProviderID" = 22;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    UPDATE "ServiceDefaultProperties" SET "ProviderID" = 61 WHERE "ProviderID" = 13;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    UPDATE "ServiceDefaultProperties" SET "ProviderID" = 1711 WHERE "ProviderID" = 1306;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DELETE FROM public."Providers"
+    WHERE "ProviderID" = 13;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DELETE FROM public."Providers"
+    WHERE "ProviderID" = 20;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DELETE FROM public."Providers"
+    WHERE "ProviderID" = 22;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DELETE FROM public."Providers"
+    WHERE "ProviderID" = 1306;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    DELETE FROM public."Providers"
+    WHERE "ProviderID" = 1404;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    ALTER TABLE public."ExchangeOrganizations" DROP COLUMN "LyncUserPlanID";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    ALTER TABLE public."ExchangeOrganizations" DROP COLUMN "SfBUserPlanID";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261109203154_RemoveLegacyProvidershMailMerakSPSfBLync', '9.0.9');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130225038_AddServerCertificateFingerprint') THEN
+    ALTER TABLE public."Servers" ADD "CertificateFingerprint" character varying(255);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130225038_AddServerCertificateFingerprint') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261130225038_AddServerCertificateFingerprint', '9.0.9');
+    END IF;
+END $EF$;
 COMMIT;
 

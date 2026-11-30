@@ -91,6 +91,9 @@ public partial class Server
     [Column("PasswordIsSHA256")]
     public bool PasswordIsSHA256 { get; set; }
 
+    [StringLength(255)]
+    public string CertificateFingerprint { get; set; }
+
     [InverseProperty("Server")]
     public virtual ICollection<GlobalDnsRecord> GlobalDnsRecords { get; set; } = new List<GlobalDnsRecord>();
 

@@ -3446,7 +3446,8 @@ namespace FuseCP.EnterpriseServer
 						s.ADParentDomainController,
 						s.OSPlatform,
 						s.IsCore,
-						s.PasswordIsSHA256
+						s.PasswordIsSHA256,
+						s.CertificateFingerprint
 					});
 
 				/// <summary>TODO</summary>
@@ -3520,7 +3521,8 @@ namespace FuseCP.EnterpriseServer
 						s.ADParentDomainController,
 						s.OSPlatform,
 						s.IsCore,
-						s.PasswordIsSHA256
+						s.PasswordIsSHA256,
+						s.CertificateFingerprint
 					});
 
 				/// <summary>TODO</summary>
@@ -3563,7 +3565,8 @@ namespace FuseCP.EnterpriseServer
 						s.ADParentDomainController,
 						s.OSPlatform,
 						s.IsCore,
-						s.PasswordIsSHA256
+						s.PasswordIsSHA256,
+						s.CertificateFingerprint
 					});
 
 				/// <summary>TODO</summary>
@@ -3582,7 +3585,8 @@ namespace FuseCP.EnterpriseServer
 		public int AddServer(string serverName, string serverUrl,
 			 string password, string comments, bool virtualServer, string instantDomainAlias,
 			 int primaryGroupId, bool adEnabled, string adRootDomain, string adUsername, string adPassword,
-			 string adAuthenticationType, OSPlatform osPlatform, bool? isCore, bool passwordIsSHA256)
+			 string adAuthenticationType, OSPlatform osPlatform, bool? isCore, bool passwordIsSHA256,
+			 string certificateFingerprint = null)
 		{
 			if (UseEntityFramework)
 			{
@@ -3602,7 +3606,8 @@ namespace FuseCP.EnterpriseServer
 					ADAuthenticationType = adAuthenticationType,
 					OSPlatform = osPlatform,
 					IsCore = isCore,
-					PasswordIsSHA256 = passwordIsSHA256
+					PasswordIsSHA256 = passwordIsSHA256,
+					CertificateFingerprint = certificateFingerprint
 				};
 				Servers.Add(server);
 
@@ -3658,7 +3663,8 @@ namespace FuseCP.EnterpriseServer
 			 string password, string comments, string instantDomainAlias,
 			 int primaryGroupId, bool adEnabled, string adRootDomain, string adUsername, string adPassword,
 			 string adAuthenticationType, string adParentDomain, String adParentDomainController,
-			 OSPlatform osPlatform, bool? isCore, bool PasswordIsSHA256)
+			 OSPlatform osPlatform, bool? isCore, bool PasswordIsSHA256,
+			 string certificateFingerprint = null)
 		{
 			if (UseEntityFramework)
 			{
@@ -3681,6 +3687,7 @@ namespace FuseCP.EnterpriseServer
 				server.OSPlatform = osPlatform;
 				server.IsCore = isCore;
 				server.PasswordIsSHA256 = PasswordIsSHA256;
+				server.CertificateFingerprint = certificateFingerprint;
 
 				SaveChanges();
 			}

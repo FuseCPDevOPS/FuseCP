@@ -21,6 +21,13 @@
             <div class="col-sm-10">
                 <uc1:ServerPasswordControl id="serverPassword" runat="server"></uc1:ServerPasswordControl>
             </div>
+            <asp:Label ID="lblCertificateFingerprint" runat="server" CssClass="form-label col-sm-2 fw-bold" meta:resourcekey="lblCertificateFingerprint" ></asp:Label>
+            <div class="col-sm-10">
+                <asp:TextBox ID="txtCertificateFingerprint" runat="server" CssClass="form-control" autocomplete="off"></asp:TextBox>
+                <div class="form-text">
+                    <asp:Localize ID="locCertificateFingerprintHelp" runat="server" meta:resourcekey="locCertificateFingerprintHelp" />
+                </div>
+            </div>
             <div class="col-sm-10 offset-md-2">
                 <asp:CheckBox runat="server" ID="cbAutoDiscovery" Checked="false" meta:resourcekey="cbAutoDiscovery" />
             </div>

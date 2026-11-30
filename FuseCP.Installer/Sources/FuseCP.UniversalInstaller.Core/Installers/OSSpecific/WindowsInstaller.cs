@@ -625,6 +625,8 @@ Add-AppxPackage ""{tmpFile}""");
 					storedThumbprint = imported.Thumbprint;
 					WebUtils.BindCertificate(newSiteId, ip, port, domain, imported.GetCertHash(), StoreName.My.ToString());
 					InstallLog($"Created a self-signed certificate for {host}. Clients must trust it separately.");
+					if (setting is ServerSettings)
+						InstallLog($"Server certificate SHA-256 fingerprint: {imported.GetCertHashString(HashAlgorithmName.SHA256)}");
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 				{

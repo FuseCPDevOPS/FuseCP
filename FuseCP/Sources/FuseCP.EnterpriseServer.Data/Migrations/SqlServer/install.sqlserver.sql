@@ -1,4 +1,4 @@
-IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+﻿IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
 BEGIN
     CREATE TABLE [__EFMigrationsHistory] (
         [MigrationId] nvarchar(150) NOT NULL,
@@ -4550,39 +4550,7 @@ BEGIN
     EXECUTE sp_executesql N'CREATE FUNCTION [dbo].[CalculatePackageBandwidth]
     (
     	@PackageID int
-    )
-    RETURNS int
-    AS
-    BEGIN
-
-    DECLARE @d datetime, @StartDate datetime, @EndDate datetime
-    SET @d = GETDATE()
-    SET @StartDate = DATEADD(Day, -DAY(@d) + 1, @d)
-    SET @EndDate = DATEADD(Day, -1, DATEADD(Month, 1, @StartDate))
-    --SET @EndDate =  GETDATE()
-    --SET @StartDate = DATEADD(month, -1, @EndDate)
-
-    -- remove hours and minutes
-    SET @StartDate = CONVERT(datetime, CONVERT(nvarchar, @StartDate, 112))
-    SET @EndDate = CONVERT(datetime, CONVERT(nvarchar, @EndDate, 112))
-
-    DECLARE @Bandwidth int
-    SELECT
-    	@Bandwidth = ROUND(CONVERT(float, SUM(ISNULL(PB.BytesSent + PB.BytesReceived, 0))) / 1024 / 1024, 0) -- in megabytes
-    FROM PackagesTreeCache AS PT
-    INNER JOIN Packages AS P ON PT.PackageID = P.PackageID
-    INNER JOIN PackagesBandwidth AS PB ON PT.PackageID = PB.PackageID
-    INNER JOIN HostingPlanResources AS HPR ON PB.GroupID = HPR.GroupID
-    	AND HPR.PlanID = P.PlanID AND HPR.CalculateBandwidth = 1
-    WHERE
-    	PT.ParentPackageID = @PackageID
-    	AND PB.LogDate BETWEEN @StartDate AND @EndDate
-
-    IF @Bandwidth IS NULL
-    SET @Bandwidth = 0
-
-    RETURN @Bandwidth
-    END'
+    )'
 END;
 
 IF NOT EXISTS (
@@ -25328,9 +25296,6 @@ BEGIN
     SET @sql = ''
     SET @curValue = cursor local for
      SELECT ''
-
-    IF @OnlyFind = 1
-    SET @sql = @sql + ''TOP '' + CAST(@MaximumRows AS varchar(12)) + '' ''
 
     /*------------------------------------VirtualServer------------------------------------------------*/
     IF @IsAdmin = 1
@@ -49169,177 +49134,6 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20251105062145_v2.0.0'
 )
 BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[AddLyncUser]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[AddLyncUser]
-        	@AccountID int,
-        	@LyncUserPlanID int,
-        	@SipAddress nvarchar(300)
-        AS
-        INSERT INTO
-        	dbo.LyncUsers
-        	(AccountID,
-        	 LyncUserPlanID,
-        	 CreatedDate,
-        	 ModifiedDate,
-        	 SipAddress)
-        VALUES
-        (
-        	@AccountID,
-        	@LyncUserPlanID,
-        	getdate(),
-        	getdate(),
-        	@SipAddress
-        )'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[AddLyncUserPlan] '
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[AddLyncUserPlan] 
-        (
-        	@LyncUserPlanId int OUTPUT,
-        	@ItemID int,
-        	@LyncUserPlanName	nvarchar(300),
-        	@LyncUserPlanType int,
-        	@IM bit,
-        	@Mobility bit,
-        	@MobilityEnableOutsideVoice bit,
-        	@Federation bit,
-        	@Conferencing bit,
-        	@EnterpriseVoice bit,
-        	@VoicePolicy int,
-        	@IsDefault bit,
-
-        	@RemoteUserAccess bit,
-        	@PublicIMConnectivity bit,
-
-        	@AllowOrganizeMeetingsWithExternalAnonymous bit,
-
-        	@Telephony int,
-
-        	@ServerURI nvarchar(300),
-
-        	@ArchivePolicy  nvarchar(300),
-        	@TelephonyDialPlanPolicy nvarchar(300),
-        	@TelephonyVoicePolicy nvarchar(300)
-
-        )
-        AS
-
-        IF (((SELECT Count(*) FROM LyncUserPlans WHERE ItemId = @ItemID) = 0) AND (@LyncUserPlanType=0))
-        BEGIN
-        	SET @IsDefault = 1
-        END
-        ELSE
-        BEGIN
-        	IF ((@IsDefault = 1) AND (@LyncUserPlanType=0))
-        	BEGIN
-        		UPDATE LyncUserPlans SET IsDefault = 0 WHERE ItemID = @ItemID
-        	END
-        END
-
-        INSERT INTO LyncUserPlans
-        (
-        	ItemID,
-        	LyncUserPlanName,
-        	LyncUserPlanType,
-        	IM,
-        	Mobility,
-        	MobilityEnableOutsideVoice,
-        	Federation,
-        	Conferencing,
-        	EnterpriseVoice,
-        	VoicePolicy,
-        	IsDefault,
-
-        	RemoteUserAccess,
-        	PublicIMConnectivity,
-
-        	AllowOrganizeMeetingsWithExternalAnonymous,
-
-        	Telephony,
-
-        	ServerURI,
-
-        	ArchivePolicy,
-        	TelephonyDialPlanPolicy,
-        	TelephonyVoicePolicy
-
-        )
-        VALUES
-        (
-        	@ItemID,
-        	@LyncUserPlanName,
-        	@LyncUserPlanType,
-        	@IM,
-        	@Mobility,
-        	@MobilityEnableOutsideVoice,
-        	@Federation,
-        	@Conferencing,
-        	@EnterpriseVoice,
-        	@VoicePolicy,
-        	@IsDefault,
-
-        	@RemoteUserAccess,
-        	@PublicIMConnectivity,
-
-        	@AllowOrganizeMeetingsWithExternalAnonymous,
-
-        	@Telephony,
-
-        	@ServerURI,
-
-        	@ArchivePolicy,
-        	@TelephonyDialPlanPolicy,
-        	@TelephonyVoicePolicy
-
-        )
-
-        SET @LyncUserPlanId = SCOPE_IDENTITY()
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
     PRINT 'CREATE PROCEDURE [dbo].[AddOCSUser]'
     EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[AddOCSUser]
         	@AccountID int,
@@ -50593,160 +50387,6 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20251105062145_v2.0.0'
 )
 BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[AddSfBUser]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[AddSfBUser]
-        	@AccountID int,
-        	@SfBUserPlanID int,
-        	@SipAddress nvarchar(300)
-        AS
-        INSERT INTO
-        	dbo.SfBUsers
-        	(AccountID,
-        	 SfBUserPlanID,
-        	 CreatedDate,
-        	 ModifiedDate,
-        	 SipAddress)
-        VALUES
-        (
-        	@AccountID,
-        	@SfBUserPlanID,
-        	getdate(),
-        	getdate(),
-        	@SipAddress
-        )'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[AddSfBUserPlan]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[AddSfBUserPlan]
-        (
-        	@SfBUserPlanId int OUTPUT,
-        	@ItemID int,
-        	@SfBUserPlanName	nvarchar(300),
-        	@SfBUserPlanType int,
-        	@IM bit,
-        	@Mobility bit,
-        	@MobilityEnableOutsideVoice bit,
-        	@Federation bit,
-        	@Conferencing bit,
-        	@EnterpriseVoice bit,
-        	@VoicePolicy int,
-        	@IsDefault bit,
-        	@RemoteUserAccess bit,
-        	@PublicIMConnectivity bit,
-        	@AllowOrganizeMeetingsWithExternalAnonymous bit,
-        	@Telephony int,
-        	@ServerURI nvarchar(300),
-        	@ArchivePolicy  nvarchar(300),
-        	@TelephonyDialPlanPolicy nvarchar(300),
-        	@TelephonyVoicePolicy nvarchar(300)
-
-        )
-        AS
-
-        IF (((SELECT Count(*) FROM SfBUserPlans WHERE ItemId = @ItemID) = 0) AND (@SfBUserPlanType=0))
-        BEGIN
-        	SET @IsDefault = 1
-        END
-        ELSE
-        BEGIN
-        	IF ((@IsDefault = 1) AND (@SfBUserPlanType=0))
-        	BEGIN
-        		UPDATE SfBUserPlans SET IsDefault = 0 WHERE ItemID = @ItemID
-        	END
-        END
-
-        INSERT INTO SfBUserPlans
-        (
-        	ItemID,
-        	SfBUserPlanName,
-        	SfBUserPlanType,
-        	IM,
-        	Mobility,
-        	MobilityEnableOutsideVoice,
-        	Federation,
-        	Conferencing,
-        	EnterpriseVoice,
-        	VoicePolicy,
-        	IsDefault,
-        	RemoteUserAccess,
-        	PublicIMConnectivity,
-        	AllowOrganizeMeetingsWithExternalAnonymous,
-        	Telephony,
-        	ServerURI,
-        	ArchivePolicy,
-        	TelephonyDialPlanPolicy,
-        	TelephonyVoicePolicy
-
-        )
-        VALUES
-        (
-        	@ItemID,
-        	@SfBUserPlanName,
-        	@SfBUserPlanType,
-        	@IM,
-        	@Mobility,
-        	@MobilityEnableOutsideVoice,
-        	@Federation,
-        	@Conferencing,
-        	@EnterpriseVoice,
-        	@VoicePolicy,
-        	@IsDefault,
-        	@RemoteUserAccess,
-        	@PublicIMConnectivity,
-        	@AllowOrganizeMeetingsWithExternalAnonymous,
-        	@Telephony,
-        	@ServerURI,
-        	@ArchivePolicy,
-        	@TelephonyDialPlanPolicy,
-        	@TelephonyVoicePolicy
-        )
-
-        SET @SfBUserPlanId = SCOPE_IDENTITY()
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
     PRINT 'CREATE PROCEDURE [dbo].[AddSSLRequest]'
     EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[AddSSLRequest]
         (
@@ -51700,40 +51340,6 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20251105062145_v2.0.0'
 )
 BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[CheckLyncUserExists]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[CheckLyncUserExists]
-        	@AccountID int
-        AS
-        BEGIN
-        	SELECT
-        		COUNT(AccountID)
-        	FROM
-        		dbo.LyncUsers
-        	WHERE AccountID = @AccountID
-        END'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
     PRINT 'CREATE PROCEDURE [dbo].[CheckOCSUserExists]'
     EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[CheckOCSUserExists]
         	@AccountID int
@@ -51923,40 +51529,6 @@ BEGIN
         INNER JOIN ExchangeAccounts AS EA ON SL.LevelID = EA.LevelID
         WHERE EA.LevelID = @LevelID
         RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[CheckSfBUserExists]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[CheckSfBUserExists]
-        	@AccountID int
-        AS
-        BEGIN
-        	SELECT
-        		COUNT(AccountID)
-        	FROM
-        		dbo.SfBUsers
-        	WHERE AccountID = @AccountID
-        END'
 END;
 
 IF NOT EXISTS (
@@ -53771,77 +53343,6 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20251105062145_v2.0.0'
 )
 BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[DeleteLyncUser]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[DeleteLyncUser]
-        (
-        	@AccountId int
-        )
-        AS
-
-        DELETE FROM
-        	LyncUsers
-        WHERE
-        	AccountId = @AccountId
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[DeleteLyncUserPlan]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[DeleteLyncUserPlan]
-        (
-        	@LyncUserPlanId int
-        )
-        AS
-
-        -- delete lyncuserplan
-        DELETE FROM LyncUserPlans
-        WHERE LyncUserPlanId = @LyncUserPlanId
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
     PRINT 'CREATE PROCEDURE [dbo].[DeleteOCSUser]'
     EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[DeleteOCSUser]
         (
@@ -54516,77 +54017,6 @@ BEGIN
         WHERE ItemID = @ItemID
 
         COMMIT TRAN
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[DeleteSfBUser]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[DeleteSfBUser]
-        (
-        	@AccountId int
-        )
-        AS
-
-        DELETE FROM
-        	LyncUsers
-        WHERE
-        	AccountId = @AccountId
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[DeleteSfBUserPlan]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[DeleteSfBUserPlan]
-        (
-        	@SfBUserPlanId int
-        )
-        AS
-
-        -- delete sfbuserplan
-        DELETE FROM SfBUserPlans
-        WHERE SfBUserPlanId = @SfBUserPlanId
 
         RETURN'
 END;
@@ -59733,401 +59163,6 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20251105062145_v2.0.0'
 )
 BEGIN
-    PRINT '--'
-    EXECUTE sp_executesql N'--
-
-        CREATE PROCEDURE [dbo].[GetLyncUserPlan] 
-        (
-        	@LyncUserPlanId int
-        )
-        AS
-        SELECT
-        	LyncUserPlanId,
-        	ItemID,
-        	LyncUserPlanName,
-        	LyncUserPlanType,
-        	IM,
-        	Mobility,
-        	MobilityEnableOutsideVoice,
-        	Federation,
-        	Conferencing,
-        	EnterpriseVoice,
-        	VoicePolicy,
-        	IsDefault,
-
-        	RemoteUserAccess,
-        	PublicIMConnectivity,
-
-        	AllowOrganizeMeetingsWithExternalAnonymous,
-
-        	Telephony,
-
-        	ServerURI,
-
-        	ArchivePolicy,
-        	TelephonyDialPlanPolicy,
-        	TelephonyVoicePolicy
-
-        FROM
-        	LyncUserPlans
-        WHERE
-        	LyncUserPlanId = @LyncUserPlanId
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetLyncUserPlanByAccountId]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetLyncUserPlanByAccountId]
-        (
-        	@AccountID int
-        )
-        AS
-        SELECT
-        	LyncUserPlanId,
-        	ItemID,
-        	LyncUserPlanName,
-        	LyncUserPlanType,
-        	IM,
-        	Mobility,
-        	MobilityEnableOutsideVoice,
-        	Federation,
-        	Conferencing,
-        	EnterpriseVoice,
-        	VoicePolicy,
-        	IsDefault
-        FROM
-        	LyncUserPlans
-        WHERE
-        	LyncUserPlanId IN (SELECT LyncUserPlanId FROM LyncUsers WHERE AccountID = @AccountID)
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetLyncUserPlans]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetLyncUserPlans]
-        (
-        	@ItemID int
-        )
-        AS
-        SELECT
-        	LyncUserPlanId,
-        	ItemID,
-        	LyncUserPlanName,
-        	LyncUserPlanType,
-        	IM,
-        	Mobility,
-        	MobilityEnableOutsideVoice,
-        	Federation,
-        	Conferencing,
-        	EnterpriseVoice,
-        	VoicePolicy,
-        	IsDefault
-        FROM
-        	LyncUserPlans
-        WHERE
-        	ItemID = @ItemID
-        ORDER BY LyncUserPlanName
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetLyncUsers]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetLyncUsers]
-        (
-        	@ItemID int,
-        	@SortColumn nvarchar(40),
-        	@SortDirection nvarchar(20),
-        	@StartRow int,
-        	@Count int	
-        )
-        AS
-
-        CREATE TABLE #TempLyncUsers 
-        (	
-        	[ID] [int] IDENTITY(1,1) NOT NULL,
-        	[AccountID] [int],	
-        	[ItemID] [int] NOT NULL,
-        	[AccountName] [nvarchar](300)  NOT NULL,
-        	[DisplayName] [nvarchar](300)  NOT NULL,
-        	[UserPrincipalName] [nvarchar](300) NULL,
-        	[SipAddress] [nvarchar](300) NULL,
-        	[SamAccountName] [nvarchar](100) NULL,
-        	[LyncUserPlanId] [int] NOT NULL,		
-        	[LyncUserPlanName] [nvarchar] (300) NOT NULL,		
-        )
-
-        DECLARE @condition nvarchar(700)
-        SET @condition = ''''
-
-        IF (@SortColumn = ''DisplayName'')
-        BEGIN
-        	SET @condition = ''ORDER BY ea.DisplayName''
-        END
-
-        IF (@SortColumn = ''UserPrincipalName'')
-        BEGIN
-        	SET @condition = ''ORDER BY ea.UserPrincipalName''
-        END
-
-        IF (@SortColumn = ''SipAddress'')
-        BEGIN
-        	SET @condition = ''ORDER BY ou.SipAddress''
-        END
-
-        IF (@SortColumn = ''LyncUserPlanName'')
-        BEGIN
-        	SET @condition = ''ORDER BY lp.LyncUserPlanName''
-        END
-
-        DECLARE @sql nvarchar(3500)
-
-        set @sql = ''
-        	INSERT INTO 
-        		#TempLyncUsers 
-        	SELECT 
-        		ea.AccountID,
-        		ea.ItemID,
-        		ea.AccountName,
-        		ea.DisplayName,
-        		ea.UserPrincipalName,
-        		ou.SipAddress,
-        		ea.SamAccountName,
-        		ou.LyncUserPlanId,
-        		lp.LyncUserPlanName				
-        	FROM 
-        		ExchangeAccounts ea 
-        	INNER JOIN 
-        		LyncUsers ou
-        	INNER JOIN
-        		LyncUserPlans lp 
-        	ON
-        		ou.LyncUserPlanId = lp.LyncUserPlanId				
-        	ON 
-        		ea.AccountID = ou.AccountID
-        	WHERE 
-        		ea.ItemID = @ItemID '' + @condition
-
-        exec sp_executesql @sql, N''@ItemID int'',@ItemID
-
-        DECLARE @RetCount int
-        SELECT @RetCount = COUNT(ID) FROM #TempLyncUsers 
-
-        IF (@SortDirection = ''ASC'')
-        BEGIN
-        	SELECT * FROM #TempLyncUsers 
-        	WHERE ID > @StartRow AND ID <= (@StartRow + @Count) 
-        END
-        ELSE
-        BEGIN
-        	IF @SortColumn <> '''' AND @SortColumn IS NOT NULL
-        	BEGIN
-        		IF (@SortColumn = ''DisplayName'')
-        		BEGIN
-        			SELECT * FROM #TempLyncUsers 
-        				WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY DisplayName DESC
-        		END
-        		IF (@SortColumn = ''UserPrincipalName'')
-        		BEGIN
-        			SELECT * FROM #TempLyncUsers 
-        				WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY UserPrincipalName DESC
-        		END
-
-        		IF (@SortColumn = ''SipAddress'')
-        		BEGIN
-        			SELECT * FROM #TempLyncUsers 
-        				WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY SipAddress DESC
-        		END
-
-        		IF (@SortColumn = ''LyncUserPlanName'')
-        		BEGIN
-        			SELECT * FROM #TempLyncUsers 
-        				WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY LyncUserPlanName DESC
-        		END
-        	END
-        	ELSE
-        	BEGIN
-                SELECT * FROM #TempLyncUsers 
-        			WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY UserPrincipalName DESC
-        	END	
-        END
-
-        DROP TABLE #TempLyncUsers'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetLyncUsersByPlanId]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetLyncUsersByPlanId]
-        (
-        	@ItemID int,
-        	@PlanId int
-        )
-        AS
-
-        	SELECT
-        		ea.AccountID,
-        		ea.ItemID,
-        		ea.AccountName,
-        		ea.DisplayName,
-        		ea.UserPrincipalName,
-        		ea.SamAccountName,
-        		ou.LyncUserPlanId,
-        		lp.LyncUserPlanName
-        	FROM
-        		ExchangeAccounts ea
-        	INNER JOIN
-        		LyncUsers ou
-        	INNER JOIN
-        		LyncUserPlans lp
-        	ON
-        		ou.LyncUserPlanId = lp.LyncUserPlanId
-        	ON
-        		ea.AccountID = ou.AccountID
-        	WHERE
-        		ea.ItemID = @ItemID AND
-        		ou.LyncUserPlanId = @PlanId'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetLyncUsersCount]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetLyncUsersCount]
-        (
-        	@ItemID int
-        )
-        AS
-
-        SELECT
-        	COUNT(ea.AccountID)
-        FROM
-        	ExchangeAccounts ea
-        INNER JOIN
-        	LyncUsers ou
-        ON
-        	ea.AccountID = ou.AccountID
-        WHERE
-        	ea.ItemID = @ItemID'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
     PRINT 'CREATE PROCEDURE [dbo].[GetMyPackages]'
     EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetMyPackages]
         (
@@ -65151,6 +64186,9 @@ BEGIN
         DECLARE @HasUserRights bit
         SET @HasUserRights = dbo.CheckActorUserRights(@ActorID, @UserID)
 
+        DECLARE @IsAdmin bit
+        SET @IsAdmin = dbo.CheckIsUserAdmin(@ActorID)
+
         IF @HasUserRights = 0
         RAISERROR(''You are not allowed to access this account'', 16, 1)
 
@@ -65436,53 +64474,6 @@ BEGIN
         FETCH NEXT FROM @curAll INTO @ItemID, @TextSearch, @ColumnType, @FullTypeAll, @PackageID, @AccountID, @Username, @Fullname
         END
 
-        /*-------------------------------------------Lync-----------------------------------------------------*/
-        DECLARE @IsAdmin bit
-        SET @IsAdmin = dbo.CheckIsUserAdmin(@ActorID)
-
-        SET @sql = ''
-        SET @curValue = cursor local for
-         SELECT ''
-
-        IF @OnlyFind = 1
-        SET @sql = @sql + ''TOP '' + CAST(@MaximumRows AS varchar(12)) + '' ''
-
-        SET @sql = @sql + ''
-          SI.ItemID as ItemID,
-          ea.AccountName as TextSearch,
-          ''''LyncAccount'''' as ColumnType,
-          ''''LyncUsers'''' as FullType,
-          SI.PackageID as PackageID,
-          ea.AccountID as AccountID,
-          U.Username,
-          U.FirstName + '''' '''' + U.LastName as Fullname
-         FROM 
-          ExchangeAccounts as ea 
-         INNER JOIN 
-          LyncUsers as LU
-         INNER JOIN
-          LyncUserPlans as lp
-          ON
-          LU.LyncUserPlanId = lp.LyncUserPlanId    
-         ON 
-          ea.AccountID = LU.AccountID
-         INNER JOIN
-          ServiceItems AS SI ON ea.ItemID = SI.ItemID
-         INNER JOIN
-          Packages AS P ON SI.PackageID = P.PackageID
-         INNER JOIN
-          Users AS U ON U.UserID = P.UserID
-        WHERE '' + CAST((@HasUserRights) AS varchar(12)) + '' = 1 
-          AND ('' + CAST((@IsAdmin) AS varchar(12)) + '' = 1 OR P.UserID = @UserID)''
-        IF @FilterValue <> ''''
-         SET @sql = @sql + '' AND ea.AccountName LIKE '''''' + @FilterValue + ''''''''
-        IF @OnlyFind = 1
-        	SET @sql = @sql + '' ORDER BY TextSearch''
-        SET @sql = @sql + '' ;open @curValue''
-
-        CLOSE @curAll
-        DEALLOCATE @curAll
-        exec sp_executesql @sql, N''@UserID int, @curValue cursor output'', @UserID, @curAll output
 
         FETCH NEXT FROM @curAll INTO @ItemID, @TextSearch, @ColumnType, @FullTypeAll, @PackageID, @AccountID, @Username, @Fullname
         WHILE @@FETCH_STATUS = 0
@@ -65593,14 +64584,6 @@ BEGIN
         	FETCH NEXT FROM @curAll INTO @ItemID, @TextSearch, @ColumnType, @FullTypeAll, @PackageID, @AccountID, @Username, @Fullname
         	END
         END
-
-        /*------------------------------------CRM------------------------------------------------*/
-        SET @sql = ''
-        SET @curValue = cursor local for
-         SELECT ''
-
-        IF @OnlyFind = 1
-        SET @sql = @sql + ''TOP '' + CAST(@MaximumRows AS varchar(12)) + '' ''
 
         /*------------------------------------VirtualServer------------------------------------------------*/
         IF @IsAdmin = 1
@@ -65790,64 +64773,64 @@ BEGIN
         DEALLOCATE @curAll
         SET @curAll = CURSOR LOCAL FOR
          SELECT 
-        	ItemID,
-        	TextSearch,
-        	ColumnType,
-        	FullType,
-        	PackageID,
-        	AccountID,
-        	Username,
-        	Fullname
-         FROM @ItemsAll
-        OPEN @curAll
+              ItemID,
+              TextSearch,
+              ColumnType,
+              FullType,
+              PackageID,
+              AccountID,
+              Username,
+              Fullname
+             FROM @ItemsAll
+            OPEN @curAll
 
-        /*-------------------------------------------Return-------------------------------------------------------*/
-        IF @SortColumn = ''''
-        	SET @SortColumn = ''TextSearch''
+            /*-------------------------------------------Return-------------------------------------------------------*/
+            IF @SortColumn = ''''
+              SET @SortColumn = ''TextSearch''
 
-        SET @sql = ''
-        DECLARE @ItemID int
-        DECLARE @TextSearch nvarchar(500)
-        DECLARE @ColumnType nvarchar(50)
-        DECLARE @FullType nvarchar(50)
-        DECLARE @PackageID int
-        DECLARE @AccountID int
-        DECLARE @EndRow int
-        DECLARE @Username nvarchar(100)
-        DECLARE @Fullname nvarchar(100)
-        SET @EndRow = @StartRow + @MaximumRows''
+            SET @sql = ''
+            DECLARE @ItemID int
+            DECLARE @TextSearch nvarchar(500)
+            DECLARE @ColumnType nvarchar(50)
+            DECLARE @FullType nvarchar(50)
+            DECLARE @PackageID int
+            DECLARE @AccountID int
+            DECLARE @EndRow int
+            DECLARE @Username nvarchar(100)
+            DECLARE @Fullname nvarchar(100)
+            SET @EndRow = @StartRow + @MaximumRows''
 
-        IF (@ColType = '''' OR @ColType IN (''AccountHome''))
-        BEGIN
-        	SET @sql = @sql + ''
-        	DECLARE @ItemsUser TABLE
-        	(
-        		ItemID int,
-        		TextSearch nvarchar(500),
-        		ColumnType nvarchar(50),
-        		FullType nvarchar(50),
-        		PackageID int,
-        		AccountID int,
-        		Username nvarchar(100),
-        		Fullname nvarchar(100)
-        	)
+            IF (@ColType = '''' OR @ColType IN (''AccountHome''))
+            BEGIN
+              SET @sql = @sql + ''
+              DECLARE @ItemsUser TABLE
+              (
+                ItemID int,
+                TextSearch nvarchar(500),
+                ColumnType nvarchar(50),
+                FullType nvarchar(50),
+                PackageID int,
+                AccountID int,
+                Username nvarchar(100),
+                Fullname nvarchar(100)
+              )
 
-        	FETCH NEXT FROM @curUsersValue INTO @ItemID, @TextSearch, @ColumnType, @FullType, @PackageID, @AccountID, @Username, @Fullname
-        	WHILE @@FETCH_STATUS = 0
-        	BEGIN
-        		IF (1 = 1)''
+              FETCH NEXT FROM @curUsersValue INTO @ItemID, @TextSearch, @ColumnType, @FullType, @PackageID, @AccountID, @Username, @Fullname
+              WHILE @@FETCH_STATUS = 0
+              BEGIN
+                IF (1 = 1)''
 
-        	IF @FullType <> ''''
-        		SET @sql = @sql + '' AND @FullType = '''''' + @FullType + '''''''';
+              IF @FullType <> ''''
+                SET @sql = @sql + '' AND @FullType = '''''' + @FullType + '''''''';
 
-        	SET @sql = @sql + ''
-        		BEGIN
-        			INSERT INTO @ItemsUser(ItemID, TextSearch, ColumnType, FullType, PackageID, AccountID, Username, Fullname)
-        			VALUES(@ItemID, @TextSearch, @ColumnType, @FullType, @PackageID, @AccountID, @Username, @Fullname)
-        		END
-        		FETCH NEXT FROM @curUsersValue INTO @ItemID, @TextSearch, @ColumnType, @FullType, @PackageID, @AccountID, @Username, @Fullname
-        	END''
-        END
+              SET @sql = @sql + ''
+                BEGIN
+                  INSERT INTO @ItemsUser(ItemID, TextSearch, ColumnType, FullType, PackageID, AccountID, Username, Fullname)
+                  VALUES(@ItemID, @TextSearch, @ColumnType, @FullType, @PackageID, @AccountID, @Username, @Fullname)
+                END
+                FETCH NEXT FROM @curUsersValue INTO @ItemID, @TextSearch, @ColumnType, @FullType, @PackageID, @AccountID, @Username, @Fullname
+              END''
+            END
 
         SET @sql = @sql + ''
         DECLARE @ItemsFilter TABLE
@@ -67886,394 +66869,6 @@ BEGIN
         ORDER BY RG.GroupOrder
 
         RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetSfBUserPlan] '
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetSfBUserPlan] 
-        (
-        	@SfBUserPlanId int
-        )
-        AS
-        SELECT
-        	SfBUserPlanId,
-        	ItemID,
-        	SfBUserPlanName,
-        	SfBUserPlanType,
-        	IM,
-        	Mobility,
-        	MobilityEnableOutsideVoice,
-        	Federation,
-        	Conferencing,
-        	EnterpriseVoice,
-        	VoicePolicy,
-        	IsDefault,
-        	RemoteUserAccess,
-        	PublicIMConnectivity,
-        	AllowOrganizeMeetingsWithExternalAnonymous,
-        	Telephony,
-        	ServerURI,
-        	ArchivePolicy,
-        	TelephonyDialPlanPolicy,
-        	TelephonyVoicePolicy
-
-        FROM
-        	SfBUserPlans
-        WHERE
-        	SfBUserPlanId = @SfBUserPlanId
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetSfBUserPlanByAccountId]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetSfBUserPlanByAccountId]
-        (
-        	@AccountID int
-        )
-        AS
-        SELECT
-        	SfBUserPlanId,
-        	ItemID,
-        	SfBUserPlanName,
-        	SfBUserPlanType,
-        	IM,
-        	Mobility,
-        	MobilityEnableOutsideVoice,
-        	Federation,
-        	Conferencing,
-        	EnterpriseVoice,
-        	VoicePolicy,
-        	IsDefault
-        FROM
-        	SfBUserPlans
-        WHERE
-        	SfBUserPlanId IN (SELECT SfBUserPlanId FROM SfBUsers WHERE AccountID = @AccountID)
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetSfBUserPlans]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetSfBUserPlans]
-        (
-        	@ItemID int
-        )
-        AS
-        SELECT
-        	SfBUserPlanId,
-        	ItemID,
-        	SfBUserPlanName,
-        	SfBUserPlanType,
-        	IM,
-        	Mobility,
-        	MobilityEnableOutsideVoice,
-        	Federation,
-        	Conferencing,
-        	EnterpriseVoice,
-        	VoicePolicy,
-        	IsDefault
-        FROM
-        	SfBUserPlans
-        WHERE
-        	ItemID = @ItemID
-        ORDER BY SfBUserPlanName
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetSfBUsers]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetSfBUsers]
-        (
-        	@ItemID int,
-        	@SortColumn nvarchar(40),
-        	@SortDirection nvarchar(20),
-        	@StartRow int,
-        	@Count int	
-        )
-        AS
-        BEGIN
-        	CREATE TABLE #TempSfBUsers 
-        	(	
-        		[ID] [int] IDENTITY(1,1) NOT NULL,
-        		[AccountID] [int],	
-        		[ItemID] [int] NOT NULL,
-        		[AccountName] [nvarchar](300)  NOT NULL,
-        		[DisplayName] [nvarchar](300)  NOT NULL,
-        		[UserPrincipalName] [nvarchar](300) NULL,
-        		[SipAddress] [nvarchar](300) NULL,
-        		[SamAccountName] [nvarchar](100) NULL,
-        		[SfBUserPlanId] [int] NOT NULL,		
-        		[SfBUserPlanName] [nvarchar] (300) NOT NULL,		
-        	)
-
-        	DECLARE @condition nvarchar(700)
-        	SET @condition = ''''
-
-        	IF (@SortColumn = ''DisplayName'')
-        	BEGIN
-        		SET @condition = ''ORDER BY ea.DisplayName''
-        	END
-
-        	IF (@SortColumn = ''UserPrincipalName'')
-        	BEGIN
-        		SET @condition = ''ORDER BY ea.UserPrincipalName''
-        	END
-
-        	IF (@SortColumn = ''SipAddress'')
-        	BEGIN
-        		SET @condition = ''ORDER BY ou.SipAddress''
-        	END
-
-        	IF (@SortColumn = ''SfBUserPlanName'')
-        	BEGIN
-        		SET @condition = ''ORDER BY lp.SfBUserPlanName''
-        	END
-
-        	DECLARE @sql nvarchar(3500)
-
-        	set @sql = ''
-        		INSERT INTO 
-        			#TempSfBUsers 
-        		SELECT 
-        			ea.AccountID,
-        			ea.ItemID,
-        			ea.AccountName,
-        			ea.DisplayName,
-        			ea.UserPrincipalName,
-        			ou.SipAddress,
-        			ea.SamAccountName,
-        			ou.SfBUserPlanId,
-        			lp.SfBUserPlanName				
-        		FROM 
-        			ExchangeAccounts ea 
-        		INNER JOIN 
-        			SfBUsers ou
-        		INNER JOIN
-        			SfBUserPlans lp 
-        		ON
-        			ou.SfBUserPlanId = lp.SfBUserPlanId				
-        		ON 
-        			ea.AccountID = ou.AccountID
-        		WHERE 
-        			ea.ItemID = @ItemID '' + @condition
-
-        	exec sp_executesql @sql, N''@ItemID int'',@ItemID
-
-        	DECLARE @RetCount int
-        	SELECT @RetCount = COUNT(ID) FROM #TempSfBUsers 
-
-        	IF (@SortDirection = ''ASC'')
-        	BEGIN
-        		SELECT * FROM #TempSfBUsers 
-        		WHERE ID > @StartRow AND ID <= (@StartRow + @Count) 
-        	END
-        	ELSE
-        	BEGIN
-        		IF @SortColumn <> '''' AND @SortColumn IS NOT NULL
-        		BEGIN
-        			IF (@SortColumn = ''DisplayName'')
-        			BEGIN
-        				SELECT * FROM #TempSfBUsers 
-        					WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY DisplayName DESC
-        			END
-        			IF (@SortColumn = ''UserPrincipalName'')
-        			BEGIN
-        				SELECT * FROM #TempSfBUsers 
-        					WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY UserPrincipalName DESC
-        			END
-
-        			IF (@SortColumn = ''SipAddress'')
-        			BEGIN
-        				SELECT * FROM #TempSfBUsers 
-        					WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY SipAddress DESC
-        			END
-
-        			IF (@SortColumn = ''SfBUserPlanName'')
-        			BEGIN
-        				SELECT * FROM #TempSfBUsers 
-        					WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY SfBUserPlanName DESC
-        			END
-        		END
-        		ELSE
-        		BEGIN
-        			SELECT * FROM #TempSfBUsers 
-        				WHERE ID >@RetCount - @Count - @StartRow AND ID <= @RetCount- @StartRow  ORDER BY UserPrincipalName DESC
-        		END	
-        	END
-        	DROP TABLE #TempSfBUsers
-        END'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetSfBUsersByPlanId]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetSfBUsersByPlanId]
-        (
-        	@ItemID int,
-        	@PlanId int
-        )
-        AS
-
-        	SELECT
-        		ea.AccountID,
-        		ea.ItemID,
-        		ea.AccountName,
-        		ea.DisplayName,
-        		ea.UserPrincipalName,
-        		ea.SamAccountName,
-        		ou.SfBUserPlanId,
-        		lp.SfBUserPlanName
-        	FROM
-        		ExchangeAccounts ea
-        	INNER JOIN
-        		SfBUsers ou
-        	INNER JOIN
-        		SfBUserPlans lp
-        	ON
-        		ou.SfBUserPlanId = lp.SfBUserPlanId
-        	ON
-        		ea.AccountID = ou.AccountID
-        	WHERE
-        		ea.ItemID = @ItemID AND
-        		ou.SfBUserPlanId = @PlanId'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[GetSfBUsersCount]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[GetSfBUsersCount]
-        (
-        	@ItemID int
-        )
-        AS
-
-        SELECT
-        	COUNT(ea.AccountID)
-        FROM
-        	ExchangeAccounts ea
-        INNER JOIN
-        	SfBUsers ou
-        ON
-        	ea.AccountID = ou.AccountID
-        WHERE
-        	ea.ItemID = @ItemID'
 END;
 
 IF NOT EXISTS (
@@ -71600,61 +70195,6 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20251105062145_v2.0.0'
 )
 BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[LyncUserExists]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[LyncUserExists]
-        (
-        	@AccountID int,
-        	@SipAddress nvarchar(300),
-        	@Exists bit OUTPUT
-        )
-        AS
-
-        	SET @Exists = 0
-        	IF EXISTS(SELECT * FROM [dbo].[ExchangeAccountEmailAddresses] WHERE [EmailAddress] = @SipAddress AND [AccountID] <> @AccountID)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-        	ELSE IF EXISTS(SELECT * FROM [dbo].[ExchangeAccounts] WHERE [PrimaryEmailAddress] = @SipAddress AND [AccountID] <> @AccountID)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-        	ELSE IF EXISTS(SELECT * FROM [dbo].[ExchangeAccounts] WHERE [UserPrincipalName] = @SipAddress AND [AccountID] <> @AccountID)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-        	ELSE IF EXISTS(SELECT * FROM [dbo].[ExchangeAccounts] WHERE [AccountName] = @SipAddress AND [AccountID] <> @AccountID)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-        	ELSE IF EXISTS(SELECT * FROM [dbo].[LyncUsers] WHERE [SipAddress] = @SipAddress)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-
-        	RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
     PRINT 'CREATE PROCEDURE [dbo].[MoveServiceItem]'
     EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[MoveServiceItem]
         (
@@ -72693,43 +71233,6 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20251105062145_v2.0.0'
 )
 BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[SetLyncUserLyncUserPlan]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[SetLyncUserLyncUserPlan]
-        (
-        	@AccountID int,
-        	@LyncUserPlanId int
-        )
-        AS
-
-        UPDATE LyncUsers SET
-        	LyncUserPlanId = @LyncUserPlanId
-        WHERE
-        	AccountID = @AccountID
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
     PRINT 'CREATE PROCEDURE [dbo].[SetOrganizationDefaultExchangeMailboxPlan]'
     EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[SetOrganizationDefaultExchangeMailboxPlan]
         (
@@ -72742,117 +71245,6 @@ BEGIN
         	ExchangeMailboxPlanID = @MailboxPlanId
         WHERE
         	ItemID = @ItemID
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[SetOrganizationDefaultLyncUserPlan]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[SetOrganizationDefaultLyncUserPlan]
-        (
-        	@ItemID int,
-        	@LyncUserPlanId int
-        )
-        AS
-
-        UPDATE ExchangeOrganizations SET
-        	LyncUserPlanID = @LyncUserPlanId
-        WHERE
-        	ItemID = @ItemID
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[SetOrganizationDefaultSfBUserPlan]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[SetOrganizationDefaultSfBUserPlan]
-        (
-        	@ItemID int,
-        	@SfBUserPlanId int
-        )
-        AS
-
-        UPDATE ExchangeOrganizations SET
-        	SfBUserPlanID = @SfBUserPlanId
-        WHERE
-        	ItemID = @ItemID
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[SetSfBUserSfBUserPlan]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[SetSfBUserSfBUserPlan]
-        (
-        	@AccountID int,
-        	@SfBUserPlanId int
-        )
-        AS
-
-        UPDATE SfBUsers SET
-        	SfBUserPlanId = @SfBUserPlanId
-        WHERE
-        	AccountID = @AccountID
 
         RETURN'
 END;
@@ -72956,61 +71348,6 @@ BEGIN
         SET Password = @Password, OneTimePasswordState = @OneTimePasswordState
         WHERE UserID = @UserID
         RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[SfBUserExists]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[SfBUserExists]
-        (
-        	@AccountID int,
-        	@SipAddress nvarchar(300),
-        	@Exists bit OUTPUT
-        )
-        AS
-
-        	SET @Exists = 0
-        	IF EXISTS(SELECT * FROM [dbo].[ExchangeAccountEmailAddresses] WHERE [EmailAddress] = @SipAddress AND [AccountID] <> @AccountID)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-        	ELSE IF EXISTS(SELECT * FROM [dbo].[ExchangeAccounts] WHERE [PrimaryEmailAddress] = @SipAddress AND [AccountID] <> @AccountID)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-        	ELSE IF EXISTS(SELECT * FROM [dbo].[ExchangeAccounts] WHERE [UserPrincipalName] = @SipAddress AND [AccountID] <> @AccountID)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-        	ELSE IF EXISTS(SELECT * FROM [dbo].[ExchangeAccounts] WHERE [AccountName] = @SipAddress AND [AccountID] <> @AccountID)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-        	ELSE IF EXISTS(SELECT * FROM [dbo].[SfBUsers] WHERE [SipAddress] = @SipAddress)
-        		BEGIN
-        			SET @Exists = 1
-        		END
-
-        	RETURN'
 END;
 
 IF NOT EXISTS (
@@ -74050,125 +72387,6 @@ BEGIN
          -- remove document
          exec sp_xml_removedocument @idoc
         END'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[UpdateLyncUser]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[UpdateLyncUser]
-        (
-        	@AccountID int,
-        	@SipAddress nvarchar(300)
-        )
-        AS
-
-        UPDATE LyncUsers SET
-        	SipAddress = @SipAddress
-        WHERE
-        	AccountID = @AccountID
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[UpdateLyncUserPlan] '
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[UpdateLyncUserPlan] 
-        (
-        	@LyncUserPlanId int,
-        	@LyncUserPlanName	nvarchar(300),
-        	@LyncUserPlanType int,
-        	@IM bit,
-        	@Mobility bit,
-        	@MobilityEnableOutsideVoice bit,
-        	@Federation bit,
-        	@Conferencing bit,
-        	@EnterpriseVoice bit,
-        	@VoicePolicy int,
-        	@IsDefault bit,
-
-        	@RemoteUserAccess bit,
-        	@PublicIMConnectivity bit,
-
-        	@AllowOrganizeMeetingsWithExternalAnonymous bit,
-
-        	@Telephony int,
-
-        	@ServerURI nvarchar(300),
-
-        	@ArchivePolicy nvarchar(300),
-
-        	@TelephonyDialPlanPolicy nvarchar(300),
-        	@TelephonyVoicePolicy nvarchar(300)
-        )
-        AS
-
-        UPDATE LyncUserPlans SET
-        	LyncUserPlanName = @LyncUserPlanName,
-        	LyncUserPlanType = @LyncUserPlanType,
-        	IM = @IM,
-        	Mobility = @Mobility,
-        	MobilityEnableOutsideVoice = @MobilityEnableOutsideVoice,
-        	Federation = @Federation,
-        	Conferencing =@Conferencing,
-        	EnterpriseVoice = @EnterpriseVoice,
-        	VoicePolicy = @VoicePolicy,
-        	IsDefault = @IsDefault,
-
-        	RemoteUserAccess = @RemoteUserAccess,
-        	PublicIMConnectivity = @PublicIMConnectivity,
-
-        	AllowOrganizeMeetingsWithExternalAnonymous = @AllowOrganizeMeetingsWithExternalAnonymous,
-
-        	Telephony = @Telephony,
-
-        	ServerURI = @ServerURI,
-
-        	ArchivePolicy = @ArchivePolicy,
-        	TelephonyDialPlanPolicy = @TelephonyDialPlanPolicy,
-        	TelephonyVoicePolicy = @TelephonyVoicePolicy
-
-        WHERE LyncUserPlanId = @LyncUserPlanId
-
-        RETURN'
 END;
 
 IF NOT EXISTS (
@@ -75380,97 +73598,6 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20251105062145_v2.0.0'
 )
 BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[UpdateSfBUser]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[UpdateSfBUser]
-        (
-        	@AccountID int,
-        	@SipAddress nvarchar(300)
-        )
-        AS
-
-        UPDATE SfBUsers SET
-        	SipAddress = @SipAddress
-        WHERE
-        	AccountID = @AccountID
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    PRINT 'CREATE PROCEDURE [dbo].[UpdateSfBUserPlan]'
-    EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[UpdateSfBUserPlan]
-        (
-        	@SfBUserPlanId int,
-        	@SfBUserPlanName	nvarchar(300),
-        	@SfBUserPlanType int,
-        	@IM bit,
-        	@Mobility bit,
-        	@MobilityEnableOutsideVoice bit,
-        	@Federation bit,
-        	@Conferencing bit,
-        	@EnterpriseVoice bit,
-        	@VoicePolicy int,
-        	@IsDefault bit
-        )
-        AS
-
-        UPDATE SfBUserPlans SET
-        	SfBUserPlanName = @SfBUserPlanName,
-        	SfBUserPlanType = @SfBUserPlanType,
-        	IM = @IM,
-        	Mobility = @Mobility,
-        	MobilityEnableOutsideVoice = @MobilityEnableOutsideVoice,
-        	Federation = @Federation,
-        	Conferencing =@Conferencing,
-        	EnterpriseVoice = @EnterpriseVoice,
-        	VoicePolicy = @VoicePolicy,
-        	IsDefault = @IsDefault
-        WHERE SfBUserPlanId = @SfBUserPlanId
-
-        RETURN'
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET ANSI_NULLS ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
-    SET QUOTED_IDENTIFIER ON
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20251105062145_v2.0.0'
-)
-BEGIN
     PRINT 'CREATE PROCEDURE [dbo].[UpdateStorageSpace]'
     EXECUTE sp_executesql N'CREATE PROCEDURE [dbo].[UpdateStorageSpace]
         (
@@ -76568,6 +74695,3325 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20260320130003_RemovedLegacyStorefrontArtifacts', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 2;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 3;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 9;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 11;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 14;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 28;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 29;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 60;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 64;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 65;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 66;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 91;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 92;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 101;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 102;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 105;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 106;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 300;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 350;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 351;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 400;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1703;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1901;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260504131002_RemoveDeprecatedProviders'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260504131002_RemoveDeprecatedProviders', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 2;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 3;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 5;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 9;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 11;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 14;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 16;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 27;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 28;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 29;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 32;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 60;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 64;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 65;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 66;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 90;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 91;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 92;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 101;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 102;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 105;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 106;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 202;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 209;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 300;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 350;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 351;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 400;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1203;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1501;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1703;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1901;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260505094728_RemoveDeprecatedProvidersExchangeAndSql', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506105741_RemoveBlackBerryProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 203;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506105741_RemoveBlackBerryProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''UserName'' AND [ProviderID] = 204;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506105741_RemoveBlackBerryProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''UtilityPath'' AND [ProviderID] = 204;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506105741_RemoveBlackBerryProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 204;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506105741_RemoveBlackBerryProviders'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260506105741_RemoveBlackBerryProviders', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    UPDATE [Services] SET [ProviderID] = 1586 WHERE [ProviderID] IN (1550, 1560, 1570, 1571, 1572, 1573, 1574, 1575, 1576, 1577, 1578, 1579, 1580, 1581, 1582, 1583, 1584, 1585);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1560;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1550;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1550;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1550;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1550;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1550;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1570;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1570;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1570;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1570;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1570;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1571;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1571;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1571;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1571;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1571;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1572;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1572;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1572;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1572;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1572;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1573;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1573;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1573;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1573;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1573;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1574;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1574;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1574;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1574;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1574;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1575;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1575;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1575;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1575;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1575;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1576;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1576;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1576;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1576;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1576;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1577;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1577;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1577;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1577;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1577;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1578;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1578;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1578;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1578;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1578;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1579;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1579;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1579;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1579;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1579;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1580;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1580;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1580;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1580;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1580;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1581;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1581;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1581;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1581;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1581;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1582;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1582;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1582;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1582;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1582;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1583;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1583;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1583;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1583;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1583;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1584;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1584;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1584;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1584;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1584;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 1585;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 1585;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 1585;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 1585;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 1585;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1550;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1570;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1571;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1572;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1573;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1574;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1575;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1576;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1577;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1578;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1579;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1580;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1581;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1582;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1583;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1584;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1585;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506122128_ConsolidateMariaDbProvidersTo117'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260506122128_ConsolidateMariaDbProvidersTo117', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    UPDATE [Services] SET [ProviderID] = 320 WHERE [ProviderID] IN (6, 17, 30, 301, 302, 303, 304, 305, 306, 307, 308);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 302;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 303;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 6;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 6;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 6;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 6;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 6;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 17;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 17;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 17;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 17;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 17;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 30;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 30;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 30;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 30;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 30;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 301;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 301;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 301;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 301;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 301;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 304;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 304;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 304;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 304;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 304;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''sslmode'' AND [ProviderID] = 304;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 305;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 305;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 305;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 305;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 305;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''sslmode'' AND [ProviderID] = 305;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 306;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 306;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 306;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 306;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 306;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''sslmode'' AND [ProviderID] = 306;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 307;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 307;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 307;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 307;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 307;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''sslmode'' AND [ProviderID] = 307;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''ExternalAddress'' AND [ProviderID] = 308;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InstallFolder'' AND [ProviderID] = 308;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''InternalAddress'' AND [ProviderID] = 308;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootLogin'' AND [ProviderID] = 308;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RootPassword'' AND [ProviderID] = 308;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''sslmode'' AND [ProviderID] = 308;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 6;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 17;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 30;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 301;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 304;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 305;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 306;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 307;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 308;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506124351_ConsolidateMySqlProvidersTo90'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260506124351_ConsolidateMySqlProvidersTo90', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506134239_ConsolidateRdsProvidersTo2025'
+)
+BEGIN
+    UPDATE [Services] SET [ProviderID] = 1505 WHERE [ProviderID] IN (1501, 1502, 1503, 1504);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506134239_ConsolidateRdsProvidersTo2025'
+)
+BEGIN
+    DELETE FROM [Providers] WHERE [ProviderID] = 1501;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506134239_ConsolidateRdsProvidersTo2025'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1502;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506134239_ConsolidateRdsProvidersTo2025'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1503;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506134239_ConsolidateRdsProvidersTo2025'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1504;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260506134239_ConsolidateRdsProvidersTo2025'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260506134239_ConsolidateRdsProvidersTo2025', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    DELETE FROM [GlobalDnsRecords] WHERE [ServiceID] IN (SELECT [ServiceID] FROM [Services] WHERE [ProviderID] IN (205, 206, 250, 1401, 1402, 1403, 1404));
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    DELETE FROM [PackageServices] WHERE [ServiceID] IN (SELECT [ServiceID] FROM [Services] WHERE [ProviderID] IN (205, 206, 250, 1401, 1402, 1403, 1404));
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    DELETE FROM [ServiceItems] WHERE [ServiceID] IN (SELECT [ServiceID] FROM [Services] WHERE [ProviderID] IN (205, 206, 250, 1401, 1402, 1403, 1404));
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    DELETE FROM [ServiceProperties] WHERE [ServiceID] IN (SELECT [ServiceID] FROM [Services] WHERE [ProviderID] IN (205, 206, 250, 1401, 1402, 1403, 1404));
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    DELETE FROM [StorageSpaces] WHERE [ServiceID] IN (SELECT [ServiceID] FROM [Services] WHERE [ProviderID] IN (205, 206, 250, 1401, 1402, 1403, 1404));
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    DELETE FROM [VirtualServices] WHERE [ServiceID] IN (SELECT [ServiceID] FROM [Services] WHERE [ProviderID] IN (205, 206, 250, 1401, 1402, 1403, 1404));
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    DELETE FROM [Services] WHERE [ProviderID] IN (205, 206, 250, 1401, 1402, 1403, 1404);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    DELETE FROM [ServiceDefaultProperties] WHERE [ProviderID] IN (205, 206, 250, 1401, 1402, 1403, 1404);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 205;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 206;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 250;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1401;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1402;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1403;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1404;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507082803_RemoveLegacyCommunicationsProviders'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260507082803_RemoveLegacyCommunicationsProviders', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''admode'' AND [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''expirelimit'' AND [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''minimumttl'' AND [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''nameservers'' AND [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RecordDefaultTTL'' AND [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''RecordMinimumTTL'' AND [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''refreshinterval'' AND [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''responsibleperson'' AND [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''retrydelay'' AND [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    UPDATE [Services] SET [ProviderID] = 1902 WHERE [ProviderID] = 410;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    UPDATE [ServiceDefaultProperties] SET [ProviderID] = 1902 WHERE [ProviderID] = 410;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 410;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    EXEC(N'UPDATE [Providers] SET [DisplayName] = N''MsDNSPS'', [ProviderName] = N''MsDNSPS'', [ProviderType] = N''FuseCP.Providers.DNS.MsDNSPS, FuseCP.Providers.DNS.MsDNSPS''
+    WHERE [ProviderID] = 1902;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260507120247_ConsolidateMsDnsProvidersToMsDnsPs', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507161800_ReAddSfB2019Provider'
+)
+BEGIN
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'ProviderID', N'DisableAutoDiscovery', N'DisplayName', N'EditorControl', N'GroupID', N'ProviderName', N'ProviderType') AND [object_id] = OBJECT_ID(N'[Providers]'))
+        SET IDENTITY_INSERT [Providers] ON;
+    EXEC(N'INSERT INTO [Providers] ([ProviderID], [DisableAutoDiscovery], [DisplayName], [EditorControl], [GroupID], [ProviderName], [ProviderType])
+    VALUES (1404, NULL, N''Microsoft Skype for Business Server 2019'', N''SfB'', 52, N''SfB2019'', N''FuseCP.Providers.HostedSolution.SfB2019, FuseCP.Providers.HostedSolution.SfB2019'')');
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'ProviderID', N'DisableAutoDiscovery', N'DisplayName', N'EditorControl', N'GroupID', N'ProviderName', N'ProviderType') AND [object_id] = OBJECT_ID(N'[Providers]'))
+        SET IDENTITY_INSERT [Providers] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260507161800_ReAddSfB2019Provider'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260507161800_ReAddSfB2019Provider', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508082947_RemoveSharePoint2013Providers'
+)
+BEGIN
+    INSERT INTO [ServiceDefaultProperties] ([PropertyName], [ProviderID], [PropertyValue])
+    SELECT sdp.[PropertyName], 1306, sdp.[PropertyValue]
+    FROM [ServiceDefaultProperties] sdp
+    WHERE sdp.[ProviderID] IN (1301, 1552)
+      AND NOT EXISTS (
+          SELECT 1
+          FROM [ServiceDefaultProperties] dst
+          WHERE dst.[ProviderID] = 1306 AND dst.[PropertyName] = sdp.[PropertyName]
+      );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508082947_RemoveSharePoint2013Providers'
+)
+BEGIN
+    DELETE FROM [ServiceDefaultProperties] WHERE [ProviderID] IN (1301, 1552);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508082947_RemoveSharePoint2013Providers'
+)
+BEGIN
+    UPDATE [Services] SET [ProviderID] = 1306 WHERE [ProviderID] IN (1301, 1552);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508082947_RemoveSharePoint2013Providers'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1301;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508082947_RemoveSharePoint2013Providers'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1552;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508082947_RemoveSharePoint2013Providers'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260508082947_RemoveSharePoint2013Providers', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508091904_RemoveLegacyHostedSharePoint30And2010'
+)
+BEGIN
+    INSERT INTO [ServiceDefaultProperties] ([PropertyName], [ProviderID], [PropertyValue])
+    SELECT sdp.[PropertyName], 1306, sdp.[PropertyValue]
+    FROM [ServiceDefaultProperties] sdp
+    WHERE sdp.[ProviderID] IN (200, 208)
+      AND NOT EXISTS (
+          SELECT 1
+          FROM [ServiceDefaultProperties] dst
+          WHERE dst.[ProviderID] = 1306 AND dst.[PropertyName] = sdp.[PropertyName]
+      );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508091904_RemoveLegacyHostedSharePoint30And2010'
+)
+BEGIN
+    DELETE FROM [ServiceDefaultProperties] WHERE [ProviderID] IN (200, 208);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508091904_RemoveLegacyHostedSharePoint30And2010'
+)
+BEGIN
+    UPDATE [Services] SET [ProviderID] = 1306 WHERE [ProviderID] IN (200, 208);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508091904_RemoveLegacyHostedSharePoint30And2010'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 200;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508091904_RemoveLegacyHostedSharePoint30And2010'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 208;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508091904_RemoveLegacyHostedSharePoint30And2010'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260508091904_RemoveLegacyHostedSharePoint30And2010', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508094612_ConsolidateSharePointEnterpriseProvider'
+)
+BEGIN
+    INSERT INTO [ServiceDefaultProperties] ([PropertyName], [ProviderID], [PropertyValue])
+    SELECT sdp.[PropertyName], 1711, sdp.[PropertyValue]
+    FROM [ServiceDefaultProperties] sdp
+    WHERE sdp.[ProviderID] = 1702
+      AND NOT EXISTS (
+          SELECT 1
+          FROM [ServiceDefaultProperties] dst
+          WHERE dst.[ProviderID] = 1711 AND dst.[PropertyName] = sdp.[PropertyName]
+      );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508094612_ConsolidateSharePointEnterpriseProvider'
+)
+BEGIN
+    DELETE FROM [ServiceDefaultProperties] WHERE [ProviderID] = 1702;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508094612_ConsolidateSharePointEnterpriseProvider'
+)
+BEGIN
+    UPDATE [Services] SET [ProviderID] = 1711 WHERE [ProviderID] = 1702;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508094612_ConsolidateSharePointEnterpriseProvider'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1702;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508094612_ConsolidateSharePointEnterpriseProvider'
+)
+BEGIN
+    EXEC(N'UPDATE [Providers] SET [DisplayName] = N''SharePoint Enterprise'', [ProviderName] = N''SharepointEnterprise''
+    WHERE [ProviderID] = 1711;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260508094612_ConsolidateSharePointEnterpriseProvider'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260508094612_ConsolidateSharePointEnterpriseProvider', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260511164408_RemapLegacySpsProvidersToSharePoint2016'
+)
+BEGIN
+    INSERT INTO [ServiceDefaultProperties] ([PropertyName], [ProviderID], [PropertyValue])
+    SELECT sdp.[PropertyName], 1306, sdp.[PropertyValue]
+    FROM [ServiceDefaultProperties] sdp
+    WHERE sdp.[ProviderID] IN (15, 23)
+      AND NOT EXISTS (
+          SELECT 1
+          FROM [ServiceDefaultProperties] dst
+          WHERE dst.[ProviderID] = 1306 AND dst.[PropertyName] = sdp.[PropertyName]
+      );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260511164408_RemapLegacySpsProvidersToSharePoint2016'
+)
+BEGIN
+    DELETE FROM [ServiceDefaultProperties] WHERE [ProviderID] IN (15, 23);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260511164408_RemapLegacySpsProvidersToSharePoint2016'
+)
+BEGIN
+    UPDATE [Services] SET [ProviderID] = 1306 WHERE [ProviderID] IN (15, 23);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260511164408_RemapLegacySpsProvidersToSharePoint2016'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 15;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260511164408_RemapLegacySpsProvidersToSharePoint2016'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 23;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260511164408_RemapLegacySpsProvidersToSharePoint2016'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260511164408_RemapLegacySpsProvidersToSharePoint2016', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260513151150_RemoveCrmUserEntity'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260513151150_RemoveCrmUserEntity', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260527144955__PendingModelProbe'
+)
+BEGIN
+    DROP TABLE [CRMUsers];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260527144955__PendingModelProbe'
+)
+BEGIN
+    ALTER TABLE [Comments] DROP CONSTRAINT [PK_Comments];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260527144955__PendingModelProbe'
+)
+BEGIN
+    EXEC sp_rename N'[Comments]', N'Comment', 'OBJECT';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260527144955__PendingModelProbe'
+)
+BEGIN
+    ALTER TABLE [Comment] ADD CONSTRAINT [PK_Comment] PRIMARY KEY ([CommentID]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260527144955__PendingModelProbe'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260527144955__PendingModelProbe', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260527154101_RestoreCommentsTableName'
+)
+BEGIN
+    ALTER TABLE [Comment] DROP CONSTRAINT [PK_Comment];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260527154101_RestoreCommentsTableName'
+)
+BEGIN
+    EXEC sp_rename N'[Comment]', N'Comments', 'OBJECT';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260527154101_RestoreCommentsTableName'
+)
+BEGIN
+    ALTER TABLE [Comments] ADD CONSTRAINT [PK_Comments] PRIMARY KEY ([CommentID]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260527154101_RestoreCommentsTableName'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260527154101_RestoreCommentsTableName', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260607162452_RemoveAspNet11SeedData'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''AspNet11Path'' AND [ProviderID] = 2;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260607162452_RemoveAspNet11SeedData'
+)
+BEGIN
+    EXEC(N'DELETE FROM [ServiceDefaultProperties]
+    WHERE [PropertyName] = N''AspNet11Pool'' AND [ProviderID] = 2;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260607162452_RemoveAspNet11SeedData'
+)
+BEGIN
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'ParameterID', N'TaskID', N'DataTypeID', N'DefaultValue', N'ParameterOrder') AND [object_id] = OBJECT_ID(N'[ScheduleTaskParameters]'))
+        SET IDENTITY_INSERT [ScheduleTaskParameters] ON;
+    EXEC(N'INSERT INTO [ScheduleTaskParameters] ([ParameterID], [TaskID], [DataTypeID], [DefaultValue], [ParameterOrder])
+    VALUES (N''SERVICE_CALL_ATTEMPTS'', N''SCHEDULE_TASK_CALCULATE_PACKAGES_BANDWIDTH'', N''String'', N''3'', 1),
+    (N''SERVICE_RETRY_DELAY_MS'', N''SCHEDULE_TASK_CALCULATE_PACKAGES_BANDWIDTH'', N''String'', N''250'', 2),
+    (N''SERVICE_CALL_ATTEMPTS'', N''SCHEDULE_TASK_CALCULATE_PACKAGES_DISKSPACE'', N''String'', N''3'', 1),
+    (N''SERVICE_RETRY_DELAY_MS'', N''SCHEDULE_TASK_CALCULATE_PACKAGES_DISKSPACE'', N''String'', N''250'', 2),
+    (N''REQUEST_ATTEMPTS'', N''SCHEDULE_TASK_CHECK_WEBSITE'', N''String'', N''2'', 12),
+    (N''REQUEST_RETRY_DELAY_MS'', N''SCHEDULE_TASK_CHECK_WEBSITE'', N''String'', N''250'', 13),
+    (N''REQUEST_TIMEOUT_SECONDS'', N''SCHEDULE_TASK_CHECK_WEBSITE'', N''String'', N''15'', 11),
+    (N''SSL_REQUEST_ATTEMPTS'', N''SCHEDULE_TASK_CHECK_WEBSITES_SSL'', N''String'', N''2'', 13),
+    (N''SSL_REQUEST_RETRY_DELAY_MS'', N''SCHEDULE_TASK_CHECK_WEBSITES_SSL'', N''String'', N''250'', 14),
+    (N''SSL_REQUEST_TIMEOUT_SECONDS'', N''SCHEDULE_TASK_CHECK_WEBSITES_SSL'', N''String'', N''15'', 12)');
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'ParameterID', N'TaskID', N'DataTypeID', N'DefaultValue', N'ParameterOrder') AND [object_id] = OBJECT_ID(N'[ScheduleTaskParameters]'))
+        SET IDENTITY_INSERT [ScheduleTaskParameters] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260607162452_RemoveAspNet11SeedData'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260607162452_RemoveAspNet11SeedData', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260703115730_RenameMariaDbProviderType'
+)
+BEGIN
+    UPDATE [Providers] SET [ProviderType] = 'FuseCP.Providers.Database.MariaDB, FuseCP.Providers.Database.MariaDB', [DisplayName] = 'MariaDB' WHERE [ProviderID] = 1586;
+    UPDATE [ServiceDefaultProperties] SET [PropertyValue] = '%PROGRAMFILES%\MariaDB' WHERE [ProviderID] = 1586 AND [PropertyName] = 'InstallFolder';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20260703115730_RenameMariaDbProviderType'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20260703115730_RenameMariaDbProviderType', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007142730_AddWebAuthnCredentials'
+)
+BEGIN
+    CREATE TABLE [WebAuthnCredentials] (
+        [ID] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [RpId] nvarchar(255) NULL,
+        [UserHandle] varbinary(max) NULL,
+        [CredentialId] varbinary(900) NULL,
+        [CredentialType] int NOT NULL,
+        [Kty] int NOT NULL,
+        [Alg] int NOT NULL,
+        [Ec2Crv] int NULL,
+        [Ec2X] varbinary(max) NULL,
+        [Ec2Y] varbinary(max) NULL,
+        [RsaModulusN] varbinary(max) NULL,
+        [RsaExponentE] varbinary(max) NULL,
+        [OkpCrv] int NULL,
+        [OkpX] varbinary(max) NULL,
+        [SignCount] bigint NOT NULL,
+        [Transports] nvarchar(50) NULL,
+        [UvInitialized] bit NOT NULL,
+        [BackupEligible] bit NOT NULL,
+        [BackupState] bit NOT NULL,
+        [AttestationObject] varbinary(max) NULL,
+        [AttestationClientDataJson] varbinary(max) NULL,
+        [DisplayName] nvarchar(255) NULL,
+        [CreatedAt] datetime NOT NULL,
+        [UpdatedAt] datetime NOT NULL,
+        CONSTRAINT [PK_WebAuthnCredentials] PRIMARY KEY ([ID]),
+        CONSTRAINT [FK_WebAuthnCredentials_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([UserID]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007142730_AddWebAuthnCredentials'
+)
+BEGIN
+    CREATE INDEX [WebAuthnCredentialsIdx_CredentialId] ON [WebAuthnCredentials] ([CredentialId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007142730_AddWebAuthnCredentials'
+)
+BEGIN
+    CREATE INDEX [WebAuthnCredentialsIdx_UserId] ON [WebAuthnCredentials] ([UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007142730_AddWebAuthnCredentials'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261007142730_AddWebAuthnCredentials', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    DROP TABLE [LyncUsers];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    DROP TABLE [SfBUserPlans];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    DROP TABLE [SfBUsers];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    DROP TABLE [LyncUserPlans];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    DELETE FROM ServiceDefaultProperties WHERE ProviderID IN (13, 20, 22, 1306, 1404);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    UPDATE Services SET ProviderID = 63 WHERE ProviderID = 20;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    UPDATE Services SET ProviderID = 63 WHERE ProviderID = 22;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    UPDATE Services SET ProviderID = 61 WHERE ProviderID = 13;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    UPDATE Services SET ProviderID = 1711 WHERE ProviderID = 1306;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    DELETE FROM Services WHERE ProviderID = 1404;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    UPDATE ServiceDefaultProperties SET ProviderID = 63 WHERE ProviderID = 20;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    UPDATE ServiceDefaultProperties SET ProviderID = 63 WHERE ProviderID = 22;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    UPDATE ServiceDefaultProperties SET ProviderID = 61 WHERE ProviderID = 13;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    UPDATE ServiceDefaultProperties SET ProviderID = 1711 WHERE ProviderID = 1306;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 13;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 20;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 22;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1306;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    EXEC(N'DELETE FROM [Providers]
+    WHERE [ProviderID] = 1404;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    DECLARE @var7 sysname;
+    SELECT @var7 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[ExchangeOrganizations]') AND [c].[name] = N'LyncUserPlanID');
+    IF @var7 IS NOT NULL EXEC(N'ALTER TABLE [ExchangeOrganizations] DROP CONSTRAINT [' + @var7 + '];');
+    ALTER TABLE [ExchangeOrganizations] DROP COLUMN [LyncUserPlanID];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    DECLARE @var8 sysname;
+    SELECT @var8 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[ExchangeOrganizations]') AND [c].[name] = N'SfBUserPlanID');
+    IF @var8 IS NOT NULL EXEC(N'ALTER TABLE [ExchangeOrganizations] DROP CONSTRAINT [' + @var8 + '];');
+    ALTER TABLE [ExchangeOrganizations] DROP COLUMN [SfBUserPlanID];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261109203102_RemoveLegacyProvidershMailMerakSPSfBLync', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130225015_AddServerCertificateFingerprint'
+)
+BEGIN
+    ALTER TABLE [Servers] ADD [CertificateFingerprint] nvarchar(255) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130225015_AddServerCertificateFingerprint'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261130225015_AddServerCertificateFingerprint', N'9.0.9');
 END;
 
 COMMIT;

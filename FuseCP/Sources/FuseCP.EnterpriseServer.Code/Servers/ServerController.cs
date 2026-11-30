@@ -199,7 +199,7 @@ namespace FuseCP.EnterpriseServer
 			return server;
 		}
 
-		public int CheckServerAvailable(string serverUrl, string password)
+		public int CheckServerAvailable(string serverUrl, string password, string certificateFingerprint = null)
 		{
 			// check account
 			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
@@ -211,6 +211,7 @@ namespace FuseCP.EnterpriseServer
 			try
 			{
 				var test = new Server.Client.Test();
+				test.ServerCertificateFingerprint = certificateFingerprint;
 				test.Url = CryptoUtils.DecryptServerUrl(serverUrl);
 				test.Touch();
 				return 0;
@@ -257,13 +258,13 @@ namespace FuseCP.EnterpriseServer
 			}
 		}
 
-		public bool? GetServerPasswordIsSHA256(string serverUrl)
+		public bool? GetServerPasswordIsSHA256(string serverUrl, string certificateFingerprint = null)
 		{
-			var authenticationInfo = GetServerAuthenticationInfo(serverUrl);
+			var authenticationInfo = GetServerAuthenticationInfo(serverUrl, certificateFingerprint);
 			return authenticationInfo?.PasswordIsSha256;
 		}
 
-		public ServerAuthenticationInfo GetServerAuthenticationInfo(string serverUrl)
+		public ServerAuthenticationInfo GetServerAuthenticationInfo(string serverUrl, string certificateFingerprint = null)
 		{
             int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
                  | DemandAccount.IsAdmin);
@@ -274,7 +275,7 @@ namespace FuseCP.EnterpriseServer
             try
             {
                 var autoDiscovery = new AutoDiscovery();
-                ServiceProviderProxy.ServerInit(autoDiscovery, serverUrl, "", false);
+                ServiceProviderProxy.ServerInit(autoDiscovery, serverUrl, "", false, certificateFingerprint);
                 return autoDiscovery.GetServerAuthenticationInfo();
             }
             catch (WebException ex)
@@ -302,7 +303,7 @@ namespace FuseCP.EnterpriseServer
 				try
 				{
 					var autoDiscovery = new AutoDiscovery();
-					ServiceProviderProxy.ServerInit(autoDiscovery, serverUrl, "", false);
+					ServiceProviderProxy.ServerInit(autoDiscovery, serverUrl, "", false, certificateFingerprint);
 					var passwordIsSha256 = autoDiscovery.GetServerPasswordIsSHA256();
 					return new ServerAuthenticationInfo
 					{
@@ -339,6 +340,9 @@ namespace FuseCP.EnterpriseServer
 		}
 
         public void GetServerPlatform(string serverUrl, out OSPlatform platform, out bool? isCore)
+			=> GetServerPlatform(serverUrl, null, out platform, out isCore);
+
+        public void GetServerPlatform(string serverUrl, string certificateFingerprint, out OSPlatform platform, out bool? isCore)
 		{
 			platform = OSPlatform.Unknown;
 			isCore = null;
@@ -353,6 +357,7 @@ namespace FuseCP.EnterpriseServer
 			try
 			{
 				var discovery = new Server.Client.AutoDiscovery();
+				discovery.ServerCertificateFingerprint = certificateFingerprint;
                 discovery.Url = serverUrl;
 				var p = discovery.GetOSPlatform();
 				platform = p.OSPlatform;
@@ -504,21 +509,33 @@ namespace FuseCP.EnterpriseServer
 			if (server.ADPassword == null)
 				server.ADPassword = "";
 
+			// normalize the optional pinned certificate fingerprint (throws on malformed input)
+			server.CertificateFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint);
+
 			// check server availability
 			if (!server.VirtualServer)
 			{
-				int availResult = CheckServerAvailable(server.ServerUrl, server.Password);
+				if (server.CertificateFingerprint != null &&
+					!(server.ServerUrl ?? "").StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+					throw new ArgumentException("A server certificate fingerprint can only be used with an https:// server URL.");
+
+				int availResult = CheckServerAvailable(server.ServerUrl, server.Password, server.CertificateFingerprint);
 				if (availResult < 0)
 					return availResult;
 
 				OSPlatform osPlatform;
 				bool? isCore;
-				GetServerPlatform(server.ServerUrl, out osPlatform, out isCore);
+				GetServerPlatform(server.ServerUrl, server.CertificateFingerprint, out osPlatform, out isCore);
 				server.OSPlatform = osPlatform;
 				server.IsCore = isCore;
 
-				bool passwordIsSHA256 = GetServerPasswordIsSHA256(server.ServerUrl) ?? true;
+				bool passwordIsSHA256 = GetServerPasswordIsSHA256(server.ServerUrl, server.CertificateFingerprint) ?? true;
 				server.PasswordIsSHA256 = passwordIsSHA256;
+			}
+			else
+			{
+				// virtual servers have no direct connection to pin
+				server.CertificateFingerprint = null;
 			}
 
 			TaskManager.StartTask("SERVER", "ADD", server.ServerName);
@@ -528,7 +545,8 @@ namespace FuseCP.EnterpriseServer
 			int serverId = Database.AddServer(server.ServerName, serverUrl,
 				CryptoUtils.EncryptServerPassword(server.Password), server.Comments, server.VirtualServer, server.InstantDomainAlias,
 				server.PrimaryGroupId, server.ADEnabled, server.ADRootDomain, server.ADUsername, CryptoUtils.Encrypt(server.ADPassword),
-				server.ADAuthenticationType, server.OSPlatform, server.IsCore, server.PasswordIsSHA256);
+				server.ADAuthenticationType, server.OSPlatform, server.IsCore, server.PasswordIsSHA256,
+				server.CertificateFingerprint);
 
 			if (autoDiscovery)
 			{
@@ -566,20 +584,32 @@ namespace FuseCP.EnterpriseServer
 			server.Password = origServer.Password;
 			server.ADPassword = origServer.ADPassword;
 
+			// preserve the pinned certificate fingerprint unless a new one is provided
+			server.CertificateFingerprint =
+				FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint)
+				?? origServer.CertificateFingerprint;
+			if (server.CertificateFingerprint != null &&
+				!(server.ServerUrl ?? "").StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+			{
+				// a TLS pin is meaningless without TLS; keeping it would only break connectivity
+				TaskManager.WriteWarning("The pinned server certificate fingerprint was removed because the server URL no longer uses https.");
+				server.CertificateFingerprint = null;
+			}
+
 			// check server availability
 			if (!origServer.VirtualServer)
 			{
-				int availResult = CheckServerAvailable(server.ServerUrl, server.Password);
+				int availResult = CheckServerAvailable(server.ServerUrl, server.Password, server.CertificateFingerprint);
 				if (availResult < 0)
 					return availResult;
 
 				OSPlatform osPlatform = OSPlatform.Unknown;
 				bool? isCore = null;
-				GetServerPlatform(server.ServerUrl, out osPlatform, out isCore);
+				GetServerPlatform(server.ServerUrl, server.CertificateFingerprint, out osPlatform, out isCore);
 				server.OSPlatform = osPlatform;
 				server.IsCore = isCore;
 
-				bool passwordIsSHA256 = GetServerPasswordIsSHA256(server.ServerUrl) ?? true;
+				bool passwordIsSHA256 = GetServerPasswordIsSHA256(server.ServerUrl, server.CertificateFingerprint) ?? true;
 				server.PasswordIsSHA256 = passwordIsSHA256;
 			}
 
@@ -589,7 +619,8 @@ namespace FuseCP.EnterpriseServer
 				CryptoUtils.EncryptServerPassword(server.Password), server.Comments, server.InstantDomainAlias,
 				server.PrimaryGroupId, server.ADEnabled, server.ADRootDomain, server.ADUsername, CryptoUtils.Encrypt(server.ADPassword),
 				server.ADAuthenticationType, server.ADParentDomain, server.ADParentDomainController,
-				server.OSPlatform, server.IsCore, server.PasswordIsSHA256);
+				server.OSPlatform, server.IsCore, server.PasswordIsSHA256,
+				server.CertificateFingerprint);
 
 			TaskManager.CompleteTask();
 
@@ -630,7 +661,8 @@ namespace FuseCP.EnterpriseServer
 					CryptoUtils.EncryptServerPassword(server.Password), server.Comments, server.InstantDomainAlias,
 					server.PrimaryGroupId, server.ADEnabled, server.ADRootDomain, server.ADUsername, CryptoUtils.Encrypt(server.ADPassword),
 					server.ADAuthenticationType, server.ADParentDomain, server.ADParentDomainController,
-					server.OSPlatform, server.IsCore, server.PasswordIsSHA256);
+					server.OSPlatform, server.IsCore, server.PasswordIsSHA256,
+					server.CertificateFingerprint);
 
 				ServiceProviderProxy.ClearServerAuthenticationCache(serverId);
 				return authenticationInfo;
@@ -663,7 +695,8 @@ namespace FuseCP.EnterpriseServer
 				CryptoUtils.EncryptServerPassword(server.Password), server.Comments, server.InstantDomainAlias,
 				server.PrimaryGroupId, server.ADEnabled, server.ADRootDomain, server.ADUsername, CryptoUtils.Encrypt(server.ADPassword),
 				server.ADAuthenticationType, server.ADParentDomain, server.ADParentDomainController,
-				server.OSPlatform, server.IsCore, server.PasswordIsSHA256);
+				server.OSPlatform, server.IsCore, server.PasswordIsSHA256,
+				server.CertificateFingerprint);
 
 			TaskManager.CompleteTask();
 

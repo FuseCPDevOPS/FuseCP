@@ -9659,5 +9659,96 @@ CREATE INDEX "WebAuthnCredentialsIdx_UserId" ON "WebAuthnCredentials" ("UserId")
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261007142707_AddWebAuthnCredentials', '9.0.9');
 
+DROP TABLE "LyncUsers";
+
+DROP TABLE "SfBUserPlans";
+
+DROP TABLE "SfBUsers";
+
+DROP TABLE "LyncUserPlans";
+
+DELETE FROM ServiceDefaultProperties WHERE ProviderID IN (13, 20, 22, 1306, 1404);
+
+UPDATE Services SET ProviderID = 63 WHERE ProviderID = 20;
+
+UPDATE Services SET ProviderID = 63 WHERE ProviderID = 22;
+
+UPDATE Services SET ProviderID = 61 WHERE ProviderID = 13;
+
+UPDATE Services SET ProviderID = 1711 WHERE ProviderID = 1306;
+
+DELETE FROM Services WHERE ProviderID = 1404;
+
+UPDATE ServiceDefaultProperties SET ProviderID = 63 WHERE ProviderID = 20;
+
+UPDATE ServiceDefaultProperties SET ProviderID = 63 WHERE ProviderID = 22;
+
+UPDATE ServiceDefaultProperties SET ProviderID = 61 WHERE ProviderID = 13;
+
+UPDATE ServiceDefaultProperties SET ProviderID = 1711 WHERE ProviderID = 1306;
+
+DELETE FROM "Providers"
+WHERE "ProviderID" = 13;
+SELECT changes();
+
+
+DELETE FROM "Providers"
+WHERE "ProviderID" = 20;
+SELECT changes();
+
+
+DELETE FROM "Providers"
+WHERE "ProviderID" = 22;
+SELECT changes();
+
+
+DELETE FROM "Providers"
+WHERE "ProviderID" = 1306;
+SELECT changes();
+
+
+DELETE FROM "Providers"
+WHERE "ProviderID" = 1404;
+SELECT changes();
+
+
+CREATE TABLE "ef_temp_ExchangeOrganizations" (
+    "ItemID" INTEGER NOT NULL CONSTRAINT "PK_ExchangeOrganizations" PRIMARY KEY,
+    "ExchangeMailboxPlanID" INTEGER NULL,
+    "OrganizationID" TEXT COLLATE NOCASE NOT NULL,
+    CONSTRAINT "FK_ExchangeOrganizations_ServiceItems" FOREIGN KEY ("ItemID") REFERENCES "ServiceItems" ("ItemID") ON DELETE CASCADE
+);
+
+INSERT INTO "ef_temp_ExchangeOrganizations" ("ItemID", "ExchangeMailboxPlanID", "OrganizationID")
+SELECT "ItemID", "ExchangeMailboxPlanID", "OrganizationID"
+FROM "ExchangeOrganizations";
+
+COMMIT;
+
+PRAGMA foreign_keys = 0;
+
+BEGIN TRANSACTION;
+DROP TABLE "ExchangeOrganizations";
+
+ALTER TABLE "ef_temp_ExchangeOrganizations" RENAME TO "ExchangeOrganizations";
+
+COMMIT;
+
+PRAGMA foreign_keys = 1;
+
+BEGIN TRANSACTION;
+CREATE UNIQUE INDEX "IX_ExchangeOrganizations_UniqueOrg" ON "ExchangeOrganizations" ("OrganizationID");
+
+COMMIT;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261109203222_RemoveLegacyProvidershMailMerakSPSfBLync', '9.0.9');
+
+BEGIN TRANSACTION;
+ALTER TABLE "Servers" ADD "CertificateFingerprint" TEXT NULL;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261130224953_AddServerCertificateFingerprint', '9.0.9');
+
 COMMIT;
 
