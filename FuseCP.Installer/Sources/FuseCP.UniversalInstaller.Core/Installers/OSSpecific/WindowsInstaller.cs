@@ -545,6 +545,50 @@ Add-AppxPackage ""{tmpFile}""");
 		return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddYears(1));
 	}
 
+	public const string ServerCertificateFingerprintFileName = "server-certificate-fingerprint.txt";
+
+	/// <summary>
+	/// Stores the Server certificate fingerprint under ProgramData\FuseCP so administrators can
+	/// retrieve it after setup. Write access to the folder is restricted to SYSTEM and
+	/// Administrators first, because replacing the file would defeat fingerprint verification.
+	/// Failures are logged and never abort setup; the fingerprint remains in the setup log.
+	/// </summary>
+	public void SaveServerCertificateFingerprint(string host, X509Certificate2 certificate)
+	{
+		var directory = Path.Combine(
+			Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), FuseCP);
+		try
+		{
+			Directory.CreateDirectory(directory);
+			// restrict write access before writing: drop inherited ACEs, SYSTEM + Administrators only
+			SecurityUtils.GrantNtfsPermissionsBySid(directory, SystemSID.SYSTEM, NtfsPermission.FullControl, false, false);
+			SecurityUtils.GrantNtfsPermissionsBySid(directory, SystemSID.ADMINISTRATORS, NtfsPermission.FullControl, false, true);
+			var file = WriteServerCertificateFingerprintFile(directory, host, certificate);
+			InstallLog($"Saved the Server certificate fingerprint to {file}.");
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+		{
+			// remove any stale fingerprint from an earlier installation rather than leave misleading data
+			try { File.Delete(Path.Combine(directory, ServerCertificateFingerprintFileName)); }
+			catch (IOException) { }
+			catch (UnauthorizedAccessException) { }
+			Log.WriteError($"Could not save the Server certificate fingerprint to {directory}.", ex);
+			InstallLog("Could not save the Server certificate fingerprint file; use the fingerprint from this setup log.");
+		}
+	}
+
+	public static string WriteServerCertificateFingerprintFile(string directory, string host, X509Certificate2 certificate)
+	{
+		var path = Path.Combine(directory, ServerCertificateFingerprintFileName);
+		File.WriteAllText(path,
+			$"# FuseCP Server TLS certificate SHA-256 fingerprint{Environment.NewLine}" +
+			$"# Host: {host}{Environment.NewLine}" +
+			$"# Created (UTC): {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}" +
+			$"# Enter this value in the Portal's add-server \"Certificate fingerprint\" field.{Environment.NewLine}" +
+			certificate.GetCertHashString(HashAlgorithmName.SHA256) + Environment.NewLine);
+		return path;
+	}
+
 	public void CreateWebsite(string siteName, CommonSettings setting, string contentPath)
 	{
 		Info($"Creating Website {siteName}");
@@ -626,7 +670,10 @@ Add-AppxPackage ""{tmpFile}""");
 					WebUtils.BindCertificate(newSiteId, ip, port, domain, imported.GetCertHash(), StoreName.My.ToString());
 					InstallLog($"Created a self-signed certificate for {host}. Clients must trust it separately.");
 					if (setting is ServerSettings)
+					{
 						InstallLog($"Server certificate SHA-256 fingerprint: {imported.GetCertHashString(HashAlgorithmName.SHA256)}");
+						SaveServerCertificateFingerprint(host, imported);
+					}
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 				{

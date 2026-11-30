@@ -61,6 +61,33 @@ public class InstallerDefaultsTests
 	}
 
 	[TestMethod]
+	public void FingerprintFileContainsSha256AndOverwritesPreviousValue()
+	{
+		var dir = Path.Combine(Path.GetTempPath(), $"fusecp-fingerprint-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(dir);
+		try
+		{
+			using var first = WindowsInstaller.CreateSelfSignedCertificate("server.example.test");
+			using var second = WindowsInstaller.CreateSelfSignedCertificate("server.example.test");
+
+			var path = WindowsInstaller.WriteServerCertificateFingerprintFile(dir, "server.example.test", first);
+			Assert.AreEqual(Path.Combine(dir, WindowsInstaller.ServerCertificateFingerprintFileName), path);
+			var content = File.ReadAllText(path);
+			Assert.Contains(first.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), content);
+			Assert.Contains("server.example.test", content);
+
+			WindowsInstaller.WriteServerCertificateFingerprintFile(dir, "server.example.test", second);
+			content = File.ReadAllText(path);
+			Assert.Contains(second.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), content);
+			Assert.DoesNotContain(first.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), content);
+		}
+		finally
+		{
+			Directory.Delete(dir, true);
+		}
+	}
+
+	[TestMethod]
 	public void SelfSignedSelectionUsesHttpsForTheConfiguredAddress()
 	{
 		if (!OperatingSystem.IsWindows()) Assert.Inconclusive("IIS bindings require Windows.");
