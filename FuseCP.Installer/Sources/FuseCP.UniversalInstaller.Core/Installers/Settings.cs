@@ -45,11 +45,12 @@ namespace FuseCP.UniversalInstaller
 				{
 					if (OSInfo.IsWindows)
 					{
+						var root = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), Installer.Current.FuseCP);
 						if (string.IsNullOrEmpty(InstallFolder))
 						{
-							installPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Installer.Current.FuseCP);
+							installPath = root;
 						}
-						else installPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Installer.Current.FuseCP, InstallFolder);
+						else installPath = Path.Combine(root, InstallFolder);
 					}
 					else
 					{
@@ -88,6 +89,7 @@ namespace FuseCP.UniversalInstaller
 		public string LetsEncryptCertificateDomains { get; set; }
 		public string LetsEncryptCertificateEmail { get; set; }
 		public bool ConfigureCertificateManually { get; set; }
+		public bool CreateSelfSignedCertificate { get; set; }
 		public Version Version { get; set; }
 		public bool RunOnNetCore { get; set; } = !OSInfo.IsWindows;
 	}
@@ -101,6 +103,9 @@ namespace FuseCP.UniversalInstaller
 		public string ServerPassword { get; set; }
 		public string ServerPasswordSHA { get; set; }
 		public bool UpdateServerPassword { get; set; }
+		public string FirewallRemoteAddress { get; set; }
+		public string FirewallRuleName { get; set; }
+		public bool FirewallIncludePublicProfile { get; set; }
 		public override string ComponentCode => Global.Server.ComponentCode;
 		public override string ComponentName => Global.Server.ComponentName;
 		public override string InstallFolder => Installer.Current.ServerFolder;

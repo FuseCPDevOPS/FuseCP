@@ -17,6 +17,7 @@ using Microsoft.Web.Administration;
 using FuseCP.Providers.Common;
 using FuseCP.Server.Utils;
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Management.Automation;
@@ -35,6 +36,17 @@ namespace FuseCP.Providers.Web.Iis
     [SupportedOSPlatform("windows")]
     public class SSLModuleService : ConfigurationModuleService
 	{
+        protected static string FindLetsEncryptExecutable(string baseDirectory)
+        {
+            var legacy = Path.Combine(baseDirectory, "bin", "LetsEncrypt", "wacs.exe");
+            if (File.Exists(legacy)) return legacy;
+
+            var modern = Path.Combine(baseDirectory, "Providers", "LetsEncrypt", "wacs.exe");
+            if (File.Exists(modern)) return modern;
+
+            throw new FileNotFoundException($"The Let's Encrypt executable was not found. Checked '{legacy}' and '{modern}'.");
+        }
+
 		public void GenerateCsr(SSLCertificate cert)
 		{
 			//  Create all the objects that will be required
@@ -188,10 +200,7 @@ namespace FuseCP.Providers.Web.Iis
                 string siteid = GetSiteID(website.SiteId);
                 Log.WriteInfo("Found Website ID: SiteName {1}  ID: {0}", siteid, website.SiteId);
 
-                // This sets the correct path for the Exe file.
-                var Path = AppDomain.CurrentDomain.BaseDirectory;
-                Log.WriteInfo("FuseCP Server path: {0}", Path);
-                string command = AppDomain.CurrentDomain.BaseDirectory + "bin\\LetsEncrypt\\wacs.exe";
+                string command = FindLetsEncryptExecutable(AppDomain.CurrentDomain.BaseDirectory);
 
                 runSpace = OpenRunspace();
                 var scripts = new List<string>

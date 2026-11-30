@@ -290,6 +290,7 @@ public abstract partial class Installer
 
 	public virtual void SetupWebPortal()
 	{
+		CheckNet10SetupPrerequisites(Settings.WebPortal);
 		RemoveWebPortalWebsite();
 		ConfigureWebPortal();
 		InstallWebPortalWebsite();
@@ -303,7 +304,7 @@ public abstract partial class Installer
 	public virtual void RemoveWebPortalFolder()
 	{
 		var dir = Settings.WebPortal.InstallPath;
-		if (Directory.Exists(dir)) Directory.Delete(dir, true);
+		RemoveComponentFolder(dir);
 		InstallLog("Removed Portal files");
 	}
 	public virtual void ReadWebPortalConfiguration()
@@ -328,13 +329,15 @@ public abstract partial class Installer
 		confFile = Path.Combine(Settings.WebPortal.InstallPath, "Web.config");
 		conf = XElement.Load(confFile);
 
-		ConfigureCertificateNetFX(settings, conf);
+		var net10WindowsHost = IsNet10WindowsHost(settings);
+		if (!net10WindowsHost)
+			ConfigureCertificateNetFX(settings, conf);
 
 		conf.Save(confFile);
 
 		ConfigureAppsettings(Settings.WebPortal);
 
-		if (settings.EmbedEnterpriseServer)
+		if (settings.EmbedEnterpriseServer && !net10WindowsHost)
 		{
 			if (settings.EnterpriseServerPath.EndsWith("\\") ||
 				settings.EnterpriseServerPath.EndsWith("/"))

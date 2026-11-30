@@ -44,6 +44,15 @@ public class ReleaseRoutingTests
 			JsonConvert.DeserializeObject<InstallerSpecificSettings>(serialized).ReleaseSource);
 	}
 
+	[TestMethod]
+	public void LocalPackageModeRejectsUnverifiedSetupOverride()
+	{
+		Assert.ThrowsExactly<InvalidOperationException>(() =>
+			Releases.ValidateLocalTestOptions(true, new[] { "-LOCAL-SETUP-TEST" }));
+		Releases.ValidateLocalTestOptions(false, new[] { "-local-setup-test" });
+		Releases.ValidateLocalTestOptions(true, Array.Empty<string>());
+	}
+
 	private sealed class Source : IReleaseSource
 	{
 		public bool Fail { get; set; }
@@ -180,6 +189,58 @@ public class ReleaseRoutingTests
 				"https://download.fusecp.com/releases/v2.0.0/portal.zip",
 				"https://download.fusecp.com/releases/v2.0.0/portal.zip"
 			}, handler.Requests);
+		}
+		finally
+		{
+			Directory.Delete(root, true);
+		}
+	}
+
+	[TestMethod]
+	public async Task LocalTestBundleUsesOnlyLocalManifestAndVerifiesBothPackages()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-local-release-{Guid.NewGuid():N}");
+		var release = Path.Combine(root, "v2.0.0");
+		Directory.CreateDirectory(release);
+		try
+		{
+			byte[] data;
+			using (var stream = new MemoryStream())
+			{
+				using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
+				using (var writer = new StreamWriter(zip.CreateEntry("payload.txt").Open()))
+					writer.Write("test package");
+				data = stream.ToArray();
+			}
+			var hash = Convert.ToHexString(SHA256.HashData(data));
+			await File.WriteAllTextAsync(Path.Combine(root, "latest.json"), "{\"version\":\"v2.0.0\"}");
+			await File.WriteAllTextAsync(Path.Combine(release, "release.json"),
+				$"[{{\"code\":\"server\",\"version\":\"v2.0.0\",\"fullFile\":\"server.zip\",\"fullSha256\":\"{hash}\"}}," +
+				$"{{\"code\":\"setup2\",\"version\":\"v2.0.0\",\"fullFile\":\"setup.zip\",\"fullSha256\":\"{hash}\"}}]");
+			await File.WriteAllBytesAsync(Path.Combine(release, "server.zip"), data);
+			await File.WriteAllBytesAsync(Path.Combine(release, "setup.zip"), data);
+			var router = new Releases(new InstallerSpecificSettings { ReleaseSource = ReleaseSource.GitHub },
+				source => source == ReleaseSource.StableMirror ? LocalTestReleases.Create(root)
+					: throw new AssertFailedException("A remote source must not be used."), localPackageTest: true);
+
+			var component = (await router.GetAvailableComponentsAsync())[0];
+			var package = new RemoteFile(component, true);
+			await File.WriteAllTextAsync(Path.Combine(root, "latest.json"), "{\"version\":\"v2.0.1\"}");
+			var setup = await router.GetReleaseFileInfoAsync("setup2", component.VersionName, package);
+			Assert.AreEqual("v2.0.0", setup.VersionName);
+			var destination = Path.Combine(root, "downloaded");
+			var extracted = Path.Combine(root, "extracted");
+			await router.GetFileAndUnzipAsync(package, destination, extracted);
+			CollectionAssert.AreEqual(data, await File.ReadAllBytesAsync(destination));
+			Assert.AreEqual("test package", await File.ReadAllTextAsync(Path.Combine(extracted, "payload.txt")));
+			await router.GetFileAndUnzipAsync(new RemoteFile(setup, true), destination, extracted);
+			CollectionAssert.AreEqual(data, await File.ReadAllBytesAsync(destination));
+
+			await File.WriteAllTextAsync(Path.Combine(release, "setup.zip"), "corrupted");
+			await Assert.ThrowsAsync<InvalidDataException>(() => router.GetFileAsync(new RemoteFile(setup, true), destination));
+			CollectionAssert.AreEqual(data, await File.ReadAllBytesAsync(destination));
+			File.Delete(Path.Combine(release, "server.zip"));
+			await Assert.ThrowsAsync<FileNotFoundException>(() => router.GetFileAsync(package, destination));
 		}
 		finally
 		{

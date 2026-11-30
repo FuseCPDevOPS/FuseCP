@@ -52,7 +52,10 @@ public abstract partial class Installer
 	/// </summary>
 	public virtual void PrepareServerHardenedConfig()
 	{
-		string hardenedFile = Path.Combine(Settings.Server.InstallPath, "appsettings.hardened.json");
+		var root = IsWindows && Settings.Server.RunOnNetCore
+			? IisApplicationLayout.FindNet10(Settings.Server.InstallPath, Settings.Server)?.ContentRoot ?? Settings.Server.InstallPath
+			: Settings.Server.InstallPath;
+		string hardenedFile = Path.Combine(root, "appsettings.hardened.json");
 		if (!File.Exists(hardenedFile))
 		{
 			File.WriteAllText(hardenedFile, "{}");
@@ -84,6 +87,7 @@ public abstract partial class Installer
 	}
 	public virtual void SetupServer()
 	{
+		CheckNet10SetupPrerequisites(Settings.Server);
 		RemoveServerWebsite();
 		ConfigureServer();
 		InstallServerWebsite();
@@ -116,7 +120,7 @@ public abstract partial class Installer
 	public virtual void RemoveServerFolder()
 	{
 		var dir = Settings.Server.InstallPath;
-		if (Directory.Exists(dir)) Directory.Delete(dir, true);
+		RemoveComponentFolder(dir);
 		InstallLog("Removed Server files");
 	}
 	public virtual void RemoveServerApplicationPool() { }
@@ -331,7 +335,8 @@ public abstract partial class Installer
 	public virtual void ConfigureServerNetCore() => ConfigureAppsettings(Settings.Server);
 	public virtual void ConfigureServer(bool standalone = false)
 	{
-		ConfigureServerNetFX();
+		if (!IsNet10WindowsHost(Settings.Server))
+			ConfigureServerNetFX();
 		ConfigureServerNetCore();
 
 		InstallLog("Configured Server.");

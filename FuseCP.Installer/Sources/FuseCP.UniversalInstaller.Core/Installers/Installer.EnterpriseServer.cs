@@ -67,6 +67,8 @@ public abstract partial class Installer
 	}
 	public virtual void InstallEnterpriseServer()
 	{
+		var modernWindows = IsWindows && Settings.EnterpriseServer.RunOnNetCore;
+		if (modernWindows) CheckFreshSchedulerService();
 		ResetEstimatedOutputLines();
 		CountInstallDatabaseStatements();
 		InstallEnterpriseServerPrerequisites();
@@ -74,7 +76,7 @@ public abstract partial class Installer
 		CreateEnterpriseServerUser();
 		InstallDatabase();
 		ConfigureEnterpriseServer();
-		RemoveSchedulerService();
+		if (!modernWindows) RemoveSchedulerService();
 		SetEnterpriseServerFilePermissions();
 		SetEnterpriseServerFileOwner();
 		InstallEnterpriseServerWebsite();
@@ -96,6 +98,7 @@ public abstract partial class Installer
 	}
 	public void SetupEnterpriseServer()
 	{
+		CheckNet10SetupPrerequisites(Settings.EnterpriseServer);
 		ResetEstimatedOutputLines();
 		RemoveEnterpriseServerWebsite();
 		ConfigureEnterpriseServer();
@@ -263,39 +266,64 @@ public abstract partial class Installer
 
 	public virtual void InstallDatabase()
 	{
+		var databaseCreated = false;
+		var loginCreated = false;
+		string connstr = null;
+		string db = null;
+		string user = null;
 		Transaction(() =>
 		{
 			Info("Install Database...");
 			var settings = Settings.EnterpriseServer;
-			var connstr = ConnectionString();
+			connstr = ConnectionString();
 			if (string.IsNullOrEmpty(connstr) ||
-				!DatabaseUtils.CheckSqlConnection(connstr)) throw new DataException("Unable to connect to database.");
+				!CheckDatabaseInstallConnection(connstr)) throw new DataException("Unable to connect to database.");
 			if (settings.DatabaseWindowsAuthentication)
 			{
 				settings.DatabaseUser = settings.DatabaseName;
 				settings.DatabasePassword = Utils.GetRandomString(20);
 				settings.DatabaseWindowsAuthentication = false;
 			}
-			var user = settings.DatabaseUser ?? settings.DatabaseName;
+			user = settings.DatabaseUser ?? settings.DatabaseName;
 			var password = settings.DatabasePassword ?? Utils.GetRandomString(20);
-			var db = settings.DatabaseName;
+			db = settings.DatabaseName;
 
-			Log.WriteLine($"Connection String: {connstr}; Database: {db}; User: {user}; Password {password}");
-
-			DatabaseUtils.InstallFreshDatabase(connstr, db, user, password, progress => Log.Write("."));
+			CreateFreshDatabase(connstr, db, user, password,
+				() => databaseCreated = true, () => loginCreated = true);
 
 			Log.WriteLine();
 
 			if (string.IsNullOrEmpty(settings.CryptoKey)) settings.CryptoKey = Utils.GetRandomString(20);
 
 			var cryptor = new Cryptor(settings.CryptoKey);
-			DatabaseUtils.SetServerAdminPassword(connstr, db, cryptor.Encrypt(settings.ServerAdminPassword));
+			SetFreshDatabaseAdminPassword(connstr, db, cryptor.Encrypt(settings.ServerAdminPassword));
 
 			InstallLog("Installed Database");
 		})
-			.WithRollback(DeleteDatabase);
+			.WithRollback(() =>
+			{
+				Info("Database rollback removes only resources confirmed created by this installation. Inspect the disposable database instance for any unconfirmed partial resources; do not delete pre-existing resources.");
+				if (databaseCreated) DeleteCreatedDatabase(connstr, db);
+				if (loginCreated) DeleteCreatedSqlServerLogin(connstr, user);
+			});
 	}
 
+	protected virtual bool CheckDatabaseInstallConnection(string connectionString) =>
+		DatabaseUtils.CheckSqlConnection(connectionString);
+
+	protected virtual void CreateFreshDatabase(string connectionString, string database, string user, string password,
+		Action onDatabaseCreated, Action onSqlServerLoginCreated) =>
+		DatabaseUtils.InstallFreshDatabase(connectionString, database, user, password, progress => Log.Write("."),
+			null, null, "", false, onDatabaseCreated, onSqlServerLoginCreated);
+
+	protected virtual void SetFreshDatabaseAdminPassword(string connectionString, string database, string password) =>
+		DatabaseUtils.SetServerAdminPassword(connectionString, database, password);
+
+	protected virtual void DeleteCreatedDatabase(string connectionString, string database) =>
+		DatabaseUtils.DeleteDatabase(connectionString, database);
+
+	protected virtual void DeleteCreatedSqlServerLogin(string connectionString, string user) =>
+		DatabaseUtils.DeleteLogin(connectionString, user);
 
 	public virtual void UpdateDatabase()
 	{
@@ -413,6 +441,7 @@ public abstract partial class Installer
 	public virtual void EnableEnterpriseServerWebsite() { }
 	public virtual void DisableEnterpriseServerWebsite() { }
     public virtual string SchedulerServiceId => "FuseCP.SchedulerService";
+	public virtual void CheckFreshSchedulerService() { }
     public virtual void InstallSchedulerService() { }
     public virtual void RemoveSchedulerService()
     {
@@ -425,7 +454,7 @@ public abstract partial class Installer
 	public virtual void RemoveEnterpriseServerFolder()
 	{
 		var dir = Settings.EnterpriseServer.InstallPath;
-		if (Directory.Exists(dir)) Directory.Delete(dir, true);
+		RemoveComponentFolder(dir);
 		InstallLog("Removed EnterpriseServer files");
 	}
 
@@ -598,7 +627,8 @@ public abstract partial class Installer
 	public virtual void ConfigureEnterpriseServer()
 	{
 		ConfigureEnterpriseServerNetCore();
-		ConfigureEnterpriseServerNetFX();
+		if (!IsNet10WindowsHost(Settings.EnterpriseServer))
+			ConfigureEnterpriseServerNetFX();
         InstallLog("Configured Enterprise Server.");
 	}
 	public virtual void CopyEnterpriseServer(bool clearDestination = false, Func<string, string> filter = null)

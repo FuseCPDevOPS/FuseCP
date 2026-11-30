@@ -65,11 +65,14 @@ namespace FuseCP.UniversalInstaller.WinForms
 			if (!Installer.UseLettuceEncrypt || OSInfo.IsWindows && !Settings.RunOnNetCore) // TODO support Let's Encrypt also on Windows
 			{
 				// remove Let's Encrypt tab pages
-				tabControl.TabPages.RemoveAt(2);
+				tabControl.TabPages.Remove(tabPageLetsEncrypt);
 				//tabControl.TabPages.RemoveAt(1);
 			}
 
-			if (!string.IsNullOrEmpty(Settings.CertificateFindValue)) tabControl.SelectedTab = tabPageCertStore;
+			if (!OSInfo.IsWindows || !Installer.Current.VerifiedNet10IisHost || !Installer.Current.IsInstallAction)
+				tabControl.TabPages.Remove(tabPageSelfSigned);
+			if (Settings.CreateSelfSignedCertificate && tabControl.TabPages.Contains(tabPageSelfSigned)) tabControl.SelectedTab = tabPageSelfSigned;
+			else if (!string.IsNullOrEmpty(Settings.CertificateFindValue)) tabControl.SelectedTab = tabPageCertStore;
 			else if (!string.IsNullOrEmpty(Settings.CertificateFile)) tabControl.SelectedTab = tabPageCertFile;
 			else if (!string.IsNullOrEmpty(Settings.LetsEncryptCertificateEmail)) tabControl.SelectedTab = tabPageLetsEncrypt;
 			else tabControl.SelectedTab = tabPageManual;
@@ -190,11 +193,24 @@ namespace FuseCP.UniversalInstaller.WinForms
 			Settings.CertificateStoreName = null;
 			Settings.CertificateFindType = null;
 			Settings.CertificateFindValue = null;
+			Settings.ConfigureCertificateManually = false;
+			Settings.CreateSelfSignedCertificate = false;
 
 			if (!Hidden)
 			{
 
-				if (tabControl.SelectedTab == tabPageCertStore)
+				if (tabControl.SelectedTab == tabPageSelfSigned)
+				{
+					var host = string.IsNullOrWhiteSpace(Settings.WebSiteDomain) ? Settings.WebSiteIp : Settings.WebSiteDomain;
+					if (Uri.CheckHostName(host) == UriHostNameType.Unknown)
+					{
+						ShowWarning("Enter a valid website hostname or IP address before creating a self-signed certificate.");
+						e.Cancel = true;
+						return;
+					}
+					Settings.CreateSelfSignedCertificate = true;
+				}
+				else if (tabControl.SelectedTab == tabPageCertStore)
 				{
 					if (!CheckCertStore())
 					{

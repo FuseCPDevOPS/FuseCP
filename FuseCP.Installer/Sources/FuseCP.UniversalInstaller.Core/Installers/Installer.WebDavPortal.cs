@@ -82,7 +82,7 @@ namespace FuseCP.UniversalInstaller
 		public virtual void RemoveWebDavPortalFolder()
 		{
 			var dir = Settings.WebDavPortal.InstallPath;
-			if (Directory.Exists(dir)) Directory.Delete(dir, true);
+			RemoveComponentFolder(dir);
 			InstallLog("Removed WebDavPortal files");
 		}
 

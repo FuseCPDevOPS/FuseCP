@@ -101,6 +101,21 @@ public class SetupLoader
 	}
 
 	public bool SetupOnly { get; set; } = false;
+	protected bool UseLocalSetupForTesting { get; set; } =
+		Array.Exists(Environment.GetCommandLineArgs(), arg => arg.Equals("-local-setup-test", StringComparison.OrdinalIgnoreCase));
+
+	protected bool UseLocalSetup(string installerPath, string exeFolder)
+	{
+		if (!UseLocalSetupForTesting)
+			return false;
+		if (!string.Equals(Path.GetFileName(installerPath), "Setup2.dll", StringComparison.OrdinalIgnoreCase))
+			throw new InvalidOperationException("The local setup test option only supports Setup2.dll.");
+		var localSetup = Path.Combine(exeFolder, "Setup2.dll");
+		if (!File.Exists(localSetup))
+			throw new FileNotFoundException("The local setup test option requires Setup2.dll beside the installer.", localSetup);
+		return true;
+	}
+
 	public void LoadAppDistributive()
 	{
 		ThreadPool.QueueUserWorkItem(q => LoadAppDistributiveInternal());
@@ -210,6 +225,21 @@ public class SetupLoader
 			var tmpFile = Path.Combine(tmpFolder, fileToDownload);
 
 			var progressFile = Path.Combine(Path.GetDirectoryName(tmpFolder), DownloadProgressFile);
+
+			if (UseLocalSetup(installerPath, exeFolder))
+			{
+				Log.WriteInfo("Using local test setup without release verification: " + setupFileName);
+				RaiseOnStatusChangedEvent("Using local test setup (not release-verified)", setupFileName);
+				if (!SetupOnly)
+					StartDownloadAsyncRelease(remoteFile, tmpFile, destinationFile, tmpFolder, installerPath, token);
+				else
+				{
+					File.Delete(progressFile);
+					RaiseDownloadCompleteEvent();
+					RaiseOnOperationCompletedEvent();
+				}
+				return;
+			}
 
 			// Check for setup file
 			var info = Installer.Current.Releases.GetReleaseFileInfo(Path.GetFileNameWithoutExtension(setupFileName).ToLower(), remoteFile.Release.VersionName, remoteFile);

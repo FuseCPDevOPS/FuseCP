@@ -56,6 +56,7 @@ public class InstallerSettingsStartupTests
 			var restarted = new TestInstaller(root);
 			restarted.StartMain();
 
+			Assert.AreEqual(FileUtils.GetTempDirectory(), restarted.TempPath);
 			Assert.IsTrue(restarted.Settings.Installer.IncludePrereleases);
 			Assert.IsTrue(restarted.Settings.Installer.OldConfigImported);
 			Assert.AreEqual(!alreadyImported, restarted.Settings.Installer.CheckForUpdate);
@@ -88,7 +89,10 @@ public class InstallerSettingsStartupTests
 			var installer = new TestInstaller(root);
 			installer.StartMain();
 
+			Assert.AreEqual(FileUtils.GetTempDirectory(), installer.TempPath);
+			Assert.AreEqual(Path.Combine(FileUtils.GetTempDirectory(), "Component"), installer.ComponentTempPath);
 			var persisted = JsonConvert.DeserializeObject<InstallerSettings>(File.ReadAllText(settingsFile));
+			Assert.IsNull(persisted.Installer.TempPath);
 			Assert.IsTrue(persisted.Installer.OldConfigImported);
 			Assert.IsTrue(persisted.Installer.CheckForUpdate);
 			Assert.IsFalse(persisted.Installer.IncludePrereleases);
@@ -98,6 +102,32 @@ public class InstallerSettingsStartupTests
 			UI.Current = previousUi;
 			File.Delete(settingsFile);
 			File.Delete(legacyFile);
+			Directory.Delete(root);
+		}
+	}
+
+	[TestMethod]
+	public void FirstStartupInitializesTemporaryPathWithoutLegacySettings()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-settings-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		var settingsFile = Path.Combine(root, "installer.settings.json");
+		var previousUi = UI.Current;
+		try
+		{
+			UI.Current = new TestUI();
+			var installer = new TestInstaller(root);
+			installer.StartMain();
+
+			Assert.AreEqual(FileUtils.GetTempDirectory(), installer.TempPath);
+			Assert.AreEqual(Path.Combine(FileUtils.GetTempDirectory(), "Component"), installer.ComponentTempPath);
+			var persisted = JsonConvert.DeserializeObject<InstallerSettings>(File.ReadAllText(settingsFile));
+			Assert.IsNull(persisted.Installer.TempPath);
+		}
+		finally
+		{
+			UI.Current = previousUi;
+			File.Delete(settingsFile);
 			Directory.Delete(root);
 		}
 	}

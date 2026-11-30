@@ -67,6 +67,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.lblLECertEmail = new System.Windows.Forms.Label();
 			this.txtLetsEncryptEmail = new System.Windows.Forms.TextBox();
 			this.tabPageManual = new System.Windows.Forms.TabPage();
+			this.tabPageSelfSigned = new System.Windows.Forms.TabPage();
+			this.lblSelfSigned = new System.Windows.Forms.Label();
 			this.groupBox1 = new System.Windows.Forms.GroupBox();
 			this.manualCert = new System.Windows.Forms.CheckBox();
 			this.openCertFileDialog = new System.Windows.Forms.OpenFileDialog();
@@ -87,6 +89,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.tabControl.Controls.Add(this.tabPageCertFile);
 			this.tabControl.Controls.Add(this.tabPageLetsEncrypt);
 			this.tabControl.Controls.Add(this.tabPageManual);
+			this.tabControl.Controls.Add(this.tabPageSelfSigned);
 			this.tabControl.Location = new System.Drawing.Point(3, 3);
 			this.tabControl.Name = "tabControl";
 			this.tabControl.SelectedIndex = 0;
@@ -102,7 +105,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.tabPageCertStore.Padding = new System.Windows.Forms.Padding(3);
 			this.tabPageCertStore.Size = new System.Drawing.Size(443, 199);
 			this.tabPageCertStore.TabIndex = 0;
-			this.tabPageCertStore.Text = "   Certificate Store   ";
+			this.tabPageCertStore.Text = "Certificate Store";
 			// 
 			// groupBoxStore
 			// 
@@ -197,7 +200,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.tabPageCertFile.Padding = new System.Windows.Forms.Padding(3);
 			this.tabPageCertFile.Size = new System.Drawing.Size(443, 199);
 			this.tabPageCertFile.TabIndex = 1;
-			this.tabPageCertFile.Text = "   Certificate File   ";
+			this.tabPageCertFile.Text = "Certificate File";
 			// 
 			// groupBoxCertFile
 			// 
@@ -267,7 +270,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.tabPageLetsEncrypt.Padding = new System.Windows.Forms.Padding(3);
 			this.tabPageLetsEncrypt.Size = new System.Drawing.Size(443, 199);
 			this.tabPageLetsEncrypt.TabIndex = 2;
-			this.tabPageLetsEncrypt.Text = "   Let\'s Encrypt   ";
+			this.tabPageLetsEncrypt.Text = "Let\'s Encrypt";
 			// 
 			// grpLESettings
 			// 
@@ -314,7 +317,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.tabPageManual.Padding = new System.Windows.Forms.Padding(3);
 			this.tabPageManual.Size = new System.Drawing.Size(443, 199);
 			this.tabPageManual.TabIndex = 3;
-			this.tabPageManual.Text = "   Manual Configuration   ";
+			this.tabPageManual.Text = "Manual";
 			// 
 			// groupBox1
 			// 
@@ -335,6 +338,20 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.manualCert.TabIndex = 0;
 			this.manualCert.Text = "I\'ll configure my certificate manually";
 			this.manualCert.UseVisualStyleBackColor = true;
+			//
+			// tabPageSelfSigned
+			//
+			this.tabPageSelfSigned.BackColor = System.Drawing.SystemColors.Control;
+			this.tabPageSelfSigned.Controls.Add(this.lblSelfSigned);
+			this.tabPageSelfSigned.Name = "tabPageSelfSigned";
+			this.tabPageSelfSigned.Text = "Self-signed";
+			//
+			// lblSelfSigned
+			//
+			this.lblSelfSigned.Location = new System.Drawing.Point(20, 25);
+			this.lblSelfSigned.Size = new System.Drawing.Size(400, 125);
+			this.lblSelfSigned.Text = "Create a self-signed certificate for the website address and use HTTPS. " +
+				"Clients will not trust this certificate automatically. Use a trusted certificate for production.";
 			// 
 			// openCertFileDialog
 			// 
@@ -395,5 +412,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		private System.Windows.Forms.TabPage tabPageManual;
 		private System.Windows.Forms.GroupBox groupBox1;
 		private System.Windows.Forms.CheckBox manualCert;
+		private System.Windows.Forms.TabPage tabPageSelfSigned;
+		private System.Windows.Forms.Label lblSelfSigned;
 	}
 }

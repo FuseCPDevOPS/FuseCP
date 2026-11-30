@@ -48,7 +48,8 @@ public class LoadContextImplementation : MarshalByRefObject, ILoadContext
 		if (File.Exists(localSetup)) fileName = localSetup;
 
 #if NETCOREAPP
-		assembly = AssemblyLoadContext.LoadFromAssemblyPath(fileName);
+		using (var stream = File.OpenRead(fileName))
+			assembly = AssemblyLoadContext.LoadFromStream(stream);
 #else
 				
 		assembly = Assembly.LoadFrom(fileName);

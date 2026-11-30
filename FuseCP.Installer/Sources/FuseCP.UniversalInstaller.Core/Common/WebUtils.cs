@@ -154,6 +154,8 @@ namespace FuseCP.UniversalInstaller
 		/// <param name="site">Site object.</param>
 		/// <returns>Site id.</returns>
 		public abstract string CreateSite(WebSiteItem site);
+		public virtual void BindCertificate(string siteId, string ip, string port, string host, byte[] hash, string storeName) =>
+			throw new PlatformNotSupportedException("IIS certificate binding is not available.");
 
 		/// <summary>
 		/// Creates site.
@@ -247,9 +249,17 @@ namespace FuseCP.UniversalInstaller
 		/// <param name="username"></param>
 		/// <param name="password"></param>
 		public abstract void CreateApplicationPool(string name, string username, string password);
+		public virtual void CreateApplicationPool(string name, string username, string password, bool noManagedCode)
+		{
+			if (noManagedCode) throw new NotSupportedException("This IIS provider cannot configure a .NET application pool.");
+			CreateApplicationPool(name, username, password);
+		}
 		public abstract void StartApplicationPool(string name);
 
 		public abstract void StopApplicationPool(string name);
+
+		public virtual void StopApplicationPoolForRemoval(string name, string siteId) =>
+			throw new NotSupportedException("Safe application pool shutdown is not supported by this IIS provider.");
 
 		//public abstract void StartIIS7ApplicationPool(string name);
 		//public abstract void StopIIS7ApplicationPool(string name);
@@ -280,6 +290,11 @@ namespace FuseCP.UniversalInstaller
 		/// <param name="username"></param>
 		/// <param name="password"></param>
 		public abstract void UpdateApplicationPool(string name, string username, string password);
+		public virtual void UpdateApplicationPool(string name, string username, string password, bool noManagedCode)
+		{
+			if (noManagedCode) throw new NotSupportedException("This IIS provider cannot configure a .NET application pool.");
+			UpdateApplicationPool(name, username, password);
+		}
 
 		/// <summary>
 		/// Updates application pool

@@ -33,6 +33,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices.ComTypes;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -52,6 +53,18 @@ public abstract partial class Installer
 	public virtual string ServerUser => $"{FuseCP}Server";
 	public virtual string EnterpriseServerUser => $"{FuseCP}EnterpriseServer";
 	public virtual string WebPortalUser => $"{FuseCP}Portal";
+	public static string DefaultWindowsUsername(CommonSettings settings, string hostname)
+	{
+		if (settings is ServerSettings)
+		{
+			const string prefix = "FCPServer-";
+			if (string.IsNullOrWhiteSpace(hostname)) throw new ArgumentException("A hostname is required.", nameof(hostname));
+			return prefix + hostname.Substring(0, Math.Min(hostname.Length, 20 - prefix.Length));
+		}
+		if (settings is EnterpriseServerSettings) return "FCPEnterprise";
+		if (settings is WebPortalSettings) return "FCPPortal";
+		return settings.ComponentName.Replace(" ", string.Empty).Replace("FuseCP", "FCP");
+	}
 	public virtual string FuseCPWebUsersGroup => "FCP_IUSRS";
 	public virtual string UnixAppRootPath => "/usr/share";
 	public virtual string NewLine => Environment.NewLine;
@@ -62,7 +75,7 @@ public abstract partial class Installer
 	protected virtual string LegacySettingsFile => GetEntryAssembly().Location + ".config";
 	public virtual string CertificateFolder => "Certificates";
 	public virtual string TempPath => Settings.Installer.TempPath;
-	public virtual string BackupPath => Path.Combine(TempPath, "Backup");
+	public virtual string BackupPath => updateBackupPath ?? Path.Combine(TempPath, "Backup");
 	public virtual string ComponentTempPath => Path.Combine(TempPath, "Component");
 	public virtual bool IsWindows => OSInfo.IsWindows;
 	public virtual bool IsUnix => OSInfo.IsUnix;
@@ -75,6 +88,30 @@ public abstract partial class Installer
 	public virtual bool IsUninstallAction => Settings.Installer.Action == SetupActions.Uninstall;
 	public virtual string FuseCPGroup => FuseCP.ToLower();
 	public virtual string FuseCPUnixGroup => FuseCPGroup;
+	public bool VerifiedNet10IisHost { get; private set; }
+
+	public void SelectIisRuntimeForWizard(CommonSettings settings, SetupActions action)
+	{
+		VerifiedNet10IisHost = false;
+		if (!IsWindows || settings == null || settings is WebDavPortalSettings ||
+			(action != SetupActions.Install && action != SetupActions.Setup && action != SetupActions.Update))
+			return;
+
+		if (action == SetupActions.Update)
+		{
+			if (IisApplicationLayout.FindNet10(settings.InstallPath, settings) != null ||
+				IisApplicationLayout.FindNet10(ComponentTempPath, settings) != null)
+				throw new NotSupportedException("Updates involving a .NET 10 IIS installation or package are not yet supported. The existing installation was not changed; keep an independent backup of the installation and database.");
+			return;
+		}
+
+		var path = action == SetupActions.Setup ? settings.InstallPath : ComponentTempPath;
+		if (IisApplicationLayout.FindNet10(path, settings) == null) return;
+
+		settings.RunOnNetCore = true;
+		VerifiedNet10IisHost = true;
+		Log.WriteInfo($"Selected .NET 10 IIS hosting for {settings.ComponentName}.");
+	}
 
 	public const bool UseHttpsOnWindows = true;
 	public const bool UseLettuceEncrypt = false;
@@ -137,7 +174,7 @@ public abstract partial class Installer
 	public Shell Shell { get; set; } = Shell.Standard.Clone;
 	public Providers.OS.Installer OSInstaller => OSInfo.Current.DefaultInstaller;
 	public IWebServer WebServer => OSInfo.Current.WebServer;
-	public ServiceController ServiceController => OSInfo.Current.ServiceController;
+	public virtual ServiceController ServiceController => OSInfo.Current.ServiceController;
 	public UI UI => UI.Current;
 	LogWriter log = null;
 	public virtual LogWriter Log => log ??= new LogWriter();
@@ -347,7 +384,11 @@ public abstract partial class Installer
 				Settings.Installer.Action = action;
 			}
 		}
-		else SaveSettings();
+		else
+		{
+			Settings.Installer.TempPath = FileUtils.GetTempDirectory();
+			SaveSettings();
+		}
 	}
 	public void SaveSettings()
 	{
@@ -394,9 +435,18 @@ public abstract partial class Installer
 		}
 	}
 
+	private string updateBackupPath;
+	private string updateBackupMarker;
+	private string updateBackupDestination;
+	private bool preserveUpdateBackup;
 	public virtual void Cleanup()
 	{
-		if (Directory.Exists(BackupPath)) Task.Run(() => Directory.Delete(BackupPath, true));
+		if (HasError && updateBackupMarker != null) preserveUpdateBackup = true;
+		if (!HasError && !preserveUpdateBackup && updateBackupMarker != null)
+		{
+			File.Delete(updateBackupMarker);
+			updateBackupMarker = null;
+		}
 		Settings.Installer.Component = null;
 		Error = null;
 		InstallLogs.Clear();
@@ -483,10 +533,11 @@ public abstract partial class Installer
 				//run installer
 				var res = (Result)LoadContext.Execute(path, installerType, method, new object[] { hashtable }) == Result.OK;
 
-				Task.Run(() =>
-				{
-					FileUtils.DeleteTempDirectory();
-				});
+				var legacyBackup = Path.Combine(TempPath, "Backup");
+				if (Directory.Exists(legacyBackup))
+					Log.WriteInfo($"Preserving update backup at '{legacyBackup}'.");
+				else
+					Task.Run(() => FileUtils.DeleteTempDirectory());
 
 				LoadSettings();
 
@@ -650,6 +701,8 @@ public abstract partial class Installer
 	protected bool IsIis7 => OSInfo.IsWindows && OSInfo.Windows.WebServer.Version.Major >= 7;
 	protected bool IsHttps(CommonSettings settings)
 	{
+		if (IsWindows && settings.CreateSelfSignedCertificate && string.IsNullOrEmpty(settings.Urls))
+			return true;
 		if (!string.IsNullOrEmpty(settings.Urls))
 		{
 			return settings.Urls.Split(';', ',')
@@ -852,9 +905,7 @@ public abstract partial class Installer
 	}
 	public virtual string ConfigAndSetupFilter(string file)
 	{
-		file = OSInfo.IsWindows ? SetupFilter(file) : Net10Filter(file);
-		return (file != null && !file.EndsWith("/web.config", StringComparison.OrdinalIgnoreCase) &&
-			!Regex.IsMatch(file, "(?:^|/)appsettings.json$", RegexOptions.IgnoreCase)) ? file : null;
+		return OSInfo.IsWindows ? SetupFilter(file) : Net10Filter(file);
 	}
 	public virtual string CorrectEnterpriseServer(string file)
 	{
@@ -898,13 +949,13 @@ public abstract partial class Installer
 	}
 	public string GetFiltered(string file, string root, string destroot, Func<string, string> filter)
 	{
-		if (filter != null && file.StartsWith(root))
+		if (file.StartsWith(root))
 		{
 			int len = root.Length;
 			if (!root.EndsWith(Path.DirectorySeparatorChar.ToString()) && len < file.Length) len++;
 			file = file.Substring(len)
 				.Replace(Path.DirectorySeparatorChar, '/');
-			var dest = filter(file);
+			var dest = filter == null ? file : filter(file);
 			if (dest == null) return null;
 			return Path.Combine(destroot, dest.Replace('/', Path.DirectorySeparatorChar));
 		}
@@ -947,36 +998,148 @@ public abstract partial class Installer
 			if (Directory.Exists(Settings.WebDavPortal.InstallPath)) Directory.Delete(Settings.WebDavPortal.InstallPath, true);
 		}
 	}
+
+	public void RemoveComponentFolder(string directory)
+	{
+		if (!Directory.Exists(directory)) return;
+		for (var attempt = 0; ; attempt++)
+		{
+			try
+			{
+				Directory.Delete(directory, true);
+				return;
+			}
+			catch (Exception ex) when (IsWindows && IsUninstallAction &&
+				(ex is UnauthorizedAccessException || ex is IOException && (ex.HResult & 0xFFFF) is 32 or 33 or 145))
+			{
+				if (attempt >= 40)
+					throw new IOException($"Could not remove '{directory}'. Check file permissions and whether another process is using the files.", ex);
+				if (attempt == 0) Log.WriteInfo($"Waiting for files in '{directory}' to be released.");
+				System.Threading.Thread.Sleep(250);
+			}
+		}
+	}
+
+	private static bool IsAppDataPath(string relativePath) =>
+		relativePath.Split(Path.DirectorySeparatorChar)
+			.Any(part => part.Equals("App_Data", StringComparison.OrdinalIgnoreCase));
+
+	private static bool IsWithinDirectory(string directory, string path)
+	{
+		var relativePath = Path.GetRelativePath(directory, path);
+		return !Path.IsPathRooted(relativePath) && relativePath != ".." &&
+			!relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+	}
+
+	private void RestoreUpdateFiles(string backup, string destination)
+	{
+		foreach (var directory in Directory.EnumerateDirectories(backup, "*", SearchOption.AllDirectories))
+		{
+			var relativePath = Path.GetRelativePath(backup, directory);
+			if (!IsAppDataPath(relativePath)) continue;
+			var target = Path.Combine(destination, relativePath);
+			Directory.CreateDirectory(target);
+			CopySettings(directory, target, true);
+		}
+
+		foreach (var file in Directory.EnumerateFiles(backup, "*", SearchOption.AllDirectories))
+		{
+			var name = Path.GetFileName(file);
+			var relativePath = Path.GetRelativePath(backup, file);
+			var parent = Path.GetDirectoryName(relativePath);
+			var inAppData = parent != null && IsAppDataPath(parent);
+			if (!name.Equals("web.config", StringComparison.OrdinalIgnoreCase) &&
+				!name.Equals("appsettings.json", StringComparison.OrdinalIgnoreCase) &&
+				!(name.StartsWith("appsettings.", StringComparison.OrdinalIgnoreCase) &&
+					name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) &&
+				!inAppData)
+				continue;
+
+			var target = Path.Combine(destination, relativePath);
+			Directory.CreateDirectory(Path.GetDirectoryName(target));
+			CopyFile(file, target, true);
+		}
+	}
+
 	public void CopyFiles(string source, string destination, bool clearDestination = false,
 		Func<string, string> filter = null, string root = null, string destroot = null, bool settings = false)
 	{
 		if (root == null && destroot == null)
 		{
 			Info("Copy files...");
+			bool destinationChanged = false;
 			if (IsUpdateAction)
 			{
-				// Create backup
-				if (Directory.Exists(BackupPath)) Directory.Delete(BackupPath, true);
-				CopyFiles(destination, BackupPath, clearDestination, null, destination, BackupPath, true);
+				if (!Directory.Exists(destination))
+					throw new DirectoryNotFoundException($"Cannot update: installation directory '{destination}' does not exist.");
+				var legacyBackup = Path.Combine(TempPath, "Backup");
+				if (IsWithinDirectory(destination, legacyBackup))
+					throw new IOException("Cannot update: the backup directory is inside the installation directory.");
+				if (Directory.Exists(legacyBackup))
+					throw new IOException($"Cannot update while a previous backup exists at '{legacyBackup}'. Preserve or restore it before removing it.");
+				var tempParent = Path.GetDirectoryName(Path.GetFullPath(TempPath))
+					?? throw new IOException("Cannot determine a persistent update backup directory.");
+				var destinationPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
+				if (OperatingSystem.IsWindows()) destinationPath = destinationPath.ToUpperInvariant();
+				var destinationId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(destinationPath)));
+				var backupRoot = Path.Combine(tempParent, "Backups", destinationId);
+				if (IsWithinDirectory(destination, backupRoot) || IsWithinDirectory(TempPath, backupRoot))
+					throw new IOException("Cannot update: the persistent backup directory is inside the installation or temporary directory.");
+				Directory.CreateDirectory(backupRoot);
+				var marker = Path.Combine(backupRoot, "pending.txt");
+				var backup = Path.Combine(backupRoot, $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
+				FileStream markerStream;
+				try
+				{
+					markerStream = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+				}
+				catch (IOException) when (File.Exists(marker))
+				{
+					throw new IOException($"Cannot update while a previous update requires recovery. Review backup '{File.ReadAllText(marker)}' before removing the marker '{marker}'.");
+				}
+				updateBackupPath = backup;
+				updateBackupMarker = marker;
+				preserveUpdateBackup = true;
+				using (markerStream)
+				using (var writer = new StreamWriter(markerStream))
+					writer.Write(backup);
+				Log.WriteInfo($"Creating update backup at '{BackupPath}'.");
+				try
+				{
+					CopyFiles(destination, BackupPath, clearDestination, null, destination, BackupPath, true);
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+				{
+					throw new IOException($"Could not create the installation backup at '{BackupPath}'. The installation was not changed.", ex);
+				}
+				updateBackupDestination = destination;
+				preserveUpdateBackup = false;
 			}
 			Transaction(() =>
 			{
-
+				destinationChanged = true;
 				if (clearDestination && Directory.Exists(destination)) DeleteRootDirectory(destination);
 				CopyFiles(source, destination, clearDestination, filter, source, destination);
+				if (IsUpdateAction) RestoreUpdateFiles(BackupPath, destination);
 				// delete source temporary directory after successful copying
 				Directory.Delete(source, true);
 				InstallLog("Unzipped & installed distribution files");
 			})
 				.WithRollback(() =>
 				{
-					DeleteRootDirectory(destination);
-					// delete source temporary directory
-					Directory.Delete(source, true);
-					if (IsUpdateAction)
+					try
 					{
-						// Restore backup
-						CopyFiles(BackupPath, destination, clearDestination, null, source, BackupPath, true);
+						if (destinationChanged)
+						{
+							if (Directory.Exists(destination)) DeleteRootDirectory(destination);
+							if (IsUpdateAction)
+								CopyFiles(BackupPath, destination, clearDestination, null, BackupPath, destination, true);
+						}
+						if (Directory.Exists(source)) Directory.Delete(source, true);
+					}
+					catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+					{
+						throw new IOException($"Could not restore the installation. The update backup is at '{BackupPath}'.", ex);
 					}
 				});
 		}
@@ -995,22 +1158,18 @@ public abstract partial class Installer
 					var dest = GetFiltered(file, root, destroot, filter);
 					if (dest != null)
 					{
-						File.Copy(file, dest, true);
-						CopySettings(file, dest, settings);
-						Log.ProgressOne();
+						CopyFile(file, dest, settings);
 					}
 				}
 				foreach (var dir in Directory.GetDirectories(source))
 				{
 					var dest = GetFiltered(dir, root, destroot, filter);
-					if (dest != null) CopyFiles(dir, dest, clearDestination, filter, root, destroot);
+					if (dest != null) CopyFiles(dir, dest, clearDestination, filter, root, destroot, settings);
 				}
 			}
 			else if (File.Exists(source) && destination != null)
 			{
-				File.Copy(source, destination, true);
-				CopySettings(source, destination, settings);
-				Log.ProgressOne();
+				CopyFile(source, destination, settings);
 			}
 		}
 		Log.WriteLine();
@@ -1050,6 +1209,57 @@ public abstract partial class Installer
 		.WithRollback(() => Directory.Delete(destinationPath, true));
 	}
 
+	private string GetEnterpriseUpdateCryptoKey(EnterpriseServerSettings settings)
+	{
+		var oldRoot = settings.InstallPath;
+		if (updateBackupDestination != null)
+		{
+			var relativePath = Path.GetRelativePath(updateBackupDestination, oldRoot);
+			if (Path.IsPathRooted(relativePath) || relativePath == ".." ||
+				relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+				throw new InvalidOperationException("The Enterprise Server installation is outside the update backup.");
+			oldRoot = Path.Combine(BackupPath, relativePath);
+		}
+
+		var key = settings.CryptoKey;
+		void CheckKey(string candidate)
+		{
+			if (string.IsNullOrEmpty(candidate)) return;
+			if (!string.IsNullOrEmpty(key) && key != candidate)
+				throw new InvalidOperationException("Cannot update Enterprise Server: its existing encryption keys do not match.");
+			key = candidate;
+		}
+
+		foreach (var folder in new[] { "", "bin", "bin_dotnet" })
+		{
+			var file = Path.Combine(oldRoot, folder, "appsettings.json");
+			if (File.Exists(file))
+			{
+				var oldSettings = JsonConvert.DeserializeObject<AppSettings>(File.ReadAllText(file),
+					new VersionConverter(), new StringEnumConverter());
+				CheckKey(oldSettings?.EnterpriseServer?.CryptoKey);
+			}
+		}
+
+		var legacyConfig = Path.Combine(oldRoot, "Web.config");
+		if (File.Exists(legacyConfig))
+			CheckKey(XElement.Load(legacyConfig).Element("appSettings")?
+				.Elements("add").FirstOrDefault(e =>
+					string.Equals((string)e.Attribute("key"), "FuseCP.CryptoKey", StringComparison.OrdinalIgnoreCase))?
+				.Attribute("value")?.Value);
+
+		return key;
+	}
+
+	private bool IsNet10WindowsHost(CommonSettings settings) =>
+		IsWindows && settings.RunOnNetCore &&
+		IisApplicationLayout.FindNet10(settings.InstallPath, settings) != null;
+
+	private void CheckNet10SetupPrerequisites(CommonSettings settings)
+	{
+		if (IsNet10WindowsHost(settings)) InstallNet10Runtime();
+	}
+
 	public virtual void ConfigureAppsettings(CommonSettings settings)
 	{
 		AppSettings appsettings = null;
@@ -1067,10 +1277,16 @@ public abstract partial class Installer
 		}
 		else throw new NotSupportedException();
 
-		var appsettingsfile = Path.Combine(settings.InstallPath, "bin_dotnet", "appsettings.json");
-		if (File.Exists(appsettingsfile))
+		var layout = IsWindows && settings.RunOnNetCore
+			? IisApplicationLayout.FindNet10(settings.InstallPath, settings) : null;
+		var appsettingsRoot = layout?.ContentRoot ?? Path.Combine(settings.InstallPath, "bin_dotnet");
+		var appsettingsfile = Path.Combine(appsettingsRoot, "appsettings.json");
+		var sourceSettingsFile = appsettingsfile;
+		if (!File.Exists(sourceSettingsFile) && layout != null)
+			sourceSettingsFile = Path.Combine(Path.GetDirectoryName(layout.AssemblyPath), "appsettings.json");
+		if (File.Exists(sourceSettingsFile))
 		{
-			appsettings = JsonConvert.DeserializeObject<AppSettings>(File.ReadAllText(appsettingsfile),
+			appsettings = JsonConvert.DeserializeObject<AppSettings>(File.ReadAllText(sourceSettingsFile),
 				new VersionConverter(), new StringEnumConverter()) ?? new AppSettings();
 		}
 		else
@@ -1099,11 +1315,16 @@ public abstract partial class Installer
 			{
 				AcceptTermOfService = true,
 				EmailAddress = settings.LetsEncryptCertificateEmail,
+				OtherSettings = appsettings.LettuceEncrypt?.OtherSettings,
 				DomainNames = settings.LetsEncryptCertificateDomains
 					?.Split(',', ';')
 					.Select(domain => domain.Trim())
 					.ToArray() ?? new string[0]
 			};
+		}
+		else if (!string.IsNullOrEmpty(settings.CertificateFile) && layout != null)
+		{
+			// IIS binds the selected certificate; the hosted application does not need a PFX copy.
 		}
 		else if (!string.IsNullOrEmpty(settings.CertificateFile) && !string.IsNullOrEmpty(settings.CertificatePassword))
 		{
@@ -1119,14 +1340,16 @@ public abstract partial class Installer
 			appsettings.Certificate = new AppSettings.CertificateSetting()
 			{
 				File = shadowFile,
-				Password = settings.CertificatePassword
+				Password = settings.CertificatePassword,
+				OtherSettings = appsettings.Certificate?.OtherSettings
 			};
 		}
 		else if (!string.IsNullOrEmpty(settings.CertificateStoreLocation) && !string.IsNullOrEmpty(settings.CertificateStoreName))
 		{
 			appsettings.Certificate = new AppSettings.CertificateSetting()
 			{
-				FindValue = settings.CertificateFindValue
+				FindValue = settings.CertificateFindValue,
+				OtherSettings = appsettings.Certificate?.OtherSettings
 			};
 			Enum.TryParse<StoreLocation>(settings.CertificateStoreLocation, out appsettings.Certificate.StoreLocation);
 			Enum.TryParse<StoreName>(settings.CertificateStoreName, out appsettings.Certificate.StoreName);
@@ -1139,10 +1362,29 @@ public abstract partial class Installer
 		{
 			if (webSettings.EmbedEnterpriseServer)
 			{
-				appsettings.probingPaths = @$"..\bin\netstandard;..\{webSettings.EnterpriseServerPath}\bin_dotnet;..\{webSettings.EnterpriseServerPath}\bin\netstandard";
-				appsettings.probingPaths = appsettings.probingPaths.Replace('\\', Path.DirectorySeparatorChar);
-
-				var esJsonFile = Path.GetFullPath(Path.Combine(settings.InstallPath, wsettings.EnterpriseServerPath, "bin_dotnet", "appsettings.json"));
+				var esRoot = Path.GetFullPath(Path.Combine(settings.InstallPath, wsettings.EnterpriseServerPath));
+				string esJsonFile;
+				IisApplicationLayout esLayout = null;
+				if (layout != null)
+				{
+					esLayout = IisApplicationLayout.FindNet10(esRoot, Settings.EnterpriseServer)
+						?? throw new InvalidOperationException("The embedded Enterprise Server must be a .NET 10 installation.");
+					var portalBin = Path.GetDirectoryName(layout.AssemblyPath);
+					var esBin = Path.GetDirectoryName(esLayout.AssemblyPath);
+					var esProbe = Path.GetRelativePath(portalBin, esBin);
+					if (Path.IsPathRooted(esProbe))
+						throw new InvalidOperationException("The Portal and embedded Enterprise Server must be on the same volume.");
+					appsettings.probingPaths = string.Join(";", Path.Combine("..", "bin", "netstandard"),
+						esProbe, Path.Combine(esProbe, "Code"), Path.Combine(esProbe, "netstandard"));
+					appsettings.exposeWebServices = webSettings.ExposeEnterpriseServerWebServices ? "EnterpriseServer" : "false";
+					esJsonFile = Path.Combine(esLayout.ContentRoot, "appsettings.json");
+				}
+				else
+				{
+					appsettings.probingPaths = @$"..\bin\netstandard;..\{webSettings.EnterpriseServerPath}\bin_dotnet;..\{webSettings.EnterpriseServerPath}\bin\netstandard";
+					appsettings.probingPaths = appsettings.probingPaths.Replace('\\', Path.DirectorySeparatorChar);
+					esJsonFile = Path.Combine(esRoot, "bin_dotnet", "appsettings.json");
+				}
 				if (File.Exists(esJsonFile))
 				{
 					var esSettings = JsonConvert.DeserializeObject<AppSettings>(File.ReadAllText(esJsonFile),
@@ -1156,8 +1398,17 @@ public abstract partial class Installer
 						if (csb["Data Source"] != null)
 						{
 							var cspath = (string)csb["Data Source"];
-							cspath = Regex.Replace(cspath, $@"^\.\.{Regex.Escape(Path.DirectorySeparatorChar.ToString())}", "");
-							csb["Data Source"] = Path.Combine("..", Settings.WebPortal.EnterpriseServerPath, cspath);
+							if (layout != null && !Path.IsPathRooted(cspath))
+							{
+								var esBin = Path.GetDirectoryName(esLayout.AssemblyPath);
+								var portalBin = Path.GetDirectoryName(layout.AssemblyPath);
+								csb["Data Source"] = Path.GetRelativePath(portalBin, Path.GetFullPath(cspath, esBin));
+							}
+							else if (layout == null)
+							{
+								cspath = Regex.Replace(cspath, $@"^\.\.{Regex.Escape(Path.DirectorySeparatorChar.ToString())}", "");
+								csb["Data Source"] = Path.Combine("..", Settings.WebPortal.EnterpriseServerPath, cspath);
+							}
 						}
 						appsettings.EnterpriseServer.ConnectionString = csb.ConnectionString;
 					}
@@ -1179,12 +1430,19 @@ public abstract partial class Installer
 				connectionString = csb.ConnectionString;
 			}
 
-			appsettings.EnterpriseServer = new AppSettings.EnterpriseServerSetting()
+			appsettings.EnterpriseServer ??= new AppSettings.EnterpriseServerSetting();
+			if (IsUpdateAction)
 			{
-				CryptoKey = esettings.CryptoKey ?? CryptoUtils.GetRandomString(20),
-				ConnectionString = connectionString,
-				EncryptionEnabled = true,
-			};
+				esettings.CryptoKey = GetEnterpriseUpdateCryptoKey(esettings);
+				if (string.IsNullOrEmpty(esettings.CryptoKey))
+					throw new InvalidOperationException("Cannot update Enterprise Server: the existing encryption key was not found in the installer settings, appsettings.json, or Web.config.");
+			}
+			else if (string.IsNullOrEmpty(esettings.CryptoKey))
+				esettings.CryptoKey = appsettings.EnterpriseServer.CryptoKey;
+			if (string.IsNullOrEmpty(esettings.CryptoKey)) esettings.CryptoKey = CryptoUtils.GetRandomString(20);
+			appsettings.EnterpriseServer.CryptoKey = esettings.CryptoKey;
+			appsettings.EnterpriseServer.ConnectionString = connectionString;
+			appsettings.EnterpriseServer.EncryptionEnabled = true;
 			appsettings.Scheduler ??= new AppSettings.SchedulerSetting();
 			appsettings.Scheduler.Enabled = true;
 		}
@@ -1200,7 +1458,8 @@ public abstract partial class Installer
 			{
 				pwsha = srvSettings.ServerPasswordSHA;
 			}
-			appsettings.Server = new AppSettings.ServerSetting() { Password = pwsha };
+			appsettings.Server ??= new AppSettings.ServerSetting();
+			appsettings.Server.Password = pwsha;
 		}
 
 		var path = Path.GetDirectoryName(appsettingsfile);

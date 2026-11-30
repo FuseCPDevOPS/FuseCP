@@ -80,8 +80,9 @@ namespace FuseCP.UniversalInstaller.WinForms
 			else
 			{
 				//creating user account
-				string userName = component.Replace(" ", string.Empty);
-				userName = userName.Replace("FuseCP", "WP");
+				string userName = FuseCP.Providers.OS.OSInfo.IsWindows
+					? Installer.DefaultWindowsUsername(Settings, Environment.MachineName)
+					: component.Replace(" ", string.Empty).Replace("FuseCP", "WP");
 
 				txtUserName.Text = userName;
 				txtDomain.Text = "mydomain.com";

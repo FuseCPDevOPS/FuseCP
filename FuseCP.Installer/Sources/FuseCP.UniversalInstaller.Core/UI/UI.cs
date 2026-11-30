@@ -156,6 +156,7 @@ namespace FuseCP.UniversalInstaller
 			public virtual SetupWizard InstallFolder(ComponentSettings settings) => this;
 			public virtual SetupWizard LicenseAgreement() => this;
 			public virtual SetupWizard ServerAdminPassword() => this;
+			public virtual SetupWizard ServerFirewall() => this;
 			public virtual SetupWizard ServerPassword() => this;
 			public virtual SetupWizard RunWithProgress(string title, Action action, ComponentSettings settings) => this;
 			public virtual SetupWizard UserAccount(CommonSettings settings) => this;
@@ -181,6 +182,11 @@ namespace FuseCP.UniversalInstaller
 			var version = Installer.Current.Version;
 			Console.WriteLine($"FuseCP Installer {version.ToString(3)}");
 			Log.WriteLine($"FuseCP Installer {version.ToString(3)}");
+			if (Releases.LocalPackageTest)
+			{
+				Console.WriteLine(Releases.LocalPackageTestWarning);
+				Log.WriteLine(Releases.LocalPackageTestWarning);
+			}
 		}
 
 		public abstract void ShowWarning(string msg);

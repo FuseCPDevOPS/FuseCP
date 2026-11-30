@@ -15,6 +15,7 @@
 
 using Newtonsoft.Json.Serialization;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,6 +32,8 @@ namespace FuseCP.UniversalInstaller
 		public class ServerSetting
 		{
 			public string Password { get; set; }
+			[JsonExtensionData]
+			public IDictionary<string, JToken> OtherSettings { get; set; }
 		}
 		public class EnterpriseServerSetting
 		{
@@ -41,11 +44,15 @@ namespace FuseCP.UniversalInstaller
 			public string CryptoKey { get; set; }
 			public string AltCryptoKey { get; set; }
 			public bool? EncryptionEnabled { get; set; }
+			[JsonExtensionData]
+			public IDictionary<string, JToken> OtherSettings { get; set; }
 		}
 
 		public class SchedulerSetting
 		{
 			public bool? Enabled { get; set; }
+			[JsonExtensionData]
+			public IDictionary<string, JToken> OtherSettings { get; set; }
 		}
 
 		public class CertificateSetting
@@ -56,6 +63,8 @@ namespace FuseCP.UniversalInstaller
 			public string FindValue { get; set; }
 			public string File { get; set; }
 			public string Password { get; set; }
+			[JsonExtensionData]
+			public IDictionary<string, JToken> OtherSettings { get; set; }
 		}
 
 		public class LettuceEncryptSetting
@@ -63,6 +72,8 @@ namespace FuseCP.UniversalInstaller
 			public bool AcceptTermOfService { get; set; }
 			public string[] DomainNames { get; set; }
 			public string EmailAddress { get; set; }
+			[JsonExtensionData]
+			public IDictionary<string, JToken> OtherSettings { get; set; }
 		}
 		public class IgnoreAllowedHostsResolver : DefaultContractResolver
 		{
@@ -82,6 +93,8 @@ namespace FuseCP.UniversalInstaller
 
 		public string applicationUrls { get; set; } = null;
 		public string probingPaths { get; set; } = null;
+		[JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+		public string exposeWebServices { get; set; } = null;
 		public string AllowedHosts { get; set; } = null;
 		public ServerSetting Server { get; set; }
 		public EnterpriseServerSetting EnterpriseServer { get; set; }
@@ -89,5 +102,7 @@ namespace FuseCP.UniversalInstaller
 		public CertificateSetting Certificate { get; set; }
 		public LettuceEncryptSetting LettuceEncrypt { get; set; }
 		public TraceLevel TraceLevel { get; set; }
+		[JsonExtensionData]
+		public IDictionary<string, JToken> OtherSettings { get; set; }
 	}
 }

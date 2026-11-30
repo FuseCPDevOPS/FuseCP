@@ -46,6 +46,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 		public ConfigurationCheckPage()
 		{
 			InitializeComponent();
+			lvCheck.ShowItemToolTips = true;
+			lvCheck.ItemActivate += ShowCheckDetails;
 			checks = new List<ConfigurationCheck>();
 			this.CustomCancelHandler = true;
 			if (OSInfo.IsWindows)
@@ -54,8 +56,11 @@ namespace FuseCP.UniversalInstaller.WinForms
 				{
 					new ConfigurationCheck(CheckTypes.WindowsOperatingSystem, "Operating System Requirement"),
 					new ConfigurationCheck(CheckTypes.IISVersion, "IIS Requirement"),
-					new ConfigurationCheck(CheckTypes.ASPNET, "ASP.NET Requirement")
+					new ConfigurationCheck(CheckTypes.AspNetCoreRuntime, "ASP.NET Core Runtime Requirement"),
+					new ConfigurationCheck(CheckTypes.AspNetCoreIisModule, "ASP.NET Core IIS Module Requirement")
 				});
+				if (!Installer.Current.VerifiedNet10IisHost)
+					checks.Insert(2, new ConfigurationCheck(CheckTypes.ASPNET, "Legacy ASP.NET Requirement"));
 			} else
 			{
 				checks.AddRange(new ConfigurationCheck[]
@@ -147,6 +152,14 @@ namespace FuseCP.UniversalInstaller.WinForms
 						case CheckTypes.ASPNET:
 							status = CheckASPNET(out details);
 							break;
+						case CheckTypes.AspNetCoreRuntime:
+							status = CheckAspNetCorePrerequisite(
+								() => System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), true, out details);
+							break;
+						case CheckTypes.AspNetCoreIisModule:
+							status = CheckAspNetCorePrerequisite(
+								() => Path.Combine(Environment.SystemDirectory, "inetsrv", "config", "applicationHost.config"), false, out details);
+							break;
 						case CheckTypes.FCPServer:
 							status = CheckFCPServer(out details);
 							break;
@@ -192,6 +205,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 							break;
 					}
 					item.SubItems[3].Text = details;
+					item.ToolTipText = details;
 					this.Update();
 				}
 				//
@@ -215,7 +229,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 				if (ex is ThreadAbortException)
 					return;
 
-				ShowError();
+				Log.WriteError("Configuration check failed", ex);
+				ShowError(FormatCheckError(ex));
 				return;
 			}
 		}
@@ -229,8 +244,29 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.imgOk.Visible = success;
 
 			this.lblResult.Text = success ? "Success" : "Error";
+			if (!success)
+				this.Description = "Double-click a check for details; see FuseCP.Installer.log.";
 			this.lblResult.Visible = true;
 			Update();
+		}
+
+		private void ShowCheckDetails(object sender, EventArgs e)
+		{
+			if (lvCheck.SelectedItems.Count == 0)
+				return;
+
+			var item = lvCheck.SelectedItems[0];
+			if (!string.IsNullOrEmpty(item.SubItems[3].Text))
+				MessageBox.Show(item.SubItems[3].Text, item.SubItems[1].Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+		}
+
+		private static string FormatCheckError(Exception ex)
+		{
+			var cause = ex.GetBaseException();
+			string details = $"{ex.GetType().Name}: {ex.Message}";
+			if (cause != ex)
+				details += $"{Environment.NewLine}Caused by {cause.GetType().Name}: {cause.Message}";
+			return details;
 		}
 
 		private void AddListViewItem(ConfigurationCheck check)
@@ -288,7 +324,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				if (!(ex is ThreadAbortException))
 					Log.WriteError("Check error", ex);
-				details = "Unexpected error";
+				details = FormatCheckError(ex);
 				return CheckStatuses.Error;
 			}
 		}
@@ -334,7 +370,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				if (!(ex is ThreadAbortException))
 					Log.WriteError("Check error", ex);
-				details = "Unexpected error";
+				details = FormatCheckError(ex);
 				return CheckStatuses.Error;
 			}
 		}
@@ -367,7 +403,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				if (!(ex is ThreadAbortException))
 					Log.WriteError("Check error", ex);
-				details = "Unexpected error";
+				details = FormatCheckError(ex);
 				return CheckStatuses.Error;
 			}
 		}
@@ -407,6 +443,23 @@ namespace FuseCP.UniversalInstaller.WinForms
 				ret = CheckStatuses.Warning;
 			}
 			return ret;
+		}
+		private static CheckStatuses CheckAspNetCorePrerequisite(Func<string> path, bool runtime, out string details)
+		{
+			try
+			{
+				var installed = runtime
+					? IisHostingPrerequisites.CheckAspNetCoreRuntime(path(), out details)
+					: IisHostingPrerequisites.CheckAspNetCoreModule(path(), out details);
+				Log.WriteInfo("ASP.NET Core prerequisite check: " + details);
+				return installed ? CheckStatuses.Success : CheckStatuses.Error;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("Could not check ASP.NET Core prerequisites", ex);
+				details = "Could not check ASP.NET Core prerequisites: " + FormatCheckError(ex);
+				return CheckStatuses.Error;
+			}
 		}
 		internal static CheckStatuses CheckASPNET(out string details)
 		{
@@ -449,7 +502,11 @@ namespace FuseCP.UniversalInstaller.WinForms
 					}
                     if (!IsAspNetRoleServiceInstalled())
                     {
-                        details = "ASP.NET role service is not installed on your server. Run Server Manager to add ASP.NET role service.";
+                        details = "The legacy IIS ASP.NET features (ASPNET and ASPNET45) were not detected. " +
+                            "These are .NET Framework IIS features, not ASP.NET Core. " +
+                            "The current installer still checks for them; ASP.NET Core applications do not require them. " +
+                            "On Windows, check IIS > World Wide Web Services > Application Development Features; " +
+                            "on Windows Server, check Web Server (IIS) > Application Development in Server Manager.";
                         Log.WriteInfo(string.Format("ASP.NET check: {0}", details));
                         return CheckStatuses.Error;
                     }
@@ -477,7 +534,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				if (!(ex is ThreadAbortException))
 					Log.WriteError("Check error", ex);
-				details = "Unexpected error";
+				details = FormatCheckError(ex);
 #if DEBUG
 				return CheckStatuses.Warning;
 #endif
@@ -518,7 +575,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				if (!Utils.IsThreadAbortException(ex))
 					Log.WriteError("Check error", ex);
-				details = "Unexpected error";
+				details = FormatCheckError(ex);
 				return CheckStatuses.Error;
 			}
 		}
@@ -604,7 +661,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 				{
 					if (!Utils.IsThreadAbortException(ex))
 						Log.WriteError("Check error", ex);
-					details = "Unexpected error";
+					details = FormatCheckError(ex);
 					return CheckStatuses.Error;
 				}
 			}
@@ -690,7 +747,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				if (!Utils.IsThreadAbortException(ex))
 					Log.WriteError("Check error", ex);
-				details = "Unexpected error";
+				details = FormatCheckError(ex);
 				return CheckStatuses.Error;
 			}
 		}
@@ -723,7 +780,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				if (!Utils.IsThreadAbortException(ex))
 					Log.WriteError("Check error", ex);
-				details = "Unexpected error";
+				details = FormatCheckError(ex);
 				return CheckStatuses.Error;
 			}
 		}
@@ -761,7 +818,7 @@ namespace FuseCP.UniversalInstaller.WinForms
             {
                 if (!Utils.IsThreadAbortException(ex))
                     Log.WriteError("Check error", ex);
-                details = "Unexpected error";
+                details = FormatCheckError(ex);
                 return CheckStatuses.Error;
             }
         }

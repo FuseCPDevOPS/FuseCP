@@ -145,10 +145,7 @@ namespace FuseCP.Providers.Web.Iis
                 string siteid = GetSiteID(website.SiteId);
                 Log.WriteInfo("Found Website ID: SiteName {1}  ID: {0}", siteid, website.SiteId);
 
-                // This sets the correct path for the Exe file.
-                var Path = AppDomain.CurrentDomain.BaseDirectory;
-                Log.WriteInfo("FuseCP Server path: {0}", Path);
-                string command = AppDomain.CurrentDomain.BaseDirectory + "bin\\LetsEncrypt\\wacs.exe";
+                string command = FindLetsEncryptExecutable(AppDomain.CurrentDomain.BaseDirectory);
 
                 runSpace = OpenRunspace();
                 var scripts = new List<string>

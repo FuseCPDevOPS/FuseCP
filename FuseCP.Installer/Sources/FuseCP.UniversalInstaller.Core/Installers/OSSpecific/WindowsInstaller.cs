@@ -28,6 +28,7 @@ using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Policy;
 using System.Security.Principal;
@@ -41,8 +42,8 @@ namespace FuseCP.UniversalInstaller;
 
 public class WindowsInstaller : Installer
 {
-	const bool Net10RuntimeNeededOnWindows = true;
-	public override string EnterpriseServerFolder => "Enterprise Server";
+	private readonly Dictionary<string, string> existingSiteNames = new(StringComparer.OrdinalIgnoreCase);
+
 	public override string InstallExeRootPath
 	{
 		get => base.InstallExeRootPath ??
@@ -71,43 +72,10 @@ Add-AppxPackage ""{tmpFile}""");
 	}
 	public override void InstallNet10Runtime()
 	{
-		if (Net10RuntimeNeededOnWindows)
-		{
-			if (CheckNet10RuntimeInstalled()) return;
-
-			var ver = OSInfo.WindowsVersion;
-			if (!(OSInfo.IsWindowsServer && ver >= WindowsVersion.WindowsServer2012 ||
-				!OSInfo.IsWindowsServer && ver >= WindowsVersion.Windows10))
-				throw new PlatformNotSupportedException("NET 10 is not supported on this OS.");
-
-			Info("Installing .NET 10 Runtime...");
-
-			InstallWinGet();
-
-			if (WinGet.IsInstallerInstalled) WinGet.Install("Microsoft.DotNet.AspNetCore.8;Microsoft.DotNet.Runtime.8");
-			else
-			{
-				if (OSInfo.Architecture == Architecture.X64)
-				{
-					var exe = DownloadFile("https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.0/aspnetcore-runtime-10.0.0-win-x64.exe");
-					Shell.Exec($"\"{exe}\" /install /quiet /norestart");
-					exe = DownloadFile("https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.0/windowsdesktop-runtime-10.0.0-win-x64.exe");
-					Shell.Exec($"\"{exe}\" /install /quiet /norestart");
-				}
-				else if (OSInfo.Architecture == Architecture.Arm64)
-				{
-					var exe = DownloadFile("https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.0/aspnetcore-runtime-10.0.0-win-arm64.exe");
-					Shell.Exec($"\"{exe}\" /install /quiet /norestart");
-					exe = DownloadFile("https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.0/windowsdesktop-runtime-10.0.0-win-arm64.exe");
-					Shell.Exec($"\"{exe}\" /install /quiet /norestart");
-				}
-				else throw new NotSupportedException($"CPU architecture {OSInfo.Architecture} not supported.");
-			}
-
-			InstallLog("Installed .NET 10 Runtime.");
-
-			ResetHasDotnet();
-		}
+		IisHostingPrerequisites.RequireHostingBundle(
+			RuntimeEnvironment.GetRuntimeDirectory(),
+			Path.Combine(Environment.SystemDirectory, "inetsrv", "config", "applicationHost.config"));
+		InstallLog(".NET 10 ASP.NET Core runtime and IIS module are available.");
 	}
 
 	public override void RemoveNet10AspRuntime()
@@ -265,7 +233,7 @@ Add-AppxPackage ""{tmpFile}""");
 			else return false;
 		}
 	}
-	public void InstallNet48()
+	public virtual void InstallNet48()
 	{
 		if (!IsNet48Installed)
 		{
@@ -339,12 +307,22 @@ Add-AppxPackage ""{tmpFile}""");
             "WCF-TCP-Activation45", "WCF-HTTP-Activation45", "WAS-ProcessModel", "WAS-ConfigurationAPI");
     }
 
+	private void InstallComponentPrerequisites(CommonSettings settings, bool checkCoreForLegacy)
+	{
+		if (settings.RunOnNetCore && IisApplicationLayout.FindNet10(ComponentTempPath, settings) != null)
+		{
+			InstallNet10Runtime();
+			return;
+		}
+		if (checkCoreForLegacy && settings.RunOnNetCore) InstallNet10Runtime();
+		InstallNet48();
+		ConfigureAspNetTempFolderPermissions();
+		InstallWindowsFeatures();
+	}
+
     public override void InstallServerPrerequisites()
     {
-        //InstallNet10Runtime();
-        InstallNet48();
-        ConfigureAspNetTempFolderPermissions();
-        InstallWindowsFeatures();
+		InstallComponentPrerequisites(Settings.Server, false);
     }
 
     public override void InstallStandaloneServerPrerequisites()
@@ -356,11 +334,7 @@ Add-AppxPackage ""{tmpFile}""");
     }
     public override void InstallEnterpriseServerPrerequisites()
     {
-        if (Settings.EnterpriseServer.RunOnNetCore) InstallNet10Runtime();
-        InstallNet48();
-        ConfigureAspNetTempFolderPermissions();
-        InstallWindowsFeatures();
-
+		InstallComponentPrerequisites(Settings.EnterpriseServer, true);
     }
     public override void InstallWebDavPortalPrerequisites()
     {
@@ -371,10 +345,7 @@ Add-AppxPackage ""{tmpFile}""");
     }
     public override void InstallWebPortalPrerequisites()
     {
-        if (Settings.WebPortal.RunOnNetCore) InstallNet10Runtime();
-        InstallNet48();
-        ConfigureAspNetTempFolderPermissions();
-        InstallWindowsFeatures();
+		InstallComponentPrerequisites(Settings.WebPortal, true);
     }
 	public override bool IsRunningAsAdmin
 		=> OperatingSystem.IsWindows() && new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
@@ -406,7 +377,29 @@ Add-AppxPackage ""{tmpFile}""");
 
 	public virtual string AppPoolName(CommonSettings setting) => $"FuseCP {setting.ComponentName} Pool";
 
-	public void CreateApplicationPool(CommonSettings setting)
+	private string ModernSiteName(string legacyName, CommonSettings setting)
+	{
+		if (setting is ServerSettings && legacyName == ServerSiteId) return $"{FuseCP}-Server";
+		if (setting is EnterpriseServerSettings && legacyName == EnterpriseServerSiteId) return $"{FuseCP}-EnterpriseServer";
+		if (setting is WebPortalSettings && legacyName == WebPortalSiteId) return $"{FuseCP}-Portal";
+		if (setting is WebDavPortalSettings && legacyName == WebDavPortalSiteId) return $"{FuseCP}-WebDavPortal";
+		return legacyName;
+	}
+
+	private string ExistingSiteName(string legacyName, CommonSettings setting)
+	{
+		var modernName = ModernSiteName(legacyName, setting);
+		if (modernName == legacyName) return legacyName;
+		var legacyExists = WebUtils.SiteExists(legacyName);
+		var modernExists = WebUtils.SiteExists(modernName);
+		if (legacyExists && modernExists)
+			throw new InvalidOperationException($"Both IIS sites '{legacyName}' and '{modernName}' exist. Resolve the ambiguity before continuing.");
+		return modernExists ? modernName : legacyName;
+	}
+
+	public void CreateApplicationPool(CommonSettings setting) => CreateApplicationPool(setting, false);
+
+	private void CreateApplicationPool(CommonSettings setting, bool noManagedCode)
 	{
 		var appPoolName = AppPoolName(setting);
 		string domain, user;
@@ -420,7 +413,7 @@ Add-AppxPackage ""{tmpFile}""");
 			Log.WriteStart("Updating application pool");
 			Log.WriteInfo($"Updating application pool \"{appPoolName}\"");
 
-			WebUtils.UpdateApplicationPool(appPoolName, user, password);
+			WebUtils.UpdateApplicationPool(appPoolName, user, password, noManagedCode);
 
 			Log.WriteEnd("Updated application pool");
 
@@ -431,7 +424,7 @@ Add-AppxPackage ""{tmpFile}""");
 			Log.WriteStart("Creating application pool");
 			Log.WriteInfo($"Creating application pool \"{appPoolName}\"");
 
-			WebUtils.CreateApplicationPool(appPoolName, user, password);
+			WebUtils.CreateApplicationPool(appPoolName, user, password, noManagedCode);
 
 			Log.WriteEnd("Created application pool");
 
@@ -460,6 +453,7 @@ Add-AppxPackage ""{tmpFile}""");
 			catch (Exception ex)
 			{
 				Log.WriteError("Error deleting Application Pool", ex);
+				if (IsUninstallAction) throw;
 			}
 		}
 	}
@@ -530,6 +524,27 @@ Add-AppxPackage ""{tmpFile}""");
 		return certificate;
 	}
 
+	public static X509Certificate2 CreateSelfSignedCertificate(string host)
+	{
+		var hostType = Uri.CheckHostName(host);
+		if (hostType == UriHostNameType.Unknown)
+			throw new ArgumentException("A valid website hostname or IP address is required for the certificate.", nameof(host));
+
+		using var key = RSA.Create(2048);
+		var request = new CertificateRequest($"CN={host}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+		var names = new SubjectAlternativeNameBuilder();
+		if (IPAddress.TryParse(host, out var ip)) names.AddIpAddress(ip);
+		else names.AddDnsName(host);
+		request.CertificateExtensions.Add(names.Build());
+		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+		request.CertificateExtensions.Add(new X509KeyUsageExtension(
+			X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, true));
+		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
+			new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, false));
+		request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+		return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddYears(1));
+	}
+
 	public void CreateWebsite(string siteName, CommonSettings setting, string contentPath)
 	{
 		Info($"Creating Website {siteName}");
@@ -554,7 +569,8 @@ Add-AppxPackage ""{tmpFile}""");
 			throw new Exception($"'{oldSiteName}' web site already has server binding ( IP: {ip}, Port: {port}, Domain: {domain} )");
 		}
 
-		if (setting.RunOnNetCore) contentPath = Path.Combine(contentPath, "bin_dotnet");
+		if (setting.RunOnNetCore)
+			contentPath = IisApplicationLayout.FindNet10(contentPath, setting)?.ContentRoot ?? Path.Combine(contentPath, "bin_dotnet");
 
 		//TODO certificate
 
@@ -584,18 +600,66 @@ Add-AppxPackage ""{tmpFile}""");
 				}
 		};
 
+		if (setting.CreateSelfSignedCertificate && WebUtils.SiteExists(siteName))
+			throw new InvalidOperationException($"IIS site '{siteName}' already exists; it will not be overwritten.");
 		var newSiteId = WebUtils.CreateSite(site);
 		
 		if (scheme == "https")
 		{
 			var webServer = OSInfo.Windows.WebServer;
-			var website = webServer.GetSite(siteName);
 			// Install certificate
-			if (!string.IsNullOrEmpty(setting.CertificateFile))
+			if (setting.CreateSelfSignedCertificate)
 			{
+				string storedThumbprint = null;
+				try
+				{
+					var host = new Uri(GetUrls(setting).Split(';', ',')[0].Trim()).IdnHost;
+					using var certificate = CreateSelfSignedCertificate(host);
+					var password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+					using var imported = X509CertificateLoader.LoadPkcs12(
+						certificate.Export(X509ContentType.Pfx, password), password,
+						X509KeyStorageFlags.MachineKeySet | X509KeyStorageFlags.PersistKeySet);
+					using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);
+					store.Open(OpenFlags.ReadWrite);
+					store.Add(imported);
+					storedThumbprint = imported.Thumbprint;
+					WebUtils.BindCertificate(newSiteId, ip, port, domain, imported.GetCertHash(), StoreName.My.ToString());
+					InstallLog($"Created a self-signed certificate for {host}. Clients must trust it separately.");
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+				{
+					var cleanupErrors = new List<Exception>();
+					try
+					{
+						if (storedThumbprint != null)
+						{
+							using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);
+							store.Open(OpenFlags.ReadWrite);
+							foreach (var saved in store.Certificates.Find(X509FindType.FindByThumbprint, storedThumbprint, false))
+								store.Remove(saved);
+						}
+					}
+					catch (Exception rollbackEx) when (!(rollbackEx is OutOfMemoryException) && !(rollbackEx is StackOverflowException) && !(rollbackEx is AccessViolationException))
+					{
+						cleanupErrors.Add(rollbackEx);
+					}
+					try { WebUtils.DeleteSite(newSiteId); }
+					catch (Exception rollbackEx) when (!(rollbackEx is OutOfMemoryException) && !(rollbackEx is StackOverflowException) && !(rollbackEx is AccessViolationException))
+					{
+						cleanupErrors.Add(rollbackEx);
+					}
+					if (cleanupErrors.Count > 0)
+						throw new AggregateException("Certificate installation failed and cleanup was incomplete.", new[] { ex }.Concat(cleanupErrors));
+					throw;
+				}
+			}
+			else if (!string.IsNullOrEmpty(setting.CertificateFile))
+			{
+				var website = webServer.GetSite(siteName);
 				webServer.InstallPFX(File.ReadAllBytes(setting.CertificateFile), setting.CertificatePassword, website);
 			} else
 			{
+				var website = webServer.GetSite(siteName);
 				var store = new X509Store(setting.CertificateStoreName, (StoreLocation)Enum.Parse(typeof(StoreLocation),
 					setting.CertificateStoreLocation));
 				store.Open(OpenFlags.MaxAllowed);
@@ -665,7 +729,7 @@ Add-AppxPackage ""{tmpFile}""");
 		}
 	}
 
-	public void ConfigureAspNetTempFolderPermissions()
+	public virtual void ConfigureAspNetTempFolderPermissions()
 	{
 		string path;
 		if (OSInfo.IsWindows && OSInfo.Windows.WebServer.Version.Major == 6)
@@ -798,19 +862,115 @@ Add-AppxPackage ""{tmpFile}""");
 	public override void InstallWebsite(string name, string path, CommonSettings settings,
 		string group, string dll, string description, string serviceId)
 	{
-		Transaction(() => CreateApplicationPool(settings))
-			.WithRollback(() => DeleteApplicationPool(settings));
+		var legacyName = name;
+		var modernName = ModernSiteName(name, settings);
+		if (IsSetupAction && existingSiteNames.TryGetValue(name, out var existingName))
+		{
+			name = existingName;
+			if (WebUtils.SiteExists(legacyName) || WebUtils.SiteExists(modernName))
+				throw new InvalidOperationException($"An IIS site for '{legacyName}' already exists; it will not be overwritten.");
+		}
+		else if (IsInstallAction)
+		{
+			name = modernName;
+			if (modernName != legacyName && (WebUtils.SiteExists(legacyName) || WebUtils.SiteExists(modernName)))
+				throw new InvalidOperationException($"An IIS site for '{legacyName}' already exists; it will not be overwritten.");
+		}
+		else
+			name = ExistingSiteName(name, settings);
+		if (settings.CreateSelfSignedCertificate && WebUtils.SiteExists(name))
+			throw new InvalidOperationException($"IIS site '{name}' already exists; it will not be overwritten.");
+		var noManagedCode = settings.RunOnNetCore && IisApplicationLayout.FindNet10(path, settings) != null;
+		var poolExisted = WebUtils.ApplicationPoolExists(AppPoolName(settings));
+		Transaction(() => CreateApplicationPool(settings, noManagedCode))
+			.WithRollback(() => { if (!poolExisted) DeleteApplicationPool(settings); });
 		
 		CreateWebsite(name, settings, path);
 	}
 
+	protected virtual void PersistFirewallSettings() => SaveSettings();
+	protected virtual void AddServerFirewallRule(string name, int port, string remote, bool includePublicProfile)
+	{
+		if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Windows Firewall requires Windows.");
+		WindowsServerFirewall.Add(name, port, remote, includePublicProfile);
+	}
+	protected virtual void DeleteServerFirewallRule(string name)
+	{
+		if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Windows Firewall requires Windows.");
+		WindowsServerFirewall.Remove(name);
+	}
+
+	private void ValidateServerFirewall()
+	{
+		var settings = Settings.Server;
+		if (string.IsNullOrEmpty(settings.FirewallRemoteAddress)) return;
+		if (!WindowsServerFirewall.TryNormalizeAddress(settings.FirewallRemoteAddress, out _))
+			throw new InvalidOperationException("The Server firewall rule requires a specific IP address or non-zero CIDR subnet.");
+		if (!string.IsNullOrEmpty(settings.FirewallRuleName))
+			throw new InvalidOperationException("A previous Server firewall rule is still recorded; resolve it before installing.");
+		var binding = Bindings(settings)?.FirstOrDefault() ?? throw new InvalidOperationException("The Server website binding is missing.");
+		if (!int.TryParse(binding.Port, out var port) || port < 1 || port > 65535)
+			throw new InvalidOperationException("The Server website port is invalid.");
+		if (string.Equals(binding.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+			IPAddress.TryParse(binding.IP, out var ip) && IPAddress.IsLoopback(ip))
+			throw new InvalidOperationException("The Server website is bound to a loopback address and cannot accept remote connections.");
+	}
+
+	public override void InstallServer()
+	{
+		ValidateServerFirewall();
+		base.InstallServer();
+		ConfigureServerFirewall();
+	}
+
+	public override void SetupServer()
+	{
+		if (string.IsNullOrEmpty(Settings.Server.FirewallRuleName)) ValidateServerFirewall();
+		base.SetupServer();
+		if (string.IsNullOrEmpty(Settings.Server.FirewallRuleName)) ConfigureServerFirewall();
+	}
+
+	public void ConfigureServerFirewall()
+	{
+		var settings = Settings.Server;
+		if (string.IsNullOrEmpty(settings.FirewallRemoteAddress)) return;
+		ValidateServerFirewall();
+		var binding = Bindings(settings).First();
+		var remote = WindowsServerFirewall.TryNormalizeAddress(settings.FirewallRemoteAddress, out var normalized)
+			? normalized : throw new InvalidOperationException("The Server firewall address is invalid.");
+		settings.FirewallRuleName = WindowsServerFirewall.NewRuleName();
+		PersistFirewallSettings();
+		AddServerFirewallRule(settings.FirewallRuleName, int.Parse(binding.Port), remote, settings.FirewallIncludePublicProfile);
+		InstallLog($"Created restricted Windows Firewall rule for Server TCP port {binding.Port}.");
+	}
+
+	public void RemoveServerFirewall()
+	{
+		var settings = Settings.Server;
+		if (string.IsNullOrEmpty(settings.FirewallRuleName)) return;
+		DeleteServerFirewallRule(settings.FirewallRuleName);
+		settings.FirewallRuleName = null;
+		settings.FirewallRemoteAddress = null;
+		settings.FirewallIncludePublicProfile = false;
+		PersistFirewallSettings();
+		InstallLog("Removed the installer-managed Server firewall rule.");
+	}
+
 	public override void RemoveWebsite(string siteId, CommonSettings setting)
 	{
+		var legacyName = siteId;
+		siteId = ExistingSiteName(siteId, setting);
+		if (IsUninstallAction)
+			WebUtils.StopApplicationPoolForRemoval(AppPoolName(setting), siteId);
+		if (IsUninstallAction && setting is ServerSettings)
+			RemoveServerFirewall();
 		RemoveFirewallRule(GetUrls(setting));
 
 		Info($"Delete website {siteId}");
 		Log.WriteStart($"Delete website {siteId}");
 		WebUtils.DeleteSite(siteId);
+		if (IsSetupAction && ModernSiteName(legacyName, setting) != legacyName)
+			existingSiteNames[legacyName] = siteId;
 		InstallLog($"Removed website {siteId}");
 		Log.WriteEnd("Website deleted");
 		DeleteApplicationPool(setting);
@@ -824,7 +984,42 @@ Add-AppxPackage ""{tmpFile}""");
 		// Backward-compatibility cleanup only: remove old standalone scheduler service if present.
 		RemoveSchedulerService();
 	}
-	public override void RemoveSchedulerService() => RemoveService(SchedulerServiceId);
+	private OSService FindSchedulerService() => ServiceController.All()
+		.FirstOrDefault(service => service != null &&
+			string.Equals(service.Id, SchedulerServiceId, StringComparison.OrdinalIgnoreCase));
+
+	public override void CheckFreshSchedulerService()
+	{
+		if (FindSchedulerService() != null)
+			throw new InvalidOperationException("A legacy FuseCP scheduler service already exists. A fresh Enterprise Server installation cannot replace it; investigate the existing installation before continuing.");
+	}
+
+	public override void RemoveSchedulerService()
+	{
+		var service = FindSchedulerService();
+		if (service == null)
+		{
+			Info("The legacy scheduler service is not installed.");
+			return;
+		}
+
+		if (!OperatingSystem.IsWindows())
+			throw new PlatformNotSupportedException("The legacy Windows scheduler can only be removed on Windows.");
+		using var identity = WindowsIdentity.GetCurrent();
+		var principal = new WindowsPrincipal(identity);
+		if (!principal.Identity.IsAuthenticated || !principal.IsInRole(WindowsBuiltInRole.Administrator))
+			throw new UnauthorizedAccessException("An elevated Windows administrator is required to remove the legacy scheduler service.");
+		var previous = System.Threading.Thread.CurrentPrincipal;
+		try
+		{
+			System.Threading.Thread.CurrentPrincipal = principal;
+			RemoveService(service.Id);
+		}
+		finally
+		{
+			System.Threading.Thread.CurrentPrincipal = previous;
+		}
+	}
 	public override bool CheckOSSupported() => OSInfo.WindowsVersion >= WindowsVersion.Windows7;
 	public override bool CheckIISVersionSupported() => CheckOSSupported();
 	public override bool CheckInitSystemSupported() => true;

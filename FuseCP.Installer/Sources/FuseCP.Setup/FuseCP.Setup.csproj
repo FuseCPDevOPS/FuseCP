@@ -63,6 +63,12 @@
         </ProjectReference>
     </ItemGroup>
 
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+        <PackageReference Include="System.Management.Automation" GeneratePathProperty="true" />
+        <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Providers.OS.Windows2022\FuseCP.Providers.OS.Windows2022.csproj" />
+        <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Providers.Web.IIs100\FuseCP.Providers.Web.IIs100.csproj" />
+    </ItemGroup>
+
     <ItemGroup>
         <EmbeddedResource Include="..\FuseCP.UniversalInstaller.Core\bin\$(Configuration)\net10.0\FuseCP.UniversalInstaller.Core.deps.json">
             <LogicalName>Dlls/FuseCP.UniversalInstaller.Core.deps.json</LogicalName>
@@ -71,6 +77,9 @@
         <EmbeddedResource Include="$(PkgSystem_Management)\runtimes\win\lib\net10.0\System.Management.dll">
             <LogicalName>DllsNetCore/System.Management.dll</LogicalName>
             <Link>DllsNetCore\System.Management.dll</Link>
+        </EmbeddedResource>
+        <EmbeddedResource Condition="'$(TargetFramework)' == 'net10.0-windows'" Include="$(PkgSystem_Management_Automation)\runtimes\win\lib\net10.0\System.Management.Automation.dll">
+            <LogicalName>DllsNetCore/System.Management.Automation.dll</LogicalName>
         </EmbeddedResource>
         <EmbeddedResource Include="$(PkgMono_Unix)\runtimes\**\*.dll;$(PkgMono_Unix)\runtimes\**\*.so;$(PkgMono_Unix)\runtimes\**\*.dylib">
             <LogicalName>Dlls/runtimes/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
@@ -127,6 +136,12 @@
             <Link>DllsNetCore\runtimes\%(RecursiveDir)%(Filename)%(Extension)</Link>
         </EmbeddedResource>
     </ItemGroup>
+
+    <Target Name="TrackEmbeddedReferenceInputs" BeforeTargets="CoreCompile" Condition="'$(EmbedReferences)' == 'true'">
+        <ItemGroup>
+            <CustomAdditionalCompileInputs Include="@(ReferenceCopyLocalPaths)" />
+        </ItemGroup>
+    </Target>
 
     <!--<Target Name="CopySystemManagement" BeforeTargets="CoreCompile" Condition="'$(TargetFramework)' == 'net10.0'">
         <ItemGroup>

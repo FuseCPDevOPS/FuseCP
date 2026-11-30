@@ -764,6 +764,10 @@ LOG ON(
 		/// <param name="password">Password.</param>
 		/// <param name="database">Default database.</param>
 		public static bool CreateUser(string connectionString, string userName, string password, string database)
+			=> CreateUser(connectionString, userName, password, database, null);
+
+		public static bool CreateUser(string connectionString, string userName, string password, string database,
+			Action onSqlServerLoginCreated)
 		{
 			Data.DbType dbType;
 			string ConnStr, server;
@@ -780,6 +784,7 @@ LOG ON(
 							String.Format("CREATE LOGIN {0} WITH PASSWORD='{1}', DEFAULT_DATABASE={2}, CHECK_EXPIRATION=OFF, CHECK_POLICY=OFF",
 							userName, password, database));
 						userCreated = true;
+						onSqlServerLoginCreated?.Invoke();
 					}
 					AddUserToDatabase(connectionString, database, userName);
 					return userCreated;
@@ -1621,6 +1626,13 @@ SELECT DatabaseVersion FROM Version");
 			string user, string password, Action<float> OnProgressChange = null,
 			Action<int> ReportCommandCount = null, Func<string, string> ProcessInstallVariables = null,
 			string scriptFile = "", bool countOnly = false)
+			=> InstallFreshDatabase(masterConnectionString, databaseName, user, password, OnProgressChange,
+				ReportCommandCount, ProcessInstallVariables, scriptFile, countOnly, null, null);
+
+		public static void InstallFreshDatabase(string masterConnectionString, string databaseName,
+			string user, string password, Action<float> OnProgressChange,
+			Action<int> ReportCommandCount, Func<string, string> ProcessInstallVariables,
+			string scriptFile, bool countOnly, Action onDatabaseCreated, Action onSqlServerLoginCreated)
 		{
 			DbType dbType;
 			string nativeConnectionString;
@@ -1662,13 +1674,15 @@ SELECT DatabaseVersion FROM Version");
 					if (!DatabaseExists(masterConnectionString, databaseName))
 					{
 						CreateDatabase(masterConnectionString, databaseName);
+						if (dbType == DbType.SqlServer || dbType == DbType.MySql || dbType == DbType.MariaDb)
+							onDatabaseCreated?.Invoke();
 					}
 					else throw new InvalidOperationException($"Database {databaseName} already exists.");
 
 					if (dbType != DbType.Sqlite && dbType != DbType.SqliteFX &&
 						!localDb && !string.IsNullOrEmpty(user))
 					{
-						if (!UserExists(masterConnectionString, user)) CreateUser(masterConnectionString, user, password, databaseName);
+						if (!UserExists(masterConnectionString, user)) CreateUser(masterConnectionString, user, password, databaseName, onSqlServerLoginCreated);
 						else throw new NotSupportedException($"Database user {user} already exists.");
 					}
 
@@ -1676,6 +1690,7 @@ SELECT DatabaseVersion FROM Version");
 						ProcessInstallVariables, InstallSqlFile, databaseName);
 				}
 			}
+			else throw new InvalidOperationException($"Database installation script {InstallSqlFile} was not found.");
 		}
 
 		public static void UpdateDatabase(string masterConnectionString, string databaseName,

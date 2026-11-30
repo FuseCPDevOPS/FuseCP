@@ -23,6 +23,42 @@ dotnet build FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FuseCP.Universal
 
 This portable build is not yet a tested Linux or macOS installation package.
 
+Fresh Enterprise Server database installation is not yet validated end to end.
+On Windows, a fresh .NET 10 Enterprise installation refuses to proceed if the
+legacy standalone scheduler service exists; it does not remove that service.
+On installation rollback, the installer removes only databases whose creation
+was confirmed and SQL Server logins whose creation was confirmed. Other
+partial resources, including SQLite files and MySQL/MariaDB users, are retained
+for an administrator to inspect and remove manually if appropriate. Do not
+allow another process to replace the database or login during installation
+or rollback. A failed database command can have an uncertain outcome; never
+delete an existing database or login merely because installation failed.
+Uninstall has separate database-removal behavior. Installer logs and configuration may contain
+sensitive information and must be protected and sanitized before sharing.
+
+## Portal deployment and certificates
+
+The first Portal test target is a fresh .NET 10 Portal with Enterprise Server
+embedded in the same process. This path is not yet validated end to end.
+Separate Portal and Enterprise sites, whether on the same host or different
+hosts, remain supported deployment goals and require their own testing.
+Embedding Enterprise does not eliminate the separate Server component or its
+authentication and transport requirements.
+
+A public Portal certificate protects browser-to-Portal traffic. When Enterprise
+is separate, Portal-to-Enterprise traffic also needs HTTPS with certificate
+chain and hostname validation; a Portal certificate alone does not provide it.
+Do not disable certificate validation to make a connection work. SQL Server
+connections currently trust its certificate permissively; use an isolated
+test database until SQL certificate validation is addressed.
+
+The installer does not currently offer a working Let's Encrypt flow. The
+intended first option is HTTP-01 when public port 80 reaches Portal, alongside
+the ability to use an existing certificate. Issuance, IIS binding, automatic
+renewal and failure handling must be implemented and tested before enabling
+the option. DNS-01 and private-CA or fingerprint-based trust remain future
+work, not implemented features.
+
 Release discovery uses exactly one source. The default is GitHub releases at
 `https://github.com/FuseCPDevOPS/FuseCP`. Set `Installer.GitHubUrl` in
 `installer.settings.json` to `https://github.com/FuseCP/FuseCP` when releases

@@ -107,6 +107,9 @@ public class Unzip
 			{
 				long zipSize = file.Length;
 				long unzipped = 0;
+				var destination = Path.GetFullPath(destFolder);
+				var destinationPrefix = Path.EndsInDirectorySeparator(destination) ? destination : destination + Path.DirectorySeparatorChar;
+				var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
 				int files = 0;
 
@@ -116,13 +119,17 @@ public class Unzip
 
 					if (filter(entry.FullName))
 					{
+						var entryPath = Path.GetFullPath(Path.Combine(destination, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
+						if (!entryPath.StartsWith(destinationPrefix, comparison))
+							throw new InvalidDataException($"Archive entry is outside the destination directory: {entry.FullName}");
 						if (string.IsNullOrEmpty(entry.Name))
 						{
-							Directory.CreateDirectory(Path.Combine(destFolder, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
+							Directory.CreateDirectory(entryPath);
 						}
 						else
 						{
-							entry.ExtractToFile(Path.Combine(destFolder, entry.FullName.Replace('/', Path.DirectorySeparatorChar)), true);
+							Directory.CreateDirectory(Path.GetDirectoryName(entryPath));
+							entry.ExtractToFile(entryPath, true);
 							files++;
 						}
 					}

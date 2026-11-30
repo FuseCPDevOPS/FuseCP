@@ -33,7 +33,9 @@ public enum CheckTypes
 	FCPEnterpriseServer,
 	FCPPortal,
 	FCPWebDavPortal,
-	ASPNET32
+	ASPNET32,
+	AspNetCoreRuntime,
+	AspNetCoreIisModule
 }
 
 public enum CheckStatuses

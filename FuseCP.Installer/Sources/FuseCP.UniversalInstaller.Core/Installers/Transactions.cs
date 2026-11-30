@@ -38,15 +38,23 @@ namespace FuseCP.UniversalInstaller
 			{
 				Installer.OnError?.Invoke(Error.SourceException);
 
+				var rollbackErrors = new List<Exception>();
 				foreach (var action in actions)
 				{
 					try
 					{
 						action?.Invoke();
 					}
-					catch { }
+					catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+					{
+						Log.WriteError("Rollback failed", ex);
+						rollbackErrors.Add(ex);
+					}
 				}
 				Undos = Enumerable.Empty<Action>();
+				if (rollbackErrors.Count > 0)
+					Error = ExceptionDispatchInfo.Capture(new AggregateException(
+						"The operation failed and rollback was incomplete.", new[] { Error.SourceException }.Concat(rollbackErrors)));
 				Error.Throw();
 			}
 		}

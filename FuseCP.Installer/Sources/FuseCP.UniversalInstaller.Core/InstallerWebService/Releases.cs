@@ -31,22 +31,43 @@ public class Releases
 	public const string StableMirrorUrl = "https://download.fusecp.com/releases/";
 	private readonly InstallerSpecificSettings settings;
 	private readonly Func<ReleaseSource, IReleaseSource> sourceFactory;
+	private readonly bool localPackageTest;
 
-	public Releases() : this(Installer.Current.Settings.Installer, CreateSource) { }
+	public static bool LocalPackageTest =>
+		Array.Exists(Environment.GetCommandLineArgs(), arg => arg.Equals("-local-package-test", StringComparison.OrdinalIgnoreCase));
+	public const string LocalPackageTestWarning = "LOCAL TEST BUNDLE: package checksums do not authenticate the bundle. Use only on a disposable test machine, never in production.";
 
-	public Releases(InstallerSpecificSettings settings, Func<ReleaseSource, IReleaseSource> sourceFactory)
+	public Releases() : this(Installer.Current.Settings.Installer, CreateSource, LocalPackageTest)
+	{
+		ValidateLocalTestOptions(localPackageTest, Environment.GetCommandLineArgs());
+	}
+
+	public static void ValidateLocalTestOptions(bool localPackageTest, string[] arguments)
+	{
+		ArgumentNullException.ThrowIfNull(arguments);
+		if (localPackageTest && Array.Exists(arguments,
+			arg => arg.Equals("-local-setup-test", StringComparison.OrdinalIgnoreCase)))
+			throw new InvalidOperationException("The local package test cannot be combined with the unverified local setup option.");
+	}
+
+	public Releases(InstallerSpecificSettings settings, Func<ReleaseSource, IReleaseSource> sourceFactory, bool localPackageTest = false)
 	{
 		this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
 		this.sourceFactory = sourceFactory ?? throw new ArgumentNullException(nameof(sourceFactory));
+		this.localPackageTest = localPackageTest;
 	}
 
-	private static IReleaseSource CreateSource(ReleaseSource source) => source switch
+	private static IReleaseSource CreateSource(ReleaseSource source) => LocalPackageTest
+		? LocalTestReleases.Create(Path.Combine(Path.GetDirectoryName(Installer.Current.GetEntryAssembly().Location), "TestRelease"))
+		: source switch
 	{
 		ReleaseSource.GitHub => Installer.Current.GitHub,
 		ReleaseSource.StableMirror => new StableMirrorReleases(new Uri(StableMirrorUrl),
 			new HttpClient(CreateHttpHandler(false)), ownsClient: true),
 		_ => throw new InvalidOperationException($"Unknown release source: {source}.")
 	};
+
+	private ReleaseSource SelectedReleaseSource => localPackageTest ? ReleaseSource.StableMirror : settings.ReleaseSource;
 
 	private IReleaseSource SelectedSource(ReleaseSource selected)
 	{
@@ -56,7 +77,7 @@ public class Releases
 			?? throw new InvalidOperationException("The selected release source is unavailable.");
 	}
 
-	public void EnsureSelectedSource(RemoteFile file) => EnsureSelectedSource(file, settings.ReleaseSource);
+	public void EnsureSelectedSource(RemoteFile file) => EnsureSelectedSource(file, SelectedReleaseSource);
 
 	private static void EnsureSelectedSource(RemoteFile file, ReleaseSource selected)
 	{
@@ -80,7 +101,7 @@ public class Releases
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			using var source = SelectedSource(settings.ReleaseSource);
+			using var source = SelectedSource(SelectedReleaseSource);
 			return await source.GetComponentUpdateAsync(componentCode, release);
 		}
 	}
@@ -88,7 +109,7 @@ public class Releases
 	public async Task<List<ComponentInfo>> GetAvailableComponentsAsync()
 	{
 		using (var alock = await Lock.LockAsync()) {
-			using var source = SelectedSource(settings.ReleaseSource);
+			using var source = SelectedSource(SelectedReleaseSource);
 			return await source.GetAvailableComponentsAsync();
 		}
 	}
@@ -98,7 +119,7 @@ public class Releases
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			using var source = SelectedSource(settings.ReleaseSource);
+			using var source = SelectedSource(SelectedReleaseSource);
 			return await source.GetLatestComponentUpdateAsync(componentCode);
 		}
 	}
@@ -112,7 +133,7 @@ public class Releases
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			var selected = settings.ReleaseSource;
+			var selected = SelectedReleaseSource;
 			if (originatingFile != null) EnsureSelectedSource(originatingFile, selected);
 			using var source = SelectedSource(selected);
 			return await source.GetReleaseFileInfoAsync(componentCode, version);
@@ -222,7 +243,7 @@ public class Releases
 		{
 			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Installer.Current.Cancel.Token, cancellationToken);
 			cancellation.Token.ThrowIfCancellationRequested();
-			var selected = settings.ReleaseSource;
+			var selected = SelectedReleaseSource;
 			EnsureSelectedSource(file, selected);
 			using var source = SelectedSource(selected);
 			await source.DownloadAsync(file, destinationFile, progress, cancellation.Token);
@@ -235,7 +256,7 @@ public class Releases
 		{
 			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Installer.Current.Cancel.Token, cancellationToken);
 			cancellation.Token.ThrowIfCancellationRequested();
-			var selected = settings.ReleaseSource;
+			var selected = SelectedReleaseSource;
 			EnsureSelectedSource(file, selected);
 			using var source = SelectedSource(selected);
 			await source.DownloadAsync(file, destinationFile, progress, cancellation.Token);

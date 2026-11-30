@@ -55,8 +55,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 			if (!string.IsNullOrEmpty(Settings.InstallPath))
 			{
-				txtFolder.Text = Settings is StandaloneSettings ?
-					Settings.InstallPath : Path.GetDirectoryName(Settings.InstallPath);
+				txtFolder.Text = Settings.InstallPath;
 			}
 		}
 
@@ -101,8 +100,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		{
 			try
 			{
-				string installFolder = Settings is StandaloneSettings ?
-					txtFolder.Text : Path.Combine(this.txtFolder.Text, Settings.InstallFolder);
+				string installFolder = txtFolder.Text;
 				Log.WriteInfo(string.Format("Destination folder \"{0}\" selected", installFolder));
 
 				if (!Directory.Exists(installFolder))

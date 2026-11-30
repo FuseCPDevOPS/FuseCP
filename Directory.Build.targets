@@ -56,5 +56,8 @@
       <PackageReference Update="System.Linq.Dynamic.Core" Version="1.7.4" />
       <PackageReference Update="Z.EntityFramework.Plus.EF6" Version="9.103.9.3" />
   </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows' And ('$(MSBuildProjectName)' == 'FuseCP.Setup' Or '$(MSBuildProjectName)' == 'FuseCP.UniversalInstaller')">
+    <PackageReference Update="System.ServiceProcess.ServiceController" Version="10.0.12" />
+  </ItemGroup>
 </Project>
 

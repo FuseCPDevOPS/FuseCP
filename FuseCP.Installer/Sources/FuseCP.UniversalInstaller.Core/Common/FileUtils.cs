@@ -268,6 +268,12 @@ namespace FuseCP.UniversalInstaller
         {
             try
             {
+				var backup = Path.Combine(GetTempDirectory(), "Backup");
+				if (Directory.Exists(backup))
+				{
+					Log.WriteInfo($"Preserving update backup at '{backup}'.");
+					return;
+				}
                 DeleteDirectory(GetTempDirectory());
             }
             catch (Exception ex)

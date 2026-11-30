@@ -126,6 +126,8 @@ public class BaseSetup
 	{
 		if (ParseArgs(args) && CheckInstallerVersion())
 		{
+			Installer.Current.SelectIisRuntimeForWizard(CommonSettings,
+				setup ? SetupActions.Setup : Settings.Installer.Action);
 			if (!Installer.Current.Settings.Installer.IsUnattended)
 			{
 				var wizard = UI.Current.Wizard
@@ -141,8 +143,12 @@ public class BaseSetup
 						.Certificate(CommonSettings);
 					if (!setup) wizard = wizard.UserAccount(CommonSettings);
 
-					if (IsServer) wizard = wizard
-						.ServerPassword();
+					if (IsServer)
+					{
+						if (OS.OSInfo.IsWindows && (!setup || string.IsNullOrEmpty(Settings.Server.FirewallRuleName)))
+							wizard = wizard.ServerFirewall();
+						wizard = wizard.ServerPassword();
+					}
 
 					if (IsEnterpriseServer)
 					{

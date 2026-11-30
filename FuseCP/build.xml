@@ -325,6 +325,10 @@
 		<Copy SourceFiles="@(EnterpriseServerBuildFiles)" DestinationFolder="$(EnterpriseServerBuild)\%(RecursiveDir)" />
 	</Target>
 
+	<Target Name="CopyEnterpriseServerIisHostConfig" AfterTargets="CreateEnterpriseServerBuild">
+		<Copy SourceFiles="$(EnterpriseServerSrc)\Core.Web.config" DestinationFiles="$(EnterpriseServerBuild)\bin\Web.config" />
+	</Target>
+
 	<Target Name="CreatePortalBuild" DependsOnTargets="CreateEnterpriseServerBuild">
 		<ItemGroup>
 			<PortalBuildExclude Include="$(PortalSrc)\**\ref\**" />

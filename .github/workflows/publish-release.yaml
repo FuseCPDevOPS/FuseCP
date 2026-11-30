@@ -171,6 +171,14 @@ jobs:
                 if (!($resources -match 'fusecp\.universalinstaller\.runtime\.netcore')) {
                   throw "$assembly does not contain its required embedded runtime."
                 }
+                foreach ($provider in @('fusecp.providers.os.windows2016', 'fusecp.providers.os.windows2022', 'fusecp.providers.web.iis100')) {
+                  if (!($resources -contains "costura.$provider.dll.compressed")) {
+                    throw "$assembly does not contain its required embedded provider $provider."
+                  }
+                }
+                if ($resources -notcontains 'DllsNetCore/System.Management.Automation.dll') {
+                  throw "$assembly does not contain the Windows PowerShell runtime required by its providers."
+                }
               } finally { $pe.Dispose() }
             } finally { $stream.Dispose() }
           }

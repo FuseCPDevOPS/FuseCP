@@ -41,7 +41,16 @@ namespace FuseCP.UniversalInstaller.Runtime
 	public class WebUtils: UniversalInstaller.WebUtils
 	{
 		private static WmiHelper wmi = new WmiHelper("root\\MicrosoftIISv2");
-		bool iis7 = OSInfo.IsWindows && OSInfo.Windows.WebServer.Version.Major >= 7;
+		readonly bool iis7;
+		readonly Func<ServerManager> createServerManager;
+
+		public WebUtils() : this(OSInfo.IsWindows && OSInfo.Windows.WebServer.Version.Major >= 7, () => new ServerManager()) { }
+
+		internal WebUtils(bool iis7, Func<ServerManager> createServerManager)
+		{
+			this.iis7 = iis7;
+			this.createServerManager = createServerManager ?? throw new ArgumentNullException(nameof(createServerManager));
+		}
 
 		private UniversalInstaller.SecurityUtils SecurityUtils => Installer.Current.SecurityUtils;
 
@@ -338,7 +347,7 @@ namespace FuseCP.UniversalInstaller.Runtime
 				objBindings[i]["IP"] = httpBindings[i].IP;
 				objBindings[i]["Port"] = httpBindings[i].Port;
 			}
-	
+
 			methodParams["ServerBindings"] = objBindings;
 			methodParams["ServerComment"] = site.Name;
 			methodParams["PathOfRootVirtualDir"] = site.ContentPath;
@@ -376,6 +385,39 @@ namespace FuseCP.UniversalInstaller.Runtime
 
 			return siteId;
 
+		}
+
+		public override void BindCertificate(string siteId, string ip, string port, string host, byte[] hash, string storeName)
+		{
+			using (var manager = createServerManager())
+			{
+				var site = manager.Sites[siteId] ?? throw new InvalidOperationException($"IIS site '{siteId}' was not found.");
+				ConfigureCertificateBinding(site, ip, port, host, hash, storeName);
+				manager.CommitChanges();
+			}
+			using var verificationManager = createServerManager();
+			var verifiedSite = verificationManager.Sites[siteId] ?? throw new InvalidOperationException($"IIS site '{siteId}' was not found after certificate binding.");
+			var information = $"{ip}:{port}:{host}";
+			var binding = verifiedSite.Bindings.SingleOrDefault(b => b.Protocol.Equals("https", StringComparison.OrdinalIgnoreCase) &&
+				b.BindingInformation.Equals(information, StringComparison.OrdinalIgnoreCase));
+			if (binding?.CertificateHash == null || !binding.CertificateHash.SequenceEqual(hash) ||
+				!string.Equals(binding.CertificateStoreName, storeName, StringComparison.OrdinalIgnoreCase) ||
+				(!string.IsNullOrEmpty(host) && !binding.SslFlags.HasFlag(SslFlags.Sni)))
+				throw new InvalidOperationException($"The certificate was not bound to IIS site '{siteId}' on '{information}'.");
+		}
+
+		internal static void ConfigureCertificateBinding(Site site, string ip, string port, string host, byte[] hash, string storeName)
+		{
+			var information = $"{ip}:{port}:{host}";
+			var binding = site.Bindings.SingleOrDefault(b => b.Protocol.Equals("https", StringComparison.OrdinalIgnoreCase) &&
+				b.BindingInformation.Equals(information, StringComparison.OrdinalIgnoreCase))
+				?? throw new InvalidOperationException($"The HTTPS binding '{information}' was not found on IIS site '{site.Name}'.");
+			var flags = binding.SslFlags;
+			if (binding.CertificateHash?.Length > 0 || flags.HasFlag(SslFlags.CentralCertStore))
+				throw new InvalidOperationException($"The HTTPS binding '{information}' already has a certificate configuration.");
+			if (!string.IsNullOrEmpty(host)) flags |= SslFlags.Sni;
+			site.Bindings.Remove(binding, true);
+			site.Bindings.Add(information, hash, storeName, flags);
 		}
 
 
@@ -815,7 +857,7 @@ namespace FuseCP.UniversalInstaller.Runtime
 		/// <param name="password"></param>
 		public override void CreateApplicationPool(string name, string username, string password)
 		{
-			if (iis7) CreateIIS7ApplicationPool(name, username, password);
+			if (iis7) CreateIIS7ApplicationPool(name, username, password, false);
 			else
 			{
 				// create pool
@@ -842,6 +884,13 @@ namespace FuseCP.UniversalInstaller.Runtime
 			}
 		}
 
+		public override void CreateApplicationPool(string name, string username, string password, bool noManagedCode)
+		{
+			if (!noManagedCode) CreateApplicationPool(name, username, password);
+			else if (iis7) CreateIIS7ApplicationPool(name, username, password, true);
+			else throw new NotSupportedException("ASP.NET Core hosting requires IIS 7 or later.");
+		}
+
 		public override void StartApplicationPool(string name)
 		{
 			if (iis7) StartIIS7ApplicationPool(name);
@@ -860,6 +909,34 @@ namespace FuseCP.UniversalInstaller.Runtime
 				ManagementObject objPool = wmi.GetObject(String.Format("IIsApplicationPool='W3SVC/AppPools/{0}'", name));
 				objPool.InvokeMethod("Stop", null);
 			}
+		}
+
+		public override void StopApplicationPoolForRemoval(string name, string siteId)
+		{
+			if (!iis7) throw new NotSupportedException("Safe application pool shutdown requires IIS 7 or later.");
+			using (var manager = createServerManager())
+			{
+				var pool = manager.ApplicationPools[name];
+				if (pool == null) return;
+				var otherSite = manager.Sites.FirstOrDefault(site =>
+					!site.Name.Equals(siteId, StringComparison.OrdinalIgnoreCase) &&
+					site.Applications.Any(app => string.Equals(
+						string.IsNullOrEmpty(app.ApplicationPoolName) ? site.ApplicationDefaults.ApplicationPoolName : app.ApplicationPoolName,
+						name, StringComparison.OrdinalIgnoreCase)));
+				if (otherSite != null)
+					throw new InvalidOperationException($"Application pool '{name}' is also used by IIS site '{otherSite.Name}'; it will not be stopped or removed.");
+				if (pool.State == ObjectState.Started || pool.State == ObjectState.Starting)
+					pool.Stop();
+			}
+			var timeout = Stopwatch.StartNew();
+			while (timeout.Elapsed < TimeSpan.FromSeconds(60))
+			{
+				using var manager = createServerManager();
+				var pool = manager.ApplicationPools[name];
+				if (pool == null || pool.State == ObjectState.Stopped && pool.WorkerProcesses.Count == 0) return;
+				System.Threading.Thread.Sleep(250);
+			}
+			throw new TimeoutException($"Application pool '{name}' did not stop within 60 seconds; its site and files were not removed.");
 		}
 
 		private void StartIIS7ApplicationPool(string name)
@@ -890,9 +967,9 @@ namespace FuseCP.UniversalInstaller.Runtime
 		/// <param name="name"></param>
 		/// <param name="username"></param>
 		/// <param name="password"></param>
-		private void CreateIIS7ApplicationPool(string name, string username, string password)
+		private void CreateIIS7ApplicationPool(string name, string username, string password, bool noManagedCode)
 		{
-			ServerManager serverManager = new ServerManager();
+			using ServerManager serverManager = createServerManager();
 			ApplicationPool pool = serverManager.ApplicationPools.Add(name);
 
             if (!String.IsNullOrEmpty(username))
@@ -906,7 +983,8 @@ namespace FuseCP.UniversalInstaller.Runtime
 			{
 				pool.ProcessModel.IdentityType = ProcessModelIdentityType.NetworkService;
 			}
-			pool.ManagedRuntimeVersion = "v4.0";
+			pool.ManagedRuntimeVersion = noManagedCode ? "" : "v4.0";
+			if (noManagedCode) pool.Enable32BitAppOnWin64 = !Environment.Is64BitProcess;
 			pool.ManagedPipelineMode = ManagedPipelineMode.Integrated;
 			pool.AutoStart = true;
 			pool.StartMode = StartMode.AlwaysRunning;
@@ -966,7 +1044,7 @@ namespace FuseCP.UniversalInstaller.Runtime
 		/// <param name="password"></param>
 		public override void UpdateApplicationPool(string name, string username, string password)
 		{
-			if (iis7) UpdateIIS7ApplicationPool(name, username, password);
+			if (iis7) UpdateIIS7ApplicationPool(name, username, password, false);
 			else
 			{
 				ManagementObject objPool = wmi.GetObject(String.Format("IIsApplicationPoolSetting='W3SVC/AppPools/{0}'",
@@ -988,16 +1066,24 @@ namespace FuseCP.UniversalInstaller.Runtime
 			}
 		}
 
+		public override void UpdateApplicationPool(string name, string username, string password, bool noManagedCode)
+		{
+			if (!noManagedCode) UpdateApplicationPool(name, username, password);
+			else if (iis7) UpdateIIS7ApplicationPool(name, username, password, true);
+			else throw new NotSupportedException("ASP.NET Core hosting requires IIS 7 or later.");
+		}
+
 		/// <summary>
 		/// Updates application pool
 		/// </summary>
 		/// <param name="name"></param>
 		/// <param name="username"></param>
 		/// <param name="password"></param>
-		private void UpdateIIS7ApplicationPool(string name, string username, string password)
+		private void UpdateIIS7ApplicationPool(string name, string username, string password, bool noManagedCode)
 		{
-			ServerManager serverManager = new ServerManager();
-			ApplicationPool pool = serverManager.ApplicationPools[name];
+			using ServerManager serverManager = createServerManager();
+			ApplicationPool pool = serverManager.ApplicationPools[name]
+				?? throw new InvalidOperationException($"IIS application pool '{name}' was not found.");
 
 			if (!String.IsNullOrEmpty(username))
 			{
@@ -1009,6 +1095,11 @@ namespace FuseCP.UniversalInstaller.Runtime
 			else
 			{
 				pool.ProcessModel.IdentityType = ProcessModelIdentityType.NetworkService;
+			}
+			if (noManagedCode)
+			{
+				pool.ManagedRuntimeVersion = "";
+				pool.Enable32BitAppOnWin64 = !Environment.Is64BitProcess;
 			}
 			pool.AutoStart = true;
 			pool.StartMode = StartMode.AlwaysRunning;

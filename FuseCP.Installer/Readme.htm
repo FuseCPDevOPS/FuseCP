@@ -10,6 +10,100 @@
 		FuseCP Installer is a Windows-based application to install and update FuseCP
 		components.</p>
 	<h2>
+		Troubleshooting configuration checks</h2>
+	<p>
+		On Windows, fresh installations default to the system drive's FuseCP folder
+		(for example C:\FuseCP\Server, C:\FuseCP\EnterpriseServer, or C:\FuseCP\Portal).
+		The destination and account name can be changed in the wizard. Default accounts
+		are FCPServer-&lt;hostname&gt;, FCPEnterprise and FCPPortal; the Server hostname
+		is truncated as needed to fit the 20-character Windows account limit.</p>
+	<p>
+		Fresh IIS sites are named FuseCP-Server, FuseCP-EnterpriseServer,
+		FuseCP-Portal and FuseCP-WebDavPortal. Setup preserves older site
+		names, and removal recognizes both older and new names.</p>
+	<p>
+		Before removing a Windows site, uninstall stops its application pool and
+		waits for its workers. It will not stop a pool used by another site.
+		If files remain locked or permissions prevent removal, uninstall reports
+		the failure instead of resetting IIS.</p>
+	<p>
+		For Windows Server installations, the wizard can optionally create an
+		inbound TCP firewall rule for the selected port and a specified Enterprise
+		Server IP address or CIDR subnet. The rule applies to Domain and Private
+		profiles, with Public profiles available as a separate opt-in. The source
+		restriction applies to every selected profile; network firewalls require
+		separate configuration. Existing installer-managed rules are not changed
+		during setup. Uninstall removes only the installer-managed rule. If no
+		rule is selected, configure access manually.</p>
+	<p>
+		For fresh, verified .NET 10 IIS installations, the certificate page offers a
+		self-signed HTTPS certificate for the selected website hostname or IP address.
+		It is valid for one year and is stored in the local machine's Personal store;
+		it is not added to a trusted root store. Clients will not trust it automatically.
+		Use a trusted certificate for production, and manage renewal and client trust
+		explicitly. Existing certificate file, store and manual options remain available.</p>
+	<p>
+		If a configuration check fails, double-click its row to see the full details.
+		For the complete exception and stack trace, see FuseCP.Installer.log in the
+		installer application directory. Remove sensitive information before sharing logs.</p>
+	<p>
+		For fresh Server, Enterprise Server and Portal installations, the Windows
+		installer selects .NET 10 IIS hosting only when the extracted package has a
+		valid matching runtime configuration, assembly and IIS host configuration.
+		These verified installations and setup of an existing .NET 10 site do not
+		check or install legacy IIS ASP.NET features. Updates involving a verified
+		.NET 10 IIS installation or package are blocked until configuration and database migration are ready.
+		Standalone, WebDAV and legacy packages still use the legacy prerequisite path.
+		The .NET-only installer migration and legacy upgrades remain incomplete.
+		IIS hosting of the current ASP.NET Core components requires the
+		.NET 10 ASP.NET Core Runtime and the ASP.NET Core Module for IIS; the .NET 10
+		Hosting Bundle provides both. The Windows configuration checks report these
+		two prerequisites separately. Install or repair the Hosting Bundle after IIS
+		if either is missing; the installer does not install it automatically.
+		The runtime check examines the installer's .NET
+		installation and architecture; verified .NET 10 IIS application pools are
+		configured for the same 32-bit or 64-bit mode as the installer process. ARM64
+		hosting compatibility has not been verified.</p>
+	<h2>
+		Update configuration and recovery</h2>
+	<p>
+		Updates preserve existing Web.config, appsettings.json, appsettings.*.json,
+		and files under App_Data while replacing component files.
+		Enterprise Server updates require the existing encryption key; a missing or
+		conflicting key stops configuration rather than generating a replacement.
+		Other custom files and data outside App_Data are not covered by this configuration
+		preservation. Keep an independent backup of the installation and database
+		before updating.</p>
+	<p>
+		Each update retains an installation backup in the installer's Backups directory;
+		the exact path is recorded in FuseCP.Installer.log. Remove old backups manually
+		when they are no longer needed. If an update fails or is interrupted, a
+		pending.txt file in its backup folder identifies the backup and blocks another
+		update of that installation. Review or restore the backup before removing the
+		marker and retrying. An interrupted or failed backup copy may be incomplete.
+		Backups from earlier installer versions in Tmp/Backup
+		also block updates until reviewed and removed.
+		Do not use the incomplete .NET 10 Windows deployment path for production
+		updates or legacy migrations.</p>
+	<h2>
+		Testing a locally built setup</h2>
+	<p>
+		For testing only, place a trusted locally built Setup2.dll beside FuseCP.Installer.exe
+		and launch the installer with <code>-local-setup-test</code>. This uses the local
+		setup without release verification; component downloads still use the selected
+		release and its verification. Omit the option for normal operation. Do not use
+		untrusted setup files or this option for production installations.</p>
+	<p>
+		Alternatively, <code>-local-package-test</code> uses only the
+		<code>TestRelease</code> folder beside the launcher. It contains
+		<code>latest.json</code> with a stable version and a matching version folder
+		containing <code>release.json</code> and the setup and component archives.
+		All archives are checked against the manifest SHA-256 values before extraction.
+		These checks detect corruption, not malicious changes to the local manifest:
+		use only a bundle obtained through a trusted channel, on a disposable test
+		machine. The option never falls back to a remote release and cannot be combined
+		with <code>-local-setup-test</code>. Do not use it for production.</p>
+	<h2>
 		License</h2>
 	<p>
 		FuseCP Installer is released under Creative Commons Share-alike license. Please see LICENSE.txt file

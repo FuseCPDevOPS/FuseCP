@@ -39,7 +39,7 @@
             <FilesToDelete Include="$(OutputPath)Mono.*" />
             <FilesToDelete Include="$(OutputPath)FuseCP.Providers.Base.*" />
             <FilesToDelete Include="$(OutputPath)FuseCP.Server.Utils.*" />
-            <FilesToDelete Include="$(OutputPath)FuseCP.Providers.HostedSolution.*" />
+            <FilesToDelete Include="$(OutputPath)FuseCP.Providers.HostedSolution.dll;$(OutputPath)FuseCP.Providers.HostedSolution.pdb;$(OutputPath)FuseCP.Providers.HostedSolution.deps.json" />
             <FilesToDelete Include="$(OutputPath)Microsoft.Win32.*" />
         </ItemGroup>
         <Delete Files="@(FilesToDelete)" />

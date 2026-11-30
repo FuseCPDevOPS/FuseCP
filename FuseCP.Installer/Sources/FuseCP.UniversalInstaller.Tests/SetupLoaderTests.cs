@@ -7,6 +7,8 @@
 
 using System;
 using System.IO;
+using System.IO.Compression;
+using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
 using FuseCP.UniversalInstaller;
@@ -18,6 +20,101 @@ namespace FuseCP.UniversalInstaller.Tests;
 [TestClass]
 public class SetupLoaderTests
 {
+	[TestMethod]
+	public void ExtractsNestedZipEntriesWithoutDirectoryRecords()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-zip-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		try
+		{
+			var archive = Path.Combine(root, "package.zip");
+			using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+			using (var writer = new StreamWriter(zip.CreateEntry("bin/nested/file.txt").Open()))
+				writer.Write("verified");
+
+			Unzip.UnzipFile(archive, Path.Combine(root, "extracted"));
+
+			Assert.AreEqual("verified", File.ReadAllText(Path.Combine(root, "extracted", "bin", "nested", "file.txt")));
+		}
+		finally
+		{
+			Directory.Delete(root, true);
+		}
+	}
+
+	[TestMethod]
+	public void RejectsZipEntriesOutsideDestination()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-zip-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		try
+		{
+			var archive = Path.Combine(root, "package.zip");
+			using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+			using (var writer = new StreamWriter(zip.CreateEntry("../escaped.txt").Open()))
+				writer.Write("invalid");
+
+			Assert.ThrowsExactly<InvalidDataException>(() => Unzip.UnzipFile(archive, Path.Combine(root, "extracted")));
+			Assert.IsFalse(File.Exists(Path.Combine(root, "escaped.txt")));
+		}
+		finally
+		{
+			Directory.Delete(root, true);
+		}
+	}
+
+	[TestMethod]
+	public void LoadedSetupCanBeReplacedBeforeItsLoadContextIsUnloaded()
+	{
+		if (!OperatingSystem.IsWindows())
+			Assert.Inconclusive("Windows file locking is required for this test.");
+
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-setup-lock-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		bool replaced;
+		try
+		{
+			replaced = ReplaceLoadedSetup(root);
+		}
+		finally
+		{
+			GC.Collect();
+			GC.WaitForPendingFinalizers();
+			Directory.Delete(root, true);
+		}
+		Assert.IsTrue(replaced, "The loaded setup DLL could not be replaced.");
+	}
+
+	private static bool ReplaceLoadedSetup(string root)
+	{
+		var source = typeof(SetupLoadProbe).Assembly.Location;
+		var path = Path.Combine(root, "SetupLockProbe.dll");
+		var context = new AssemblyLoadContext("SetupLockProbe", isCollectible: true);
+		try
+		{
+			File.Copy(source, path);
+			var loader = new LoadContextImplementation { AssemblyLoadContext = context };
+			Assert.AreEqual("first", loader.RemoteRun(path, typeof(SetupLoadProbe).FullName, nameof(SetupLoadProbe.Run), new object[] { "first" }));
+			try
+			{
+				File.Copy(source, path, overwrite: true);
+				return true;
+			}
+			catch (IOException)
+			{
+				return false;
+			}
+			catch (UnauthorizedAccessException)
+			{
+				return false;
+			}
+		}
+		finally
+		{
+			context.Unload();
+		}
+	}
+
 	[TestMethod]
 	public void FindsDesktopRuntimeForCurrentDotNetVersion()
 	{
@@ -36,12 +133,23 @@ public class SetupLoaderTests
 		Assert.AreEqual(Environment.Version.Major, Version.Parse(Path.GetFileName(path)).Major);
 	}
 
+	public class SetupLoadProbe
+	{
+		public string Run(string value) => value;
+	}
+
 	private sealed class ControlledLoader : SetupLoader
 	{
 		public readonly TaskCompletionSource<bool> Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		public readonly TaskCompletionSource<bool> Download = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 		public ControlledLoader() : base(null) { }
+
+		public bool CheckLocalSetup(bool enabled, string installerPath, string exeFolder)
+		{
+			UseLocalSetupForTesting = enabled;
+			return UseLocalSetup(installerPath, exeFolder);
+		}
 
 		public Task RunDownload(RemoteFile file, string path) =>
 			GetDownloadFileTask(file, path, Path.GetTempPath(), null, CancellationToken.None);
@@ -52,6 +160,29 @@ public class SetupLoaderTests
 			progress(5, 0);
 			Started.SetResult(true);
 			return Download.Task;
+		}
+	}
+
+	[TestMethod]
+	public void LocalTestSetupRequiresExplicitOptInAndExistingSetup2()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-local-setup-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		var path = Path.Combine(root, "Setup2.dll");
+		try
+		{
+			var loader = new ControlledLoader();
+			Assert.IsFalse(loader.CheckLocalSetup(false, "Setup2.dll", root));
+			Assert.Throws<FileNotFoundException>(() => loader.CheckLocalSetup(true, "Setup2.dll", root));
+			File.WriteAllText(path, "test");
+			Assert.Throws<InvalidOperationException>(() => loader.CheckLocalSetup(true, "setup.dll", root));
+			Assert.IsTrue(loader.CheckLocalSetup(true, Path.Combine("Setup", "Setup2.dll"), root));
+			Assert.IsFalse(loader.CheckLocalSetup(false, "Setup2.dll", root));
+		}
+		finally
+		{
+			File.Delete(path);
+			Directory.Delete(root);
 		}
 	}
 

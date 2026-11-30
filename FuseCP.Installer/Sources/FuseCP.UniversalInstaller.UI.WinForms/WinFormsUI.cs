@@ -106,6 +106,11 @@ namespace FuseCP.UniversalInstaller {
 				Add(new WinForms.ServerPasswordPage());
 				return this;
 			}
+			public override UI.SetupWizard ServerFirewall()
+			{
+				Add(new WinForms.ServerFirewallPage());
+				return this;
+			}
 			public override UI.SetupWizard UserAccount(CommonSettings settings)
 			{
 				Add(new WinForms.UserAccountPage() { Settings = settings });
@@ -124,7 +129,7 @@ namespace FuseCP.UniversalInstaller {
 				UI.EndWaitCursor();
 				IWin32Window owner = UI.MainForm as IWin32Window;
 				var res = Form.ShowModal(owner);
-				var result = res == DialogResult.OK;
+				var result = res == DialogResult.OK && !Installer.Current.HasError;
 				if (res == DialogResult.Cancel) Installer.Cancel.Cancel();
 				Installer.Current.UpdateSettings();
 				Installer.Current.Cleanup();
@@ -178,6 +183,11 @@ namespace FuseCP.UniversalInstaller {
 				var mainForm = new ApplicationForm();
 				MainForm = mainForm;
 				mainForm.InitializeApplication();
+				if (Releases.LocalPackageTest)
+				{
+					mainForm.Text += " - LOCAL TEST BUNDLE";
+					MessageBox.Show(mainForm, Releases.LocalPackageTestWarning, mainForm.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				}
 
 				Application.Run(mainForm);
 			}

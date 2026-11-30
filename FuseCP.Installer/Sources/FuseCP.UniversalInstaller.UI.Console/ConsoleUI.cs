@@ -60,13 +60,11 @@ public class ConsoleUI : UI
 		protected void Exit()
 		{
 			CurrentPage = int.MinValue / 2;
-			Installer.Current.Cleanup();
 		}
 		protected void Cancel()
 		{
 			Installer.Cancel.Cancel();
 			CurrentPage = int.MinValue / 2;
-			Installer.Current.Cleanup();
 		}
 		protected bool HasExited => CurrentPage < 0 || CurrentPage >= Pages.Count;
 		protected Action Current => CurrentPage >= 0 && CurrentPage < Pages.Count ? Pages[CurrentPage] : () => { };
@@ -181,8 +179,7 @@ Install Component to:
 [?InstallPath                                                          ]
 
 [  Next  ]  [  Back  ]");
-				form["InstallPath"].Text = settings is StandaloneSettings ? settings.InstallPath :
-					Path.GetDirectoryName(settings.InstallPath);
+				form["InstallPath"].Text = settings.InstallPath;
 				form.ShowDialog();
 				if (form["Next"].Clicked)
 				{
@@ -196,7 +193,7 @@ Install Component to:
 					}
 					else
 					{
-						settings.InstallPath = Path.Combine(form["InstallPath"].Text, settings.InstallFolder);
+						settings.InstallPath = form["InstallPath"].Text;
 					}
 					Next();
 				}
@@ -359,10 +356,11 @@ Install Component to:
 					do
 					{
 						//creating user account
-						string userName = settings.ComponentName.Replace(" ", string.Empty);
-						userName = userName.Replace("FuseCP", "FCP");
+						string userName = OSInfo.IsWindows
+							? Installer.DefaultWindowsUsername(settings, Environment.MachineName)
+							: settings.ComponentName.Replace(" ", string.Empty).Replace("FuseCP", "FCP");
 
-						if (OSInfo.IsWindows && Environment.UserDomainName != Environment.MachineName)
+						if (string.IsNullOrEmpty(settings.Username) && OSInfo.IsWindows && Environment.UserDomainName != Environment.MachineName)
 						{
 
 							string domainName = Installer.Current.SecurityUtils.GetFullDomainName(Environment.UserDomainName);
@@ -372,10 +370,11 @@ Install Component to:
 								settings.UseActiveDirectory = true;
 							}
 						}
-						else
+						else if (string.IsNullOrEmpty(settings.Username))
 						{
 							settings.UseActiveDirectory = false;
 						}
+						if (string.IsNullOrEmpty(settings.Username)) settings.Username = userName;
 
 						var component = settings.ComponentName;
 						var componentUnderline = new string('=', component.Length);
@@ -1177,16 +1176,13 @@ FuseCP Installer successfully has:
 Installation Failed
 ===================
 
-Installation of {Settings.Installer.Component.Component} failed. Any changes have been rolled back.
+Installation of {Settings.Installer.Component.Component} failed. Check the log and any retained update backup before retrying.
 Exception Message: {Installer.Error.SourceException.Message}
 
 [  Finish  ]");
 					if (Installer.Settings.Installer.IsUnattended) form.Show();
 					else form.ShowDialog();
 				}
-				Installer.Current.UpdateSettings();
-				Installer.Current.Cleanup();
-
 				Exit();
 			});
 			return this;
@@ -1267,7 +1263,7 @@ If you proceed, the installer will completely uninstall {settings.ComponentName}
 
 				Installer.Current.UpdateSettings();
 
-				return true;
+				return !Installer.Current.HasError;
 			}
 			catch (Exception ex)
 			{
@@ -1866,13 +1862,15 @@ Email:     [?LetsEncryptCertificateEmail                                        
 		bool ok = true;
 		if (OSInfo.IsWindows)
 		{
-			var form = new ConsoleForm(@"
+			var modern = Installer.VerifiedNet10IisHost;
+			var form = new ConsoleForm($@"
 Checking System Requirements
 ============================
 
-[x] Operating System:  [?OS                                  ]
-[x] NET Framework:     [?NET                                  ]
-[x] IIS:               [?IIS                                  ]
+[x] Operating System:      [?OS                                  ]
+[x] {(modern ? "ASP.NET Core Runtime" : "NET Framework"),-21}[?NET                                  ]
+[x] IIS:                   [?IIS                                  ]
+{(modern ? "[x] ASP.NET Core Module:   [?IISMODULE                            ]" : "")}
 
 [    OK    ]
 ");
@@ -1886,13 +1884,18 @@ Checking System Requirements
 			}
 			form["OS"].Text = " " + Regex.Replace(OSInfo.Description, @"(?<=[0-9]+)\.[0-9.]*", "");
 			form.Show();
-			if (Installer.CheckNetVersionSupported()) form[2].Text = "x";
+			string runtimeDetails = null;
+			var runtimeInstalled = modern
+				? IisHostingPrerequisites.CheckAspNetCoreRuntime(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), out runtimeDetails)
+				: Installer.CheckNetVersionSupported();
+			if (runtimeInstalled) form[2].Text = "x";
 			else
 			{
 				form[2].Text = "!";
 				ok = false;
 			}
-			form["NET"].Text = " " + OSInfo.NetDescription;
+			if (modern) Log.WriteInfo("ASP.NET Core prerequisite check: " + runtimeDetails);
+			form["NET"].Text = modern ? (runtimeInstalled ? " Installed" : " Not installed; see installer log") : " " + OSInfo.NetDescription;
 			form.Show();
 			if (Installer.CheckIISVersionSupported()) form[4].Text = "x";
 			else
@@ -1902,6 +1905,16 @@ Checking System Requirements
 			}
 			form["IIS"].Text = $" IIS {OSInfo.Current.WebServer.Version}";
 			form.Show();
+			if (modern)
+			{
+				var moduleInstalled = IisHostingPrerequisites.CheckAspNetCoreModule(
+					Path.Combine(Environment.SystemDirectory, "inetsrv", "config", "applicationHost.config"), out var moduleDetails);
+				Log.WriteInfo("ASP.NET Core prerequisite check: " + moduleDetails);
+				form[6].Text = moduleInstalled ? "x" : "!";
+				form["IISMODULE"].Text = moduleInstalled ? " Installed" : " Not installed; see installer log";
+				if (!moduleInstalled) ok = false;
+				form.Show();
+			}
 		}
 		else
 		{
