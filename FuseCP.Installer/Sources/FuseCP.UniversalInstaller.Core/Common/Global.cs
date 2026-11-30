@@ -194,6 +194,12 @@ namespace FuseCP.UniversalInstaller
 			}
 		}
 
+		public abstract class EmbeddedWebPortal
+		{
+			public const string ComponentName = "Portal with embedded Enterprise (Experimental)";
+			public const string ComponentCode = "portal-embedded";
+		}
+
 		public abstract class EntServer
 		{
 			public const string ComponentName = "Enterprise Server";

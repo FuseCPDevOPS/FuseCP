@@ -24,9 +24,11 @@ foreach ($invalid in @('2.0', '01.2.3', '2.0.0-beta.01', '2.0.0+build', '65535.0
 }
 
 $directory = Join-Path ([System.IO.Path]::GetTempPath()) ('fusecp-release-test-' + [guid]::NewGuid().ToString('N'))
+$fixtureRoot = Join-Path $directory 'embedded-package-fixture'
 $packages = @(
     'FuseCP-StandaloneServerSetup.7z',
     'FuseCP-Portal.7z',
+    'FuseCP-Portal-Embedded.7z',
     'FuseCP-EnterpriseServer.7z',
     'FuseCP-Server.7z',
     'Setup2.dll.7z',
@@ -35,6 +37,7 @@ $packages = @(
 New-Item -ItemType Directory -Path $directory | Out-Null
 try {
     $workflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\publish-release.yaml') -Raw
+    Assert-True ($workflow.Contains('New-EmbeddedPortalReleasePackage.ps1')) 'Release workflow must build the embedded Portal package.'
     foreach ($setting in @('BuildLegacyPackaging', 'BuildInstallerMsi', 'BuildLocalizationToolkitMsi')) {
         Assert-True ($workflow -match "(?m)^ {6}${setting}: `"false`"\r?$") "Release workflow must disable $setting."
     }
@@ -122,13 +125,57 @@ function git {
         $process.Dispose()
     }
 
-    foreach ($package in $packages) {
+    $portalFixture = Join-Path $fixtureRoot 'Portal'
+    $enterpriseFixture = Join-Path $fixtureRoot 'Enterprise'
+    $setupFixture = Join-Path $fixtureRoot 'Setup'
+    foreach ($path in @(
+        (Join-Path $portalFixture 'bin_dotnet'),
+        (Join-Path $enterpriseFixture 'bin_dotnet'),
+        $setupFixture
+    )) {
+        New-Item -ItemType Directory -Path $path -Force | Out-Null
+    }
+    Set-Content -LiteralPath (Join-Path $portalFixture 'bin_dotnet\FuseCP.WebPortal.dll') -Value 'portal' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $portalFixture 'bin_dotnet\FuseCP.WebPortal.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $portalFixture 'Web.config') -Value '<configuration />' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin_dotnet\FuseCP.EnterpriseServer.dll') -Value 'enterprise' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'Web.config') -Value '<configuration />' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $setupFixture 'Setup2.dll') -Value 'setup' -Encoding utf8NoBOM
+
+    $sevenZip = Join-Path $repository 'tools\7-Zip\7z.exe'
+    foreach ($source in @(
+        @{ Root = $portalFixture; Archive = (Join-Path $directory 'FuseCP-Portal.7z') },
+        @{ Root = $enterpriseFixture; Archive = (Join-Path $directory 'FuseCP-EnterpriseServer.7z') },
+        @{ Root = $setupFixture; Archive = (Join-Path $directory 'Setup2.dll.7z') }
+    )) {
+        & $sevenZip a -t7z -mx=1 -bd -r $source.Archive (Join-Path $source.Root '*')
+        Assert-True ($LASTEXITCODE -eq 0) "Could not create fixture archive $($source.Archive)."
+    }
+
+    foreach ($package in $packages | Where-Object {
+        $_ -notin @('FuseCP-Portal.7z', 'FuseCP-EnterpriseServer.7z', 'FuseCP-Portal-Embedded.7z', 'Setup2.dll.7z')
+    }) {
         Set-Content -LiteralPath (Join-Path $directory $package) -Value $package -Encoding utf8NoBOM
+    }
+
+    & (Join-Path $tools 'New-EmbeddedPortalReleasePackage.ps1') -AssetDirectory $directory | Out-Null
+    $embeddedListing = @(& $sevenZip l -slt -ba (Join-Path $directory 'FuseCP-Portal-Embedded.7z'))
+    Assert-True ($LASTEXITCODE -eq 0) 'Could not list the generated embedded Portal package.'
+    $embeddedEntries = @($embeddedListing | Where-Object { $_ -like 'Path = *' } |
+        ForEach-Object { $_.Substring(7).Replace('/', '\') })
+    foreach ($entry in @(
+        'bin_dotnet\FuseCP.WebPortal.dll',
+        'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.dll',
+        'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json',
+        'Setup\Setup2.dll'
+    )) {
+        Assert-True ($embeddedEntries -contains $entry) "Generated embedded Portal package is missing $entry."
     }
 
     $path = & $manifestScript -Version '2.0.0-beta.1' -AssetDirectory $directory -TemplatePath $template
     $manifest = @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable)
-    Assert-True ($manifest.Count -eq 5) 'Unexpected number of release manifest entries.'
+    Assert-True ($manifest.Count -eq 6) 'Unexpected number of release manifest entries.'
     $setup = @($manifest | Where-Object { $_.code -ceq 'setup2' })
     Assert-True ($setup.Count -eq 1) 'Expected exactly one setup package.'
     foreach ($field in @('application', 'name', 'description')) {
@@ -142,6 +189,9 @@ function git {
         Assert-True ($component.platforms -ceq 'windows') 'Unverified platform was advertised.'
         Assert-True (!$component.Contains('updateFile') -and !$component.Contains('upgradeFilePath')) 'Differential update was advertised.'
     }
+    $embedded = @($manifest | Where-Object { $_.code -ceq 'portal-embedded' })
+    Assert-True ($embedded.Count -eq 1 -and $embedded[0].installerType -ceq 'FuseCP.Setup.PortalEmbedded200') 'Embedded Portal component metadata is missing.'
+    Assert-True ($embedded[0].name -match 'Experimental' -and $embedded[0].description -match 'SQL Server only') 'Embedded Portal limitations must be visible in the release manifest.'
     $legacyTemplatePath = Join-Path $directory 'legacy-template.json'
     $legacyTemplate = @(Get-Content -LiteralPath $template -Raw | ConvertFrom-Json -AsHashtable)
     foreach ($component in $legacyTemplate) { $component['id'] = 250 }
@@ -152,7 +202,7 @@ function git {
         Assert-True (!$component.Contains('id')) 'Legacy template IDs must not appear in published manifests.'
     }
     $checksums = @(Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS'))
-    Assert-True ($checksums.Count -eq 7) 'Checksum file does not list every published asset.'
+    Assert-True ($checksums.Count -eq 8) 'Checksum file does not list every published asset.'
     foreach ($line in $checksums) {
         $parts = $line -split '  ', 2
         $actual = (Get-FileHash -LiteralPath (Join-Path $directory $parts[1]) -Algorithm SHA256).Hash
@@ -164,6 +214,7 @@ function git {
     foreach ($component in $stableManifest) {
         Assert-True ($component.version -ceq 'v2.0.0' -and !$component.beta) 'Stable release identity was not preserved.'
     }
+    Assert-True (@($stableManifest | Where-Object { $_.code -ceq 'portal-embedded' }).Count -eq 1) 'Embedded Portal must be available in stable releases.'
 
     Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Installer.zip')
     Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
@@ -191,6 +242,7 @@ finally {
         $runnerOutput = Join-Path $directory "workflow-$state.txt"
         if (Test-Path -LiteralPath $runnerOutput) { Remove-Item -LiteralPath $runnerOutput }
     }
+    if (Test-Path -LiteralPath $fixtureRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
     Remove-Item -LiteralPath $directory
 }
 

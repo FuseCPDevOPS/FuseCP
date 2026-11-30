@@ -263,6 +263,7 @@ public abstract partial class Installer
 					{ Global.Server.ComponentCode, Settings.Server },
 					{ Global.EntServer.ComponentCode, Settings.EnterpriseServer },
 					{ Global.WebPortal.ComponentCode, Settings.WebPortal },
+					{ Global.EmbeddedWebPortal.ComponentCode, Settings.WebPortal },
 					{ Global.WebDavPortal.ComponentCode, Settings.WebDavPortal },
 					{ Global.StandaloneServer.ComponentCode, Settings.Standalone }
 				};

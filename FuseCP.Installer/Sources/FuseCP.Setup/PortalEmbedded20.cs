@@ -6,6 +6,7 @@
 // (at your option) any later version.
 
 using System;
+using System.Linq;
 using FuseCP.UniversalInstaller;
 
 namespace FuseCP.Setup
@@ -13,6 +14,8 @@ namespace FuseCP.Setup
 	public class PortalEmbedded200 : Portal
 	{
 		public override Version MinimalInstallerVersion => new Version("2.0.0");
+		public override ComponentInfo Component => Settings.Installer.InstalledComponents
+			.FirstOrDefault(component => component.ComponentCode == Global.EmbeddedWebPortal.ComponentCode);
 
 		public override UI.SetupWizard Wizard(object args, bool setup = false)
 		{

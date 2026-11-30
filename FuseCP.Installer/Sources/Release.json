@@ -22,6 +22,16 @@
     },
     {
         "application": "FuseCP",
+        "name": "Portal with embedded Enterprise (Experimental)",
+        "code": "portal-embedded",
+        "platforms": "windows",
+        "description": "Experimental fresh interactive Windows installation with embedded Enterprise on SQL Server only. Reconfiguration, upgrade, and uninstall are not supported.",
+        "fullFile": "FuseCP-Portal-Embedded.7z",
+        "installerPath": "Setup\\Setup2.dll",
+        "installerType": "FuseCP.Setup.PortalEmbedded200"
+    },
+    {
+        "application": "FuseCP",
         "name": "Enterprise Server",
         "code": "enterprise server",
         "platforms": "windows,unix",

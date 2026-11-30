@@ -47,15 +47,17 @@ sensitive information and must be protected and sanitized before sharing.
 
 ## Portal deployment and certificates
 
-The first Portal test target is a fresh .NET 10 Portal with Enterprise Server
-embedded in the same process. This path is not yet validated end to end.
+The experimental fresh-install package combines the .NET 10 Portal with
+Enterprise Server embedded in the same process. A disposable Windows/SQL Server
+installation and Portal sign-in have been manually verified; this does not
+validate upgrade, setup, uninstall, or production deployment.
 The standard Portal installer expects an existing Enterprise installation when
 embedding. A separate experimental fresh-install path provisions an embedded
 Enterprise database on SQL Server, without creating an Enterprise IIS site.
 The scheduler runs in the embedded Portal process.
-It is for interactive Windows testing only; setup, upgrade and uninstall are
-not supported on that path. Use new disposable installation and database
-resources, and inspect retained partial resources after a failure. The fresh
+Only a fresh interactive installation is supported; reconfiguration, upgrade,
+and uninstall are not. Use new disposable installation and database resources,
+and inspect retained partial resources after a failure. The fresh
 path refuses existing Portal IIS sites or its application pool; do not create
 or replace those resources concurrently with installation. Select a Portal
 installation path that does not already exist, including as an empty folder.
@@ -129,8 +131,12 @@ versions are marked as GitHub prereleases automatically; plain versions are
 stable. Build metadata (`+...`) is not supported, and each numeric component
 must be at most 65534 to fit the assembly version.
 
-The workflow builds the selected commit, runs installer tests, checks the
-archives, and generates `release.json` and `SHA256SUMS` with package checksums. It then creates
+The workflow builds the selected commit, runs installer tests, creates the
+experimental embedded-Portal package from the Portal, Enterprise, and Setup
+archives, checks the packages, and generates `release.json` and `SHA256SUMS`
+with package checksums. The experimental Windows/SQL Server-only component is
+listed in both stable and prerelease manifests; its release listing does not
+add reconfiguration, upgrade, or uninstall support. It then creates
 the tag and a draft release, uploads the assets, and publishes the draft. It
 will not overwrite an existing tag. If publishing fails after the tag is
 created, inspect the tag and any draft release before retrying.

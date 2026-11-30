@@ -99,6 +99,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           $assets = Join-Path $PWD 'FuseCP\Deploy\Release'
+          & .\FuseCP\Tools\New-EmbeddedPortalReleasePackage.ps1 -AssetDirectory $assets
           & .\FuseCP\Tools\New-ReleaseManifest.ps1 -Version $env:RELEASE_VERSION `
             -AssetDirectory $assets -TemplatePath .\FuseCP.Installer\Sources\Release.json
           $manifest = @(Get-Content -LiteralPath (Join-Path $assets 'release.json') -Raw | ConvertFrom-Json)
@@ -114,6 +115,16 @@ jobs:
               ForEach-Object { $_.Substring(7).Replace('/', '\') })
             $required = if ($package -eq 'FuseCP-Installer.zip') {
               @('FuseCP.Installer.exe', 'FuseCP.Installer.Console.exe', 'FuseCP.Installer.dll', 'FuseCP.Installer.runtimeconfig.json')
+            } elseif ($package -eq 'FuseCP-Portal-Embedded.7z') {
+              @(
+                'bin_dotnet\FuseCP.WebPortal.dll',
+                'bin_dotnet\FuseCP.WebPortal.runtimeconfig.json',
+                'Web.config',
+                'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.dll',
+                'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json',
+                'EmbeddedEnterprise\Web.config',
+                'Setup\Setup2.dll'
+              )
             } elseif ($package -eq 'Setup2.dll.7z') {
               @('Setup2.dll')
             } else {

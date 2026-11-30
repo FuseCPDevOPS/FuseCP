@@ -12,6 +12,7 @@ $release = & (Join-Path $PSScriptRoot 'Get-ReleaseVersion.ps1') -Version $Versio
 $assets = [ordered]@{
     'standalone' = 'FuseCP-StandaloneServerSetup.7z'
     'portal' = 'FuseCP-Portal.7z'
+    'portal-embedded' = 'FuseCP-Portal-Embedded.7z'
     'enterprise server' = 'FuseCP-EnterpriseServer.7z'
     'server' = 'FuseCP-Server.7z'
 }
