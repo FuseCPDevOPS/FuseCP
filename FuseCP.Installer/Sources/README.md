@@ -24,6 +24,10 @@ dotnet build FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FuseCP.Universal
 This portable build is not yet a tested Linux or macOS installation package.
 
 Fresh Enterprise Server database installation is not yet validated end to end.
+The bundled SQL Server installation script is incomplete; current builds reject
+fresh SQL Server database installation before creating a database rather than
+reporting success with an incomplete schema. Older test bundles do not include
+this safeguard and must not be used for fresh SQL Server installations.
 On Windows, a fresh .NET 10 Enterprise installation refuses to proceed if the
 legacy standalone scheduler service exists; it does not remove that service.
 On installation rollback, the installer removes only databases whose creation

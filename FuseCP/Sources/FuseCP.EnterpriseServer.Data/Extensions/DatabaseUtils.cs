@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Data;
 using Microsoft.Data.SqlClient;
@@ -25,6 +26,9 @@ using MySql.Data.MySqlClient;
 using FuseCP.Providers.Common;
 using System.Text;
 using Data = FuseCP.EnterpriseServer.Data;
+#if NetCore
+using Microsoft.EntityFrameworkCore;
+#endif
 #if NETFRAMEWORK
 using System.Data.SQLite;
 #else
@@ -94,7 +98,7 @@ namespace FuseCP.EnterpriseServer.Data
 			var length = streams
 				.Sum(stream => stream.Length);
 			var mem = new MemoryStream((int)length + 512);
-			using var writer = new StreamWriter(mem, Encoding.UTF8);
+			using var writer = new StreamWriter(mem, Encoding.UTF8, 1024, leaveOpen: true);
 			foreach (var reader in streams.Select(stream => new StreamReader(stream)))
 			{
 				using (reader)
@@ -121,6 +125,17 @@ namespace FuseCP.EnterpriseServer.Data
 		public static Stream InstallScriptUpdateDbStream() => InstallScriptStream("update_db.sql");
 		public static Stream InstallScriptStream(DbType type) => InstallScriptStream($"install.{type.ToString().ToLower()}.sql");
 		public static string InstallScript(DbType type) => InstallScript($"install.{type.ToString().ToLower()}.sql");
+
+		public static void EnsureSqlServerInstallScriptIsCurrent(string script, IEnumerable<string> migrations)
+		{
+			var recorded = Regex.Matches(script,
+				@"INSERT\s+INTO\s+\[__EFMigrationsHistory\]\s*\(\s*\[MigrationId\]\s*,\s*\[ProductVersion\]\s*\)\s*VALUES\s*\(\s*N'([^']+)'",
+				RegexOptions.IgnoreCase)
+				.Cast<Match>().Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+			var missing = migrations.Where(migration => !recorded.Contains(migration)).ToArray();
+			if (missing.Length != 0)
+				throw new InvalidOperationException($"The SQL Server installation script is missing migrations: {string.Join(", ", missing)}. No database was created.");
+		}
 
 
 
@@ -1657,12 +1672,24 @@ SELECT DatabaseVersion FROM Version");
 			var InstallSqlFile = $"install.{dbType.ToString().ToLowerInvariant()}.sql";
 			var InstallSqlFileEndsWith = $".{InstallSqlFile}";
 
-			var installSqlStream = resourceNames
+			using var installSqlStream = resourceNames
 				.Where(name => name.EndsWith(InstallSqlFileEndsWith))
 				.Select(name => assembly.GetManifestResourceStream(name))
 				.FirstOrDefault();
 			if (installSqlStream != null)
 			{
+#if NetCore
+				if (dbType == DbType.SqlServer)
+				{
+					using var context = new SqlServerDbContext(nativeConnectionString, true);
+					var migrations = context.Database.GetMigrations().ToArray();
+					if (migrations.Length == 0)
+						throw new InvalidOperationException("No SQL Server migrations were found. No database was created.");
+					using (var reader = new StreamReader(installSqlStream, Encoding.UTF8, true, 1024, leaveOpen: true))
+						EnsureSqlServerInstallScriptIsCurrent(reader.ReadToEnd(), migrations);
+					installSqlStream.Position = 0;
+				}
+#endif
 				using (var installSqlScript = new Script(installSqlStream, masterConnectionString))
 				{
 					if (countOnly)

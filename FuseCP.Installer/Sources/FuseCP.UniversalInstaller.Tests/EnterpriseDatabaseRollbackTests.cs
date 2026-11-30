@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using FuseCP.EnterpriseServer.Data;
 using FuseCP.UniversalInstaller;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -100,5 +101,42 @@ public class EnterpriseDatabaseRollbackTests
 	{
 		Assert.ThrowsExactly<InvalidOperationException>(() =>
 			DatabaseUtils.InstallFreshDatabase("DbType=Unknown", "disposable", "user", "password"));
+	}
+
+	[TestMethod]
+	public void CombinedMigrationSqlResourceRemainsReadable()
+	{
+		using var stream = DatabaseUtils.InstallScriptStream(@"!\.SqlServer\.v2\.0\.0\.StoredProcedures\..*\.sql$");
+		using var reader = new StreamReader(stream);
+		var script = reader.ReadToEnd();
+		StringAssert.Contains(script, "GetThemes");
+		StringAssert.Contains(script, "GetUserById");
+	}
+
+	[TestMethod]
+	public void SqlServerInstallScriptMustRecordEveryMigration()
+	{
+		const string script = "INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])\nVALUES (N'first', N'9.0.9');";
+		DatabaseUtils.EnsureSqlServerInstallScriptIsCurrent(script, new[] { "first" });
+		var error = Assert.ThrowsExactly<InvalidOperationException>(() =>
+			DatabaseUtils.EnsureSqlServerInstallScriptIsCurrent(script, new[] { "first", "second" }));
+		StringAssert.Contains(error.Message, "second");
+	}
+
+	[TestMethod]
+	public void StaleEmbeddedSqlServerScriptFailsBeforeDatabaseCreation()
+	{
+		if (DatabaseUtils.InstallScriptSqlServer().Contains("N'20261007142730_AddWebAuthnCredentials'", StringComparison.Ordinal))
+			Assert.Inconclusive("The embedded script has changed; replace this test when the migration path is repaired.");
+		var databaseCreated = false;
+		var loginCreated = false;
+		var error = Assert.ThrowsExactly<InvalidOperationException>(() =>
+			DatabaseUtils.InstallFreshDatabase(
+				"DbType=SqlServer;Server=invalid.example.test;User ID=synthetic;Password=synthetic",
+				"disposable", "user", "password", null, null, null, "", false,
+				() => databaseCreated = true, () => loginCreated = true));
+		StringAssert.Contains(error.Message, "20261007142730_AddWebAuthnCredentials");
+		Assert.IsFalse(databaseCreated);
+		Assert.IsFalse(loginCreated);
 	}
 }
