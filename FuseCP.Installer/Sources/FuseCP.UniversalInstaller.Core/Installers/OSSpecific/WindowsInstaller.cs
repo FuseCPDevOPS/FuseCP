@@ -994,6 +994,16 @@ Add-AppxPackage ""{tmpFile}""");
 			throw new InvalidOperationException("A legacy FuseCP scheduler service already exists. A fresh Enterprise Server installation cannot replace it; investigate the existing installation before continuing.");
 	}
 
+	public override void CheckFreshEmbeddedPortalIisResources()
+	{
+		var legacyName = WebPortalSiteId;
+		var modernName = ModernSiteName(legacyName, Settings.WebPortal);
+		var poolName = AppPoolName(Settings.WebPortal);
+		if (WebUtils.SiteExists(legacyName) || WebUtils.SiteExists(modernName) ||
+			WebUtils.ApplicationPoolExists(poolName))
+			throw new InvalidOperationException("An IIS Portal site or application pool already exists. A fresh embedded Portal installation cannot replace existing IIS resources.");
+	}
+
 	public override void RemoveSchedulerService()
 	{
 		var service = FindSchedulerService();

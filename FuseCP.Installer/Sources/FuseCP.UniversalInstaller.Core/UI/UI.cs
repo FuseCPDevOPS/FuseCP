@@ -154,6 +154,7 @@ namespace FuseCP.UniversalInstaller
 			public virtual SetupWizard Finish() => this;
 			public virtual SetupWizard InsecureHttpWarning(CommonSettings settings) => this;
 			public virtual SetupWizard InstallFolder(ComponentSettings settings) => this;
+			public virtual SetupWizard FreshInstallFolder(ComponentSettings settings) => InstallFolder(settings);
 			public virtual SetupWizard LicenseAgreement() => this;
 			public virtual SetupWizard ServerAdminPassword() => this;
 			public virtual SetupWizard ServerFirewall() => this;

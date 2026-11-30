@@ -8,8 +8,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FuseCP.EnterpriseServer.Data;
 using FuseCP.UniversalInstaller;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace FuseCP.UniversalInstaller.Tests;
@@ -114,29 +118,24 @@ public class EnterpriseDatabaseRollbackTests
 	}
 
 	[TestMethod]
-	public void SqlServerInstallScriptMustRecordEveryMigration()
+	public void SqlServerInstallScriptMustRecordAContiguousMigrationPrefix()
 	{
 		const string script = "INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])\nVALUES (N'first', N'9.0.9');";
-		DatabaseUtils.EnsureSqlServerInstallScriptIsCurrent(script, new[] { "first" });
-		var error = Assert.ThrowsExactly<InvalidOperationException>(() =>
-			DatabaseUtils.EnsureSqlServerInstallScriptIsCurrent(script, new[] { "first", "second" }));
-		StringAssert.Contains(error.Message, "second");
+		Assert.AreEqual("first", DatabaseUtils.ValidateSqlServerInstallScriptMigrationPrefix(script, new[] { "first", "second" }));
+		Assert.ThrowsExactly<InvalidOperationException>(() =>
+			DatabaseUtils.ValidateSqlServerInstallScriptMigrationPrefix(script, new[] { "second", "first" }));
 	}
 
 	[TestMethod]
-	public void StaleEmbeddedSqlServerScriptFailsBeforeDatabaseCreation()
+	public void EmbeddedSqlServerScriptIsAContiguousPrefixOfTheCurrentMigrationChain()
 	{
-		if (DatabaseUtils.InstallScriptSqlServer().Contains("N'20261007142730_AddWebAuthnCredentials'", StringComparison.Ordinal))
-			Assert.Inconclusive("The embedded script has changed; replace this test when the migration path is repaired.");
-		var databaseCreated = false;
-		var loginCreated = false;
-		var error = Assert.ThrowsExactly<InvalidOperationException>(() =>
-			DatabaseUtils.InstallFreshDatabase(
-				"DbType=SqlServer;Server=invalid.example.test;User ID=synthetic;Password=synthetic",
-				"disposable", "user", "password", null, null, null, "", false,
-				() => databaseCreated = true, () => loginCreated = true));
-		StringAssert.Contains(error.Message, "20261007142730_AddWebAuthnCredentials");
-		Assert.IsFalse(databaseCreated);
-		Assert.IsFalse(loginCreated);
+		using var context = new SqlServerDbContext(
+			"DbType=SqlServer;Server=invalid.example.test;Initial Catalog=master;User ID=synthetic;Password=synthetic", true);
+		var migrations = context.Database.GetMigrations().ToArray();
+		var lastBaselineMigration = DatabaseUtils.ValidateSqlServerInstallScriptMigrationPrefix(
+			DatabaseUtils.InstallScriptSqlServer(), migrations);
+		Assert.IsTrue(Array.IndexOf(migrations, lastBaselineMigration) < migrations.Length - 1);
+		var pendingMigrationScript = context.GetService<IMigrator>().GenerateScript(lastBaselineMigration);
+		StringAssert.Contains(pendingMigrationScript, "CREATE TABLE [WebAuthnCredentials]");
 	}
 }

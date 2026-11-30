@@ -28,6 +28,9 @@ using System.Text;
 using Data = FuseCP.EnterpriseServer.Data;
 #if NetCore
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 #endif
 #if NETFRAMEWORK
 using System.Data.SQLite;
@@ -126,6 +129,21 @@ namespace FuseCP.EnterpriseServer.Data
 		public static Stream InstallScriptStream(DbType type) => InstallScriptStream($"install.{type.ToString().ToLower()}.sql");
 		public static string InstallScript(DbType type) => InstallScript($"install.{type.ToString().ToLower()}.sql");
 
+		public static string ValidateSqlServerInstallScriptMigrationPrefix(string script, IEnumerable<string> migrations)
+		{
+			var recorded = Regex.Matches(script,
+				@"INSERT\s+INTO\s+\[__EFMigrationsHistory\]\s*\(\s*\[MigrationId\]\s*,\s*\[ProductVersion\]\s*\)\s*VALUES\s*\(\s*N'([^']+)'",
+				RegexOptions.IgnoreCase)
+				.Cast<Match>().Select(match => match.Groups[1].Value)
+				.Distinct(StringComparer.Ordinal).ToArray();
+			var migrationChain = migrations.ToArray();
+			if (recorded.Length == 0 || recorded.Length > migrationChain.Length ||
+				!recorded.SequenceEqual(migrationChain.Take(recorded.Length), StringComparer.Ordinal))
+				throw new InvalidOperationException("The SQL Server installation script does not record a contiguous prefix of the current EF migration chain. No database was created.");
+
+			return recorded[^1];
+		}
+
 		public static void EnsureSqlServerInstallScriptIsCurrent(string script, IEnumerable<string> migrations)
 		{
 			var recorded = Regex.Matches(script,
@@ -136,6 +154,90 @@ namespace FuseCP.EnterpriseServer.Data
 			if (missing.Length != 0)
 				throw new InvalidOperationException($"The SQL Server installation script is missing migrations: {string.Join(", ", missing)}. No database was created.");
 		}
+
+#if NetCore
+		private static int[] GetSqlServerProviderDefaultsToDelete(SqlServerDbContext context, IEnumerable<string> pendingMigrations)
+		{
+			var migrationsAssembly = context.GetService<IMigrationsAssembly>();
+			var providerIds = new HashSet<int>();
+			foreach (var migrationId in pendingMigrations)
+			{
+				if (!migrationsAssembly.Migrations.TryGetValue(migrationId, out var migrationType))
+					throw new InvalidOperationException($"EF migration {migrationId} was not found in the SQL Server migration assembly.");
+
+				var migration = migrationsAssembly.CreateMigration(migrationType, context.Database.ProviderName);
+				var operations = migration.UpOperations;
+				var defaultPropertyDeletes = operations.OfType<DeleteDataOperation>()
+					.Where(operation => operation.Table.Equals("ServiceDefaultProperties", StringComparison.OrdinalIgnoreCase))
+					.ToArray();
+				var defaultPropertySql = operations.OfType<SqlOperation>()
+					.Where(operation => Regex.IsMatch(operation.Sql, @"\b(?:DELETE\s+FROM|UPDATE)\s+\[?ServiceDefaultProperties\b",
+						RegexOptions.IgnoreCase))
+					.Select(operation => operation.Sql)
+					.ToArray();
+
+				foreach (var providerDelete in operations.OfType<DeleteDataOperation>()
+					.Where(operation => operation.Table.Equals("Providers", StringComparison.OrdinalIgnoreCase)))
+				{
+					var providerIdIndex = Array.FindIndex(providerDelete.KeyColumns,
+						column => column.Equals("ProviderID", StringComparison.OrdinalIgnoreCase));
+					if (providerIdIndex < 0)
+						continue;
+
+					for (var row = 0; row < providerDelete.KeyValues.GetLength(0); row++)
+					{
+						if (providerDelete.KeyValues[row, providerIdIndex] is not int providerId)
+							throw new InvalidOperationException($"SQL Server migration {migrationId} contains an invalid provider ID.");
+
+						var defaultsHandledByMigration = defaultPropertyDeletes.Any(operation =>
+								HasProviderDefaultDelete(operation, providerId)) ||
+							defaultPropertySql.Any(sql => Regex.IsMatch(sql,
+								$@"\bWHERE\b[\s\S]*?\b\[?ProviderID\]?\s*(?:=\s*{providerId}(?!\d)|IN\s*\([^)]*(?<!\d){providerId}(?!\d)[^)]*\))",
+								RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+						if (!defaultsHandledByMigration)
+							providerIds.Add(providerId);
+					}
+				}
+			}
+
+			return providerIds.OrderBy(providerId => providerId).ToArray();
+		}
+
+		private static bool HasProviderDefaultDelete(DeleteDataOperation operation, int providerId)
+		{
+			var providerIdIndex = Array.FindIndex(operation.KeyColumns,
+				column => column.Equals("ProviderID", StringComparison.OrdinalIgnoreCase));
+			if (providerIdIndex < 0)
+				return false;
+
+			for (var row = 0; row < operation.KeyValues.GetLength(0); row++)
+			{
+				if (Equals(operation.KeyValues[row, providerIdIndex], providerId))
+					return true;
+			}
+
+			return false;
+		}
+
+		private static void RemoveFreshSqlServerProviderDefaults(SqlServerDbContext context, IEnumerable<string> pendingMigrations)
+		{
+			if (!pendingMigrations.Any())
+				return;
+
+			if (context.Services.Any())
+				throw new InvalidOperationException("Fresh SQL Server migration expected an empty Services table; no migrations were applied.");
+
+			var providerIds = GetSqlServerProviderDefaultsToDelete(context, pendingMigrations);
+			if (providerIds.Length == 0)
+				return;
+
+			var parameters = providerIds.Cast<object>().ToArray();
+			var placeholders = string.Join(", ", Enumerable.Range(0, parameters.Length).Select(index => "{" + index + "}"));
+			context.Database.ExecuteSqlRaw(
+				string.Concat("DELETE FROM [ServiceDefaultProperties] WHERE [ProviderID] IN (", placeholders, ")"),
+				parameters);
+		}
+#endif
 
 
 
@@ -1678,23 +1780,40 @@ SELECT DatabaseVersion FROM Version");
 				.FirstOrDefault();
 			if (installSqlStream != null)
 			{
+				var pendingMigrationScript = "";
+				var pendingMigrationCommandCount = 0;
 #if NetCore
+				string[] pendingMigrations = Array.Empty<string>();
 				if (dbType == DbType.SqlServer)
 				{
 					using var context = new SqlServerDbContext(nativeConnectionString, true);
 					var migrations = context.Database.GetMigrations().ToArray();
 					if (migrations.Length == 0)
 						throw new InvalidOperationException("No SQL Server migrations were found. No database was created.");
+					string lastBaselineMigration;
 					using (var reader = new StreamReader(installSqlStream, Encoding.UTF8, true, 1024, leaveOpen: true))
-						EnsureSqlServerInstallScriptIsCurrent(reader.ReadToEnd(), migrations);
+						lastBaselineMigration = ValidateSqlServerInstallScriptMigrationPrefix(reader.ReadToEnd(), migrations);
+
+					var baselineIndex = Array.IndexOf(migrations, lastBaselineMigration);
+					pendingMigrations = migrations.Skip(baselineIndex + 1).ToArray();
+					if (pendingMigrations.Length != 0)
+					{
+						pendingMigrationScript = context.GetService<IMigrator>().GenerateScript(lastBaselineMigration);
+						using var migrationStream = new MemoryStream(Encoding.UTF8.GetBytes(pendingMigrationScript));
+						using var migrationSql = new Script(migrationStream, masterConnectionString);
+						pendingMigrationCommandCount = migrationSql.StatementCount;
+					}
+
 					installSqlStream.Position = 0;
 				}
 #endif
 				using (var installSqlScript = new Script(installSqlStream, masterConnectionString))
 				{
+					var installCommandCount = installSqlScript.StatementCount;
+					var totalCommandCount = installCommandCount + pendingMigrationCommandCount;
 					if (countOnly)
 					{
-						ReportCommandCount(installSqlScript.StatementCount);
+						ReportCommandCount?.Invoke(totalCommandCount);
 						return;
 					}
 
@@ -1713,8 +1832,45 @@ SELECT DatabaseVersion FROM Version");
 						else throw new NotSupportedException($"Database user {user} already exists.");
 					}
 
-					RunSqlScript(masterConnectionString, installSqlStream, OnProgressChange, ReportCommandCount,
-						ProcessInstallVariables, InstallSqlFile, databaseName);
+#if NetCore
+					if (dbType == DbType.SqlServer)
+					{
+						ReportCommandCount?.Invoke(totalCommandCount);
+						void ReportInstallProgress(float progress) =>
+							OnProgressChange?.Invoke(totalCommandCount == 0 ? 1 :
+								progress * installCommandCount / totalCommandCount);
+
+						RunSqlScript(masterConnectionString, installSqlStream, ReportInstallProgress, null,
+							ProcessInstallVariables, InstallSqlFile, databaseName);
+						if (pendingMigrations.Length != 0)
+						{
+							var targetConnectionString = new SqlConnectionStringBuilder(nativeConnectionString)
+							{
+								InitialCatalog = databaseName
+							}.ConnectionString;
+							using var context = new SqlServerDbContext(targetConnectionString, true);
+							var actualPendingMigrations = context.Database.GetPendingMigrations().ToArray();
+							if (!actualPendingMigrations.SequenceEqual(pendingMigrations, StringComparer.Ordinal))
+								throw new InvalidOperationException("The SQL Server database migration history differs from the verified install-script baseline.");
+
+							RemoveFreshSqlServerProviderDefaults(context, pendingMigrations);
+							using var migrationStream = new MemoryStream(Encoding.UTF8.GetBytes(pendingMigrationScript));
+							void ReportMigrationProgress(float progress) =>
+								OnProgressChange?.Invoke(totalCommandCount == 0 ? 1 :
+									(installCommandCount + progress * pendingMigrationCommandCount) / totalCommandCount);
+							RunSqlScript(masterConnectionString, migrationStream, ReportMigrationProgress, null,
+								ProcessInstallVariables, "SQL Server EF migrations", databaseName);
+
+							if (context.Database.GetPendingMigrations().Any())
+								throw new InvalidOperationException("SQL Server EF migrations did not complete. The database was not fully installed.");
+						}
+					}
+					else
+#endif
+					{
+						RunSqlScript(masterConnectionString, installSqlStream, OnProgressChange, ReportCommandCount,
+							ProcessInstallVariables, InstallSqlFile, databaseName);
+					}
 				}
 			}
 			else throw new InvalidOperationException($"Database installation script {InstallSqlFile} was not found.");

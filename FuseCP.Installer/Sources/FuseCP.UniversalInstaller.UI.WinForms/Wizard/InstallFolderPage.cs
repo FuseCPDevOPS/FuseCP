@@ -38,6 +38,9 @@ namespace FuseCP.UniversalInstaller.WinForms
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public ComponentSettings Settings { get; set; }
 
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public bool RequireFreshEmbeddedPortalPath { get; set; }
+
 		private long spaceRequired = 0;
 
 		protected override void InitializePageInternal()
@@ -103,7 +106,11 @@ namespace FuseCP.UniversalInstaller.WinForms
 				string installFolder = txtFolder.Text;
 				Log.WriteInfo(string.Format("Destination folder \"{0}\" selected", installFolder));
 
-				if (!Directory.Exists(installFolder))
+				if (RequireFreshEmbeddedPortalPath)
+				{
+					Installer.ValidateFreshEmbeddedPortalPaths(installFolder);
+				}
+				else if (!Directory.Exists(installFolder))
 				{
 					Log.WriteStart(string.Format("Creating a new folder \"{0}\"", installFolder));
 					Directory.CreateDirectory(installFolder);
@@ -121,9 +128,9 @@ namespace FuseCP.UniversalInstaller.WinForms
 			}
 			catch (Exception ex)
 			{
-				Log.WriteError("Folder create error", ex);
+				Log.WriteError("Folder validation error", ex);
 				e.Cancel = true;
-				ShowError("Unable to create the folder.");
+				ShowError(RequireFreshEmbeddedPortalPath ? ex.Message : "Unable to create the folder.");
 			}
 		}
 

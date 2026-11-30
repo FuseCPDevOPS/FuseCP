@@ -23,11 +23,16 @@ dotnet build FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FuseCP.Universal
 
 This portable build is not yet a tested Linux or macOS installation package.
 
-Fresh Enterprise Server database installation is not yet validated end to end.
-The bundled SQL Server installation script is incomplete; current builds reject
-fresh SQL Server database installation before creating a database rather than
-reporting success with an incomplete schema. Older test bundles do not include
-this safeguard and must not be used for fresh SQL Server installations.
+Fresh SQL Server database installation verifies that the bundled baseline
+records a contiguous prefix of the current EF migration chain, then applies the
+remaining migrations at install time. The baseline is not a complete schema by
+itself, so older test bundles that only run the bundled script must not be used
+for fresh SQL Server installations.
+The installer test suite includes an opt-in `SqlServerIntegration` test that
+creates and removes a uniquely named database; set
+`FUSECP_TEST_SQLSERVER_CONNECTION` to a disposable SQL Server master connection
+string to run it. This verifies database creation and migrations, not the full
+Portal/Enterprise installation flow.
 On Windows, a fresh .NET 10 Enterprise installation refuses to proceed if the
 legacy standalone scheduler service exists; it does not remove that service.
 On installation rollback, the installer removes only databases whose creation
@@ -44,6 +49,16 @@ sensitive information and must be protected and sanitized before sharing.
 
 The first Portal test target is a fresh .NET 10 Portal with Enterprise Server
 embedded in the same process. This path is not yet validated end to end.
+The standard Portal installer expects an existing Enterprise installation when
+embedding. A separate experimental fresh-install path provisions an embedded
+Enterprise database on SQL Server, without creating an Enterprise IIS site.
+The scheduler runs in the embedded Portal process.
+It is for interactive Windows testing only; setup, upgrade and uninstall are
+not supported on that path. Use new disposable installation and database
+resources, and inspect retained partial resources after a failure. The fresh
+path refuses existing Portal IIS sites or its application pool; do not create
+or replace those resources concurrently with installation. Select a Portal
+installation path that does not already exist, including as an empty folder.
 Separate Portal and Enterprise sites, whether on the same host or different
 hosts, remain supported deployment goals and require their own testing.
 Embedding Enterprise does not eliminate the separate Server component or its

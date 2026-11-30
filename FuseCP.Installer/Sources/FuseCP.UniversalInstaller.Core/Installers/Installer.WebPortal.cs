@@ -26,6 +26,8 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Data;
 using System.Xml.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace FuseCP.UniversalInstaller;
 
@@ -53,6 +55,19 @@ public abstract partial class Installer
 	}
 	public virtual string WebPortalInstallFilter(string file) => SetupFilter(file);
 	public virtual string WebPortalSetupFilter(string file) => ConfigAndSetupFilter(file);
+	public virtual void CheckFreshEmbeddedPortalIisResources() =>
+		throw new NotSupportedException("Fresh embedded Portal installation requires Windows IIS.");
+
+	public static void ValidateFreshEmbeddedPortalPaths(string installPath)
+	{
+		var portalPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installPath));
+		var parent = Path.GetDirectoryName(portalPath)
+			?? throw new InvalidOperationException("The Portal installation must have a parent directory.");
+		var enterprisePath = Path.Combine(parent, Path.GetFileName(portalPath) + ".Enterprise");
+		if (Directory.Exists(portalPath) || File.Exists(portalPath) ||
+			Directory.Exists(enterprisePath) || File.Exists(enterprisePath))
+			throw new IOException("The Portal or embedded Enterprise destination already exists. Choose a new installation path.");
+	}
 
 	public virtual void InstallWebPortal()
 	{
@@ -65,6 +80,78 @@ public abstract partial class Installer
 		SetWebPortalFileOwner();
 		InstallWebPortalWebsite();
 	}
+
+	public virtual void InstallFreshEmbeddedWebPortal()
+	{
+		if (!IsWindows || !IsInstallAction)
+			throw new NotSupportedException("Fresh embedded Portal installation is supported only as a Windows install.");
+		var portal = Settings.WebPortal;
+		var enterprise = Settings.EnterpriseServer;
+		if (enterprise.DatabaseType != EnterpriseServer.Data.DbType.SqlServer)
+			throw new NotSupportedException("The fresh embedded Portal test supports SQL Server only.");
+		var portalPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(portal.InstallPath));
+		var parent = Path.GetDirectoryName(portalPath)
+			?? throw new InvalidOperationException("The Portal installation must have a parent directory.");
+		var portalName = Path.GetFileName(portalPath);
+		var enterprisePath = Path.Combine(parent, portalName + ".Enterprise");
+		var embeddedPackage = Path.Combine(ComponentTempPath, "EmbeddedEnterprise");
+		ValidateFreshEmbeddedPortalPaths(portalPath);
+		if (IisApplicationLayout.FindNet10(ComponentTempPath, portal) == null ||
+			IisApplicationLayout.FindNet10(embeddedPackage, enterprise) == null)
+			throw new InvalidDataException("A fresh embedded Portal package requires matching .NET 10 Portal and Enterprise layouts.");
+
+		CheckFreshSchedulerService();
+		CheckFreshEmbeddedPortalIisResources();
+		portal.RunOnNetCore = true;
+		portal.EmbedEnterpriseServer = true;
+		portal.ExposeEnterpriseServerWebServices = false;
+		portal.EnterpriseServerPath = Path.GetRelativePath(portalPath, enterprisePath);
+		enterprise.InstallPath = enterprisePath;
+		enterprise.RunOnNetCore = true;
+		ResetEstimatedOutputLines();
+		CountInstallDatabaseStatements();
+		InstallWebPortalPrerequisites();
+
+		var staging = Path.Combine(parent, $".{portalName}.fusecp-{Guid.NewGuid():N}");
+		if (Directory.Exists(staging) || File.Exists(staging))
+			throw new IOException("The fresh Portal staging path already exists.");
+		CopyFiles(ComponentTempPath, staging, false, WebPortalInstallFilter);
+		try
+		{
+			Directory.Move(Path.Combine(staging, "EmbeddedEnterprise"), enterprisePath);
+			Directory.Move(staging, portalPath);
+		}
+		catch (IOException ex)
+		{
+			throw new IOException($"Could not place the fresh Portal files. Inspect '{staging}' and '{enterprisePath}' for partial test-owned files before retrying.", ex);
+		}
+
+		CreateWebPortalUser();
+		InstallDatabase();
+		ConfigureEnterpriseServer();
+		ConfigureWebPortal();
+		EnableFreshEmbeddedPortalScheduler();
+		SetEnterpriseServerFilePermissions();
+		SetEnterpriseServerFileOwner();
+		SetWebPortalFilePermissions();
+		SetWebPortalFileOwner();
+		CheckFreshEmbeddedPortalIisResources();
+		InstallWebPortalWebsite();
+	}
+
+	public virtual void EnableFreshEmbeddedPortalScheduler()
+	{
+		var layout = IisApplicationLayout.FindNet10(Settings.WebPortal.InstallPath, Settings.WebPortal)
+			?? throw new InvalidOperationException("The embedded Portal .NET 10 layout was not found.");
+		var file = Path.Combine(layout.ContentRoot, "appsettings.json");
+		var settings = JObject.Parse(File.ReadAllText(file));
+		if (settings["Scheduler"] == null) settings["Scheduler"] = new JObject();
+		if (settings["Scheduler"] is not JObject scheduler)
+			throw new InvalidDataException("The Portal scheduler settings must be a JSON object.");
+		scheduler["Enabled"] = true;
+		File.WriteAllText(file, settings.ToString(Formatting.Indented));
+	}
+
 	public virtual void RemoveWebPortalWebsite() {
 		RemoveWebsite(WebPortalSiteId, Settings.WebPortal);
 	}

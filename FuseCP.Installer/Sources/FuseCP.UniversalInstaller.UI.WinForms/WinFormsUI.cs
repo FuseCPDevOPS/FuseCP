@@ -81,6 +81,11 @@ namespace FuseCP.UniversalInstaller {
 				Add(new WinForms.InstallFolderPage() { Settings = settings });
 				return this;
 			}
+			public override UI.SetupWizard FreshInstallFolder(ComponentSettings settings)
+			{
+				Add(new WinForms.InstallFolderPage() { Settings = settings, RequireFreshEmbeddedPortalPath = true });
+				return this;
+			}
 			public override UI.SetupWizard Introduction(ComponentSettings settings)
 			{
 				Add(new WinForms.IntroductionPage() { Settings = settings });
