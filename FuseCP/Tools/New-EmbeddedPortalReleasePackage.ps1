@@ -33,6 +33,26 @@ function Invoke-7Zip([string[]] $Arguments, [string] $Operation) {
     }
 }
 
+function Assert-IisHost([string] $ConfigPath, [string] $AssemblyPath) {
+    [xml] $config = Get-Content -LiteralPath $ConfigPath -Raw
+    $sections = @($config.configuration.'system.webServer') + @(
+        $config.configuration.location | Where-Object { $_.path -eq '.' -or $_.path -eq '' } |
+            ForEach-Object { $_.'system.webServer' }
+    )
+    foreach ($section in $sections) {
+        if ($null -eq $section -or $null -eq $section.aspNetCore) { continue }
+        $handler = @($section.handlers.add | Where-Object { $_.modules -ieq 'AspNetCoreModuleV2' })
+        $hostConfig = $section.aspNetCore
+        $process = [System.IO.Path]::GetFileName([string] $hostConfig.processPath)
+        if ($handler.Count -eq 0 -or $process -inotmatch '^dotnet(\.exe)?$') { continue }
+        $argument = [regex]::Match([string] $hostConfig.arguments, '^\s*(?:"(?<path>[^"]+)"|(?<path>\S+))(?:\s|$)')
+        if (!$argument.Success) { continue }
+        $target = [System.IO.Path]::GetFullPath($argument.Groups['path'].Value, (Split-Path -Parent $ConfigPath))
+        if ($target -ieq [System.IO.Path]::GetFullPath($AssemblyPath)) { return }
+    }
+    throw "IIS host configuration does not point to the expected assembly: $ConfigPath"
+}
+
 New-Item -ItemType Directory -Path $staging | Out-Null
 try {
     New-Item -ItemType Directory -Path $portalRoot, $embeddedRoot, $setupRoot -Force | Out-Null
@@ -67,6 +87,9 @@ try {
             throw "Combined Portal package contains a non-.NET 10 host: $runtimeConfig"
         }
     }
+
+    Assert-IisHost -ConfigPath (Join-Path $portalRoot 'Web.config') -AssemblyPath (Join-Path $portalRoot 'bin\FuseCP.WebPortal.dll')
+    Assert-IisHost -ConfigPath (Join-Path $embeddedRoot 'bin\Web.config') -AssemblyPath (Join-Path $embeddedRoot 'bin\FuseCP.EnterpriseServer.dll')
 
     if (Test-Path -LiteralPath $output) {
         Remove-Item -LiteralPath $output -Force

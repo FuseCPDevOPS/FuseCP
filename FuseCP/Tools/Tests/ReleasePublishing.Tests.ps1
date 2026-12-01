@@ -181,22 +181,33 @@ function git {
         $process.Dispose()
     }
 
+    $portalSource = Join-Path $fixtureRoot 'PortalSource'
     $portalFixture = Join-Path $fixtureRoot 'Portal'
     $enterpriseFixture = Join-Path $fixtureRoot 'Enterprise'
     $setupFixture = Join-Path $fixtureRoot 'Setup'
     foreach ($path in @(
-        (Join-Path $portalFixture 'bin'),
+        (Join-Path $portalSource 'bin'),
         (Join-Path $enterpriseFixture 'bin'),
         $setupFixture
     )) {
         New-Item -ItemType Directory -Path $path -Force | Out-Null
     }
-    Set-Content -LiteralPath (Join-Path $portalFixture 'bin\FuseCP.WebPortal.dll') -Value 'portal' -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $portalFixture 'bin\FuseCP.WebPortal.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
-    $portalConfig = (Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.WebPortal\Core.Web.config') -Raw).
-        Replace('arguments=".\FuseCP.WebPortal.dll"', 'arguments=".\bin\FuseCP.WebPortal.dll"')
-    Set-Content -LiteralPath (Join-Path $portalFixture 'Web.config') -Value $portalConfig -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $portalFixture 'appsettings.json') -Value '{}' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $portalSource 'bin\FuseCP.WebPortal.dll') -Value 'portal' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $portalSource 'bin\FuseCP.WebPortal.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
+    Copy-Item -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.WebPortal\Core.Web.config') -Destination (Join-Path $portalSource 'bin\Web.config')
+    Set-Content -LiteralPath (Join-Path $portalSource 'appsettings.json') -Value '{}' -Encoding utf8NoBOM
+    $portalTarget = $build.SelectSingleNode("//m:Target[@Name='CreatePortalBuild']", $ns).Clone()
+    $portalTarget.RemoveAttribute('DependsOnTargets')
+    $portalProject = Join-Path $directory 'portal-target.proj'
+    $portalProjectXml = '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">' +
+        $portalTarget.OuterXml.Replace(' xmlns="http://schemas.microsoft.com/developer/msbuild/2003"', '') + '</Project>'
+    Set-Content -LiteralPath $portalProject -Value $portalProjectXml -Encoding utf8NoBOM
+    & dotnet msbuild $portalProject -t:CreatePortalBuild "-p:PortalSrc=$portalSource" "-p:PortalBuild=$portalFixture" -p:UseAspNetPrecompile=false -v:quiet
+    Assert-True ($LASTEXITCODE -eq 0) 'Portal build target failed.'
+    [xml] $portalConfig = Get-Content -LiteralPath (Join-Path $portalFixture 'Web.config') -Raw
+    $portalHost = $portalConfig.configuration.location.'system.webServer'.aspNetCore
+    Assert-True ($portalHost.arguments -ceq '.\bin\FuseCP.WebPortal.dll') 'Portal build must point IIS at the bin assembly.'
+    Assert-True ($portalHost.stdoutLogFile -ceq '.\App_Data\logs\stdout') 'Portal build must use the root-relative stdout path.'
     Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.EnterpriseServer.dll') -Value 'enterprise' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.EnterpriseServer.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\appsettings.json') -Value '{}' -Encoding utf8NoBOM
@@ -234,6 +245,28 @@ function git {
     }
     Assert-True $missingHostReported 'A missing Enterprise host configuration must block packaging.'
     Copy-Item -LiteralPath $enterpriseBackup -Destination $enterpriseArchive -Force
+
+    $portalArchive = Join-Path $directory 'FuseCP-Portal.7z'
+    $portalBackup = Join-Path $fixtureRoot 'portal-backup.7z'
+    Copy-Item -LiteralPath $portalArchive -Destination $portalBackup
+    Copy-Item -LiteralPath (Join-Path $portalSource 'bin\Web.config') -Destination (Join-Path $portalFixture 'Web.config') -Force
+    Push-Location $portalFixture
+    try {
+        & $sevenZip d -bd $portalArchive 'Web.config' | Out-Null
+        Assert-True ($LASTEXITCODE -eq 0) 'Could not remove the Portal host configuration from the fixture.'
+        & $sevenZip a -bd $portalArchive 'Web.config' | Out-Null
+        Assert-True ($LASTEXITCODE -eq 0) 'Could not change the Portal host configuration in the fixture.'
+    }
+    finally { Pop-Location }
+    $invalidHostReported = $false
+    try {
+        & (Join-Path $tools 'New-EmbeddedPortalReleasePackage.ps1') -AssetDirectory $directory | Out-Null
+    }
+    catch {
+        $invalidHostReported = $_.Exception.Message -like '*IIS host configuration does not point to the expected assembly*'
+    }
+    Assert-True $invalidHostReported 'A Portal host pointing outside bin must block packaging.'
+    Copy-Item -LiteralPath $portalBackup -Destination $portalArchive -Force
 
     & (Join-Path $tools 'New-EmbeddedPortalReleasePackage.ps1') -AssetDirectory $directory | Out-Null
     $embeddedListing = @(& $sevenZip l -slt -ba (Join-Path $directory 'FuseCP-Portal-Embedded.7z'))
@@ -311,7 +344,7 @@ finally {
     if (Test-Path -LiteralPath $legacyTemplatePath) { Remove-Item -LiteralPath $legacyTemplatePath }
     foreach ($file in @(
         'localization-stub.proj', 'localization-test.proj', 'localization-built.txt',
-        'localization-output\localization-built.txt', 'archive-targets.proj',
+        'localization-output\localization-built.txt', 'archive-targets.proj', 'portal-target.proj',
         'progress-child.ps1', 'progress.stdout.log', 'progress.stderr.log'
     )) {
         $path = Join-Path $directory $file
