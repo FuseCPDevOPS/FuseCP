@@ -32,6 +32,7 @@ jobs:
       BuildInstallerMsi: "false"
       BuildLocalizationToolkitMsi: "false"
       HighCompression: "true"
+      PublishReleaseAssetsOnly: "true"
       MsBuildSwitches: "/v:n /m:1"
       GitHubAction: "true"
       UseDebugWebService: "false"
@@ -82,16 +83,9 @@ jobs:
         run: |
           $outLog = Join-Path $PWD 'deploy-release.stdout.log'
           $errLog = Join-Path $PWD 'deploy-release.stderr.log'
-          $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', '.\deploy-release.bat' `
-            -WorkingDirectory $PWD -NoNewWindow -PassThru `
-            -RedirectStandardOutput $outLog -RedirectStandardError $errLog
-          while (-not $proc.HasExited) {
-            Write-Host "Release build running at $(Get-Date -Format o)"
-            Start-Sleep -Seconds 55
-          }
-          if (Test-Path -LiteralPath $outLog) { Get-Content -LiteralPath $outLog }
-          if (Test-Path -LiteralPath $errLog) { Get-Content -LiteralPath $errLog }
-          if ($proc.ExitCode -ne 0) { throw "Release build failed (exit $($proc.ExitCode))." }
+          & .\Tools\Invoke-ReleaseBuild.ps1 -FilePath 'cmd.exe' `
+            -ArgumentList @('/c', '.\deploy-release.bat') -WorkingDirectory $PWD `
+            -OutputLog $outLog -ErrorLog $errLog
 
       - name: Prepare and validate release assets
         shell: pwsh

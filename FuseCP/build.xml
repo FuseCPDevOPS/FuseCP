@@ -118,6 +118,7 @@
 		<BuildLegacyDatabaseScript Condition="'$(BuildLegacyDatabaseScript)' == ''">false</BuildLegacyDatabaseScript>
 
 		<HighCompression Condition="'$(HighCompression)' == ''">true</HighCompression>
+		<PublishReleaseAssetsOnly Condition="'$(PublishReleaseAssetsOnly)' == ''">false</PublishReleaseAssetsOnly>
 
         <ZipExt Condition="$(HighCompression) == 'true'">.7z</ZipExt>
         <ZipExt Condition="$(HighCompression) != 'true'">.7z</ZipExt>
@@ -141,6 +142,7 @@
 		<Message Text="BuildLinuxInstallPackages: $(BuildLinuxInstallPackages)" Importance="High" />
 		<Message Text="BuildLegacyDatabaseScript: $(BuildLegacyDatabaseScript)" Importance="High" />
 		<Message Text="HighCompression: $(HighCompression)" Importance="High" />
+		<Message Text="PublishReleaseAssetsOnly: $(PublishReleaseAssetsOnly)" Importance="High" />
 		<Message Text="MsBuildSwitches: $(MsBuildSwitches)" Importance="High" />
 		<Warning Condition="'$(BuildLegacyPackaging)' == 'true'" Text="BuildLegacyPackaging=true is deprecated and will be removed after migration completion. Prefer net10-only deploy artifacts." />
 		<Message Text="UseDebugWebService: $(UseDebugWebService)" Importance="High" Condition="$(UseDebugWebService) != ''" />
@@ -1055,8 +1057,9 @@
 		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Portal$(ZipExt)&quot; &quot;$(PortalInstall)\*&quot;" />
 	</Target>
 	<Target Name="ZipWebDavPortal" DependsOnTargets="ZipPortal">
-		<Message Text="Zip WebDavPortal" Importance="high" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Web-Dav-Portal$(ZipExt)&quot; &quot;$(WebDavPortalInstall)\*&quot;" />
+		<Message Text="Zip WebDavPortal" Importance="high" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
+		<Message Text="Skipping unpublished WebDavPortal archive" Importance="high" Condition="'$(PublishReleaseAssetsOnly)' == 'true'" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Web-Dav-Portal$(ZipExt)&quot; &quot;$(WebDavPortalInstall)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
 	</Target>
 	<Target Name="ZipEnterpriseServer" DependsOnTargets="ZipWebDavPortal">
 		<Message Text="Zip EnterpriseServer" Importance="high" />
@@ -1095,12 +1098,13 @@
 		<Zip Files="@(ManualUpdateFiles)" ZipFileName="$(DeployFolder)\Manual-Update.zip" WorkingDirectory="$(UpdateFolder)" />
 		<Zip Files="@(InstallerUpdateFiles)" ZipFileName="$(DeployFolder)\FuseCP-Installer-$(Version)-Update.zip" WorkingDirectory="$(InstallerBuild)" />
 		-->
-		<Message Text="Zip Updates" Importance="high" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Portal-Update$(ZipExt)&quot; &quot;$(PortalUpdate)\*&quot;" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-WebDavPortal-Update$(ZipExt)&quot; &quot;$(WebDavPortalUpdate)\*&quot;" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-EnterpriseServer-Update$(ZipExt)&quot; &quot;$(EnterpriseServerUpdate)\*&quot;" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Server-Update$(ZipExt)&quot; &quot;$(ServerUpdate)\*&quot;" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Manual-Update$(ZipExt)&quot; &quot;$(UpdateFolder)\*&quot;" />
+		<Message Text="Zip Updates" Importance="high" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
+		<Message Text="Skipping unpublished update archives" Importance="high" Condition="'$(PublishReleaseAssetsOnly)' == 'true'" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Portal-Update$(ZipExt)&quot; &quot;$(PortalUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-WebDavPortal-Update$(ZipExt)&quot; &quot;$(WebDavPortalUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-EnterpriseServer-Update$(ZipExt)&quot; &quot;$(EnterpriseServerUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Server-Update$(ZipExt)&quot; &quot;$(ServerUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Manual-Update$(ZipExt)&quot; &quot;$(UpdateFolder)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
 	</Target>
 
 	<Target Name="ZipInstaller" DependsOnTargets="ZipUpdates">

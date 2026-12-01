@@ -41,10 +41,66 @@ try {
     foreach ($setting in @('BuildLegacyPackaging', 'BuildInstallerMsi', 'BuildLocalizationToolkitMsi')) {
         Assert-True ($workflow -match "(?m)^ {6}${setting}: `"false`"\r?$") "Release workflow must disable $setting."
     }
+    Assert-True ($workflow -match '(?m)^ {6}PublishReleaseAssetsOnly: "true"\r?$') 'Release workflow must skip unpublished archives.'
+
+    $childScript = Join-Path $directory 'progress-child.ps1'
+    @'
+param([int] $Result)
+Write-Output 'fixture build stage'
+Start-Sleep -Seconds 3
+[Console]::Error.WriteLine('fixture stderr')
+exit $Result
+'@ | Set-Content -LiteralPath $childScript -Encoding utf8NoBOM
+    $progressScript = Join-Path $tools 'Invoke-ReleaseBuild.ps1'
+    $pwsh = (Get-Process -Id $PID).Path
+    $stdoutLog = Join-Path $directory 'progress.stdout.log'
+    $stderrLog = Join-Path $directory 'progress.stderr.log'
+    $progress = @(& $progressScript -FilePath $pwsh -ArgumentList @('-NoProfile', '-File', "`"$childScript`"", '-Result', '0') `
+        -WorkingDirectory $directory -OutputLog $stdoutLog -ErrorLog $stderrLog -ProgressIntervalSeconds 1 6>&1)
+    Assert-True (($progress | Out-String) -match 'Release build running .*fixture build stage') 'Build progress did not show live output.'
+    Assert-True ((Get-Content -LiteralPath $stdoutLog -Raw) -match 'fixture build stage') 'Build stdout was not saved.'
+    Assert-True ((Get-Content -LiteralPath $stderrLog -Raw) -match 'fixture stderr') 'Build stderr was not saved.'
+    $failedBuildReported = $false
+    try {
+        & $progressScript -FilePath $pwsh -ArgumentList @('-NoProfile', '-File', "`"$childScript`"", '-Result', '7') `
+            -WorkingDirectory $directory -OutputLog $stdoutLog -ErrorLog $stderrLog -ProgressIntervalSeconds 1 6>&1 | Out-Null
+    }
+    catch {
+        $failedBuildReported = $_.Exception.Message -like '*Release build failed (exit 7).*'
+    }
+    Assert-True $failedBuildReported 'A failed build must report its exit code.'
 
     [xml] $build = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\build.xml') -Raw
     $ns = [System.Xml.XmlNamespaceManager]::new($build.NameTable)
     $ns.AddNamespace('m', 'http://schemas.microsoft.com/developer/msbuild/2003')
+    $archiveDefault = $build.SelectSingleNode('//m:PublishReleaseAssetsOnly', $ns)
+    $archiveTargets = foreach ($name in @('ZipWebDavPortal', 'ZipUpdates')) {
+        $target = $build.SelectSingleNode("//m:Target[@Name='$name']", $ns).Clone()
+        $target.RemoveAttribute('DependsOnTargets')
+        foreach ($exec in $target.SelectNodes('m:Exec', $ns)) {
+            $exec.SetAttribute('Command', 'echo ARCHIVE_CREATED')
+        }
+        $target.OuterXml.Replace(' xmlns="http://schemas.microsoft.com/developer/msbuild/2003"', '')
+    }
+    $archiveProject = Join-Path $directory 'archive-targets.proj'
+    $archiveXml = '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><PropertyGroup>' +
+        $archiveDefault.OuterXml.Replace(' xmlns="http://schemas.microsoft.com/developer/msbuild/2003"', '') +
+        '</PropertyGroup>' + ($archiveTargets -join '') + '</Project>'
+    Set-Content -LiteralPath $archiveProject -Value $archiveXml -Encoding utf8NoBOM
+    $previousArchiveMode = $env:PublishReleaseAssetsOnly
+    try {
+        foreach ($releaseOnly in @('false', 'true')) {
+            $env:PublishReleaseAssetsOnly = if ($releaseOnly -eq 'true') { 'true' } else { '' }
+            $archiveOutput = @(& dotnet msbuild $archiveProject '-nologo' '-v:normal' '-t:ZipWebDavPortal;ZipUpdates')
+            Assert-True ($LASTEXITCODE -eq 0) "Archive target test failed: $archiveOutput"
+            $created = @($archiveOutput | Where-Object { $_.Trim() -ceq 'ARCHIVE_CREATED' }).Count
+            $expected = if ($releaseOnly -eq 'true') { 0 } else { 6 }
+            Assert-True ($created -eq $expected) "Unexpected archive count in $releaseOnly mode: $created."
+        }
+    }
+    finally {
+        $env:PublishReleaseAssetsOnly = $previousArchiveMode
+    }
     $default = $build.SelectSingleNode('//m:BuildLocalizationToolkitMsi', $ns)
     $task = $build.SelectSingleNode("//m:Target[@Name='CreateLocalizationToolkitBuild']/m:MSBuild[contains(@Projects, 'LocalizationToolkit.Wix')]", $ns)
     $copy = $build.SelectSingleNode("//m:Target[@Name='CreateLocalizationToolkitBuild']/m:Copy[@SourceFiles='@(LocalizationToolkitMsi)']", $ns)
@@ -253,7 +309,11 @@ finally {
     if (Test-Path -LiteralPath $checksumsPath) { Remove-Item -LiteralPath $checksumsPath }
     $legacyTemplatePath = Join-Path $directory 'legacy-template.json'
     if (Test-Path -LiteralPath $legacyTemplatePath) { Remove-Item -LiteralPath $legacyTemplatePath }
-    foreach ($file in @('localization-stub.proj', 'localization-test.proj', 'localization-built.txt', 'localization-output\localization-built.txt')) {
+    foreach ($file in @(
+        'localization-stub.proj', 'localization-test.proj', 'localization-built.txt',
+        'localization-output\localization-built.txt', 'archive-targets.proj',
+        'progress-child.ps1', 'progress.stdout.log', 'progress.stderr.log'
+    )) {
         $path = Join-Path $directory $file
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
     }

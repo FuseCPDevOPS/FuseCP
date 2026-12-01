@@ -153,7 +153,9 @@ created, inspect the tag and any draft release before retrying.
 
 Currently the workflow produces Windows x64 full packages and an installer archive,
 not an MSI; it skips WiX-based localization toolkit packaging as well. It does
-not publish differential updates or Linux/macOS packages;
+not build the unpublished WebDAV and differential-update archives. The build
+step reports its latest output periodically, with full logs after completion.
+It does not publish differential updates or Linux/macOS packages;
 those have not been validated. The Windows source selector, live mirror
 deployment, and installer self-update verification remain incomplete, so the
 published release is not yet an end-to-end replacement for the existing
