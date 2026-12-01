@@ -42,6 +42,13 @@ it through `powershell.exe` even when invoked from `pwsh`.
 Note: `Administrator shell` is reported as warning-only during checks; it is
 required when executing setup actions that modify IIS/system configuration.
 
+For a configured local IIS portal with a disposable test database, verify a
+fresh visitor can reach the sign-in form:
+
+* `pwsh -File FuseCP/Tools/Tests/PortalIisSmoke.Tests.ps1 -BaseUri http://127.0.0.1:19001/`
+
+The test follows same-origin redirects and does not sign in.
+
 ### Full deploy/package build
 
 * WiX tooling (repo-bundled at `tools/WIX`)
