@@ -178,6 +178,8 @@
         <AspNetControls Remove="DesktopModules\**\*.aspx" />
         <AspNetControls Remove="DesktopModules\**\*.master" />
         <AspNetControls Remove="Properties\PublishProfiles\**" />
+        <!-- Default.aspx's designer is maintained manually: htmltheme must support both WebForms compatibility modes. -->
+        <AspNetControls Remove="Default.aspx" />
         <Compile Remove="Properties\PublishProfiles\**" />
         <Content Remove="Properties\PublishProfiles\**" />
     </ItemGroup>

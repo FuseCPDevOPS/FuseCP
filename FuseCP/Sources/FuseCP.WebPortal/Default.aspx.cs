@@ -39,6 +39,8 @@ namespace FuseCP.WebPortal
 {
     public partial class DefaultPage : System.Web.UI.Page
     {
+        protected HtmlContainerControl htmltheme;
+
         private const string THEME_PALETTE_LIGHT_COOKIE = "UserThemePaletteLight";
         private const string THEME_PALETTE_DARK_COOKIE = "UserThemePaletteDark";
         private const string THEME_BUTTONS_LIGHT_COOKIE = "UserThemeButtonsLight";
