@@ -140,11 +140,10 @@ Single entry point: `FuseCP/Tools/Orchestrate-Database-Workflow.ps1`
 
 **Trigger**: New customer, new database, no prior FuseCP data
 
-**Implementation**:
-```powershell
-# Select appropriate install.*.sql for engine
-sqlcmd -S (server) -U user -P pass -i FuseCP\Database\install.sqlserver.sql
-```
+For a fresh SQL Server installation, use the installer. It generates a verified
+historical baseline, removes obsolete provider defaults in the new empty database,
+and applies the remaining EF migrations. Running `install.sqlserver.sql` directly
+does not perform that cleanup and can fail on provider foreign keys.
 
 **Automated checks**:
 - ✅ CI ensures all install scripts are current before PR merges

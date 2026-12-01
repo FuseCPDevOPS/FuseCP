@@ -48,6 +48,8 @@ public class FreshSqlServerInstallTests
 			using var command = connection.CreateCommand();
 			command.CommandText = "SELECT CASE WHEN OBJECT_ID(N'[dbo].[WebAuthnCredentials]', N'U') IS NULL THEN 0 ELSE 1 END";
 			Assert.AreEqual(1, Convert.ToInt32(command.ExecuteScalar()));
+			command.CommandText = "SELECT dbo.CalculatePackageBandwidth(-1)";
+			Assert.AreEqual(0, Convert.ToInt32(command.ExecuteScalar()));
 		}
 		finally
 		{

@@ -1782,7 +1782,9 @@ SELECT DatabaseVersion FROM Version");
 			{
 				var pendingMigrationScript = "";
 				var pendingMigrationCommandCount = 0;
+				Stream baselineStream = installSqlStream;
 #if NetCore
+				using var generatedBaselineStream = new MemoryStream();
 				string[] pendingMigrations = Array.Empty<string>();
 				if (dbType == DbType.SqlServer)
 				{
@@ -1795,6 +1797,22 @@ SELECT DatabaseVersion FROM Version");
 						lastBaselineMigration = ValidateSqlServerInstallScriptMigrationPrefix(reader.ReadToEnd(), migrations);
 
 					var baselineIndex = Array.IndexOf(migrations, lastBaselineMigration);
+					// Later provider-removal migrations require fresh-database cleanup before they run.
+					const string safeBaselineMigration = "20260320130003_RemovedLegacyStorefrontArtifacts";
+					var safeBaselineIndex = Array.IndexOf(migrations, safeBaselineMigration);
+					if (safeBaselineIndex < 0)
+						throw new InvalidOperationException("The SQL Server fresh-install baseline migration was not found. No database was created.");
+					if (baselineIndex > safeBaselineIndex)
+					{
+						lastBaselineMigration = safeBaselineMigration;
+						baselineIndex = safeBaselineIndex;
+					}
+					var baseline = context.GetService<IMigrator>().GenerateScript(
+						toMigration: lastBaselineMigration, options: MigrationsSqlGenerationOptions.Idempotent);
+					var bytes = Encoding.UTF8.GetBytes(baseline);
+					generatedBaselineStream.Write(bytes, 0, bytes.Length);
+					generatedBaselineStream.Position = 0;
+					baselineStream = generatedBaselineStream;
 					pendingMigrations = migrations.Skip(baselineIndex + 1).ToArray();
 					if (pendingMigrations.Length != 0)
 					{
@@ -1807,7 +1825,7 @@ SELECT DatabaseVersion FROM Version");
 					installSqlStream.Position = 0;
 				}
 #endif
-				using (var installSqlScript = new Script(installSqlStream, masterConnectionString))
+				using (var installSqlScript = new Script(baselineStream, masterConnectionString))
 				{
 					var installCommandCount = installSqlScript.StatementCount;
 					var totalCommandCount = installCommandCount + pendingMigrationCommandCount;
@@ -1840,7 +1858,7 @@ SELECT DatabaseVersion FROM Version");
 							OnProgressChange?.Invoke(totalCommandCount == 0 ? 1 :
 								progress * installCommandCount / totalCommandCount);
 
-						RunSqlScript(masterConnectionString, installSqlStream, ReportInstallProgress, null,
+						RunSqlScript(masterConnectionString, baselineStream, ReportInstallProgress, null,
 							ProcessInstallVariables, InstallSqlFile, databaseName);
 						if (pendingMigrations.Length != 0)
 						{
