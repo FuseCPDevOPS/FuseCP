@@ -195,6 +195,7 @@ function git {
     Set-Content -LiteralPath (Join-Path $portalSource 'bin\FuseCP.WebPortal.dll') -Value 'portal' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $portalSource 'bin\FuseCP.WebPortal.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
     Copy-Item -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.WebPortal\Core.Web.config') -Destination (Join-Path $portalSource 'bin\Web.config')
+    Copy-Item -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.WebPortal\Global.asax') -Destination $portalSource
     Set-Content -LiteralPath (Join-Path $portalSource 'appsettings.json') -Value '{}' -Encoding utf8NoBOM
     $portalTarget = $build.SelectSingleNode("//m:Target[@Name='CreatePortalBuild']", $ns).Clone()
     $portalTarget.RemoveAttribute('DependsOnTargets')
@@ -208,6 +209,10 @@ function git {
     $portalHost = $portalConfig.configuration.location.'system.webServer'.aspNetCore
     Assert-True ($portalHost.arguments -ceq '.\bin\FuseCP.WebPortal.dll') 'Portal build must point IIS at the bin assembly.'
     Assert-True ($portalHost.stdoutLogFile -ceq '.\App_Data\logs\stdout') 'Portal build must use the root-relative stdout path.'
+    $web = $portalConfig.configuration.'system.web'
+    Assert-True ($web.authentication.mode -ceq 'Forms' -and $web.authentication.forms.name -ceq '.FuseCPPORTALAUTHASPX') 'Portal build must enable Forms authentication with the existing cookie name.'
+    Assert-True ($web.siteMap.defaultProvider -ceq 'FuseCPSiteMapProvider' -and @($web.siteMap.providers.add | Where-Object { $_.name -ceq 'FuseCPSiteMapProvider' -and $_.type -ceq 'FuseCP.WebPortal.FuseCPSiteMapProvider, FuseCP.WebPortal' }).Count -eq 1) 'Portal build must configure the custom sitemap provider.'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $portalFixture 'Global.asax') -Raw) -match 'Inherits="FuseCP\.WebPortal\.Global"') 'Portal build must preserve the application lifecycle declaration.'
     Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.EnterpriseServer.dll') -Value 'enterprise' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.EnterpriseServer.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\appsettings.json') -Value '{}' -Encoding utf8NoBOM
@@ -274,6 +279,7 @@ function git {
     $embeddedEntries = @($embeddedListing | Where-Object { $_ -like 'Path = *' } |
         ForEach-Object { $_.Substring(7).Replace('/', '\') })
     foreach ($entry in @(
+        'Global.asax',
         'bin\FuseCP.WebPortal.dll',
         'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.dll',
         'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.runtimeconfig.json',

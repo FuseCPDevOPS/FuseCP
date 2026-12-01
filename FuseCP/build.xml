@@ -358,8 +358,6 @@
 		<!-- net10 host: root Web.config should boot AspNetCoreModule against bin output -->
 		<Copy SourceFiles="$(PortalBuild)\bin\Web.config" DestinationFiles="$(PortalBuild)\Web.config" OverwriteReadOnlyFiles="true" Condition="Exists('$(PortalBuild)\bin\Web.config')" />
 		<Exec Command="powershell &quot;$p='$(PortalBuild)\Web.config'; $c=[System.IO.File]::ReadAllText($p); $c=$c.Replace('.\FuseCP.WebPortal.dll','.\bin\FuseCP.WebPortal.dll'); $c=$c.Replace('..\App_Data\logs\stdout','.\App_Data\logs\stdout'); [System.IO.File]::WriteAllText($p,$c)&quot;" Condition="Exists('$(PortalBuild)\Web.config')" />
-		<Delete Files="$(PortalBuild)\Global.asax" Condition="Exists('$(PortalBuild)\Global.asax')" />
-
 		<!-- Use aspnet_compiler to percompile WebPortal if UseAspNetPrecompile is set to true -->
 		<MSBuild Projects="$(TrunkFolder)\Sources\FuseCP.WebPortal\FuseCP.WebPortal.csproj" Properties="Configuration=$(BuildConfiguration);Platform=$(Platform)" Targets="DeployWithPrecompile" 
 			Condition=" '$(UseAspNetPrecompile)' == 'true' " />
