@@ -129,17 +129,22 @@ function git {
     $enterpriseFixture = Join-Path $fixtureRoot 'Enterprise'
     $setupFixture = Join-Path $fixtureRoot 'Setup'
     foreach ($path in @(
-        (Join-Path $portalFixture 'bin_dotnet'),
-        (Join-Path $enterpriseFixture 'bin_dotnet'),
+        (Join-Path $portalFixture 'bin'),
+        (Join-Path $enterpriseFixture 'bin'),
         $setupFixture
     )) {
         New-Item -ItemType Directory -Path $path -Force | Out-Null
     }
-    Set-Content -LiteralPath (Join-Path $portalFixture 'bin_dotnet\FuseCP.WebPortal.dll') -Value 'portal' -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $portalFixture 'bin_dotnet\FuseCP.WebPortal.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $portalFixture 'Web.config') -Value '<configuration />' -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin_dotnet\FuseCP.EnterpriseServer.dll') -Value 'enterprise' -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $portalFixture 'bin\FuseCP.WebPortal.dll') -Value 'portal' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $portalFixture 'bin\FuseCP.WebPortal.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
+    $portalConfig = (Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.WebPortal\Core.Web.config') -Raw).
+        Replace('arguments=".\FuseCP.WebPortal.dll"', 'arguments=".\bin\FuseCP.WebPortal.dll"')
+    Set-Content -LiteralPath (Join-Path $portalFixture 'Web.config') -Value $portalConfig -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $portalFixture 'appsettings.json') -Value '{}' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.EnterpriseServer.dll') -Value 'enterprise' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.EnterpriseServer.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\appsettings.json') -Value '{}' -Encoding utf8NoBOM
+    Copy-Item -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.EnterpriseServer\Core.Web.config') -Destination (Join-Path $enterpriseFixture 'bin\Web.config')
     Set-Content -LiteralPath (Join-Path $enterpriseFixture 'Web.config') -Value '<configuration />' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $setupFixture 'Setup2.dll') -Value 'setup' -Encoding utf8NoBOM
 
@@ -159,15 +164,31 @@ function git {
         Set-Content -LiteralPath (Join-Path $directory $package) -Value $package -Encoding utf8NoBOM
     }
 
+    $enterpriseArchive = Join-Path $directory 'FuseCP-EnterpriseServer.7z'
+    $enterpriseBackup = Join-Path $fixtureRoot 'enterprise-backup.7z'
+    Copy-Item -LiteralPath $enterpriseArchive -Destination $enterpriseBackup
+    & $sevenZip d -bd $enterpriseArchive 'bin\Web.config' | Out-Null
+    Assert-True ($LASTEXITCODE -eq 0) 'Could not remove the Enterprise host configuration from the fixture.'
+    $missingHostReported = $false
+    try {
+        & (Join-Path $tools 'New-EmbeddedPortalReleasePackage.ps1') -AssetDirectory $directory | Out-Null
+    }
+    catch {
+        $missingHostReported = $_.Exception.Message -like '*EmbeddedEnterprise\bin\Web.config*'
+    }
+    Assert-True $missingHostReported 'A missing Enterprise host configuration must block packaging.'
+    Copy-Item -LiteralPath $enterpriseBackup -Destination $enterpriseArchive -Force
+
     & (Join-Path $tools 'New-EmbeddedPortalReleasePackage.ps1') -AssetDirectory $directory | Out-Null
     $embeddedListing = @(& $sevenZip l -slt -ba (Join-Path $directory 'FuseCP-Portal-Embedded.7z'))
     Assert-True ($LASTEXITCODE -eq 0) 'Could not list the generated embedded Portal package.'
     $embeddedEntries = @($embeddedListing | Where-Object { $_ -like 'Path = *' } |
         ForEach-Object { $_.Substring(7).Replace('/', '\') })
     foreach ($entry in @(
-        'bin_dotnet\FuseCP.WebPortal.dll',
-        'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.dll',
-        'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json',
+        'bin\FuseCP.WebPortal.dll',
+        'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.dll',
+        'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.runtimeconfig.json',
+        'EmbeddedEnterprise\bin\Web.config',
         'Setup\Setup2.dll'
     )) {
         Assert-True ($embeddedEntries -contains $entry) "Generated embedded Portal package is missing $entry."

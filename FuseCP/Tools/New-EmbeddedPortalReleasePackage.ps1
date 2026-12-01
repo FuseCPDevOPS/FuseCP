@@ -41,11 +41,14 @@ try {
     Invoke-7Zip -Arguments @('x', '-bd', '-y', "-o$setupRoot", $setupArchive, 'Setup2.dll') -Operation 'Setup assembly extraction'
 
     $requiredFiles = @(
-        'bin_dotnet\FuseCP.WebPortal.dll',
-        'bin_dotnet\FuseCP.WebPortal.runtimeconfig.json',
+        'bin\FuseCP.WebPortal.dll',
+        'bin\FuseCP.WebPortal.runtimeconfig.json',
         'Web.config',
-        'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.dll',
-        'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json',
+        'appsettings.json',
+        'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.dll',
+        'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.runtimeconfig.json',
+        'EmbeddedEnterprise\bin\Web.config',
+        'EmbeddedEnterprise\bin\appsettings.json',
         'EmbeddedEnterprise\Web.config',
         'Setup\Setup2.dll'
     )
@@ -56,8 +59,8 @@ try {
     }
 
     foreach ($runtimeConfig in @(
-        (Join-Path $portalRoot 'bin_dotnet\FuseCP.WebPortal.runtimeconfig.json'),
-        (Join-Path $embeddedRoot 'bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json')
+        (Join-Path $portalRoot 'bin\FuseCP.WebPortal.runtimeconfig.json'),
+        (Join-Path $embeddedRoot 'bin\FuseCP.EnterpriseServer.runtimeconfig.json')
     )) {
         $runtime = Get-Content -LiteralPath $runtimeConfig -Raw | ConvertFrom-Json
         if ($runtime.runtimeOptions.tfm -ne 'net10.0') {

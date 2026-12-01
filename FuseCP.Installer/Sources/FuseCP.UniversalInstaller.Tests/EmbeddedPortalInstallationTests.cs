@@ -123,6 +123,11 @@ public class EmbeddedPortalInstallationTests
 	[TestMethod]
 	public void FreshInstallConfiguresPortalWithNewEnterpriseDatabaseSettings()
 	{
+		var enterprisePackage = Path.Combine(package, "EmbeddedEnterprise");
+		File.WriteAllText(Path.Combine(enterprisePackage, "Web.config"), "<configuration />");
+		File.WriteAllText(Path.Combine(enterprisePackage, "bin", "Web.config"),
+			"<configuration><system.webServer><handlers><add modules=\"AspNetCoreModuleV2\" /></handlers><aspNetCore processPath=\"dotnet\" arguments=\".\\FuseCP.EnterpriseServer.dll\" /></system.webServer></configuration>");
+		File.WriteAllText(Path.Combine(enterprisePackage, "bin", "appsettings.json"), "{}");
 		installer.ConfigureRealSettings = true;
 		installer.Settings.EnterpriseServer.DatabaseType = DbType.SqlServer;
 		installer.Settings.EnterpriseServer.DatabaseServer = "invalid.example.test";
@@ -134,7 +139,7 @@ public class EmbeddedPortalInstallationTests
 		installer.InstallFreshEmbeddedWebPortal();
 
 		var portalSettings = JObject.Parse(File.ReadAllText(Path.Combine(portal, "appsettings.json")));
-		var enterpriseSettings = JObject.Parse(File.ReadAllText(Path.Combine(enterprise, "appsettings.json")));
+		var enterpriseSettings = JObject.Parse(File.ReadAllText(Path.Combine(enterprise, "bin", "appsettings.json")));
 		Assert.AreEqual((string)enterpriseSettings["EnterpriseServer"]["ConnectionString"],
 			(string)portalSettings["EnterpriseServer"]["ConnectionString"]);
 		Assert.AreEqual("test-crypto-key", (string)portalSettings["EnterpriseServer"]["CryptoKey"]);
