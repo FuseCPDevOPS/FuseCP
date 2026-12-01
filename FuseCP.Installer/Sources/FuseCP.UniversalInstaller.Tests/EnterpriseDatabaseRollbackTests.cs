@@ -134,7 +134,20 @@ public class EnterpriseDatabaseRollbackTests
 		var migrations = context.Database.GetMigrations().ToArray();
 		var lastBaselineMigration = DatabaseUtils.ValidateSqlServerInstallScriptMigrationPrefix(
 			DatabaseUtils.InstallScriptSqlServer(), migrations);
-		Assert.IsTrue(Array.IndexOf(migrations, lastBaselineMigration) < migrations.Length - 1);
+		Assert.IsTrue(Array.IndexOf(migrations, lastBaselineMigration) >= 0);
+	}
+
+	[TestMethod]
+	public void OlderSqlServerMigrationPrefixProducesPendingMigrationScript()
+	{
+		using var context = new SqlServerDbContext(
+			"DbType=SqlServer;Server=invalid.example.test;Initial Catalog=master;User ID=synthetic;Password=synthetic", true);
+		var migrations = context.Database.GetMigrations().ToArray();
+		var webAuthnIndex = Array.IndexOf(migrations, "20261007142730_AddWebAuthnCredentials");
+		Assert.IsTrue(webAuthnIndex > 0);
+		var baselineScript = string.Join("\n", migrations.Take(webAuthnIndex).Select(migration =>
+			$"INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion]) VALUES (N'{migration}', N'10.0.0');"));
+		var lastBaselineMigration = DatabaseUtils.ValidateSqlServerInstallScriptMigrationPrefix(baselineScript, migrations);
 		var pendingMigrationScript = context.GetService<IMigrator>().GenerateScript(lastBaselineMigration);
 		StringAssert.Contains(pendingMigrationScript, "CREATE TABLE [WebAuthnCredentials]");
 	}
