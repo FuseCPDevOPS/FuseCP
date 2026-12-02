@@ -86,7 +86,95 @@ namespace FuseCP.Portal
 				}
 
 				IPAddressesHeader.IsCollapsed = IsIpAddressesCollapsed;
+				try
+				{
+					await BindServerCertificateEnrollments();
+				}
+				catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
+				{
+					ShowErrorMessage("SERVER_CERTIFICATE_GET_ENROLLMENTS", ex);
+				}
 			}
+		}
+
+		private async Task BindServerCertificateEnrollments()
+		{
+			ServerInfo server = await ServerInfo();
+			if (server == null)
+				return;
+
+			bool supportedServer = !server.VirtualServer &&
+				server.OSPlatform == OSPlatform.Windows &&
+				!string.IsNullOrWhiteSpace(server.CertificateFingerprint) &&
+				FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl);
+			btnIssueServerCertificate.Visible = supportedServer;
+			btnActivateServerCertificate.Visible = false;
+			lblCertificateEligibility.Text = supportedServer
+				? "Issuance retrieves an unexpired certificate on retries. Activation changes the IIS binding only after explicit confirmation."
+				: "Issuance currently requires a non-virtual Windows Server with a pinned HTTPS URL.";
+
+			var enrollments = await ES.Services.Servers.GetServerCertificateEnrollmentsAsync(ServerId);
+			if (enrollments == null)
+				throw new InvalidOperationException("The Enterprise Server returned no certificate inventory response.");
+
+			pnlCertificateHistory.Visible = enrollments.Length > 0;
+			txtCertificateBundle.Visible = enrollments.Length > 0;
+			if (enrollments.Length == 0)
+			{
+				txtCertificateBundle.Text = string.Empty;
+				return;
+			}
+			btnActivateServerCertificate.Visible = supportedServer;
+
+			ServerCertificateEnrollmentResult latest = enrollments[0];
+			if (latest.Certificate == null || latest.Certificate.Length == 0 ||
+				latest.AuthorityCertificate == null || latest.AuthorityCertificate.Length == 0)
+				throw new InvalidOperationException("The latest certificate inventory record is missing public certificate material.");
+
+			txtCertificateBundle.Text = ToCertificatePem(latest.Certificate) +
+				Environment.NewLine +
+				ToCertificatePem(latest.AuthorityCertificate);
+
+			foreach (ServerCertificateEnrollmentResult enrollment in enrollments)
+				enrollment.ActivationStatus = "Not verified";
+
+			try
+			{
+				ServerCertificateActivationStatus activationStatus =
+					await ES.Services.Servers.GetServerCertificateActivationStatusAsync(ServerId);
+				if (activationStatus == null)
+					throw new InvalidOperationException("The Enterprise Server returned no certificate activation status.");
+
+				string activeFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(
+					activationStatus.CurrentCertificateFingerprint);
+				foreach (ServerCertificateEnrollmentResult enrollment in enrollments)
+				{
+					string enrollmentFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(
+						enrollment.CertificateFingerprint);
+					enrollment.ActivationStatus =
+						string.Equals(activeFingerprint, enrollmentFingerprint, StringComparison.Ordinal)
+							? activationStatus.CanRollback ? "Active IIS binding (rollback retained)" : "Active IIS binding"
+							: "Not active";
+				}
+			}
+			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) &&
+				!(ex is System.StackOverflowException) &&
+				!(ex is System.AccessViolationException))
+			{
+				foreach (ServerCertificateEnrollmentResult enrollment in enrollments)
+					enrollment.ActivationStatus = "Unable to verify";
+				ShowErrorMessage("SERVER_CERTIFICATE_STATUS", ex);
+			}
+
+			rptServerCertificateEnrollments.DataSource = enrollments;
+			rptServerCertificateEnrollments.DataBind();
+		}
+
+		private static string ToCertificatePem(byte[] certificate)
+		{
+			return "-----BEGIN CERTIFICATE-----" + Environment.NewLine +
+				Convert.ToBase64String(certificate, Base64FormattingOptions.InsertLineBreaks) +
+				Environment.NewLine + "-----END CERTIFICATE-----";
 		}
 
 		private async Task LoadNonCriticalAsync(Func<Task> action, Action onFailure)
@@ -361,6 +449,75 @@ namespace FuseCP.Portal
 		protected void btnUpdate_Click(object sender, EventArgs e)
 		{
 			UpdateServer();
+		}
+
+		protected async void btnIssueServerCertificate_Click(object sender, EventArgs e)
+		{
+			ServerId = PanelRequest.ServerId;
+			btnIssueServerCertificate.Enabled = false;
+			try
+			{
+				ServerInfo server = await ServerInfo();
+				if (server == null)
+					throw new InvalidOperationException("The Server was not found.");
+				if (!string.Equals(txtUrl.Text.Trim(), server.ServerUrl, StringComparison.OrdinalIgnoreCase))
+					throw new InvalidOperationException("Save the Server URL before issuing a certificate.");
+
+				ServerCertificateEnrollmentResult result =
+					await ES.Services.Servers.IssueServerCertificateAsync(PanelRequest.ServerId);
+				if (result == null)
+					throw new UnauthorizedAccessException("The Enterprise Server did not authorize certificate issuance.");
+
+				lblCertificateActionStatus.CssClass = result.WasReused
+					? "alert alert-info d-block mt-2"
+					: "alert alert-success d-block mt-2";
+				lblCertificateActionStatus.Text = result.WasReused
+					? "Retrieved the existing unexpired certificate. No new certificate was issued."
+					: "Certificate issued and recorded. It has not been installed or bound; activation is not verified.";
+				await BindServerCertificateEnrollments();
+			}
+			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
+			{
+				ShowErrorMessage("SERVER_CERTIFICATE_ISSUE", ex);
+			}
+			finally
+			{
+				btnIssueServerCertificate.Enabled = true;
+			}
+		}
+
+		protected async void btnActivateServerCertificate_Click(object sender, EventArgs e)
+		{
+			ServerId = PanelRequest.ServerId;
+			btnActivateServerCertificate.Enabled = false;
+			try
+			{
+				ServerInfo server = await ServerInfo();
+				if (server == null)
+					throw new InvalidOperationException("The Server was not found.");
+				if (!string.Equals(txtUrl.Text.Trim(), server.ServerUrl, StringComparison.OrdinalIgnoreCase))
+					throw new InvalidOperationException("Save the Server URL before activating a certificate.");
+
+				ServerCertificateActivationResult result =
+					await ES.Services.Servers.ActivateServerCertificateAsync(PanelRequest.ServerId);
+				if (result == null)
+					throw new UnauthorizedAccessException("The Enterprise Server did not authorize certificate activation.");
+
+				lblCertificateActionStatus.CssClass = "alert alert-success d-block mt-2";
+				lblCertificateActionStatus.Text =
+					"The issued certificate is active on the IIS binding, the endpoint passed verification, and Enterprise now pins its fingerprint.";
+				await BindServerCertificateEnrollments();
+			}
+			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) &&
+				!(ex is System.StackOverflowException) &&
+				!(ex is System.AccessViolationException))
+			{
+				ShowErrorMessage("SERVER_CERTIFICATE_ACTIVATE", ex);
+			}
+			finally
+			{
+				btnActivateServerCertificate.Enabled = true;
+			}
 		}
 
 		protected void btnCancel_Click(object sender, EventArgs e)

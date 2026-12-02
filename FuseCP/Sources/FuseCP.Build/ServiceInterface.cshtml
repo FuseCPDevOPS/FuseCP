@@ -85,7 +85,9 @@ public interface I@(Class.Identifier) {
 			name.StartsWith("Create", StringComparison.OrdinalIgnoreCase) ||
 			name.StartsWith("Exe", StringComparison.OrdinalIgnoreCase)) webMethod = "PUT";
 		else if (name.StartsWith("Update", StringComparison.OrdinalIgnoreCase) ||
-			name.StartsWith("Set", StringComparison.OrdinalIgnoreCase)) webMethod = "POST";
+			name.StartsWith("Set", StringComparison.OrdinalIgnoreCase) ||
+			name.StartsWith("Activate", StringComparison.OrdinalIgnoreCase) ||
+			name.StartsWith("Issue", StringComparison.OrdinalIgnoreCase)) webMethod = "POST";
 		else if (name.StartsWith("Delete", StringComparison.OrdinalIgnoreCase) || 
 			name.StartsWith("Remove", StringComparison.OrdinalIgnoreCase) ||
 			name.StartsWith("Drop", StringComparison.OrdinalIgnoreCase)) webMethod = "DELETE";

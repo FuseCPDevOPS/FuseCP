@@ -10062,6 +10062,70 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
                     b.ToTable("Servers");
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateEnrollment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("ID");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<byte[]>("AuthorityCertificate")
+                        .IsRequired()
+                        .HasColumnType("longblob");
+
+                    b.Property<string>("AuthorityThumbprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<byte[]>("Certificate")
+                        .IsRequired()
+                        .HasColumnType("longblob");
+
+                    b.Property<string>("CertificateThumbprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("IssuedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("KeyId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("NotAfterUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("NotBeforeUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("ServerId")
+                        .HasColumnType("int")
+                        .HasColumnName("ServerID");
+
+                    b.Property<string>("ServerName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("ServerUrl")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ServerCertificateEnrollments");
+
+                    b.HasIndex(new[] { "KeyId" }, "IX_ServerCertificateEnrollments_KeyId")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "ServerId" }, "IX_ServerCertificateEnrollments_ServerId");
+
+                    b.ToTable("ServerCertificateEnrollments");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.Service", b =>
                 {
                     b.Property<int>("ServiceId")

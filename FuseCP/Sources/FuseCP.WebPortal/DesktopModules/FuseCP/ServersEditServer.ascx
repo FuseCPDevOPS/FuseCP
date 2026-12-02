@@ -58,6 +58,59 @@
                         </tr>
                     </table>
                 </asp:Panel>
+                <fcp:CollapsiblePanel ID="ServerCertificateHeader" runat="server" IsCollapsed="true"
+                    TargetControlID="ServerCertificatePanel" ResourceKey="ServerCertificateHeader" Text="Server TLS Certificates"></fcp:CollapsiblePanel>
+                <asp:Panel ID="ServerCertificatePanel" runat="server" Height="0" Style="overflow: hidden;">
+                    <div class="p-3">
+                        <asp:Label ID="lblCertificateSafetyNote" runat="server" CssClass="alert alert-warning d-block"
+                            meta:resourcekey="lblCertificateSafetyNote" />
+                        <asp:Label ID="lblCertificateEligibility" runat="server" CssClass="form-text d-block mb-2" />
+                        <asp:Button ID="btnIssueServerCertificate" runat="server" CssClass="btn btn-primary"
+                            CausesValidation="false" UseSubmitBehavior="false"
+                            OnClick="btnIssueServerCertificate_Click"
+                            OnClientClick="if (!confirm('Issue or retrieve the Server TLS certificate? This will not install it or change the TLS binding.')) return false;"
+                            meta:resourcekey="btnIssueServerCertificate" />
+                        <asp:Button ID="btnActivateServerCertificate" runat="server" CssClass="btn btn-success ms-2"
+                            CausesValidation="false" UseSubmitBehavior="false"
+                            OnClick="btnActivateServerCertificate_Click"
+                            OnClientClick="if (!confirm('Activate the latest issued certificate on the live IIS binding? The previous binding will be restored if local verification fails.')) return false;"
+                            meta:resourcekey="btnActivateServerCertificate" />
+                        <asp:Label ID="lblCertificateActionStatus" runat="server" CssClass="d-block mt-2" />
+                        <asp:Panel ID="pnlCertificateHistory" runat="server" Visible="false" CssClass="mt-3">
+                            <h6>Certificate issuance history</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>Issued (UTC)</th>
+                                            <th>Server URL</th>
+                                            <th>SHA-256 fingerprint</th>
+                                            <th>Expires (UTC)</th>
+                                            <th>Activation</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <asp:Repeater ID="rptServerCertificateEnrollments" runat="server">
+                                            <ItemTemplate>
+                                                <tr>
+                                                    <td><%#: Eval("IssuedUtc", "{0:yyyy-MM-dd HH:mm:ss}") %></td>
+                                                    <td><%#: Eval("ServerUrl") %></td>
+                                                    <td class="font-monospace"><%#: Eval("CertificateFingerprint") %></td>
+                                                    <td><%#: Eval("NotAfterUtc", "{0:yyyy-MM-dd HH:mm:ss}") %></td>
+                                                    <td><%#: Eval("ActivationStatus") %></td>
+                                                </tr>
+                                            </ItemTemplate>
+                                        </asp:Repeater>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <asp:Label ID="lblCertificateBundle" runat="server" CssClass="form-label"
+                                meta:resourcekey="lblCertificateBundle" />
+                            <asp:TextBox ID="txtCertificateBundle" runat="server" TextMode="MultiLine"
+                                ReadOnly="true" Rows="10" CssClass="form-control font-monospace" />
+                        </asp:Panel>
+                    </div>
+                </asp:Panel>
                 <fcp:CollapsiblePanel ID="ADHeader" runat="server" IsCollapsed="true"
                     TargetControlID="ADPanel" ResourceKey="ADHeader" Text="Active Directory Settings"></fcp:CollapsiblePanel>
                 <asp:Panel ID="ADPanel" runat="server" Height="0" Style="overflow: hidden;">

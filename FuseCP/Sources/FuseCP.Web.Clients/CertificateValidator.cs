@@ -50,19 +50,48 @@ namespace FuseCP.Web.Clients
 	/// </summary>
 	public class PinnedCertificateValidator : System.IdentityModel.Selectors.X509CertificateValidator
 	{
-		private readonly string fingerprint;
+		private readonly string[] fingerprints;
+
+		public static System.ServiceModel.Security.X509ServiceCertificateAuthentication CreateAuthentication(string normalizedFingerprint)
+		{
+			return CreateAuthentication(new[] { normalizedFingerprint });
+		}
+
+		public static System.ServiceModel.Security.X509ServiceCertificateAuthentication CreateAuthentication(
+			IEnumerable<string> normalizedFingerprints)
+		{
+			return new System.ServiceModel.Security.X509ServiceCertificateAuthentication()
+			{
+				CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.Custom,
+				CustomCertificateValidator = new PinnedCertificateValidator(normalizedFingerprints)
+			};
+		}
 
 		public PinnedCertificateValidator(string normalizedFingerprint)
+			: this(new[] { normalizedFingerprint })
 		{
-			fingerprint = ClientBase.NormalizeCertificateFingerprint(normalizedFingerprint)
-				?? throw new ArgumentNullException(nameof(normalizedFingerprint));
+		}
+
+		public PinnedCertificateValidator(IEnumerable<string> normalizedFingerprints)
+		{
+			if (normalizedFingerprints == null)
+				throw new ArgumentNullException(nameof(normalizedFingerprints));
+
+			fingerprints = normalizedFingerprints
+				.Select(ClientBase.NormalizeCertificateFingerprint)
+				.Where(fingerprint => fingerprint != null)
+				.Distinct(StringComparer.Ordinal)
+				.ToArray();
+			if (fingerprints.Length == 0)
+				throw new ArgumentException("At least one valid SHA-256 certificate fingerprint is required.", nameof(normalizedFingerprints));
 		}
 
 		public override void Validate(X509Certificate2 certificate)
 		{
-			if (!ClientBase.MatchesCertificateFingerprint(certificate, fingerprint))
+			if (certificate == null || !fingerprints.Any(fingerprint =>
+				ClientBase.MatchesCertificateFingerprint(certificate, fingerprint)))
 				throw new System.IdentityModel.Tokens.SecurityTokenValidationException(
-					"The server TLS certificate does not match the pinned SHA-256 fingerprint configured for this server.");
+					"The server TLS certificate does not match any pinned SHA-256 fingerprint configured for this server.");
 		}
 	}
 }

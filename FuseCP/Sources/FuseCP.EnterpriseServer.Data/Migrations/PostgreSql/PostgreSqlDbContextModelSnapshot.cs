@@ -10063,6 +10063,70 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
                     b.ToTable("Servers", "public");
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateEnrollment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<byte[]>("AuthorityCertificate")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("AuthorityThumbprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<byte[]>("Certificate")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("CertificateThumbprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("IssuedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("KeyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("NotAfterUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("NotBeforeUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ServerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("ServerID");
+
+                    b.Property<string>("ServerName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ServerUrl")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ServerCertificateEnrollments");
+
+                    b.HasIndex(new[] { "KeyId" }, "IX_ServerCertificateEnrollments_KeyId")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "ServerId" }, "IX_ServerCertificateEnrollments_ServerId");
+
+                    b.ToTable("ServerCertificateEnrollments", "public");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.Service", b =>
                 {
                     b.Property<int>("ServiceId")

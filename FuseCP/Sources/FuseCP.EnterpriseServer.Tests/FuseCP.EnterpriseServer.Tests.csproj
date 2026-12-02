@@ -50,6 +50,12 @@
         <ProjectReference Include="..\FuseCP.Tests\FuseCP.Tests.csproj" />
     </ItemGroup>
 
+    <Target Name="BuildWindowsOsProviderForCertificateEnrollmentTests" BeforeTargets="BeforeBuild" Condition="'$(OS)' == 'Windows_NT'">
+        <MSBuild Projects="..\FuseCP.Providers.OS.Windows2022\FuseCP.Providers.OS.Windows2022.csproj"
+                 Targets="Build"
+                 Properties="Configuration=$(Configuration)" />
+    </Target>
+
     <ItemGroup>
         <Folder Include="App_Data\" />
         <Folder Include="TestResults\" />

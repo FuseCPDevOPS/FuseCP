@@ -1,0 +1,124 @@
+// Copyright (C) 2026 FuseCP
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using FuseCP.EnterpriseServer.Data.Entities;
+
+namespace FuseCP.EnterpriseServer
+{
+	public static class ServerCertificateEnrollmentStore
+	{
+		public static List<ServerCertificateEnrollmentResult> GetEnrollments(
+			FuseCP.EnterpriseServer.Data.DbContext database,
+			int serverId)
+		{
+			return database.Set<ServerCertificateEnrollment>()
+				.Where(enrollment => enrollment.ServerId == serverId)
+				.OrderByDescending(enrollment => enrollment.IssuedUtc)
+				.Select(enrollment => ToResult(enrollment, false))
+				.ToList();
+		}
+
+		public static ServerCertificateEnrollmentResult FindReusable(
+			FuseCP.EnterpriseServer.Data.DbContext database,
+			int serverId,
+			Uri serverUrl,
+			DateTime utcNow)
+		{
+			List<ServerCertificateEnrollment> enrollments = database.Set<ServerCertificateEnrollment>()
+				.Where(enrollment => enrollment.ServerId == serverId && enrollment.NotAfterUtc > utcNow)
+				.OrderByDescending(enrollment => enrollment.IssuedUtc)
+				.ToList();
+
+			foreach (ServerCertificateEnrollment enrollment in enrollments)
+			{
+				if (Uri.TryCreate(enrollment.ServerUrl, UriKind.Absolute, out Uri issuedUrl) &&
+					string.Equals(issuedUrl.Host, serverUrl.Host, StringComparison.OrdinalIgnoreCase))
+					return ToResult(enrollment, true);
+			}
+
+			return null;
+		}
+
+		public static ServerCertificateEnrollment CreateRecord(
+			int serverId,
+			ServerInfo server,
+			ServerCertificateEnrollmentResult result,
+			DateTime issuedUtc)
+		{
+			if (result.Certificate == null || result.Certificate.Length == 0 ||
+				result.AuthorityCertificate == null || result.AuthorityCertificate.Length == 0)
+				throw new InvalidOperationException("The certificate enrollment result does not contain public certificate material.");
+
+			using X509Certificate2 certificate = X509CertificateLoader.LoadCertificate(result.Certificate);
+
+			result.ServerName = server.ServerName;
+			result.ServerUrl = server.ServerUrl;
+			result.IssuedUtc = AsUtc(issuedUtc);
+			result.NotBeforeUtc = certificate.NotBefore.ToUniversalTime();
+			result.NotAfterUtc = certificate.NotAfter.ToUniversalTime();
+			result.CertificateFingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+
+			return new ServerCertificateEnrollment
+			{
+				ServerId = serverId,
+				ServerName = server.ServerName,
+				ServerUrl = server.ServerUrl,
+				KeyId = result.KeyId,
+				Certificate = result.Certificate,
+				AuthorityCertificate = result.AuthorityCertificate,
+				CertificateThumbprint = result.CertificateFingerprint,
+				AuthorityThumbprint = result.AuthorityThumbprint,
+				IssuedUtc = result.IssuedUtc,
+				NotBeforeUtc = result.NotBeforeUtc,
+				NotAfterUtc = result.NotAfterUtc
+			};
+		}
+
+		private static ServerCertificateEnrollmentResult ToResult(
+			ServerCertificateEnrollment enrollment,
+			bool wasReused)
+		{
+			return new ServerCertificateEnrollmentResult
+			{
+				KeyId = enrollment.KeyId,
+				Certificate = enrollment.Certificate,
+				AuthorityCertificate = enrollment.AuthorityCertificate,
+				AuthorityThumbprint = enrollment.AuthorityThumbprint,
+				CertificateFingerprint = enrollment.CertificateThumbprint,
+				ServerName = enrollment.ServerName,
+				ServerUrl = enrollment.ServerUrl,
+				IssuedUtc = AsUtc(enrollment.IssuedUtc),
+				NotBeforeUtc = AsUtc(enrollment.NotBeforeUtc),
+				NotAfterUtc = AsUtc(enrollment.NotAfterUtc),
+				WasReused = wasReused
+			};
+		}
+
+		private static DateTime AsUtc(DateTime value)
+		{
+			return value.Kind switch
+			{
+				DateTimeKind.Utc => value,
+				DateTimeKind.Local => value.ToUniversalTime(),
+				_ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+			};
+		}
+	}
+}

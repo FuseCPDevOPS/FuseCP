@@ -77,18 +77,27 @@ The installer does not currently offer a working Let's Encrypt flow. The
 intended first option is HTTP-01 when public port 80 reaches Portal, alongside
 the ability to use an existing certificate. Issuance, IIS binding, automatic
 renewal and failure handling must be implemented and tested before enabling
-the option. DNS-01 and private-CA or fingerprint-based trust remain future
-work, not implemented features.
+the option. DNS-01 remains future work for Let's Encrypt; the separate
+private-CA enrollment and activation flow is documented below.
 
 For a Windows Server installation using an installer-generated self-signed
 certificate, the setup completion log displays its SHA-256 fingerprint and a
-copy is saved to `%ProgramData%\FuseCP\server-certificate-fingerprint.txt`,
-in a folder whose write access is restricted to SYSTEM and Administrators.
+copy is saved to
+`%ProgramData%\FuseCP\ServerCertificateFingerprint\server-certificate-fingerprint.txt`,
+in a dedicated folder whose write access is restricted to SYSTEM and
+Administrators.
 Obtain the fingerprint through a trusted channel and enter it in the
-Portal's add-server page: Enterprise Server then pins exactly that
-certificate for its connections to that Server and fails closed on any
-mismatch. Private-CA certificate issuance on top of this verified channel
-remains future work.
+Portal's add-server page. Enterprise Server is configured to pin that
+certificate. Focused local WCF HTTPS tests confirm that the matching
+certificate is accepted and the Server password is sent within TLS, while a
+mismatching pin is rejected before the peer receives application data.
+Private-CA enrollment and guarded IIS activation are implemented for pinned,
+non-virtual Windows Servers, and a local end-to-end activation has been
+verified. The CA root is not installed into Windows trust stores automatically,
+so unpinned chain validation is not yet available. Automatic renewal,
+protected CA backup and recovery, installer integration, and clean-install
+validation remain incomplete; do not rely on this flow for production. See the
+[implementation progress](../../SERVER_CA_IMPLEMENTATION_PROGRESS.md).
 
 Release discovery uses exactly one source. The default is GitHub releases at
 `https://github.com/FuseCPDevOPS/FuseCP`. Set `Installer.GitHubUrl` in

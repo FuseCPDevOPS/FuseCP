@@ -104,6 +104,7 @@ namespace FuseCP.Server.Client
 		/// Null or empty disables pinning.
 		/// </summary>
 		public string ServerCertificateFingerprint { get; set; } = string.Empty;
+		public string[] ServerCertificateFingerprints { get; set; } = Array.Empty<string>();
 
 		public int Timeout
 		{
@@ -128,7 +129,9 @@ namespace FuseCP.Server.Client
 			proxy.Timeout = (timeout == -1) ? null : TimeSpan.FromMilliseconds(timeout * 1000);
 
 			// pin the server TLS certificate when a fingerprint is configured
-			if (!String.IsNullOrEmpty(ServerCertificateFingerprint))
+			if (ServerCertificateFingerprints != null && ServerCertificateFingerprints.Length > 0)
+				proxy.ServerCertificateFingerprints = ServerCertificateFingerprints;
+			else if (!String.IsNullOrEmpty(ServerCertificateFingerprint))
 				proxy.ServerCertificateFingerprint = ServerCertificateFingerprint;
 
 			// setup security assertion

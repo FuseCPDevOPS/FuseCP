@@ -30,6 +30,16 @@ namespace FuseCP.Server
 
 		public static void Main(string[] args)
 		{
+			if (args.Any(argument =>
+				string.Equals(argument, "--server-certificate-activation-service", StringComparison.OrdinalIgnoreCase)))
+			{
+				if (!System.OperatingSystem.IsWindows())
+					throw new PlatformNotSupportedException("The Server certificate activation helper can only run on Windows.");
+
+				WindowsServerCertificateActivator.RunAsService(args);
+				return;
+			}
+
 			//if (!Debugger.IsAttached) Debugger.Launch();
 			ConfigureProviderAssemblyResolver();
 			PasswordValidator.Init();

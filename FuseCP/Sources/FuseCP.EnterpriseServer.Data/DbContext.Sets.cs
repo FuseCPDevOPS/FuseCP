@@ -232,6 +232,9 @@ namespace FuseCP.EnterpriseServer.Data
 		DbSet<Server> servers = null;
 		public virtual DbSet<Server> Servers => servers ??= Set<Server>();
 
+		DbSet<ServerCertificateEnrollment> serverCertificateEnrollments = null;
+		public virtual DbSet<ServerCertificateEnrollment> ServerCertificateEnrollments => serverCertificateEnrollments ??= Set<ServerCertificateEnrollment>();
+
 		DbSet<Service> services = null;
 		public virtual DbSet<Service> Services => services ??= Set<Service>();
 

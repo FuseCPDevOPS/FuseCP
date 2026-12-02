@@ -12064,5 +12064,76 @@ DELIMITER ;
 CALL MigrationsScript();
 DROP PROCEDURE MigrationsScript;
 
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261202145459_AddServerCertificateEnrollments') THEN
+
+    CREATE TABLE `ServerCertificateEnrollments` (
+        `ID` int NOT NULL AUTO_INCREMENT,
+        `ServerID` int NOT NULL,
+        `ServerName` varchar(100) CHARACTER SET utf8mb4 NOT NULL,
+        `ServerUrl` varchar(255) CHARACTER SET utf8mb4 NOT NULL,
+        `KeyId` char(36) COLLATE ascii_general_ci NOT NULL,
+        `Certificate` longblob NOT NULL,
+        `AuthorityCertificate` longblob NOT NULL,
+        `CertificateThumbprint` varchar(64) CHARACTER SET utf8mb4 NOT NULL,
+        `AuthorityThumbprint` varchar(64) CHARACTER SET utf8mb4 NOT NULL,
+        `IssuedUtc` datetime(6) NOT NULL,
+        `NotBeforeUtc` datetime(6) NOT NULL,
+        `NotAfterUtc` datetime(6) NOT NULL,
+        CONSTRAINT `PK_ServerCertificateEnrollments` PRIMARY KEY (`ID`)
+    ) CHARACTER SET=utf8mb4;
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261202145459_AddServerCertificateEnrollments') THEN
+
+    CREATE UNIQUE INDEX `IX_ServerCertificateEnrollments_KeyId` ON `ServerCertificateEnrollments` (`KeyId`);
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261202145459_AddServerCertificateEnrollments') THEN
+
+    CREATE INDEX `IX_ServerCertificateEnrollments_ServerId` ON `ServerCertificateEnrollments` (`ServerID`);
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261202145459_AddServerCertificateEnrollments') THEN
+
+    INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
+    VALUES ('20261202145459_AddServerCertificateEnrollments', '9.0.9');
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
 COMMIT;
 

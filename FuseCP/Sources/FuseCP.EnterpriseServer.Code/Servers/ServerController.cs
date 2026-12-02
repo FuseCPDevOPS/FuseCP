@@ -31,6 +31,7 @@ using System.IO;
 using System.IO.Packaging;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Xml;
@@ -38,6 +39,9 @@ using Whois.NET;
 using OS = FuseCP.Server.Client;
 using FuseCP.Server.Client;
 using FuseCP.EnterpriseServer.Data;
+#if NETCOREAPP
+using Microsoft.EntityFrameworkCore;
+#endif
 
 namespace FuseCP.EnterpriseServer
 {
@@ -516,7 +520,7 @@ namespace FuseCP.EnterpriseServer
 			if (!server.VirtualServer)
 			{
 				if (server.CertificateFingerprint != null &&
-					!(server.ServerUrl ?? "").StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+					!FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
 					throw new ArgumentException("A server certificate fingerprint can only be used with an https:// server URL.");
 
 				int availResult = CheckServerAvailable(server.ServerUrl, server.Password, server.CertificateFingerprint);
@@ -578,8 +582,6 @@ namespace FuseCP.EnterpriseServer
 			// get original server
 			ServerInfo origServer = GetServerByIdInternal(server.ServerId);
 
-			TaskManager.StartTask("SERVER", "UPDATE", origServer.ServerName, server.ServerId);
-
 			// preserve passwords
 			server.Password = origServer.Password;
 			server.ADPassword = origServer.ADPassword;
@@ -589,12 +591,10 @@ namespace FuseCP.EnterpriseServer
 				FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint)
 				?? origServer.CertificateFingerprint;
 			if (server.CertificateFingerprint != null &&
-				!(server.ServerUrl ?? "").StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-			{
-				// a TLS pin is meaningless without TLS; keeping it would only break connectivity
-				TaskManager.WriteWarning("The pinned server certificate fingerprint was removed because the server URL no longer uses https.");
-				server.CertificateFingerprint = null;
-			}
+				!FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
+				throw new ArgumentException("A server certificate fingerprint can only be used with an https:// server URL.", nameof(server.ServerUrl));
+
+			TaskManager.StartTask("SERVER", "UPDATE", origServer.ServerName, server.ServerId);
 
 			// check server availability
 			if (!origServer.VirtualServer)
@@ -630,6 +630,310 @@ namespace FuseCP.EnterpriseServer
 		public int UpdateServerConnectionPassword(int serverId, string password)
 		{
 			throw new InvalidOperationException("Direct server connection password reset through the GUI or web API is disabled. Use the installer-based recovery flow on the server host, then reconcile Enterprise with Recover-ServerCredential.ps1.");
+		}
+
+		public ServerCertificateEnrollmentResult IssueServerCertificate(int serverId)
+		{
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0)
+				return null;
+
+			ServerInfo server = GetServerByIdInternal(serverId);
+			if (server == null)
+				throw new InvalidOperationException($"Server with ID {serverId} was not found.");
+			if (server.VirtualServer ||
+				string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
+				!Uri.TryCreate(server.ServerUrl, UriKind.Absolute, out Uri serverUrl) ||
+				!string.Equals(serverUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+				throw new InvalidOperationException(
+					"Certificate issuance requires a registered non-virtual Server with a pinned HTTPS URL.");
+
+			using DataProvider database = Database.Context;
+			using var transaction = database.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+			ServerCertificateEnrollmentResult existing = ServerCertificateEnrollmentStore.FindReusable(
+				database,
+				serverId,
+				serverUrl,
+				DateTime.UtcNow);
+			if (existing != null)
+			{
+				transaction.Commit();
+				return existing;
+			}
+
+			List<ServiceInfo> osServices = GetServicesByServerIdGroupName(serverId, ResourceGroups.Os);
+			if (osServices == null || osServices.Count == 0)
+				throw new InvalidOperationException("The Server has no registered operating-system service.");
+
+			var operatingSystem = new OS.OperatingSystem();
+			ServiceProviderProxy.Init(operatingSystem, osServices[0].ServiceId);
+			ServerCertificateSigningRequest signingRequest = null;
+			bool commitAttempted = false;
+			try
+			{
+				signingRequest = operatingSystem.CreateServerCertificateSigningRequest();
+				if (signingRequest == null || signingRequest.KeyId == Guid.Empty)
+					throw new InvalidOperationException("The Server returned an invalid certificate signing request.");
+				if (signingRequest.Request == null || signingRequest.Request.Length == 0)
+					throw new InvalidOperationException("The Server returned an invalid certificate signing request.");
+
+				ServerCertificateEnrollmentResult result = WindowsServerCertificateSigner.Issue(
+					signingRequest.Request,
+					serverUrl);
+				result.KeyId = signingRequest.KeyId;
+				database.Set<FuseCP.EnterpriseServer.Data.Entities.ServerCertificateEnrollment>().Add(
+					ServerCertificateEnrollmentStore.CreateRecord(serverId, server, result, DateTime.UtcNow));
+				database.SaveChanges();
+				commitAttempted = true;
+				transaction.Commit();
+				return result;
+			}
+			catch (Exception issuanceException) when (!(issuanceException is OutOfMemoryException) &&
+				!(issuanceException is StackOverflowException) &&
+				!(issuanceException is AccessViolationException))
+			{
+				if (signingRequest != null && signingRequest.KeyId != Guid.Empty && !commitAttempted)
+				{
+					try
+					{
+						operatingSystem.DeleteServerCertificatePrivateKey(signingRequest.KeyId);
+					}
+					catch (Exception cleanupException) when (!(cleanupException is OutOfMemoryException) &&
+						!(cleanupException is StackOverflowException) &&
+						!(cleanupException is AccessViolationException))
+					{
+						throw new AggregateException(
+							"Certificate issuance failed and the unissued Server private key could not be removed.",
+							issuanceException,
+							cleanupException);
+					}
+				}
+
+				throw;
+			}
+		}
+
+		public List<ServerCertificateEnrollmentResult> GetServerCertificateEnrollments(int serverId)
+		{
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0)
+				return new List<ServerCertificateEnrollmentResult>();
+
+			using DataProvider database = Database.Context;
+			return ServerCertificateEnrollmentStore.GetEnrollments(database, serverId);
+		}
+
+		public ServerCertificateActivationResult ActivateServerCertificate(int serverId)
+		{
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0)
+				return null;
+
+			ServerInfo server = GetServerByIdInternal(serverId);
+			if (server == null)
+				throw new InvalidOperationException($"Server with ID {serverId} was not found.");
+			if (server.VirtualServer ||
+				server.OSPlatform != OSPlatform.Windows ||
+				string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
+				!Uri.TryCreate(server.ServerUrl, UriKind.Absolute, out Uri serverUrl) ||
+				!string.Equals(serverUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+				throw new InvalidOperationException(
+					"Certificate activation requires a registered non-virtual Windows Server with a pinned HTTPS URL.");
+
+			ServerCertificateEnrollmentResult enrollment;
+			using (DataProvider database = Database.Context)
+				enrollment = ServerCertificateEnrollmentStore.FindReusable(database, serverId, serverUrl, DateTime.UtcNow);
+			if (enrollment == null ||
+				enrollment.Certificate == null ||
+				enrollment.Certificate.Length == 0 ||
+				enrollment.AuthorityCertificate == null ||
+				enrollment.AuthorityCertificate.Length == 0 ||
+				enrollment.KeyId == Guid.Empty)
+				throw new InvalidOperationException("The Server has no valid issued certificate available for activation.");
+
+			List<ServiceInfo> osServices = GetServicesByServerIdGroupName(serverId, ResourceGroups.Os);
+			if (osServices == null || osServices.Count == 0)
+				throw new InvalidOperationException("The Server has no registered operating-system service.");
+
+			var operatingSystem = new OS.OperatingSystem();
+			ServiceProviderProxy.Init(
+				operatingSystem,
+				osServices[0].ServiceId,
+				additionalServerCertificateFingerprints: new[] { enrollment.CertificateFingerprint });
+
+			string serverPin = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint);
+			string issuedFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(enrollment.CertificateFingerprint);
+			ServerCertificateActivationStatus initialStatus =
+				operatingSystem.GetServerCertificateActivationStatus(server.ServerUrl);
+			if (initialStatus == null)
+				throw new InvalidOperationException("The Server returned no certificate activation status.");
+
+			string currentFingerprint =
+				FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(initialStatus.CurrentCertificateFingerprint);
+			string rollbackFingerprint;
+			ServerCertificateActivationResult activation;
+			if (string.Equals(currentFingerprint, issuedFingerprint, StringComparison.Ordinal))
+			{
+				rollbackFingerprint =
+					FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(initialStatus.PreviousCertificateFingerprint);
+				if (!initialStatus.CanRollback || rollbackFingerprint == null)
+					throw new InvalidOperationException("The issued certificate is already bound, but no verified rollback point exists.");
+
+				activation = new ServerCertificateActivationResult
+				{
+					CertificateFingerprint = issuedFingerprint,
+					PreviousCertificateFingerprint = rollbackFingerprint
+				};
+			}
+			else
+			{
+				if (!string.Equals(currentFingerprint, serverPin, StringComparison.Ordinal))
+					throw new InvalidOperationException("The active IIS certificate matches neither the Server pin nor the issued certificate.");
+
+				rollbackFingerprint = serverPin;
+				activation = operatingSystem.ActivateServerCertificate(
+					new ServerCertificateActivationRequest
+					{
+						KeyId = enrollment.KeyId,
+						ServerUrl = server.ServerUrl,
+						Certificate = enrollment.Certificate,
+						AuthorityCertificate = enrollment.AuthorityCertificate,
+						AuthorityThumbprint = enrollment.AuthorityThumbprint,
+						CertificateFingerprint = issuedFingerprint,
+						ExpectedPreviousCertificateFingerprint = serverPin
+					});
+			}
+			if (activation == null)
+				throw new InvalidOperationException("The Server returned no certificate activation result.");
+
+			try
+			{
+				if (!string.Equals(
+						FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(activation.CertificateFingerprint),
+						issuedFingerprint,
+						StringComparison.Ordinal) ||
+					!string.Equals(
+						FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(activation.PreviousCertificateFingerprint),
+						rollbackFingerprint,
+						StringComparison.Ordinal))
+					throw new InvalidOperationException("The Server activation helper returned unexpected certificate fingerprints.");
+
+				ServerCertificateActivationStatus status =
+					operatingSystem.GetServerCertificateActivationStatus(server.ServerUrl);
+				if (status == null ||
+					!string.Equals(
+						FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint),
+						issuedFingerprint,
+						StringComparison.Ordinal) ||
+					!status.CanRollback)
+					throw new InvalidOperationException("The IIS binding did not report the issued certificate and a verified rollback point.");
+
+				ServerInfo updatedServer = GetServerByIdInternal(serverId);
+				updatedServer.CertificateFingerprint = issuedFingerprint;
+				int updateResult = UpdateServer(updatedServer);
+				if (updateResult < 0)
+					throw new InvalidOperationException($"Enterprise could not verify and save the new Server certificate pin (result {updateResult}).");
+
+				return activation;
+			}
+			catch (Exception activationVerificationException) when (!(activationVerificationException is OutOfMemoryException) &&
+				!(activationVerificationException is StackOverflowException) &&
+				!(activationVerificationException is AccessViolationException))
+			{
+				try
+				{
+					ServerCertificateActivationStatus currentStatus =
+						operatingSystem.GetServerCertificateActivationStatus(server.ServerUrl);
+					if (currentStatus == null)
+						throw new InvalidOperationException("The Server returned no certificate status during activation recovery.");
+
+					string recoveryFingerprint =
+						FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(currentStatus.CurrentCertificateFingerprint);
+					if (string.Equals(recoveryFingerprint, issuedFingerprint, StringComparison.Ordinal))
+					{
+						if (!currentStatus.CanRollback)
+							throw new InvalidOperationException("The Server no longer has a verified rollback point.");
+
+						ServerCertificateRollbackResult rollback =
+							operatingSystem.RollbackServerCertificateActivation(server.ServerUrl, issuedFingerprint);
+						if (!string.Equals(
+								FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(rollback?.RestoredCertificateFingerprint),
+								rollbackFingerprint,
+								StringComparison.Ordinal))
+							throw new InvalidOperationException("The Server did not restore the previously pinned certificate.");
+					}
+					else if (!string.Equals(recoveryFingerprint, rollbackFingerprint, StringComparison.Ordinal))
+					{
+						throw new InvalidOperationException("The Server is presenting neither the issued nor the previously pinned certificate.");
+					}
+
+					ServerInfo savedServer = GetServerByIdInternal(serverId);
+					if (!string.Equals(
+							FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(savedServer.CertificateFingerprint),
+							rollbackFingerprint,
+							StringComparison.Ordinal))
+					{
+						savedServer.CertificateFingerprint = rollbackFingerprint;
+						int restoreResult = UpdateServer(savedServer);
+						if (restoreResult < 0)
+							throw new InvalidOperationException($"Enterprise could not restore the previous Server pin (result {restoreResult}).");
+					}
+				}
+				catch (Exception rollbackException) when (!(rollbackException is OutOfMemoryException) &&
+					!(rollbackException is StackOverflowException) &&
+					!(rollbackException is AccessViolationException))
+				{
+					throw new AggregateException(
+						"Certificate activation verification failed and automatic binding/pin rollback was incomplete.",
+						activationVerificationException,
+						rollbackException);
+				}
+
+				throw new InvalidOperationException(
+					"Certificate activation verification failed; the previous IIS binding and Enterprise pin were restored.",
+					activationVerificationException);
+			}
+		}
+
+		public ServerCertificateActivationStatus GetServerCertificateActivationStatus(int serverId)
+		{
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0)
+				return null;
+
+			ServerInfo server = GetServerByIdInternal(serverId);
+			if (server == null)
+				throw new InvalidOperationException($"Server with ID {serverId} was not found.");
+			if (server.VirtualServer ||
+				server.OSPlatform != OSPlatform.Windows ||
+				string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
+				!FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
+				throw new InvalidOperationException("Certificate activation status is available only for pinned Windows HTTPS Servers.");
+
+			List<ServiceInfo> osServices = GetServicesByServerIdGroupName(serverId, ResourceGroups.Os);
+			if (osServices == null || osServices.Count == 0)
+				throw new InvalidOperationException("The Server has no registered operating-system service.");
+
+			ServerCertificateEnrollmentResult enrollment;
+			using (DataProvider database = Database.Context)
+			{
+				if (!Uri.TryCreate(server.ServerUrl, UriKind.Absolute, out Uri serverUrl))
+					throw new InvalidOperationException("The registered Server URL is invalid.");
+				enrollment = ServerCertificateEnrollmentStore.FindReusable(database, serverId, serverUrl, DateTime.UtcNow);
+			}
+
+			var operatingSystem = new OS.OperatingSystem();
+			ServiceProviderProxy.Init(
+				operatingSystem,
+				osServices[0].ServiceId,
+				additionalServerCertificateFingerprints: enrollment == null
+					? Array.Empty<string>()
+					: new[] { enrollment.CertificateFingerprint });
+			return operatingSystem.GetServerCertificateActivationStatus(server.ServerUrl);
 		}
 
 		public ServerAuthenticationInfo HardenServerAuthentication(int serverId)

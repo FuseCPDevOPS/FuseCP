@@ -54,6 +54,12 @@ namespace FuseCP.Providers.OS
 		TerminalSession[] GetTerminalServicesSessions();
 		void CloseTerminalServicesSession(int sessionId);
 
+		ServerCertificateSigningRequest CreateServerCertificateSigningRequest();
+		void DeleteServerCertificatePrivateKey(Guid keyId);
+		ServerCertificateActivationResult ActivateServerCertificate(ServerCertificateActivationRequest request);
+		ServerCertificateActivationStatus GetServerCertificateActivationStatus(string serverUrl);
+		ServerCertificateRollbackResult RollbackServerCertificateActivation(string serverUrl, string expectedCertificateFingerprint);
+
 
 
 		Installer WinGet { get; }

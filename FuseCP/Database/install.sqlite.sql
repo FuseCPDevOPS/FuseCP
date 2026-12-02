@@ -9750,5 +9750,27 @@ ALTER TABLE "Servers" ADD "CertificateFingerprint" TEXT NULL;
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261130224953_AddServerCertificateFingerprint', '9.0.9');
 
+CREATE TABLE "ServerCertificateEnrollments" (
+    "ID" INTEGER NOT NULL CONSTRAINT "PK_ServerCertificateEnrollments" PRIMARY KEY AUTOINCREMENT,
+    "ServerID" INTEGER NOT NULL,
+    "ServerName" TEXT NOT NULL,
+    "ServerUrl" TEXT NOT NULL,
+    "KeyId" TEXT NOT NULL,
+    "Certificate" BLOB NOT NULL,
+    "AuthorityCertificate" BLOB NOT NULL,
+    "CertificateThumbprint" TEXT NOT NULL,
+    "AuthorityThumbprint" TEXT NOT NULL,
+    "IssuedUtc" TEXT NOT NULL,
+    "NotBeforeUtc" TEXT NOT NULL,
+    "NotAfterUtc" TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX "IX_ServerCertificateEnrollments_KeyId" ON "ServerCertificateEnrollments" ("KeyId");
+
+CREATE INDEX "IX_ServerCertificateEnrollments_ServerId" ON "ServerCertificateEnrollments" ("ServerID");
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261202144308_AddServerCertificateEnrollments', '9.0.9');
+
 COMMIT;
 

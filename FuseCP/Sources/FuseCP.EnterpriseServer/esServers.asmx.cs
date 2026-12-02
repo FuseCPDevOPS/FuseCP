@@ -113,6 +113,30 @@ namespace FuseCP.EnterpriseServer
             return ServerController.UpdateServerConnectionPassword(serverId, password);
         }
 
+        [WebMethod]
+        public ServerCertificateEnrollmentResult IssueServerCertificate(int serverId)
+        {
+            return ServerController.IssueServerCertificate(serverId);
+        }
+
+        [WebMethod]
+        public List<ServerCertificateEnrollmentResult> GetServerCertificateEnrollments(int serverId)
+        {
+            return ServerController.GetServerCertificateEnrollments(serverId);
+        }
+
+        [WebMethod]
+        public ServerCertificateActivationResult ActivateServerCertificate(int serverId)
+        {
+            return ServerController.ActivateServerCertificate(serverId);
+        }
+
+        [WebMethod]
+        public ServerCertificateActivationStatus GetServerCertificateActivationStatus(int serverId)
+        {
+            return ServerController.GetServerCertificateActivationStatus(serverId);
+        }
+
 		[WebMethod]
 		public ServerAuthenticationInfo HardenServerAuthentication(int serverId)
 		{

@@ -35,6 +35,8 @@ using System.Management.Automation;
 using System.Management.Automation.Runspaces;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.ServiceProcess;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -72,6 +74,74 @@ namespace FuseCP.Providers.OS
             get { return FileUtils.EvaluateSystemVariables(ProviderSettings["UsersHome"]); }
         }
         #endregion
+
+        public ServerCertificateSigningRequest CreateServerCertificateSigningRequest()
+        {
+            Guid keyId = Guid.NewGuid();
+            string keyName = ServerCertificatePrivateKeyNames.GetName(keyId);
+            var creationParameters = new CngKeyCreationParameters
+            {
+                Provider = CngProvider.MicrosoftSoftwareKeyStorageProvider,
+                KeyCreationOptions = CngKeyCreationOptions.MachineKey,
+                KeyUsage = CngKeyUsages.Signing,
+                ExportPolicy = CngExportPolicies.None
+            };
+
+            using CngKey key = CngKey.Create(CngAlgorithm.ECDsaP256, keyName, creationParameters);
+            try
+            {
+                using var ecdsa = new ECDsaCng(key);
+                var request = new CertificateRequest("CN=FuseCP Server", ecdsa, HashAlgorithmName.SHA256);
+                return new ServerCertificateSigningRequest
+                {
+                    KeyId = keyId,
+                    Request = request.CreateSigningRequest()
+                };
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                try
+                {
+                    key.Delete();
+                }
+                catch (Exception cleanupException) when (!(cleanupException is OutOfMemoryException) && !(cleanupException is StackOverflowException) && !(cleanupException is AccessViolationException))
+                {
+                    throw new AggregateException("CSR creation failed and the temporary Server key could not be deleted.", ex, cleanupException);
+                }
+
+                throw;
+            }
+        }
+
+        public void DeleteServerCertificatePrivateKey(Guid keyId)
+        {
+            if (keyId == Guid.Empty)
+                throw new ArgumentException("A Server certificate key identifier is required.", nameof(keyId));
+
+            string keyName = ServerCertificatePrivateKeyNames.GetName(keyId);
+            using CngKey key = CngKey.Open(
+                keyName,
+                CngProvider.MicrosoftSoftwareKeyStorageProvider,
+                CngKeyOpenOptions.MachineKey);
+            key.Delete();
+        }
+
+        public ServerCertificateActivationResult ActivateServerCertificate(ServerCertificateActivationRequest request)
+        {
+            return ServerCertificateActivationClient.Activate(request);
+        }
+
+        public ServerCertificateActivationStatus GetServerCertificateActivationStatus(string serverUrl)
+        {
+            return ServerCertificateActivationClient.GetStatus(serverUrl);
+        }
+
+        public ServerCertificateRollbackResult RollbackServerCertificateActivation(
+            string serverUrl,
+            string expectedCertificateFingerprint)
+        {
+            return ServerCertificateActivationClient.Rollback(serverUrl, expectedCertificateFingerprint);
+        }
 
         #region Files
         public string PathCombine(params string[] segments) => Path.Join(segments);

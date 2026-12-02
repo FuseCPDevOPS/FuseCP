@@ -51,6 +51,12 @@
         <ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
     </ItemGroup>
     <ItemGroup>
+        <Reference Include="Microsoft.Web.Administration">
+          <HintPath>..\..\Lib\References\Microsoft\Microsoft.Web.Administration.dll</HintPath>
+          <Private>true</Private>
+        </Reference>
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="RazorBlade" Version="0.10.0" GeneratePathProperty="true" PrivateAssets="all" ExcludeAssets="all" />
         <PackageReference Include="System.Configuration.ConfigurationManager" Version="10.0.14" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />

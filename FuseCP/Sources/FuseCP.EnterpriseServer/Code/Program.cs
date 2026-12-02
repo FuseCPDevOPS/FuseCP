@@ -22,6 +22,15 @@ namespace FuseCP.EnterpriseServer
 
 		public static void Main(string[] args)
 		{
+			if (args.Length > 0 &&
+				string.Equals(args[0], "--certificate-signer-service", System.StringComparison.OrdinalIgnoreCase))
+			{
+				if (!System.OperatingSystem.IsWindows())
+					throw new System.PlatformNotSupportedException("The Windows certificate signer service can only run on Windows.");
+				WindowsServerCertificateSigner.RunAsService(args[1..]);
+				return;
+			}
+
             //if (!Debugger.IsAttached) Debugger.Launch();
             UsernamePasswordValidator.Init();
             //Web.Clients.CertificateValidator.Init();

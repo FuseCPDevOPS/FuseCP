@@ -546,34 +546,51 @@ Add-AppxPackage ""{tmpFile}""");
 	}
 
 	public const string ServerCertificateFingerprintFileName = "server-certificate-fingerprint.txt";
+	public const string ServerCertificateFingerprintDirectoryName = "ServerCertificateFingerprint";
 
 	/// <summary>
-	/// Stores the Server certificate fingerprint under ProgramData\FuseCP so administrators can
-	/// retrieve it after setup. Write access to the folder is restricted to SYSTEM and
-	/// Administrators first, because replacing the file would defeat fingerprint verification.
-	/// Failures are logged and never abort setup; the fingerprint remains in the setup log.
+	/// Stores the Server certificate fingerprint in a dedicated ProgramData subdirectory so
+	/// protecting it does not change permissions on other FuseCP data. Failures are logged and
+	/// never abort setup; the fingerprint remains in the setup log.
 	/// </summary>
 	public void SaveServerCertificateFingerprint(string host, X509Certificate2 certificate)
 	{
-		var directory = Path.Combine(
+		var fuseCpDirectory = Path.Combine(
 			Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), FuseCP);
+		var directory = Path.Combine(fuseCpDirectory, ServerCertificateFingerprintDirectoryName);
+		var legacyFile = Path.Combine(fuseCpDirectory, ServerCertificateFingerprintFileName);
 		try
 		{
 			Directory.CreateDirectory(directory);
-			// restrict write access before writing: drop inherited ACEs, SYSTEM + Administrators only
+			// Restrict this dedicated directory before writing so the file cannot be replaced.
 			SecurityUtils.GrantNtfsPermissionsBySid(directory, SystemSID.SYSTEM, NtfsPermission.FullControl, false, false);
 			SecurityUtils.GrantNtfsPermissionsBySid(directory, SystemSID.ADMINISTRATORS, NtfsPermission.FullControl, false, true);
 			var file = WriteServerCertificateFingerprintFile(directory, host, certificate);
+			if (!TryDeleteServerCertificateFingerprintFile(legacyFile))
+				InstallLog($"Could not remove the previous Server certificate fingerprint file at {legacyFile}.");
 			InstallLog($"Saved the Server certificate fingerprint to {file}.");
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 		{
 			// remove any stale fingerprint from an earlier installation rather than leave misleading data
-			try { File.Delete(Path.Combine(directory, ServerCertificateFingerprintFileName)); }
-			catch (IOException) { }
-			catch (UnauthorizedAccessException) { }
+			TryDeleteServerCertificateFingerprintFile(Path.Combine(directory, ServerCertificateFingerprintFileName));
+			TryDeleteServerCertificateFingerprintFile(legacyFile);
 			Log.WriteError($"Could not save the Server certificate fingerprint to {directory}.", ex);
 			InstallLog("Could not save the Server certificate fingerprint file; use the fingerprint from this setup log.");
+		}
+	}
+
+	private bool TryDeleteServerCertificateFingerprintFile(string path)
+	{
+		try
+		{
+			File.Delete(path);
+			return true;
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+		{
+			Log.WriteError($"Could not remove a stale Server certificate fingerprint file at {path}.", ex);
+			return false;
 		}
 	}
 

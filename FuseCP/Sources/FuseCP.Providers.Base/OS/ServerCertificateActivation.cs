@@ -1,0 +1,194 @@
+// Copyright (C) 2026 FuseCP
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.IO.Pipes;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace FuseCP.Providers.OS
+{
+	[Serializable]
+	public class ServerCertificateActivationRequest
+	{
+		public Guid KeyId { get; set; }
+		public string ServerUrl { get; set; }
+		public byte[] Certificate { get; set; }
+		public byte[] AuthorityCertificate { get; set; }
+		public string AuthorityThumbprint { get; set; }
+		public string CertificateFingerprint { get; set; }
+		public string ExpectedPreviousCertificateFingerprint { get; set; }
+	}
+
+	[Serializable]
+	public class ServerCertificateActivationResult
+	{
+		public string CertificateFingerprint { get; set; }
+		public string PreviousCertificateFingerprint { get; set; }
+	}
+
+	[Serializable]
+	public class ServerCertificateActivationStatus
+	{
+		public string CurrentCertificateFingerprint { get; set; }
+		public string PreviousCertificateFingerprint { get; set; }
+		public bool CanRollback { get; set; }
+	}
+
+	[Serializable]
+	public class ServerCertificateRollbackResult
+	{
+		public string RestoredCertificateFingerprint { get; set; }
+		public string ReplacedCertificateFingerprint { get; set; }
+	}
+
+	public class ServerCertificateActivationPipeRequest
+	{
+		public string Operation { get; set; }
+		public string ServerUrl { get; set; }
+		public string ExpectedCertificateFingerprint { get; set; }
+		public ServerCertificateActivationRequest Activation { get; set; }
+	}
+
+	public class ServerCertificateActivationPipeResponse
+	{
+		public string CertificateFingerprint { get; set; }
+		public string PreviousCertificateFingerprint { get; set; }
+		public bool CanRollback { get; set; }
+		public string Error { get; set; }
+	}
+
+	public static class ServerCertificatePrivateKeyNames
+	{
+		private const string Prefix = "FuseCP.ServerCertificate.";
+
+		public static string GetName(Guid keyId)
+		{
+			if (keyId == Guid.Empty)
+				throw new ArgumentException("A Server certificate key identifier is required.", nameof(keyId));
+
+			return Prefix + keyId.ToString("N");
+		}
+	}
+
+	public static class ServerCertificateActivationClient
+	{
+		public const string PipeName = "FuseCP.ServerCertificateActivator";
+		private const int MaximumMessageBytes = 128 * 1024;
+		private const int ConnectionTimeoutMilliseconds = 5000;
+
+		public static ServerCertificateActivationResult Activate(ServerCertificateActivationRequest request)
+		{
+			ArgumentNullException.ThrowIfNull(request);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "activate",
+				Activation = request
+			});
+			return new ServerCertificateActivationResult
+			{
+				CertificateFingerprint = response.CertificateFingerprint,
+				PreviousCertificateFingerprint = response.PreviousCertificateFingerprint
+			};
+		}
+
+		public static ServerCertificateActivationStatus GetStatus(string serverUrl)
+		{
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "status",
+				ServerUrl = serverUrl
+			});
+			return new ServerCertificateActivationStatus
+			{
+				CurrentCertificateFingerprint = response.CertificateFingerprint,
+				PreviousCertificateFingerprint = response.PreviousCertificateFingerprint,
+				CanRollback = response.CanRollback
+			};
+		}
+
+		public static ServerCertificateRollbackResult Rollback(string serverUrl, string expectedCertificateFingerprint)
+		{
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "rollback",
+				ServerUrl = serverUrl,
+				ExpectedCertificateFingerprint = expectedCertificateFingerprint
+			});
+			return new ServerCertificateRollbackResult
+			{
+				RestoredCertificateFingerprint = response.PreviousCertificateFingerprint,
+				ReplacedCertificateFingerprint = response.CertificateFingerprint
+			};
+		}
+
+		private static ServerCertificateActivationPipeResponse Send(ServerCertificateActivationPipeRequest request)
+		{
+			if (!OperatingSystem.IsWindows())
+				throw new PlatformNotSupportedException("Server certificate activation is available only on Windows.");
+
+			byte[] message = JsonSerializer.SerializeToUtf8Bytes(request);
+			using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.None);
+			pipe.Connect(ConnectionTimeoutMilliseconds);
+			WriteMessage(pipe, message);
+			ServerCertificateActivationPipeResponse response = JsonSerializer.Deserialize<ServerCertificateActivationPipeResponse>(ReadMessage(pipe))
+				?? throw new InvalidDataException("The Server certificate activation helper returned an empty response.");
+			if (!string.IsNullOrEmpty(response.Error))
+				throw new CryptographicException(response.Error);
+
+			return response;
+		}
+
+		private static void WriteMessage(Stream stream, byte[] message)
+		{
+			if (message.Length == 0 || message.Length > MaximumMessageBytes)
+				throw new InvalidDataException("The Server certificate activation message is outside the permitted size.");
+
+			Span<byte> header = stackalloc byte[sizeof(int)];
+			BinaryPrimitives.WriteInt32LittleEndian(header, message.Length);
+			stream.Write(header);
+			stream.Write(message);
+			stream.Flush();
+		}
+
+		private static byte[] ReadMessage(Stream stream)
+		{
+			Span<byte> header = stackalloc byte[sizeof(int)];
+			ReadExactly(stream, header);
+			int length = BinaryPrimitives.ReadInt32LittleEndian(header);
+			if (length <= 0 || length > MaximumMessageBytes)
+				throw new InvalidDataException("The Server certificate activation response is outside the permitted size.");
+
+			byte[] message = new byte[length];
+			ReadExactly(stream, message);
+			return message;
+		}
+
+		private static void ReadExactly(Stream stream, Span<byte> buffer)
+		{
+			while (!buffer.IsEmpty)
+			{
+				int bytesRead = stream.Read(buffer);
+				if (bytesRead == 0)
+					throw new EndOfStreamException("The Server certificate activation connection ended before the full message was received.");
+
+				buffer = buffer[bytesRead..];
+			}
+		}
+
+	}
+}

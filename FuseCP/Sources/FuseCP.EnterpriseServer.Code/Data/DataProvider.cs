@@ -3652,7 +3652,11 @@ namespace FuseCP.EnterpriseServer
 					 /// <summary>TODO</summary>
 					 new SqlParameter("@IsCore", isCore),
 					 /// <summary>TODO</summary>
-					 new SqlParameter("@PasswordIsSHA256", passwordIsSHA256));
+					 new SqlParameter("@PasswordIsSHA256", passwordIsSHA256),
+					 new SqlParameter("@CertificateFingerprint", SqlDbType.NVarChar, 255)
+					 {
+						 Value = (object)certificateFingerprint ?? DBNull.Value
+					 });
 
 				return Convert.ToInt32(prmServerId.Value);
 			}
@@ -3728,7 +3732,11 @@ namespace FuseCP.EnterpriseServer
 					 /// <summary>TODO</summary>
 					 new SqlParameter("@IsCore", isCore),
 					 /// <summary>TODO</summary>
-					 new SqlParameter("@PasswordIsSHA256", PasswordIsSHA256));
+					 new SqlParameter("@PasswordIsSHA256", PasswordIsSHA256),
+					 new SqlParameter("@CertificateFingerprint", SqlDbType.NVarChar, 255)
+					 {
+						 Value = (object)certificateFingerprint ?? DBNull.Value
+					 });
 			}
 		}
 		/// <summary>Auto-generated member.</summary>

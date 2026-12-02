@@ -903,6 +903,33 @@
   <data name="Error.SERVER_GET_SERVER" xml:space="preserve">
     <value>Error getting remote server information</value>
   </data>
+  <data name="Error.SERVER_CERTIFICATE_GET_ENROLLMENTS" xml:space="preserve">
+    <value>Error retrieving Server certificate issuance history</value>
+  </data>
+  <data name="Error.SERVER_CERTIFICATE_ISSUE" xml:space="preserve">
+    <value>Error issuing or retrieving the Server TLS certificate</value>
+  </data>
+  <data name="Error.SERVER_CERTIFICATE_STATUS" xml:space="preserve">
+    <value>Error verifying the Server IIS certificate binding</value>
+  </data>
+  <data name="Error.SERVER_CERTIFICATE_ACTIVATE" xml:space="preserve">
+    <value>Error activating the Server TLS certificate</value>
+  </data>
+  <data name="ServerCertificateHeader.Text" xml:space="preserve">
+    <value>Server TLS Certificates</value>
+  </data>
+  <data name="lblCertificateSafetyNote.Text" xml:space="preserve">
+    <value>Only public certificates and metadata are stored here; the private key stays on the Server. Issuing a certificate does not change the live IIS binding. Activation is a separate administrator action and requires the restricted Server certificate helper; the previous binding is retained and restored if verification fails. Automatic renewal is not yet configured.</value>
+  </data>
+  <data name="btnIssueServerCertificate.Text" xml:space="preserve">
+    <value>Issue or retrieve certificate</value>
+  </data>
+  <data name="btnActivateServerCertificate.Text" xml:space="preserve">
+    <value>Activate issued certificate</value>
+  </data>
+  <data name="lblCertificateBundle.Text" xml:space="preserve">
+    <value>Latest public certificate bundle (leaf followed by CA)</value>
+  </data>
   <data name="Error.SERVER_GET_SERVICE" xml:space="preserve">
     <value>Error getting server service information</value>
   </data>

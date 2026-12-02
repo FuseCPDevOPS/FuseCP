@@ -19,6 +19,7 @@ using System.Collections;
 using System.Collections.Specialized;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Text;
 using FuseCP.EnterpriseServer.Security;
 
@@ -47,7 +48,11 @@ namespace FuseCP.EnterpriseServer
 
 		public ServiceProviderProxy(ControllerBase provider) : base(provider) { }
 
-		public FuseCP.Web.Clients.ClientBase Init(FuseCP.Web.Clients.ClientBase proxy, int serviceId, StringDictionary additionalSettings = null)
+		public FuseCP.Web.Clients.ClientBase Init(
+			FuseCP.Web.Clients.ClientBase proxy,
+			int serviceId,
+			StringDictionary additionalSettings = null,
+			IEnumerable<string> additionalServerCertificateFingerprints = null)
 		{
 			ServerProxyConfigurator cnfg = new ServerProxyConfigurator();
 
@@ -75,10 +80,14 @@ namespace FuseCP.EnterpriseServer
 			cnfg.ProviderSettings.ProviderType = provider.ProviderType;
 
 			// init service on the server level
-			return ServerInit(proxy, cnfg, service.ServerId);
+			return ServerInit(proxy, cnfg, service.ServerId, additionalServerCertificateFingerprints);
 		}
 
-		public FuseCP.Web.Clients.ClientBase ServerInit(FuseCP.Web.Clients.ClientBase proxy, ServerProxyConfigurator cnfg, int serverId)
+		public FuseCP.Web.Clients.ClientBase ServerInit(
+			FuseCP.Web.Clients.ClientBase proxy,
+			ServerProxyConfigurator cnfg,
+			int serverId,
+			IEnumerable<string> additionalServerCertificateFingerprints = null)
 		{
 			// get server info
 			ServerInfo server = ServerController.GetServerByIdInternal(serverId);
@@ -111,6 +120,8 @@ namespace FuseCP.EnterpriseServer
 
 			// pin the server TLS certificate when a fingerprint was enrolled
 			cnfg.ServerCertificateFingerprint = server.CertificateFingerprint;
+			cnfg.ServerCertificateFingerprints = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprints(
+				new[] { server.CertificateFingerprint }.Concat(additionalServerCertificateFingerprints ?? Array.Empty<string>()));
 
 			var authenticationMode = ResolveServerAuthenticationMode(serverId, server.ServerUrl, server.PasswordIsSHA256, server.CertificateFingerprint);
 			cnfg.PasswordIsSHA256 = authenticationMode.PasswordIsSHA256;

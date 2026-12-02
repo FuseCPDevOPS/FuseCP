@@ -1,0 +1,513 @@
+# Enterprise CA and Server enrollment progress
+
+Status snapshot: 2026-12-02. This includes in-progress working-tree changes and
+is not a production-readiness assessment.
+
+## Goal and agreed design
+
+An administrator obtains the initial Server TLS certificate's SHA-256
+fingerprint through an independent trusted channel and enters it when adding
+the Server. The fingerprint must authenticate the initial TLS connection
+before the Server password is sent; displaying a fingerprint and asking the
+administrator to click "trust" is not sufficient. The password remains a
+separate authentication factor.
+
+Enterprise will manage a private CA and issue a certificate for a Server
+through this authenticated channel. The Server generates and retains its own
+private key. The CA signing key must be protected at rest: OS-managed on
+Windows, and encrypted or held by a protected key provider on Linux. A Linux
+file with restrictive permissions alone is not encrypted. Certificate
+renewal should be automatic. A narrowly scoped privileged Windows helper was
+approved for IIS binding activation, not unrestricted command execution or
+blanket administrator privileges.
+
+The current algorithm recommendation is ECDSA P-256 with SHA-256 for new
+Server TLS certificates, while accepting RSA 2048-4096-bit CSRs during
+transition. The CA signing key is a separate choice; the issuer prototype
+supports ECDSA P-256 or RSA 3072-4096-bit CA keys. Since the Server component
+requires .NET 10, ECDSA P-256 is the recommendation for newly created CAs;
+RSA CA support remains for migration and interoperability.
+
+### CA signing-key protection recommendation
+
+- Prefer a non-exportable PKCS#11/TPM/HSM-backed signing key where supported.
+- For software-backed Linux deployments, use an encrypted PKCS#8 key file and
+  obtain its unlock secret from a host-protected credential mechanism (for
+  example, systemd encrypted credentials, TPM-backed where available). Import
+  the key into process memory only; do not persist a decrypted copy.
+- Select and validate the provider during setup. If no protected provider is
+  configured, refuse CA creation/issuance rather than silently falling back
+  to a plaintext key file. A systemd-specific option must not be assumed on
+  hosts using another service manager.
+- Approved Linux architecture: keep the CA key and its systemd-provided
+  unlock credential inside a dedicated signer service running under its own
+  Unix identity. Enterprise, including embedded Enterprise, requests signing
+  over a restricted local IPC endpoint; do not put the credential on the
+  shared `aspnetcore-shared-server` unit. Other service managers fail closed
+  until a protected credential provider is implemented for them.
+- Encrypt backups independently, restrict recovery access, and test restore.
+  Do not put keys or unlock secrets in logs or ordinary configuration files.
+- CA migration and recovery should not be exposed as panel actions. Use a
+  separate privileged maintenance tool or provider-supported recovery
+  workflow, with protected backup/restore verification before cutover. If a
+  provider cannot securely restore the signing key, replace the CA and
+  re-issue certificates instead of exporting the private key in plaintext.
+
+Certificate renewal and expiry monitoring must run as a required Enterprise
+scheduled task. Its cadence is fixed at once daily, while ServerAdmin users can
+adjust its run time using the existing scheduler configuration. The task
+renews 90-day Server certificates when 30 days remain and reports renewal
+failures or impending expiry through email and a persistent login banner for
+the ServerAdmin role. Alerts should avoid duplicate notifications and clear
+when the issue is resolved.
+
+## Implemented
+
+- The Windows installer logs the SHA-256 fingerprint when it creates a
+  self-signed Server certificate, and attempts to save it to
+  `%ProgramData%\FuseCP\ServerCertificateFingerprint\server-certificate-fingerprint.txt`.
+  The dedicated directory is ACL-restricted without changing permissions on
+  other files in `%ProgramData%\FuseCP`. If saving fails, the installer logs
+  the failure and directs the administrator to the setup log. Existing
+  certificates and other platforms are not covered by this path.
+- The add-server page accepts an **optional** fingerprint. Enterprise
+  normalizes it, passes it to Server clients, and stores it in
+  `Servers.CertificateFingerprint`. Migrations were added for SQL Server,
+  MySQL, PostgreSQL and SQLite.
+- The client configures a custom certificate validator for a supplied pin.
+  The pin is retained for later connections; switching to CA trust is not
+  implemented.
+- Pinned WCF clients use a dedicated, unpooled channel factory and retain the
+  custom certificate validator after endpoint behaviors are configured. A pin
+  is accepted only with an absolute HTTPS URL.
+- Updating a pinned Server to an HTTP URL now fails instead of silently
+  removing the pin and continuing with a downgraded connection.
+- An isolated Enterprise issuer core now validates PKCS#10 request signatures,
+  accepts ECDSA P-256 or RSA 2048-4096-bit Server keys, derives the certificate
+  identity only from the HTTPS Server URL, and issues a 90-day server-auth
+  certificate whose validity cannot exceed the CA certificate. It ignores
+  CSR-requested names and accepts ECDSA P-256 or RSA 3072-4096-bit CA keys.
+  ECDSA P-256 is recommended for new CAs; RSA support remains for migration.
+  Windows issuance is now connected to the authenticated Enterprise server
+  API and a protected machine certificate store.
+- `FuseCP/Tools/Install-ServerCertificateSigner.ps1` installs a dedicated
+  `FuseCP.CertificateSigner` Windows service under its virtual service account
+  by default, and offers an optional dedicated local user named
+  `FuseCPEntCertSigner`. The signer runs under its own dedicated service
+  identity, never the Portal IIS application-pool identity. The local account
+  receives a generated random password, passed to the Service Control Manager
+  without display or installer file storage; Windows retains credentials in
+  its protected account and service stores. Its named pipe ACL allows only
+  SYSTEM, Administrators, and the configured Enterprise process SID. The
+  Enterprise identity is separate and must match the actual Enterprise
+  process identity.
+- `FuseCP/Tools/Initialize-ServerCertificateAuthority.ps1` requires the
+  signer service to be installed and running. It creates a 10-year ECDSA P-256
+  CA with a random full-GUID subject and non-exportable signing-only
+  LocalMachine CNG key. The key file grants access only to SYSTEM,
+  Administrators, and the signer service. The public metadata directory is
+  read-only to Embedded Enterprise so it can authenticate the CA returned by
+  the local signer; Enterprise does not receive CA key access.
+- Enterprise resolves the configured CA by exact thumbprint from
+  `LocalMachine\My` in the signer process, rejects unsupported or exportable
+  keys, and exposes `IssueServerCertificate` through authenticated
+  `esServers.asmx`. The operation requires an administrator, a non-virtual
+  server with a pinned HTTPS URL, requests the CSR over the authenticated OS
+  service, and returns only the public leaf and CA certificates, its server
+  key ID, CA thumbprint, and expiry. Failed signing attempts delete the new
+  server key.
+- The signer pipe is a persistent first-instance local pipe with an ACL for
+  the configured Enterprise SID, SYSTEM, and Administrators. Enterprise pins
+  the expected CA thumbprint from read-only public metadata and verifies the
+  returned chain, CSR public key, Server URL hostname, and expiry before
+  returning the certificate.
+- The Windows OS provider now creates ECDSA P-256 CSRs with persistent,
+  non-exportable machine CNG keys and can delete those keys by ID. The
+  authenticated `OperatingSystem` service exposes these operations; Windows
+  2019/2022/2025 providers inherit the implementation. Linux Server key
+  enrollment remains deferred. A Windows-only automated test checks the CSR,
+  key export policy, private-key export rejection, and key deletion. A
+  Windows-only Enterprise integration test creates a provider CSR, issues it
+  with the issuer core, and verifies URL-derived hostname matching, CSR/leaf
+  public-key equality, chain validation, and provider-key cleanup.
+- Local WCF HTTPS tests accept the exact matching RSA and ECDSA self-signed
+  certificates and confirm the configured Server password is sent only inside
+  the TLS request.
+  A mismatching pin is rejected before the peer receives application data.
+- The original fingerprint support was introduced in commits `3b6a64197` and
+  `ffff2e5ca`, and was included in the published `v2.0.0-beta.3` release and
+  subsequent releases.
+
+### Windows signer test setup
+
+On a disposable Windows Enterprise host, run the following as an administrator.
+Use the actual identity configured for the embedded Portal application pool,
+and the deployed `FuseCP.EnterpriseServer.dll` path. The installer prompts
+whether to create the suggested local account; unattended use retains the
+virtual service account unless `-ServiceAccountType LocalUser` is specified.
+
+```powershell
+pwsh -File FuseCP\Tools\Install-ServerCertificateSigner.ps1 `
+  -EnterpriseIdentity 'IIS AppPool\<configured-pool-name>' `
+  -EnterpriseAssemblyPath 'C:\path\to\FuseCP.EnterpriseServer.dll'
+pwsh -File FuseCP\Tools\Initialize-ServerCertificateAuthority.ps1 `
+  -EnterpriseIdentity 'IIS AppPool\<configured-pool-name>'
+```
+
+For unattended installation, add
+`-ServiceAccountType LocalUser -LocalUserName FuseCPEntCertSigner` to the
+signer installer command to choose the local-account option without prompting.
+The signer installer starts the dedicated service and passes the Enterprise
+identity's Windows SID for named-pipe access. The CA bootstrap then grants
+private-key access only to the signer service identity (plus SYSTEM and local
+Administrators), while allowing Enterprise to read the public CA thumbprint
+for pipe-response verification. Do not run these commands on a production or
+shared host until the disposable-host checks are complete.
+
+## Validation and open security concerns
+
+- Ten focused fingerprint test cases pass. Local WCF HTTPS tests accept the exact
+  matching RSA and ECDSA self-signed certificates and confirm a configured
+  Server password is sent only in the TLS request; a mismatching pin is
+  rejected before the peer receives application data. This does not verify
+  the production Server deployment or complete enrollment.
+- Seven issuer-core tests pass for ECDSA and RSA Server keys, ECDSA and RSA CA
+  signing, URL-derived DNS/IP SANs, ignored CSR identity extensions, CSR
+  signature rejection, CA key constraints, 90-day validity and certificate-
+  chain signing. These tests do not exercise the named-pipe signer service or
+  the authenticated SOAP façade with a persisted CA.
+- The Windows Enterprise enrollment-flow test passes when run on Windows. It
+  validates the provider-to-issuer crypto flow only; it does not call the
+  authenticated SOAP façade or use a persisted/protected CA key.
+- Signer installation and Windows CA bootstrap were exercised on a Windows
+  test host. The service is running under its dedicated local account, with
+  named-pipe access granted to the configured Enterprise process identity.
+  Bootstrap created the non-exportable ECDSA P-256 CA in `LocalMachine\My`,
+  granted private-key access to the signer, and granted Enterprise read-only
+  access to public CA metadata. The initial bootstrap attempt exposed an
+  unsupported `New-Item -LiteralPath` parameter; the script was corrected to
+  use `-Path`, and the rerun succeeded. A live signer-pipe smoke test issued an
+  ephemeral certificate for a reserved `.test` hostname; CA-thumbprint,
+  hostname, chain, and expiry validation passed. The CA private key was
+  confirmed as non-exportable ECDSA P-256. ACL inspection confirmed the
+  Enterprise app-pool identity has read-only metadata access and no private-key
+  file ACL, while the signer has read-only key-file access. The smoke call ran
+  as a local Administrator, so it does not prove pipe access from the Enterprise
+  process or exercise the authenticated SOAP façade. The Windows CA store is
+  local to one Enterprise host; multi-node Enterprise signing is not covered.
+- Focused fingerprint, issuer, and Windows enrollment-flow tests passed
+  (18 total); the Windows provider key-generation/deletion test also passed.
+  The signer was stopped temporarily so both test projects could build and
+  run. It was restarted afterward, and a post-build live signer-pipe smoke test
+  passed.
+- No automated integration test currently exercises authenticated SOAP
+  issuance against the persisted CA or full Server enrollment.
+- Local IIS SOAP endpoint follow-up (2026-12-02): the Portal stdout log
+  identified a `TypeLoadException` because its copied
+  `FuseCP.EnterpriseServer.Base.dll` predated the enrollment result DTO. A
+  successful Portal project build refreshed the deployed dependency; after
+  recycling the app pool, `https://localhost:9001/esServers?wsdl` returns HTTP
+  200 and includes `IssueServerCertificate`.
+- The Server site now has HTTPS bindings on ports 9003 and 9443. At the user's
+  request, the HTTP binding on 9003 was replaced with HTTPS. Port 9003 uses an
+  installer-equivalent self-signed certificate: RSA-2048/SHA-256, localhost
+  DNS SAN, critical CA=false Basic Constraints, server-auth-only EKU, digital
+  signature and key-encipherment usage, and one-year validity. Its private key
+  is stored in `LocalMachine\My` and is non-exportable. SHA-256 fingerprint:
+  `90754191A8D57AA2F7C8B5088225F31E5F8275F7FF206E14DBD51796BBCB0B87`.
+  `https://localhost:9003/OperatingSystem?wsdl` returns HTTP 200; a plain HTTP
+  probe to 9003 is reset. The existing HTTPS binding on 9443 remains unchanged.
+  Server ID 7 still points to `https://localhost:9443` with its existing pin;
+  the new 9003 certificate is not yet used by that Enterprise record. The
+  Portal's ignored runtime-hardening overlay and a site-scoped IIS URL override
+  are local test configuration; no tracked application configuration was
+  changed.
+- The initial HTTPS probes retrieved WSDL only. On 2026-12-02, an authenticated
+  Portal session then attempted the Update action for disposable Server ID 7 to
+  exercise the Enterprise connection check against its stored credential and
+  HTTPS URL. The Portal returned "Error updating remote server" (reference ID
+  `470040f7313b44a78a1c271e1f8a31f3`). No certificate-issuance operation was
+  invoked. After reloading, the Server URL remained `https://localhost:9443`,
+  while the page continued to report the Server as unavailable. IIS logs around
+  the test interval recorded the Portal form POST and several Server SOAP POSTs
+  with HTTP 200, but cannot tie those SOAP requests conclusively to this
+  submission. These access statuses do not establish SOAP authentication or a
+  successful update.
+  The reference ID was not found in the local Portal stdout or Application
+  event logs, and the task history did not provide detailed update logs. Treat
+  this as inconclusive, not a pass; retrieve the exception details before
+  attempting issuance. No credentials were entered in chat and no Server
+  records were created or deleted.
+- The Windows OS-provider test passes on the current host and verifies CSR
+  generation, P-256 key size, non-exportability, and key cleanup. It does not
+  verify that the configured production IIS/service identity can open the
+  machine key.
+- The bootstrap pin validates the exact certificate fingerprint rather than
+  its hostname. CA-issued certificate validation must enforce the Server URL's
+  hostname/IP SAN.
+- `AutoDiscovery.asmx` exposes unauthenticated discovery methods; CSR, signing,
+  renewal, or activation operations must not be added there. Enrollment must
+  use an authenticated Server endpoint and process requests only after
+  validating the existing Server credentials.
+- The installer ACL helper was exercised on an isolated temporary directory:
+  only SYSTEM and Administrators were allowed and the parent ACL was unchanged.
+  Verify `SaveServerCertificateFingerprint` failure/stale-file handling on a
+  disposable Windows install. Older installations may already have modified
+  the ACL on `%ProgramData%\FuseCP`; its former entries cannot be safely
+  reconstructed here.
+- Local IIS HTTPS binding and WSDL access are now verified. Production IIS
+  certificate binding/activation, Linux activation and end-to-end enrollment
+  remain unverified.
+
+### Current enrollment implementation validation (2026-12-02)
+
+- Added a persisted `ServerCertificateEnrollments` inventory, an authenticated
+  admin-only SOAP history endpoint, and an admin Server-edit panel for
+  issuance/history and the public certificate bundle. Retries reuse the latest
+  unexpired certificate for the same host. The private key remains on the
+  Server; this workflow does not activate certificates or change TLS bindings.
+- EF migrations were generated for SQL Server, MySQL, PostgreSQL, and SQLite.
+  The generated `install.*.sql` files were refreshed under both
+  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/` and
+  `FuseCP/Database/`; the paired copies were SHA-256 verified as identical.
+  They create the enrollment table and its server/key indexes.
+- MariaDB was started temporarily for MySQL migration/script generation and
+  returned to its original stopped state.
+- The configured SQL Server database was updated to
+  `20261202144309_AddServerCertificateEnrollments`. EF migration listing
+  confirmed that migration is applied and reports 0 pending migrations. No
+  certificate issuance was performed.
+- `dotnet build FuseCP.WebPortalAndEnterpriseServer.sln --no-restore -v minimal`
+  passed with 0 warnings and 0 errors.
+- `dotnet test FuseCP\Sources\FuseCP.EnterpriseServer.Tests\FuseCP.EnterpriseServer.Tests.csproj --no-build --no-restore --filter "FullyQualifiedName~ServerCertificate" -v minimal`
+  passed: 10 tests, 0 failures.
+- The `FuseCP.CertificateSigner` service was stopped temporarily to release
+  build outputs and was restarted after validation; its named pipe is available.
+- Live Portal issuance retry (2026-12-02): the postback fix was built and
+  verified in the rendered page, and the confirmation was accepted for Server
+  ID 9. The Portal returned "Error issuing or retrieving the Server TLS
+  certificate" (reference ID `685fe71e70aa4571a5cb070115e19ec8`). Searches of
+  recent Portal stdout logs and Windows Application error events did not find
+  the exception details. IIS access logs correlate the Portal form POST at
+  15:30:53 UTC with a Server `POST /net/OperatingSystem` returning HTTP 500;
+  Server stdout records a 178-byte SOAP fault, but no fault detail. A
+  `/net/ServiceProvider` request in the same flow also returned HTTP 500. This
+  points to the authenticated Server SOAP/provider initialization path before
+  the signer call; that attempt did not establish the exact fault or credential
+  state. A
+  page reload displayed no issuance history or public certificate bundle, so
+  successful issuance was not confirmed at that stage. Port 9003 remained
+  HTTPS and its binding was not changed. The later successful authorized retry
+  is documented below; the fault from this failed attempt remains unidentified.
+- Read-only Server 9 follow-up (2026-12-02): the database record is pinned to
+  the certificate served on HTTPS port 9003 and registers the Windows2025 OS
+  provider. The provider assembly is present under the Server site's
+  `bin\Providers` probe root. A direct, unauthenticated `GetServerAuthenticationInfo`
+  call, with the certificate verified against the stored SHA-256 pin, returned
+  HMAC v2 enabled, SHA-256 password format, legacy authentication disabled,
+  and 300 seconds of allowed clock skew. The reported `legacy-sha256` KeyId is
+  only an algorithm/format label (`BuildKeyId` does not fingerprint the secret),
+  so it cannot establish that the Enterprise-stored secret matches the
+  Server's secret.
+- Before the successful retry documented below, the Server database had zero
+  persisted certificate-enrollment rows for Server 9. Earlier stdout logs
+  recorded HTTP 500 responses (178-byte SOAP
+  faults) from `/net/OperatingSystem` and `/net/ServiceProvider`, but did not
+  include the SOAP action or fault detail. Do not treat the
+  `/net/ServiceProvider` failure as part of issuance: `AddService` calls
+  `GetProviderDefaultSettings` after inserting a service row, while the
+  certificate issuance path does not call that operation directly.
+- Authenticated, read-only Server 9 follow-up (2026-12-02): after the user
+  signed in, reloading the Server page refreshed live memory data. The page's
+  `BindServerMemory` path calls Enterprise `GetSystemMemoryInfo`, and Server
+  stdout records a 1308-byte `/net/OperatingSystem` SOAP POST returning HTTP
+  200 (424-byte response). This confirms that the current Enterprise-stored
+  credential and authenticated OS SOAP path work for at least that operation;
+  a general credential mismatch is therefore less likely. The prior 500s
+  remain unexplained and may be operation-specific; the request logs do not
+  identify the SOAP action.
+- The `FuseCP Server` IIS app pool runs as the local `FuseCP-Server` account,
+  which is a member of local Administrators. The machine CNG key-store
+  directory grants Administrators full control, so a simple directory ACL
+  denial is less likely. At the time of this read-only follow-up, CSR creation
+  under the live app-pool identity had not yet been tested, and no issuance was
+  invoked. The successful authorized flow below subsequently demonstrates that
+  the identity could perform live CSR creation; the earlier 500 remains
+  unidentified.
+- Successful live Server 9 CA issuance (2026-12-02): after explicit user
+  authorization, the Portal action returned "Certificate issued and recorded"
+  and reloaded the persisted enrollment row and public certificate bundle.
+  The row is for `https://127.0.0.1:9003`, issued at 2026-12-02 16:07:18 UTC,
+  with SHA-256 fingerprint
+  `B63088925A7090D57A7EA77FDAD2498F49AC96470E73561AE2F6CEB3AB5E430F`,
+  expiring 2027-03-02 16:07:18 UTC (90 days). At issuance, activation was
+  marked "Not verified"; the Portal then stated the certificate was not
+  installed or bound, and the HTTPS binding was not changed. This confirms the live
+  authenticated CSR/signing/recording flow succeeded; the earlier SOAP 500
+  remains unexplained. Do not include the public PEM bundle or any private-key
+  material in this progress note.
+- Unpinned HTTPS validation after issuance (2026-12-02): a direct .NET
+  `HttpClient` GET to `https://127.0.0.1:9003/AutoDiscovery?wsdl` used default
+  Windows certificate validation with no fingerprint pin and failed with
+  `RemoteCertificateNameMismatch` and `RemoteCertificateChainErrors`.
+  `curl.exe` using Schannel likewise failed with `SEC_E_UNTRUSTED_ROOT`.
+  A TLS-only diagnostic handshake, rejected by its validation callback before
+  any HTTP data was sent, identified the served certificate as self-signed
+  `CN=localhost`, thumbprint
+  `97BF89E3A6F099595E31CB267AC38D1208BFC89C`, with only a `localhost` DNS SAN.
+  It does not match the newly issued leaf fingerprint
+  `B63088925A7090D57A7EA77FDAD2498F49AC96470E73561AE2F6CEB3AB5E430F`.
+  Therefore the CA-issued leaf is recorded but is not currently bound to the
+  Server HTTPS endpoint. TLS failed before any SOAP/HMAC request could be
+  tested. No pin or trust-store setting was changed.
+
+## Remaining implementation
+
+Installer integration is still future work: include signer-service
+installation and configuration in both standalone Enterprise Server installs
+and Embedded Enterprise installs. Embedded Enterprise must continue to use a
+separate signer service rather than hosting the signing key in-process or in
+its scheduler; the signer must retain its own dedicated service identity, not
+the Portal IIS application-pool identity.
+
+1. Exercise authenticated issuance, persisted history, certificate delivery
+   and key activation on disposable Enterprise and Server installations. The
+   configured SQL Server schema is updated; other provider databases have not
+   been updated. Authenticated issuance, persisted history, activation,
+   rollback retention, and Enterprise pin rotation have now been verified on
+   local Server 9; repeat on clean/disposable installations and other database
+   providers before production.
+2. Verify Windows key access under the dedicated signer identity; add protected
+   CA backup/recovery and rotation outside the panel. Implement the isolated
+   Linux signer service, encrypted PKCS#8 key storage, systemd
+   encrypted-credential provisioning, and restricted local IPC. Keep CA
+   credentials out of shared web-host units and fail closed when protected
+   credential support is unavailable. Add provider-specific protected
+   backup/recovery and rotation outside the panel, and test restore before
+   production use.
+3. Integrate and validate restricted activator installation on clean Windows
+   Server deployments, and repeat rollback and recovery tests before
+   production.
+4. Transition Enterprise connections to verified CA trust and implement
+   automatic renewal for Windows and Linux. Add a required daily scheduler
+   task, with configurable run time but no disable/frequency option, to renew
+   certificates at 30 days remaining and report failures or impending expiry
+   by email and a persistent ServerAdmin login banner.
+5. Implement the isolated Linux signer service and keep it available to
+   embedded Enterprise through restricted local IPC.
+6. Exercise fresh enrollment, rejection paths, renewal, rollback and recovery
+   end to end on disposable systems before production use.
+
+## Release workflow
+
+`v2.0.0-beta.3` published successfully after fixes for the installer migration
+test and embedded Portal package layout. Commit `d3f72ae8c` later added
+periodic build progress and skips unpublished WebDAV and update archives in
+the release workflow, without changing its published asset set. The actual
+time savings have not been measured here. Release success does not validate
+the CA or live fingerprint security.
+
+## Certificate activation implementation follow-up (2026-12-02)
+
+- Added the Windows certificate activation helper as a separate LocalSystem
+  service with a SID-restricted named pipe. It validates the issued leaf,
+  recorded CA, URL hostname, retained Server key, and currently
+  pinned IIS certificate before changing the binding. The previous binding is
+  journaled, the new endpoint is verified over HTTPS, and failures attempt
+  automatic rollback.
+- The IIS binding manager now recognizes the actual local site name
+  `FuseCP Server`, rejects ambiguous sites/bindings, preserves raw `sslFlags`,
+  and will not select an IP-specific binding for a DNS URL unless its host
+  header matches exactly. Tests use temporary IIS configuration and do not
+  commit changes to HTTP.sys.
+- Added Enterprise activation/status orchestration, Portal confirmation and
+  status controls, and transition-pin verification. The Enterprise pin is
+  rotated only after the new binding and HTTPS endpoint are verified; the
+  previous pin and IIS binding are restored when rollback succeeds, and
+  incomplete recovery is surfaced as an error. Certificate issuance and
+  activation REST routes are generated as POST operations.
+- Validation completed:
+  - `dotnet build FuseCP\Sources\FuseCP.WebPortalAndEnterpriseServer.sln --no-restore -p:OutDir=C:\Users\Administrator\AppData\Local\Temp\FuseCP-CA-validation\ -p:NuGetAudit=false -v minimal` — passed, 0 warnings/errors.
+  - `dotnet build FuseCP\Sources\FuseCP.Server.sln --no-restore -p:OutDir=C:\Users\Administrator\AppData\Local\Temp\FuseCP-CA-validation\Server\ -p:NuGetAudit=false -v minimal` — passed, 0 warnings/errors.
+  - `dotnet test FuseCP\Sources\FuseCP.Server.Tests\FuseCP.Server.Tests.csproj --no-restore --filter "FullyQualifiedName~WindowsServerCertificateBindingManagerTests" -p:OutDir=C:\Users\Administrator\AppData\Local\Temp\FuseCP-CA-validation\ServerBindingTests\ -p:NuGetAudit=false -v minimal` — passed, 3 tests.
+  - `pwsh -NoProfile -File FuseCP\Tools\check-sln-scope-sync.ps1` — passed.
+  - PowerShell parser validation of `FuseCP\Tools\Install-ServerCertificateActivator.ps1` — passed; the installer was not executed.
+- The normal-output Portal/Enterprise build could not copy `FuseCP.Web.Services.dll`
+  because the running `FuseCP Certificate Signer` service held the destination
+  file. The service was left running; isolated-output builds above passed.
+  Enterprise certificate tests did not reach assertions when run with isolated
+  output because their assembly initialization expects an `Initialization`
+  directory copied into the default output layout. A combined Server test
+  filter likewise exposed a provider-path assumption in
+  `ServerCertificateKeyProviderTests`; the focused binding-manager tests passed
+  when run independently.
+- At this checkpoint, the activator had not yet been installed. The later
+  preflight and activation sections record the subsequent live test; the CA
+  root was not added to Windows trust stores.
+
+## Live activation preflight (2026-12-02)
+
+- After explicit authorization, built and temporarily installed the activator
+  service, then queried its named pipe using the read-only `status` operation.
+  The helper returned SHA-256 fingerprint
+  `90754191A8D57AA2F7C8B5088225F31E5F8275F7FF206E14DBD51796BBCB0B87`,
+  which matches the SHA-256 hash of the current self-signed `CN=localhost`
+  certificate (SHA-1 thumbprint
+  `97BF89E3A6F099595E31CB267AC38D1208BFC89C`). `CanRollback` was false,
+  confirming no activation has occurred.
+- The live `FuseCP Server` IIS site is started and still serves the old
+  self-signed certificate. The `FuseCP Enterprise Server` IIS site is stopped.
+  The Portal returned HTTP 200 to an unauthenticated GET, but its current
+  browser view was blank. No Enterprise activation request was issued.
+- The first helper status request exposed two pipe defects: caller
+  impersonation was attempted before reading pipe data, and the server
+  disconnected before the response body was drained. Both were corrected in
+  `WindowsServerCertificateActivator.cs`; the final isolated-output Server
+  solution build passed with 0 warnings/errors, and the live helper status
+  request then completed successfully.
+- The temporary helper service and all three temporary build-output directories
+  were removed after the check. The running `FuseCP Certificate Signer` service
+  was not stopped, and no IIS site or app pool was restarted.
+- A direct SQL Server pin lookup could not establish TLS trust and was not
+  retried with certificate-validation bypass. The Enterprise site was stopped
+  at this preflight snapshot; the live endpoint check below documents its
+  subsequent route recovery. Authenticated status, activation, and pin rotation
+  remain pending.
+
+## Enterprise activation endpoint check (pre-activation snapshot)
+
+- The Enterprise IIS site now uses the built `FuseCP.EnterpriseServer\bin`
+  output, which contains the Core hosting `Web.config`. The source root contains
+  the legacy configuration and produced the earlier IIS 404.17 response.
+- The CoreWCF SOAP metadata route is `/esServers?wsdl`, not the legacy
+  `/esServers.asmx?wsdl` route. The correct route returned HTTP 200 and its WSDL
+  includes both certificate activation and activation-status operations.
+- An unauthenticated read-only status request returned HTTP 401. The Portal
+  browser is currently at its sign-in page, so no authenticated status request
+  or activation was issued.
+- The Enterprise IIS site and app pool are started, and the certificate signer
+  remains running. The temporary activator service is not installed. Server 9's
+  IIS binding, Enterprise pin, and trust store were not changed.
+
+## Live activation completion (2026-12-02)
+
+- After the earlier status failure, the restricted activator was installed as
+  an automatic Windows service using the `FuseCP Server` worker SID. Its first
+  status request exposed a missing `Microsoft.Web.Administration` runtime
+  dependency. An explicit reference was added to `FuseCP.Server.csproj`; an
+  isolated Server build succeeded with 0 warnings/errors, and its generated
+  dependency manifest was deployed before restarting only the helper. The
+  live IIS app pool remained running.
+- Authenticated status then reported the issued certificate as not active.
+  Following the previously authorized confirmation, activation completed.
+  The Portal now reports **Active IIS binding (rollback retained)** for
+  fingerprint `B63088925A7090D57A7EA77FDAD2498F49AC96470E73561AE2F6CEB3AB5E430F`,
+  expiring 2027-03-02. Enterprise updates its pin only after the new binding
+  and HTTPS endpoint are verified.
+- A TLS-only probe, with its validation callback rejecting the certificate,
+  observed the same issued fingerprint on the live endpoint. A normal
+  Windows-trust HTTPS request failed with `SEC_E_UNTRUSTED_ROOT`; the private
+  CA root is absent from both LocalMachine and CurrentUser Root stores. The
+  user chose to retain pin-based trust, so no trust-store change was made.
+- Automatic renewal, CA-root trust distribution, protected CA backup/recovery,
+  installer integration, and clean-install validation remain outstanding.

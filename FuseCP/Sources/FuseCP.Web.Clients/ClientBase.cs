@@ -157,6 +157,11 @@ namespace FuseCP.Web.Clients
 		public string ServerCertificateFingerprint { get; set; }
 
 		/// <summary>
+		/// Additional exact SHA-256 certificate fingerprints accepted during a controlled pin transition.
+		/// </summary>
+		public string[] ServerCertificateFingerprints { get; set; } = Array.Empty<string>();
+
+		/// <summary>
 		/// Normalizes a SHA-256 certificate fingerprint to 64 uppercase hexadecimal digits.
 		/// Returns null for empty input; throws <see cref="ArgumentException"/> for malformed input.
 		/// </summary>
@@ -171,12 +176,28 @@ namespace FuseCP.Web.Clients
 			return hex.ToUpperInvariant();
 		}
 
+		public static bool IsHttpsUrl(string url)
+		{
+			return Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+				string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+		}
+
 		public static bool MatchesCertificateFingerprint(System.Security.Cryptography.X509Certificates.X509Certificate2 certificate, string fingerprint)
 		{
 			var normalized = NormalizeCertificateFingerprint(fingerprint);
 			if (certificate == null || normalized == null) return false;
 			var actual = certificate.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
 			return string.Equals(actual, normalized, StringComparison.OrdinalIgnoreCase);
+		}
+
+		public static string[] NormalizeCertificateFingerprints(IEnumerable<string> fingerprints)
+		{
+			return fingerprints?
+				.Select(NormalizeCertificateFingerprint)
+				.Where(fingerprint => fingerprint != null)
+				.Distinct(StringComparer.Ordinal)
+				.ToArray()
+				?? Array.Empty<string>();
 		}
 
 		public object SoapHeader { get; set; } = null;
@@ -648,21 +669,16 @@ namespace FuseCP.Web.Clients
 
 					var endpoint = new EndpointAddress(serviceurl);
 
-					var pinnedFingerprint = NormalizeCertificateFingerprint(ServerCertificateFingerprint);
-					if (pinnedFingerprint != null)
+					var pinnedFingerprints = NormalizeCertificateFingerprints(
+						ServerCertificateFingerprints?.Concat(new[] { ServerCertificateFingerprint }));
+					if (pinnedFingerprints.Length > 0)
 					{
-						if (!IsSsl)
+						if (!IsHttpsUrl(serviceurl))
 							throw new NotSupportedException("A pinned server certificate fingerprint requires an https server URL.");
 
 						// Pinned factories are never pooled: their certificate validation is bound to this client.
 						pinnedFactory = true;
 						factory = new ChannelFactory<T>(binding, endpoint);
-						factory.Credentials.ServiceCertificate.SslCertificateAuthentication =
-							new System.ServiceModel.Security.X509ServiceCertificateAuthentication()
-							{
-								CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.Custom,
-								CustomCertificateValidator = new PinnedCertificateValidator(pinnedFingerprint)
-							};
 					}
 					else
 					{
@@ -703,7 +719,18 @@ namespace FuseCP.Web.Clients
 						clientCredentials = new ClientCredentials();
 						factory.Endpoint.EndpointBehaviors.Add(clientCredentials);
 					}
-					clientCredentials.ServiceCertificate.Authentication.CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.PeerOrChainTrust;
+					if (pinnedFingerprints.Length > 0)
+					{
+						factory.Credentials.ServiceCertificate.SslCertificateAuthentication =
+							PinnedCertificateValidator.CreateAuthentication(pinnedFingerprints);
+						clientCredentials.ServiceCertificate.SslCertificateAuthentication =
+							PinnedCertificateValidator.CreateAuthentication(pinnedFingerprints);
+					}
+					else
+					{
+						clientCredentials.ServiceCertificate.Authentication.CertificateValidationMode =
+							System.ServiceModel.Security.X509CertificateValidationMode.PeerOrChainTrust;
+					}
 
 					client = factory.CreateChannel();
 					((IClientChannel)client).OperationTimeout = Timeout ?? TimeSpan.FromSeconds(120);

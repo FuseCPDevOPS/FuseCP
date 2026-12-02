@@ -20340,3 +20340,236 @@ BEGIN
 	VALUES (N'20251104195729_v1.5.1', N'9.0.9');
 END;
 GO
+
+
+
+
+-- Refresh Server procedures after CertificateFingerprint is added by EF migration.
+-- The legacy bridge can run before that migration, so this block is intentionally guarded.
+-- Run this script again after the migration on upgraded databases.
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+IF COL_LENGTH('dbo.Servers', 'CertificateFingerprint') IS NOT NULL
+BEGIN
+    EXEC(N'ALTER PROCEDURE [dbo].[AddServer]
+    (
+	@ServerID int OUTPUT,
+	@ServerName nvarchar(100),
+	@ServerUrl nvarchar(255),
+	@Password nvarchar(100),
+	@Comments ntext,
+	@VirtualServer bit,
+	@InstantDomainAlias nvarchar(200),
+	@PrimaryGroupID int,
+	@ADEnabled bit,
+	@ADRootDomain nvarchar(200),
+	@ADUsername nvarchar(100),
+	@ADPassword nvarchar(100),
+	@ADAuthenticationType varchar(50),
+	@OSPlatform int,
+	@IsCore bit,
+           @PasswordIsSHA256 bit,
+           @CertificateFingerprint nvarchar(255) = NULL
+    )
+    AS
+
+    IF @PrimaryGroupID = 0
+
+    SET @PrimaryGroupID = NULL
+
+    INSERT INTO Servers
+    (
+	ServerName,
+	ServerUrl,
+	Password,
+	Comments,
+	VirtualServer,
+	InstantDomainAlias,
+	PrimaryGroupID,
+	ADEnabled,
+	ADRootDomain,
+	ADUsername,
+	ADPassword,
+	ADAuthenticationType,
+	OSPlatform,
+	IsCore,
+           PasswordIsSHA256,
+           CertificateFingerprint
+    )
+    VALUES
+    (
+	@ServerName,
+	@ServerUrl,
+	@Password,
+	@Comments,
+	@VirtualServer,
+	@InstantDomainAlias,
+	@PrimaryGroupID,
+	@ADEnabled,
+	@ADRootDomain,
+	@ADUsername,
+	@ADPassword,
+	@ADAuthenticationType,
+	@OSPlatform,
+	@IsCore,
+           @PasswordIsSHA256,
+           @CertificateFingerprint
+    )
+
+    SET @ServerID = SCOPE_IDENTITY()
+
+    RETURN')
+    EXEC(N'ALTER PROCEDURE [dbo].[UpdateServer]
+    (
+	@ServerID int,
+	@ServerName nvarchar(100),
+	@ServerUrl nvarchar(255),
+	@Password nvarchar(100),
+	@Comments ntext,
+	@InstantDomainAlias nvarchar(200),
+	@PrimaryGroupID int,
+	@ADEnabled bit,
+	@ADRootDomain nvarchar(200),
+	@ADUsername nvarchar(100),
+	@ADPassword nvarchar(100),
+	@ADAuthenticationType varchar(50),
+	@ADParentDomain nvarchar(200),
+	@ADParentDomainController nvarchar(200),
+	@OSPlatform int,
+	@IsCore bit,
+           @PasswordIsSHA256 bit,
+           @CertificateFingerprint nvarchar(255) = NULL
+    )
+    AS
+
+    IF @PrimaryGroupID = 0
+    SET @PrimaryGroupID = NULL
+
+    UPDATE Servers SET
+	ServerName = @ServerName,
+	ServerUrl = @ServerUrl,
+	Password = @Password,
+	Comments = @Comments,
+	InstantDomainAlias = @InstantDomainAlias,
+	PrimaryGroupID = @PrimaryGroupID,
+	ADEnabled = @ADEnabled,
+	ADRootDomain = @ADRootDomain,
+	ADUsername = @ADUsername,
+	ADPassword = @ADPassword,
+	ADAuthenticationType = @ADAuthenticationType,
+	ADParentDomain = @ADParentDomain,
+	ADParentDomainController = @ADParentDomainController,
+	OSPlatform = @OSPlatform,
+	IsCore = @IsCore,
+           PasswordIsSHA256 = @PasswordIsSHA256,
+           CertificateFingerprint = COALESCE(@CertificateFingerprint, CertificateFingerprint)
+    WHERE ServerID = @ServerID
+    RETURN
+
+    SET ANSI_NULLS ON')
+    EXEC(N'ALTER PROCEDURE [dbo].[GetServer]
+    (
+	@ActorID int,
+	@ServerID int,
+	@forAutodiscover bit
+    )
+    AS
+    -- check rights
+    DECLARE @IsAdmin bit
+    SET @IsAdmin = dbo.CheckIsUserAdmin(@ActorID)
+
+    SELECT
+	ServerID,
+	ServerName,
+	ServerUrl,
+	Password,
+	Comments,
+	VirtualServer,
+	InstantDomainAlias,
+	PrimaryGroupID,
+	ADEnabled,
+	ADRootDomain,
+	ADUsername,
+	ADPassword,
+	ADAuthenticationType,
+	ADParentDomain,
+	ADParentDomainController,
+	OSPlatform,
+	IsCore,
+           PasswordIsSHA256,
+           CertificateFingerprint
+    FROM Servers
+    WHERE
+	ServerID = @ServerID
+	AND (@IsAdmin = 1 OR @forAutodiscover = 1)
+
+    RETURN')
+    EXEC(N'ALTER PROCEDURE [dbo].[GetServerInternal]
+    (
+	@ServerID int
+    )
+    AS
+    SELECT
+	ServerID,
+	ServerName,
+	ServerUrl,
+	Password,
+	Comments,
+	VirtualServer,
+	InstantDomainAlias,
+	PrimaryGroupID,
+	ADEnabled,
+	ADRootDomain,
+	ADUsername,
+	ADPassword,
+	ADAuthenticationType,
+	ADParentDomain,
+	ADParentDomainController,
+	OSPlatform,
+	IsCore,
+           PasswordIsSHA256,
+           CertificateFingerprint
+    FROM Servers
+    WHERE
+	ServerID = @ServerID
+
+    RETURN')
+    EXEC(N'ALTER PROCEDURE [dbo].[GetServerByName]
+    (
+	@ActorID int,
+	@ServerName nvarchar(100)
+    )
+    AS
+    -- check rights
+    DECLARE @IsAdmin bit
+    SET @IsAdmin = dbo.CheckIsUserAdmin(@ActorID)
+
+    SELECT
+	ServerID,
+	ServerName,
+	ServerUrl,
+	Password,
+	Comments,
+	VirtualServer,
+	InstantDomainAlias,
+	PrimaryGroupID,
+	ADRootDomain,
+	ADUsername,
+	ADPassword,
+	ADAuthenticationType,
+	ADParentDomain,
+	ADParentDomainController,
+	OSPlatform,
+	IsCore,
+           PasswordIsSHA256,
+           CertificateFingerprint
+    FROM Servers
+    WHERE
+	ServerName = @ServerName
+	AND @IsAdmin = 1
+
+    RETURN')
+END
+GO

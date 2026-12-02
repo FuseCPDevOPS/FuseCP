@@ -1,4 +1,4 @@
-// Copyright (C) 2025 FuseCP
+// Copyright (C) 2026 FuseCP
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -92,7 +92,13 @@ namespace FuseCP.Providers.OS
             var match = Regex.Match(osDesc, @"[0-9]+(?:\.[0-9]+){0,3}");
             if (match.Success) ver = new Version(match.Value);
 
-            bool isServer = osDesc.IndexOf("server", StringComparison.OrdinalIgnoreCase) >= 0;
+            string productName;
+            using (RegistryKey currentVersionKey = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                productName = currentVersionKey?.GetValue("ProductName") as string;
+
+            bool isServer = !string.IsNullOrEmpty(productName) &&
+                productName.IndexOf("server", StringComparison.OrdinalIgnoreCase) >= 0;
+            isServer |= osDesc.IndexOf("server", StringComparison.OrdinalIgnoreCase) >= 0;
 
             switch (osInfo.Platform)
             {

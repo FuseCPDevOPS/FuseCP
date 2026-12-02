@@ -50106,7 +50106,8 @@ BEGIN
         	@ADAuthenticationType varchar(50),
         	@OSPlatform int,
         	@IsCore bit,
-        	@PasswordIsSHA256 bit
+               @PasswordIsSHA256 bit,
+               @CertificateFingerprint nvarchar(255) = NULL
         )
         AS
 
@@ -50130,7 +50131,8 @@ BEGIN
         	ADAuthenticationType,
         	OSPlatform,
         	IsCore,
-        	PasswordIsSHA256
+               PasswordIsSHA256,
+               CertificateFingerprint
         )
         VALUES
         (
@@ -50148,7 +50150,8 @@ BEGIN
         	@ADAuthenticationType,
         	@OSPlatform,
         	@IsCore,
-        	@PasswordIsSHA256
+               @PasswordIsSHA256,
+               @CertificateFingerprint
         )
 
         SET @ServerID = SCOPE_IDENTITY()
@@ -65457,8 +65460,8 @@ BEGIN
         	ADParentDomainController,
         	OSPlatform,
         	IsCore,
-        	PasswordIsSHA256
-
+               PasswordIsSHA256,
+               CertificateFingerprint
         FROM Servers
         WHERE
         	ServerID = @ServerID
@@ -65516,7 +65519,8 @@ BEGIN
         	ADParentDomainController,
         	OSPlatform,
         	IsCore,
-        	PasswordIsSHA256
+               PasswordIsSHA256,
+               CertificateFingerprint
         FROM Servers
         WHERE
         	ServerName = @ServerName
@@ -65570,7 +65574,8 @@ BEGIN
         	ADParentDomainController,
         	OSPlatform,
         	IsCore,
-        	PasswordIsSHA256
+               PasswordIsSHA256,
+               CertificateFingerprint
         FROM Servers
         WHERE
         	ServerID = @ServerID
@@ -73325,7 +73330,8 @@ BEGIN
         	@ADParentDomainController nvarchar(200),
         	@OSPlatform int,
         	@IsCore bit,
-        	@PasswordIsSHA256 bit
+               @PasswordIsSHA256 bit,
+               @CertificateFingerprint nvarchar(255) = NULL
         )
         AS
 
@@ -73348,7 +73354,8 @@ BEGIN
         	ADParentDomainController = @ADParentDomainController,
         	OSPlatform = @OSPlatform,
         	IsCore = @IsCore,
-        	PasswordIsSHA256 = @PasswordIsSHA256
+               PasswordIsSHA256 = @PasswordIsSHA256,
+               CertificateFingerprint = COALESCE(@CertificateFingerprint, CertificateFingerprint)
         WHERE ServerID = @ServerID
         RETURN
 
@@ -78046,6 +78053,53 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261130225015_AddServerCertificateFingerprint', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202144309_AddServerCertificateEnrollments'
+)
+BEGIN
+    CREATE TABLE [ServerCertificateEnrollments] (
+        [ID] int NOT NULL IDENTITY,
+        [ServerID] int NOT NULL,
+        [ServerName] nvarchar(100) NOT NULL,
+        [ServerUrl] nvarchar(255) NOT NULL,
+        [KeyId] uniqueidentifier NOT NULL,
+        [Certificate] varbinary(max) NOT NULL,
+        [AuthorityCertificate] varbinary(max) NOT NULL,
+        [CertificateThumbprint] nvarchar(64) NOT NULL,
+        [AuthorityThumbprint] nvarchar(64) NOT NULL,
+        [IssuedUtc] datetime2 NOT NULL,
+        [NotBeforeUtc] datetime2 NOT NULL,
+        [NotAfterUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ServerCertificateEnrollments] PRIMARY KEY ([ID])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202144309_AddServerCertificateEnrollments'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ServerCertificateEnrollments_KeyId] ON [ServerCertificateEnrollments] ([KeyId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202144309_AddServerCertificateEnrollments'
+)
+BEGIN
+    CREATE INDEX [IX_ServerCertificateEnrollments_ServerId] ON [ServerCertificateEnrollments] ([ServerID]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202144309_AddServerCertificateEnrollments'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202144309_AddServerCertificateEnrollments', N'9.0.9');
 END;
 
 COMMIT;

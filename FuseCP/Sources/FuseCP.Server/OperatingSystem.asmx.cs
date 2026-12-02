@@ -80,6 +80,91 @@ namespace FuseCP.Server
 			}
 		}
 
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateSigningRequest CreateServerCertificateSigningRequest()
+		{
+			try
+			{
+				Log.WriteStart("'{0}' CreateServerCertificateSigningRequest", ProviderSettings.ProviderName);
+				var result = WinProvider.CreateServerCertificateSigningRequest();
+				Log.WriteEnd("'{0}' CreateServerCertificateSigningRequest", ProviderSettings.ProviderName);
+				return result;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("CreateServerCertificateSigningRequest", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public void DeleteServerCertificatePrivateKey(Guid keyId)
+		{
+			try
+			{
+				Log.WriteStart("'{0}' DeleteServerCertificatePrivateKey", ProviderSettings.ProviderName);
+				WinProvider.DeleteServerCertificatePrivateKey(keyId);
+				Log.WriteEnd("'{0}' DeleteServerCertificatePrivateKey", ProviderSettings.ProviderName);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("DeleteServerCertificatePrivateKey", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateActivationResult ActivateServerCertificate(ServerCertificateActivationRequest request)
+		{
+			try
+			{
+				Log.WriteStart("'{0}' ActivateServerCertificate", ProviderSettings.ProviderName);
+				ServerCertificateActivationResult result = WinProvider.ActivateServerCertificate(request);
+				Log.WriteEnd("'{0}' ActivateServerCertificate", ProviderSettings.ProviderName);
+				return result;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("ActivateServerCertificate", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateActivationStatus GetServerCertificateActivationStatus(string serverUrl)
+		{
+			try
+			{
+				Log.WriteStart("'{0}' GetServerCertificateActivationStatus", ProviderSettings.ProviderName);
+				ServerCertificateActivationStatus result = WinProvider.GetServerCertificateActivationStatus(serverUrl);
+				Log.WriteEnd("'{0}' GetServerCertificateActivationStatus", ProviderSettings.ProviderName);
+				return result;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("GetServerCertificateActivationStatus", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateRollbackResult RollbackServerCertificateActivation(string serverUrl, string expectedCertificateFingerprint)
+		{
+			try
+			{
+				Log.WriteStart("'{0}' RollbackServerCertificateActivation", ProviderSettings.ProviderName);
+				ServerCertificateRollbackResult result =
+					WinProvider.RollbackServerCertificateActivation(serverUrl, expectedCertificateFingerprint);
+				Log.WriteEnd("'{0}' RollbackServerCertificateActivation", ProviderSettings.ProviderName);
+				return result;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("RollbackServerCertificateActivation", ex);
+				throw;
+			}
+		}
+
 		public Installer WinGet => WinProvider.WinGet;
 
 		public Installer Chocolatey => WinProvider.Chocolatey;
