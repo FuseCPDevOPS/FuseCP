@@ -53,6 +53,109 @@ public class ReleaseRoutingTests
 		Releases.ValidateLocalTestOptions(true, Array.Empty<string>());
 	}
 
+	[TestMethod]
+	public void OfflineBundleDirectorySelectionAndOptionValidation()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-offline-args-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		try
+		{
+			Assert.IsNull(Releases.GetOfflineBundleDirectory(Array.Empty<string>(), root));
+			Assert.IsNull(Releases.GetOfflineBundleDirectory(Array.Empty<string>(), null));
+			Assert.AreEqual(Path.GetFullPath(root), Releases.GetOfflineBundleDirectory(new[] { "-OFFLINE" }, root));
+			var bundle = Path.Combine(root, "bundle");
+			Assert.AreEqual(Path.GetFullPath(bundle), Releases.GetOfflineBundleDirectory(new[] { $"-offline={bundle}" }, root));
+			Assert.ThrowsExactly<InvalidOperationException>(() => Releases.GetOfflineBundleDirectory(new[] { "-offline=" }, root));
+			Assert.ThrowsExactly<InvalidOperationException>(() => Releases.GetOfflineBundleDirectory(new[] { "-offline" }, null));
+
+			File.WriteAllText(Path.Combine(root, OfflineBundleReleases.ManifestFileName), "[]");
+			Assert.AreEqual(Path.GetFullPath(root), Releases.GetOfflineBundleDirectory(Array.Empty<string>(), root));
+
+			Releases.ValidateOfflineBundleOptions(null, new[] { "-local-setup-test" });
+			Releases.ValidateOfflineBundleOptions(root, new[] { "-offline" });
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				Releases.ValidateOfflineBundleOptions(root, new[] { "-local-setup-test" }));
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				Releases.ValidateOfflineBundleOptions(null, new[] { "-offline", "-local-package-test" }));
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				Releases.ValidateOfflineBundleOptions(null, new[] { "-offline=bundle", "-LOCAL-PACKAGE-TEST" }));
+		}
+		finally
+		{
+			Directory.Delete(root, true);
+		}
+	}
+
+	[TestMethod]
+	public async Task OfflineBundleInstallsFromLocalFolderAndVerifiesChecksums()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-offline-release-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		try
+		{
+			byte[] data;
+			using (var stream = new MemoryStream())
+			{
+				using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
+				using (var writer = new StreamWriter(zip.CreateEntry("payload.txt").Open()))
+					writer.Write("offline package");
+				data = stream.ToArray();
+			}
+			var hash = Convert.ToHexString(SHA256.HashData(data));
+			await File.WriteAllTextAsync(Path.Combine(root, OfflineBundleReleases.ManifestFileName),
+				$"[{{\"code\":\"server\",\"version\":\"v2.0.0\",\"fullFile\":\"server.zip\",\"fullSha256\":\"{hash}\"}}," +
+				$"{{\"code\":\"setup2\",\"version\":\"v2.0.0\",\"fullFile\":\"setup.zip\",\"fullSha256\":\"{hash}\"}}]");
+			await File.WriteAllBytesAsync(Path.Combine(root, "server.zip"), data);
+			await File.WriteAllBytesAsync(Path.Combine(root, "setup.zip"), data);
+			var router = new Releases(new InstallerSpecificSettings { ReleaseSource = ReleaseSource.GitHub },
+				source => source == ReleaseSource.OfflineBundle ? new OfflineBundleReleases(root)
+					: throw new AssertFailedException("A remote source must not be used."), offlineBundle: root);
+
+			var component = (await router.GetAvailableComponentsAsync())[0];
+			Assert.IsTrue(component.Offline);
+			Assert.IsFalse(component.GitHub);
+			Assert.IsFalse(component.Mirror);
+			Assert.AreEqual("server", component.ComponentCode);
+			var package = new RemoteFile(component, true);
+			var setup = await router.GetReleaseFileInfoAsync("setup2", component.VersionName, package);
+			Assert.AreEqual("v2.0.0", setup.VersionName);
+			await Assert.ThrowsAsync<InvalidDataException>(() => router.GetReleaseFileInfoAsync("setup2", "v2.0.1", package));
+			var destination = Path.Combine(root, "downloaded");
+			var extracted = Path.Combine(root, "extracted");
+			await router.GetFileAndUnzipAsync(package, destination, extracted);
+			CollectionAssert.AreEqual(data, await File.ReadAllBytesAsync(destination));
+			Assert.AreEqual("offline package", await File.ReadAllTextAsync(Path.Combine(extracted, "payload.txt")));
+			await router.GetFileAsync(new RemoteFile(setup, true), destination);
+			CollectionAssert.AreEqual(data, await File.ReadAllBytesAsync(destination));
+
+			await File.WriteAllTextAsync(Path.Combine(root, "setup.zip"), "corrupted");
+			await Assert.ThrowsAsync<InvalidDataException>(() => router.GetFileAsync(new RemoteFile(setup, true), destination));
+			CollectionAssert.AreEqual(data, await File.ReadAllBytesAsync(destination));
+			File.Delete(Path.Combine(root, "server.zip"));
+			await Assert.ThrowsAsync<FileNotFoundException>(() => router.GetFileAsync(package, destination));
+		}
+		finally
+		{
+			Directory.Delete(root, true);
+		}
+	}
+
+	[TestMethod]
+	public async Task OfflineBundleRejectsPackagesFromOtherSources()
+	{
+		var selected = new Source();
+		var offlineRouter = new Releases(new InstallerSpecificSettings { ReleaseSource = ReleaseSource.GitHub },
+			_ => selected, offlineBundle: Path.GetTempPath());
+		var mirrorFile = new RemoteFile(new ComponentUpdateInfo { Mirror = true, VersionName = "v2.0.0", FullFilePath = "x.zip" }, true);
+		await Assert.ThrowsAsync<InvalidOperationException>(() => offlineRouter.GetFileAsync(mirrorFile, "unused"));
+
+		var onlineRouter = new Releases(new InstallerSpecificSettings { ReleaseSource = ReleaseSource.GitHub }, _ => selected);
+		var offlineFile = new RemoteFile(new ComponentUpdateInfo { Offline = true, VersionName = "v2.0.0", FullFilePath = "x.zip" }, true);
+		await Assert.ThrowsAsync<InvalidOperationException>(() => onlineRouter.GetFileAsync(offlineFile, "unused"));
+		await Assert.ThrowsAsync<InvalidOperationException>(() => onlineRouter.GetReleaseFileInfoAsync("setup2", "v2.0.0", offlineFile));
+		Assert.AreEqual(0, selected.Calls);
+	}
+
 	private sealed class Source : IReleaseSource
 	{
 		public bool Fail { get; set; }

@@ -117,6 +117,7 @@ namespace FuseCP.UniversalInstaller
 		public Platforms Platforms { get; set; }
 		public bool GitHub { get; set; }
 		public bool Mirror { get; set; }
+		public bool Offline { get; set; }
 	}
 
 	public class RemoteFile
@@ -153,6 +154,7 @@ namespace FuseCP.UniversalInstaller
 			this.VersionName = info.VersionName;
 			this.GitHub = info.GitHub;
 			this.Mirror = info.Mirror;
+			this.Offline = info.Offline;
 		}
 		public ComponentUpdateInfo(ReleaseFileInfo info, string release)
 		{
@@ -172,6 +174,7 @@ namespace FuseCP.UniversalInstaller
 			this.VersionName = release;
 			this.GitHub = info.GitHub;
 			this.Mirror = info.Mirror;
+			this.Offline = info.Offline;
 		}
 
 		public ComponentUpdateInfo(ElementInfo raw): base(raw)
@@ -206,6 +209,7 @@ namespace FuseCP.UniversalInstaller
 			this.VersionName = update.VersionName;
 			this.GitHub = update.GitHub;
 			this.Mirror = update.Mirror;
+			this.Offline = update.Offline;
 			this.ApplicationName = component.ApplicationName;
 			this.Component = component.Component;
 			this.ComponentCode = component.ComponentCode;

@@ -32,14 +32,61 @@ public class Releases
 	private readonly InstallerSpecificSettings settings;
 	private readonly Func<ReleaseSource, IReleaseSource> sourceFactory;
 	private readonly bool localPackageTest;
+	private readonly string offlineBundle;
+	private static bool offlineBundleAnnounced;
 
 	public static bool LocalPackageTest =>
 		Array.Exists(Environment.GetCommandLineArgs(), arg => arg.Equals("-local-package-test", StringComparison.OrdinalIgnoreCase));
 	public const string LocalPackageTestWarning = "LOCAL TEST BUNDLE: package checksums do not authenticate the bundle. Use only on a disposable test machine, never in production.";
 
-	public Releases() : this(Installer.Current.Settings.Installer, CreateSource, LocalPackageTest)
+	public const string OfflineBundleSwitch = "-offline";
+	public const string OfflineBundleNotice = "OFFLINE BUNDLE: packages are verified against the bundled release.json checksums only. " +
+		"Obtain the bundle from the official release and verify it against the published SHA256SUMS through a trusted channel.";
+
+	private static string InstallerDirectory => Path.GetDirectoryName(Installer.Current.GetEntryAssembly().Location);
+
+	/// <summary>
+	/// Returns the offline bundle folder selected with -offline[=&lt;path&gt;], the installer folder when
+	/// a release.json manifest sits next to the installer, or null when offline mode is not active.
+	/// </summary>
+	public static string OfflineBundleDirectory => GetOfflineBundleDirectory(Environment.GetCommandLineArgs(), InstallerDirectory);
+
+	public static bool OfflineBundleActive => !LocalPackageTest && OfflineBundleDirectory != null;
+
+	public static string GetOfflineBundleDirectory(string[] arguments, string installerDirectory)
+	{
+		ArgumentNullException.ThrowIfNull(arguments);
+		foreach (var argument in arguments)
+		{
+			if (argument == null) continue;
+			if (argument.Equals(OfflineBundleSwitch, StringComparison.OrdinalIgnoreCase))
+			{
+				if (string.IsNullOrWhiteSpace(installerDirectory))
+					throw new InvalidOperationException("The installer folder could not be determined; use -offline=<bundle folder> instead.");
+				return Path.GetFullPath(installerDirectory);
+			}
+			if (argument.StartsWith(OfflineBundleSwitch + "=", StringComparison.OrdinalIgnoreCase))
+			{
+				var path = argument.Substring(OfflineBundleSwitch.Length + 1).Trim('"');
+				if (string.IsNullOrWhiteSpace(path))
+					throw new InvalidOperationException("The -offline option requires a bundle folder path.");
+				return Path.GetFullPath(path);
+			}
+		}
+		return OfflineBundleReleases.IsBundleDirectory(installerDirectory) ? Path.GetFullPath(installerDirectory) : null;
+	}
+
+	public Releases() : this(Installer.Current.Settings.Installer, CreateSource, LocalPackageTest,
+		LocalPackageTest ? null : OfflineBundleDirectory)
 	{
 		ValidateLocalTestOptions(localPackageTest, Environment.GetCommandLineArgs());
+		ValidateOfflineBundleOptions(offlineBundle, Environment.GetCommandLineArgs());
+		if (offlineBundle != null && !offlineBundleAnnounced)
+		{
+			offlineBundleAnnounced = true;
+			Log.WriteInfo($"Using offline release bundle: {offlineBundle}");
+			Log.WriteInfo(OfflineBundleNotice);
+		}
 	}
 
 	public static void ValidateLocalTestOptions(bool localPackageTest, string[] arguments)
@@ -50,11 +97,27 @@ public class Releases
 			throw new InvalidOperationException("The local package test cannot be combined with the unverified local setup option.");
 	}
 
-	public Releases(InstallerSpecificSettings settings, Func<ReleaseSource, IReleaseSource> sourceFactory, bool localPackageTest = false)
+	public static void ValidateOfflineBundleOptions(string offlineBundle, string[] arguments)
+	{
+		ArgumentNullException.ThrowIfNull(arguments);
+		var offlineRequested = Array.Exists(arguments, arg => arg != null &&
+			(arg.Equals(OfflineBundleSwitch, StringComparison.OrdinalIgnoreCase) ||
+			arg.StartsWith(OfflineBundleSwitch + "=", StringComparison.OrdinalIgnoreCase)));
+		if (offlineRequested && Array.Exists(arguments,
+			arg => arg.Equals("-local-package-test", StringComparison.OrdinalIgnoreCase)))
+			throw new InvalidOperationException("The offline bundle cannot be combined with the local package test.");
+		if ((offlineRequested || offlineBundle != null) && Array.Exists(arguments,
+			arg => arg.Equals("-local-setup-test", StringComparison.OrdinalIgnoreCase)))
+			throw new InvalidOperationException("The offline bundle cannot be combined with the unverified local setup option.");
+	}
+
+	public Releases(InstallerSpecificSettings settings, Func<ReleaseSource, IReleaseSource> sourceFactory,
+		bool localPackageTest = false, string offlineBundle = null)
 	{
 		this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
 		this.sourceFactory = sourceFactory ?? throw new ArgumentNullException(nameof(sourceFactory));
 		this.localPackageTest = localPackageTest;
+		this.offlineBundle = offlineBundle;
 	}
 
 	private static IReleaseSource CreateSource(ReleaseSource source) => LocalPackageTest
@@ -64,10 +127,13 @@ public class Releases
 		ReleaseSource.GitHub => Installer.Current.GitHub,
 		ReleaseSource.StableMirror => new StableMirrorReleases(new Uri(StableMirrorUrl),
 			new HttpClient(CreateHttpHandler(false)), ownsClient: true),
+		ReleaseSource.OfflineBundle => new OfflineBundleReleases(OfflineBundleDirectory ?? InstallerDirectory),
 		_ => throw new InvalidOperationException($"Unknown release source: {source}.")
 	};
 
-	private ReleaseSource SelectedReleaseSource => localPackageTest ? ReleaseSource.StableMirror : settings.ReleaseSource;
+	private ReleaseSource SelectedReleaseSource =>
+		localPackageTest ? ReleaseSource.StableMirror :
+		offlineBundle != null ? ReleaseSource.OfflineBundle : settings.ReleaseSource;
 
 	private IReleaseSource SelectedSource(ReleaseSource selected)
 	{
@@ -82,9 +148,10 @@ public class Releases
 	private static void EnsureSelectedSource(RemoteFile file, ReleaseSource selected)
 	{
 		if (file?.Release == null || !string.IsNullOrEmpty(file.DownloadUrl) ||
-			file.Release.GitHub == file.Release.Mirror ||
+			(file.Release.GitHub ? 1 : 0) + (file.Release.Mirror ? 1 : 0) + (file.Release.Offline ? 1 : 0) != 1 ||
 			(selected == ReleaseSource.GitHub && !file.Release.GitHub) ||
 			(selected == ReleaseSource.StableMirror && !file.Release.Mirror) ||
+			(selected == ReleaseSource.OfflineBundle && !file.Release.Offline) ||
 			!Enum.IsDefined(selected))
 			throw new InvalidOperationException("The package does not belong to the selected release source. Select it again before downloading.");
 	}

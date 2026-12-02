@@ -176,7 +176,7 @@ namespace FuseCP.UniversalInstaller
 	}
 
 	[JsonConverter(typeof(StringEnumConverter))]
-	public enum ReleaseSource { GitHub, StableMirror }
+	public enum ReleaseSource { GitHub, StableMirror, OfflineBundle }
 
 	public class InstallerSpecificSettings
 	{

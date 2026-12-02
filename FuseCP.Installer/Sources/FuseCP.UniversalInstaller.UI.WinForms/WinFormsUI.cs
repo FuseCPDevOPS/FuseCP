@@ -193,6 +193,10 @@ namespace FuseCP.UniversalInstaller {
 					mainForm.Text += " - LOCAL TEST BUNDLE";
 					MessageBox.Show(mainForm, Releases.LocalPackageTestWarning, mainForm.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 				}
+				else if (Releases.OfflineBundleActive)
+				{
+					mainForm.Text += " - OFFLINE BUNDLE";
+				}
 
 				Application.Run(mainForm);
 			}

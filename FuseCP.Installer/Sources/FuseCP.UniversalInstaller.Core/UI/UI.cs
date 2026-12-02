@@ -188,6 +188,12 @@ namespace FuseCP.UniversalInstaller
 				Console.WriteLine(Releases.LocalPackageTestWarning);
 				Log.WriteLine(Releases.LocalPackageTestWarning);
 			}
+			else if (Releases.OfflineBundleActive)
+			{
+				Console.WriteLine($"Installing from offline bundle: {Releases.OfflineBundleDirectory}");
+				Console.WriteLine(Releases.OfflineBundleNotice);
+				Log.WriteLine(Releases.OfflineBundleNotice);
+			}
 		}
 
 		public abstract void ShowWarning(string msg);

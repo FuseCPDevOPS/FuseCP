@@ -105,8 +105,36 @@ To explicitly select the stable mirror instead, set
 `Installer.ReleaseSource` to `StableMirror` in `installer.settings.json`
 (`GitHub` selects GitHub). The mirror never offers prereleases, even when
 `IncludePrereleases` is true, and may be older than GitHub. There is no
-automatic fallback between sources or to the legacy installer service.
+automatic fallback between online sources or to the legacy installer service.
 The Windows source selection UI is not implemented yet.
+
+## Offline installation
+
+For servers without internet access, the installer can install from an
+**offline bundle**: a folder containing one release's `release.json` manifest
+next to the component packages it describes. On a connected machine, download
+the release assets (`release.json`, the component packages, `SHA256SUMS`, and
+`FuseCP-Installer.zip`) from the official GitHub release into one folder,
+verify the files against `SHA256SUMS` obtained through a trusted channel, and
+transfer the folder to the target server.
+
+Offline mode activates in either of two ways:
+
+- Automatically, when a `release.json` manifest sits in the same folder as the
+  running installer executable (the layout produced by downloading the release
+  assets next to the extracted installer archive).
+- Explicitly, with `-offline` (bundle folder = installer folder) or
+  `-offline=<path>` on `FuseCP.Installer.exe` or
+  `FuseCP.Installer.Console.exe`. `Installer.ReleaseSource` can also be set to
+  `OfflineBundle` in `installer.settings.json`.
+
+Every package is verified against the manifest's SHA-256 checksums before
+extraction, exactly as for online sources. The bundled manifest itself is only
+as trustworthy as the way the bundle was obtained, so always verify the
+transferred files against the officially published `SHA256SUMS`. The offline
+bundle cannot be combined with the developer-only `-local-package-test` or
+`-local-setup-test` options. The Windows runtime prerequisites above must be
+downloaded and installed manually on an offline server.
 
 GitHub component packages require `fullSha256` and, when an update package is
 used, `updateSha256` in the component's `release.json` entry. Each value is the
