@@ -78127,6 +78127,29 @@ BEGIN
     VALUES (N'20261203154234_AddServerCertificateRevocation', N'9.0.9');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203202927_AddServerCertificateOperations'
+)
+BEGIN
+    CREATE TABLE [ServerCertificateOperations] (
+        [ServerID] int NOT NULL,
+        [OperationId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(32) NOT NULL,
+        [StartedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ServerCertificateOperations] PRIMARY KEY ([ServerID])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203202927_AddServerCertificateOperations'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261203202927_AddServerCertificateOperations', N'9.0.9');
+END;
+
 COMMIT;
 GO
 

@@ -56,9 +56,53 @@ namespace FuseCP.Providers.OS
 		public string ReplacedCertificateFingerprint { get; set; }
 	}
 
+	[Serializable]
+	public class ServerCertificateCoordinationRequest
+	{
+		public Guid OperationId { get; set; }
+		public string ServerUrl { get; set; }
+		public string ExpectedCertificateFingerprint { get; set; }
+	}
+
+	[Serializable]
+	public class ServerCertificateCoordinatedActivationRequest
+	{
+		public Guid OperationId { get; set; }
+		public ServerCertificateActivationRequest Activation { get; set; }
+	}
+
+	[Serializable]
+	public class ServerCertificateCoordinationAcknowledgement
+	{
+		public string Operation { get; set; }
+		public Guid OperationId { get; set; }
+
+		public void EnsureAcknowledged(string operation, Guid operationId)
+		{
+			if (operationId == Guid.Empty || OperationId != operationId ||
+				!string.Equals(Operation, operation, StringComparison.Ordinal))
+				throw new InvalidDataException("The Server did not acknowledge the expected certificate operation.");
+		}
+	}
+
+	[Serializable]
+	public class ServerCertificateCoordinatedActivationResult
+	{
+		public ServerCertificateCoordinationAcknowledgement Acknowledgement { get; set; }
+		public ServerCertificateActivationResult Activation { get; set; }
+	}
+
+	[Serializable]
+	public class ServerCertificateCoordinatedRollbackResult
+	{
+		public ServerCertificateCoordinationAcknowledgement Acknowledgement { get; set; }
+		public ServerCertificateRollbackResult Rollback { get; set; }
+	}
+
 	public class ServerCertificateActivationPipeRequest
 	{
 		public string Operation { get; set; }
+		public Guid OperationId { get; set; }
 		public string ServerUrl { get; set; }
 		public string ExpectedCertificateFingerprint { get; set; }
 		public ServerCertificateActivationRequest Activation { get; set; }
@@ -70,6 +114,15 @@ namespace FuseCP.Providers.OS
 		public string PreviousCertificateFingerprint { get; set; }
 		public bool CanRollback { get; set; }
 		public string Error { get; set; }
+		public string AcknowledgedOperation { get; set; }
+		public Guid AcknowledgedOperationId { get; set; }
+
+		public void EnsureAcknowledged(string operation, Guid operationId)
+		{
+			if (!string.Equals(AcknowledgedOperation, operation, StringComparison.Ordinal) ||
+				AcknowledgedOperationId != operationId)
+				throw new InvalidDataException("The Server certificate helper did not acknowledge the expected coordinated operation.");
+		}
 	}
 
 	public static class ServerCertificatePrivateKeyNames
@@ -106,6 +159,24 @@ namespace FuseCP.Providers.OS
 			};
 		}
 
+		public static ServerCertificateActivationResult ActivateFenced(Guid operationId, ServerCertificateActivationRequest request)
+		{
+			ValidateOperationId(operationId);
+			ArgumentNullException.ThrowIfNull(request);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "activate-fenced",
+				OperationId = operationId,
+				Activation = request
+			});
+			response.EnsureAcknowledged("activate-fenced", operationId);
+			return new ServerCertificateActivationResult
+			{
+				CertificateFingerprint = response.CertificateFingerprint,
+				PreviousCertificateFingerprint = response.PreviousCertificateFingerprint
+			};
+		}
+
 		public static ServerCertificateActivationStatus GetStatus(string serverUrl)
 		{
 			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
@@ -134,6 +205,53 @@ namespace FuseCP.Providers.OS
 				RestoredCertificateFingerprint = response.PreviousCertificateFingerprint,
 				ReplacedCertificateFingerprint = response.CertificateFingerprint
 			};
+		}
+
+		public static ServerCertificateRollbackResult RollbackFenced(
+			Guid operationId, string serverUrl, string expectedCertificateFingerprint)
+		{
+			ValidateOperationId(operationId);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "rollback-fenced",
+				OperationId = operationId,
+				ServerUrl = serverUrl,
+				ExpectedCertificateFingerprint = expectedCertificateFingerprint
+			});
+			response.EnsureAcknowledged("rollback-fenced", operationId);
+			return new ServerCertificateRollbackResult
+			{
+				RestoredCertificateFingerprint = response.PreviousCertificateFingerprint,
+				ReplacedCertificateFingerprint = response.CertificateFingerprint
+			};
+		}
+
+		public static void EnableCoordination(string serverUrl)
+		{
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "enable-coordination",
+				ServerUrl = serverUrl
+			});
+			response.EnsureAcknowledged("enable-coordination", Guid.Empty);
+		}
+
+		public static void Fence(Guid operationId, string serverUrl)
+		{
+			ValidateOperationId(operationId);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "fence",
+				OperationId = operationId,
+				ServerUrl = serverUrl
+			});
+			response.EnsureAcknowledged("fence", operationId);
+		}
+
+		private static void ValidateOperationId(Guid operationId)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
 		}
 
 		private static ServerCertificateActivationPipeResponse Send(ServerCertificateActivationPipeRequest request)

@@ -215,6 +215,8 @@ namespace FuseCP.EnterpriseServer.Context
 
 		public virtual DbSet<ServerCertificateEnrollment> ServerCertificateEnrollments { get; set; }
 
+		public virtual DbSet<ServerCertificateOperation> ServerCertificateOperations { get; set; }
+
 		public virtual DbSet<Service> Services { get; set; }
 
 		public virtual DbSet<ServiceDefaultProperty> ServiceDefaultProperties { get; set; }
@@ -424,6 +426,7 @@ namespace FuseCP.EnterpriseServer.Context
 			ApplyConfiguration(model, new ScheduleTaskViewConfigurationConfiguration());
 			ApplyConfiguration(model, new ServerConfiguration());
 			ApplyConfiguration(model, new ServerCertificateEnrollmentConfiguration());
+			ApplyConfiguration(model, new ServerCertificateOperationConfiguration());
 			ApplyConfiguration(model, new ServiceConfiguration());
 			ApplyConfiguration(model, new ServiceDefaultPropertyConfiguration());
 			ApplyConfiguration(model, new ServiceItemConfiguration());

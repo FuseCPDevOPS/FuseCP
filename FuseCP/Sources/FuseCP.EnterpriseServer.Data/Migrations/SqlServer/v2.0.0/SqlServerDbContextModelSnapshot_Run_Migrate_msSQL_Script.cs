@@ -10150,6 +10150,29 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
                     b.ToTable("ServerCertificateEnrollments");
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateOperation", b =>
+                {
+                    b.Property<int>("ServerId")
+                        .HasColumnType("int")
+                        .HasColumnName("ServerID");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ServerId")
+                        .HasName("PK_ServerCertificateOperations");
+
+                    b.ToTable("ServerCertificateOperations");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.Service", b =>
                 {
                     b.Property<int>("ServiceId")

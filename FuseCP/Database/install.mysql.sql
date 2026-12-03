@@ -12178,5 +12178,40 @@ DELIMITER ;
 CALL MigrationsScript();
 DROP PROCEDURE MigrationsScript;
 
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261203202940_AddServerCertificateOperations') THEN
+
+    CREATE TABLE `ServerCertificateOperations` (
+        `ServerID` int NOT NULL,
+        `OperationId` char(36) COLLATE ascii_general_ci NOT NULL,
+        `Kind` varchar(32) CHARACTER SET utf8mb4 NOT NULL,
+        `StartedUtc` datetime(6) NOT NULL,
+        CONSTRAINT `PK_ServerCertificateOperations` PRIMARY KEY (`ServerID`)
+    ) CHARACTER SET=utf8mb4;
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261203202940_AddServerCertificateOperations') THEN
+
+    INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
+    VALUES ('20261203202940_AddServerCertificateOperations', '9.0.9');
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
 COMMIT;
 

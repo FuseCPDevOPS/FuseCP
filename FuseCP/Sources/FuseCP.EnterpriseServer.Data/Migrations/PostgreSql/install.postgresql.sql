@@ -10256,5 +10256,26 @@ BEGIN
     VALUES ('20261203154234_AddServerCertificateRevocation', '9.0.9');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261203202933_AddServerCertificateOperations') THEN
+    CREATE TABLE public."ServerCertificateOperations" (
+        "ServerID" integer NOT NULL,
+        "OperationId" uuid NOT NULL,
+        "Kind" character varying(32) NOT NULL,
+        "StartedUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_ServerCertificateOperations" PRIMARY KEY ("ServerID")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261203202933_AddServerCertificateOperations') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261203202933_AddServerCertificateOperations', '9.0.9');
+    END IF;
+END $EF$;
 COMMIT;
 

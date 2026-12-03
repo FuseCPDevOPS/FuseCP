@@ -10133,6 +10133,29 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
                     b.ToTable("ServerCertificateEnrollments", "public");
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateOperation", b =>
+                {
+                    b.Property<int>("ServerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("ServerID");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ServerId")
+                        .HasName("PK_ServerCertificateOperations");
+
+                    b.ToTable("ServerCertificateOperations", "public");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.Service", b =>
                 {
                     b.Property<int>("ServiceId")

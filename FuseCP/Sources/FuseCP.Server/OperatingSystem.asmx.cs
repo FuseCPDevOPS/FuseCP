@@ -71,6 +71,9 @@ namespace FuseCP.Server
 				else throw new NotSupportedException("This command is only supported on a Windows Server.");
 			}
 		}
+		private ICoordinatedServerCertificateOperatingSystem CoordinatedCertificateProvider =>
+			WinProvider as ICoordinatedServerCertificateOperatingSystem
+			?? throw new NotSupportedException("The operating-system provider does not support coordinated Server certificate operations.");
 		private IUnixOperatingSystem UnixProvider
 		{
 			get
@@ -181,6 +184,93 @@ namespace FuseCP.Server
 				Log.WriteError("RollbackServerCertificateActivation", ex);
 				throw;
 			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateCoordinationAcknowledgement EnableServerCertificateCoordination(ServerCertificateCoordinationRequest request)
+		{
+			try
+			{
+				ArgumentNullException.ThrowIfNull(request);
+				ServerCertificateCoordinationAcknowledgement acknowledgement =
+					AcknowledgeCertificateOperation("enable-coordination", request.OperationId);
+				CoordinatedCertificateProvider.EnableServerCertificateCoordination(request);
+				return acknowledgement;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("EnableServerCertificateCoordination", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateCoordinatedActivationResult ActivateServerCertificateCoordinated(ServerCertificateCoordinatedActivationRequest request)
+		{
+			try
+			{
+				ArgumentNullException.ThrowIfNull(request);
+				ServerCertificateCoordinationAcknowledgement acknowledgement =
+					AcknowledgeCertificateOperation("activate-fenced", request.OperationId);
+				ServerCertificateActivationResult result = CoordinatedCertificateProvider.ActivateServerCertificateCoordinated(request);
+				return new ServerCertificateCoordinatedActivationResult
+				{
+					Acknowledgement = acknowledgement,
+					Activation = result
+				};
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("ActivateServerCertificateCoordinated", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateCoordinatedRollbackResult RollbackServerCertificateCoordinated(ServerCertificateCoordinationRequest request)
+		{
+			try
+			{
+				ArgumentNullException.ThrowIfNull(request);
+				ServerCertificateCoordinationAcknowledgement acknowledgement =
+					AcknowledgeCertificateOperation("rollback-fenced", request.OperationId);
+				ServerCertificateRollbackResult result = CoordinatedCertificateProvider.RollbackServerCertificateCoordinated(request);
+				return new ServerCertificateCoordinatedRollbackResult
+				{
+					Acknowledgement = acknowledgement,
+					Rollback = result
+				};
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("RollbackServerCertificateCoordinated", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateCoordinationAcknowledgement FenceServerCertificateOperation(ServerCertificateCoordinationRequest request)
+		{
+			try
+			{
+				ArgumentNullException.ThrowIfNull(request);
+				ServerCertificateCoordinationAcknowledgement acknowledgement =
+					AcknowledgeCertificateOperation("fence", request.OperationId);
+				CoordinatedCertificateProvider.FenceServerCertificateOperation(request);
+				return acknowledgement;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("FenceServerCertificateOperation", ex);
+				throw;
+			}
+		}
+
+		private static ServerCertificateCoordinationAcknowledgement AcknowledgeCertificateOperation(string operation, Guid operationId)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			return new ServerCertificateCoordinationAcknowledgement { Operation = operation, OperationId = operationId };
 		}
 
 		public Installer WinGet => WinProvider.WinGet;

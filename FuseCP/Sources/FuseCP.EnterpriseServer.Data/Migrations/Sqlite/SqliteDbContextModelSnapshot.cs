@@ -10037,6 +10037,29 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.Sqlite
                     b.ToTable("ServerCertificateEnrollments");
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateOperation", b =>
+                {
+                    b.Property<int>("ServerId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("ServerID");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ServerId")
+                        .HasName("PK_ServerCertificateOperations");
+
+                    b.ToTable("ServerCertificateOperations");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.Service", b =>
                 {
                     b.Property<int>("ServiceId")

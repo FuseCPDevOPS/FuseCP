@@ -44,6 +44,8 @@ namespace FuseCP.Server
 		private const int ConnectionTimeoutMilliseconds = 5000;
 		private const string JournalSubKey = @"SOFTWARE\FuseCP\ServerCertificateActivation";
 		private const string JournalValueName = "PreviousBinding";
+		private static readonly Lazy<WindowsServerCertificateOperationFence> OperationFence =
+			new(() => new WindowsServerCertificateOperationFence(Registry.LocalMachine, JournalSubKey + @"\OperationFences"));
 
 		public static void RunAsService(string[] args)
 		{
@@ -86,11 +88,39 @@ namespace FuseCP.Server
 
 			return request.Operation?.ToLowerInvariant() switch
 			{
-				"activate" => Activate(request.Activation, serverUrl),
+				"activate" => OperationFence.Value.ExecuteLegacy(() => Activate(request.Activation, serverUrl)),
+				"activate-fenced" => Acknowledge(
+					OperationFence.Value.Execute(request.OperationId, () => Activate(request.Activation, serverUrl)),
+					"activate-fenced", request.OperationId),
 				"status" => GetStatus(serverUrl),
-				"rollback" => Rollback(serverUrl, request.ExpectedCertificateFingerprint),
+				"rollback" => OperationFence.Value.ExecuteLegacy(() => Rollback(serverUrl, request.ExpectedCertificateFingerprint)),
+				"rollback-fenced" => Acknowledge(
+					OperationFence.Value.Execute(request.OperationId, () => Rollback(serverUrl, request.ExpectedCertificateFingerprint)),
+					"rollback-fenced", request.OperationId),
+				"enable-coordination" => EnableCoordination(),
+				"fence" => FenceOperation(request.OperationId),
 				_ => throw new InvalidDataException("The Server certificate activation operation is not supported.")
 			};
+		}
+
+		private static ServerCertificateActivationPipeResponse EnableCoordination()
+		{
+			OperationFence.Value.Enable();
+			return Acknowledge(new ServerCertificateActivationPipeResponse(), "enable-coordination", Guid.Empty);
+		}
+
+		private static ServerCertificateActivationPipeResponse FenceOperation(Guid operationId)
+		{
+			OperationFence.Value.Fence(operationId);
+			return Acknowledge(new ServerCertificateActivationPipeResponse(), "fence", operationId);
+		}
+
+		private static ServerCertificateActivationPipeResponse Acknowledge(
+			ServerCertificateActivationPipeResponse response, string operation, Guid operationId)
+		{
+			response.AcknowledgedOperation = operation;
+			response.AcknowledgedOperationId = operationId;
+			return response;
 		}
 
 		private static ServerCertificateActivationPipeResponse Activate(

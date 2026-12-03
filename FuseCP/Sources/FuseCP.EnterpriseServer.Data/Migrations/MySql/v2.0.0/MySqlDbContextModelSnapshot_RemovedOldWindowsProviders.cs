@@ -10132,6 +10132,29 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
                     b.ToTable("ServerCertificateEnrollments");
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateOperation", b =>
+                {
+                    b.Property<int>("ServerId")
+                        .HasColumnType("int")
+                        .HasColumnName("ServerID");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("ServerId")
+                        .HasName("PK_ServerCertificateOperations");
+
+                    b.ToTable("ServerCertificateOperations");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.Service", b =>
                 {
                     b.Property<int>("ServiceId")

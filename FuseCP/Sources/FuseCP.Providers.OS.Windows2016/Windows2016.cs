@@ -46,7 +46,7 @@ using System.Threading;
 namespace FuseCP.Providers.OS
 {
 
-    public class Windows2016 : HostingServiceProviderBase, IWindowsOperatingSystem
+    public class Windows2016 : HostingServiceProviderBase, IWindowsOperatingSystem, ICoordinatedServerCertificateOperatingSystem
     {
         #region Constants
         private const string ODBC_SOURCES_KEY = @"SOFTWARE\ODBC\ODBC.INI";
@@ -141,6 +141,30 @@ namespace FuseCP.Providers.OS
             string expectedCertificateFingerprint)
         {
             return ServerCertificateActivationClient.Rollback(serverUrl, expectedCertificateFingerprint);
+        }
+
+        public void EnableServerCertificateCoordination(ServerCertificateCoordinationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ServerCertificateActivationClient.EnableCoordination(request.ServerUrl);
+        }
+
+        public ServerCertificateActivationResult ActivateServerCertificateCoordinated(ServerCertificateCoordinatedActivationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return ServerCertificateActivationClient.ActivateFenced(request.OperationId, request.Activation);
+        }
+
+        public ServerCertificateRollbackResult RollbackServerCertificateCoordinated(ServerCertificateCoordinationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return ServerCertificateActivationClient.RollbackFenced(request.OperationId, request.ServerUrl, request.ExpectedCertificateFingerprint);
+        }
+
+        public void FenceServerCertificateOperation(ServerCertificateCoordinationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ServerCertificateActivationClient.Fence(request.OperationId, request.ServerUrl);
         }
 
         #region Files

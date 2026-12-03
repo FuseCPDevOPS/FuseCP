@@ -9779,5 +9779,15 @@ ALTER TABLE "ServerCertificateEnrollments" ADD "RevokedUtc" TEXT NULL;
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261203154235_AddServerCertificateRevocation', '9.0.9');
 
+CREATE TABLE "ServerCertificateOperations" (
+    "ServerID" INTEGER NOT NULL CONSTRAINT "PK_ServerCertificateOperations" PRIMARY KEY,
+    "OperationId" TEXT NOT NULL,
+    "Kind" TEXT NOT NULL,
+    "StartedUtc" TEXT NOT NULL
+);
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261203202854_AddServerCertificateOperations', '9.0.9');
+
 COMMIT;
 

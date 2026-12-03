@@ -47,14 +47,173 @@ Status snapshot: 2026-12-03. This is not a production-readiness assessment.
   restoring a binding or pin. It also verifies the reported rollback point.
   Unknown fingerprints remain allowed for existing bootstrap certificates.
   These point-in-time checks do not prevent concurrent revocation.
-- Revocation must be rejected with a retry message while issuance, activation,
-  or rollback is in progress. This coordination is not implemented. It must
-  work across Enterprise processes and remain fail-closed if a process crashes
-  or loses contact with the Server: the Server helper may still be completing
-  activation or an automatic rollback. Recovery must establish the actual
-  binding and pin before clearing an uncertain operation; a process-local lock
-  or automatically expiring lease is insufficient. Recovery requires a newly
-  verified bootstrap connection when a revoked certificate is active.
+- A preliminary durable operation store now uses one non-expiring row per
+  Server and an operation ID. The database primary key arbitrates competing
+  inserts, and completion deletes only the row with the matching ID. A lost
+  process or connection does not automatically clear the row. This is a
+  foundation only: issuance, activation, rollback and revocation do **not**
+  use it yet, and it does not itself authorize requests, report a retry
+  message, establish remote quiescence, or provide a user-facing recovery
+  action. Do not deploy it as completed lifecycle coordination or enable Revoke.
+- The EF-generated `AddServerCertificateOperations` migrations add
+  `ServerCertificateOperations` for SqlServer, MySql, PostgreSql and Sqlite;
+  both sets of generated install scripts were updated. The new migrations have
+  not been deployed. An isolated SQLite upgrade from the prior revocation
+  migration passed; the new migrations have not been applied to SQL Server,
+  PostgreSQL or MariaDB. Four isolated SQLite tests passed, including
+  competing contexts, retained records, stale-owner rejection, database
+  failure and upgrade preservation. An additional disposable SQLite test
+  used separate processes to race acquisition and check that a record survives
+  its owner's exit or termination. This is not a remote-helper crash or
+  recovery test.
+- A preliminary owner-guarded pin-update primitive now captures the stored
+  Server connection and pin, then uses a short serializable transaction to
+  lock the matching operation row, verify the snapshot, update only the pin,
+  recheck the connection, and restore the operation kind. A lost or replaced
+  owner cannot complete that update; changed Server connection data or pins
+  cause the transaction to roll back. The temporary operation-kind change is
+  transactional and is not a new lifecycle state. A disposable SQLite test
+  exercised both orderings of completion racing a pin update, and another
+  terminated a process during the pin transaction and verified that the
+  original pin and durable operation record remained.
+  This primitive is **not wired into activation or recovery**. It does not
+  prevent ordinary Server edits, deletion, service changes, old Enterprise
+  instances, or writers using existing full-record stored procedures from
+  racing the lifecycle. The transaction and locking behavior has not been
+  tested against SQL Server, PostgreSQL, or MariaDB. No new schema migration
+  or install SQL was needed for this primitive.
+- The staged pin update now also rejects a recorded revoked target fingerprint
+  inside its transaction; a revocation lookup failure rolls the transaction
+  back. This is not a substitute for coordinating concurrent revocation or
+  preventing other pin writers.
+- An Enterprise activation coordinator now sequences durable acquisition,
+  helper-mode enablement, a caller-supplied activation/verification callback,
+  acknowledged fencing, and pin-verified completion. Contention returns a
+  retry message before any helper request. Failures before completion leave
+  the operation record in place; a failure while committing completion can
+  leave the commit outcome uncertain. In particular, a preflight rejection
+  after acquisition can leave a record even when no helper request was sent;
+  recovery cannot assume helper coordination was enabled. Handle this safely
+  before wiring the coordinator into the live lifecycle. Completion locks the
+  operation and Server rows in one serializable transaction, verifies the
+  saved connection and pin, then deletes only the owned record. Its Server-row
+  lock uses a no-op `UPDATE`, which can fire installation-specific triggers.
+  The callback must verify the binding and use the owner-guarded pin update;
+  that callback and recovery are not connected to the live controller.
+  It is not safe to enable this coordinator on an
+  installation yet.
+  The isolated Enterprise harness passed 34 tests, including SQLite ordering,
+  contention, simulated lost responses, changed connection/pin, and a waiting
+  stale pin update. A disposable process terminated during pin-verified
+  completion left the original pin and operation record intact. This is not an
+  end-to-end remote-helper or power-loss test; SQL Server, PostgreSQL and
+  MariaDB locking remain untested.
+- A preliminary recovery coordinator handles pending activation, rollback or
+  recovery records. It fences the recorded operation ID before reading
+  status, then completes only if the binding matches the stored pin and the
+  pin is not recorded as revoked. Completion checks revocation inside the
+  same database transaction that verifies the pin and deletes the owned
+  operation record. Unknown fingerprints remain allowed for bootstrap
+  certificates. An acknowledgement failure, missing or mismatched binding,
+  revoked pin, changed Server connection, or database error leaves recovery
+  unconfirmed and normally retains the record; a completion commit can have
+  an uncertain outcome. The coordinator does not alter a binding or pin.
+- A staged recovery-ownership handoff can atomically replace an activation,
+  rollback or recovery operation ID with a distinct recovery ID, after
+  locking and checking the recorded Server connection and pin. The previous
+  owner can no longer update the pin or complete the record; another recovery
+  can later fence and inspect the replacement ID. The caller **must first
+  obtain a valid fence acknowledgement for the old ID from the same
+  authenticated, pinned Server**; the handoff does not itself enforce that
+  prerequisite and is not wired to the recovery coordinator or exposed.
+  An uncertain handoff commit requires inspecting the durable record, not
+  assuming either ID owns it. Its no-op Server-row update can fire custom
+  triggers. No schema or generated install SQL changes were needed.
+- For a binding/pin mismatch, the selected direction is administrator
+  verification of fingerprints and an explicit choice between adopting the
+  verified active binding and restoring a verified previous binding. Neither
+  choice is implemented. An entered or displayed fingerprint must not bypass
+  certificate verification: the connection used for recovery must be
+  authenticated and pinned using independently verified identity, with
+  authorization and explicit confirmation. Rollback needs a new, owned
+  operation ID after fencing the previous ID, then its own fence and binding
+  verification before completion. It must remain recoverable after failure.
+- Recovery is **not exposed in the Portal or Enterprise service**. Its caller
+  must supply authenticated, pinned connections to the same registered
+  Server for both fencing and status; this prerequisite is not yet enforced
+  by the coordinator. It also requires coordination to have already been
+  enabled on the helper. Issuance, binding/pin mismatch and an active revoked
+  certificate remain blocked and need separately validated recovery workflows.
+  Protect other Server edits and service changes, implement administrator
+  authorization and confirmation, and validate real transport, helper and IIS
+  behavior before exposing recovery. Do not enable coordination in the
+  running installation.
+  The isolated Enterprise harness passed 54 tests, including competing
+  recoveries, stale ownership, revoked pins, lookup failures, and a
+  simulated in-flight helper rollback using a temporary CurrentUser registry
+  key. It also exercises handoff contention, stale owners, changed connection,
+  transaction failure, and recovering a replacement ID. A separate disposable
+  SQLite worker terminated inside the handoff transaction left the original
+  pin and operation record intact. The helper test exercises the fence class
+  directly, not the real helper pipe or IIS; handoff locking has not been
+  tested on SQL Server, PostgreSQL, or MariaDB.
+- The Windows helper has an **opt-in** coordination mode.
+  Enabling it is persistent and rejects legacy untagged activation and
+  rollback requests. Tagged operations and fencing are serialized within the
+  helper; fencing waits for the current helper operation, including its
+  automatic rollback, to finish, then writes and flushes a permanent operation
+  ID tombstone. A later tagged request with that ID is rejected, including
+  after a helper restart. The client also requires an explicit matching
+  operation/ID acknowledgement; an old helper rejects the new pipe commands
+  instead of silently treating them as coordinated.
+- The Server web service now exposes authenticated, POST-only enable,
+  tagged activation, tagged rollback and fence operations through an optional
+  Windows-provider interface. Existing provider interfaces remain unchanged.
+  The Enterprise coordinated client sends operation IDs and rejects missing or
+  mismatched acknowledgements; errors do not fall back to untagged calls.
+  These are transport building blocks, **not an integrated lifecycle**:
+  `ServerController` still uses the existing untagged activation and rollback
+  calls, and issuance does not acquire an operation record.
+  **Do not call the enable operation on an installation:** doing so
+  persistently rejects the untagged calls that Enterprise currently needs.
+  The generated contracts were checked for POST and SOAP headers; isolated
+  client tests cover request IDs, acknowledgements, serialization and simulated
+  transport failures. The helper-fence harness previously passed five tests;
+  the Windows provider and Server service
+  also compiled with isolated output. Actual remote SOAP/REST calls, old helper
+  binaries, and the complete Enterprise-to-helper path have not been tested.
+  The protocol's guarantees depend on the helper's single-instance pipe and its
+  protected LocalMachine registry state. A downgrade, registry deletion,
+  restore from an older snapshot, or other loss of that state can permit old
+  requests again; safe provisioning, backup and recovery of this state are
+  not implemented. Tombstones have no expiry and must not be purged merely
+  because an operation is old. These limitations must be resolved before
+  relying on the protocol.
+- Isolated tests used uniquely named, cleaned-up CurrentUser registry keys;
+  they covered enabling mode, rejection of legacy and late tagged requests,
+  waiting for in-flight work, acknowledgements, corruption and storage
+  failures. A separate process test verified a flushed tombstone after
+  terminating its writer.
+  They did not install or run the real helper, exercise LocalMachine registry
+  permissions, simulate power loss, or test real IIS binding changes.
+- Before wiring the store into the lifecycle, reject concurrent revocation
+  with a retry message and serialize all relevant operations across Enterprise
+  processes. Revocation affects every enrollment with a matching fingerprint,
+  potentially across multiple Servers: acquire all affected Server records
+  atomically, including protection against concurrent changes to the affected
+  set. Account for Server URL/pin edits, removal and old Enterprise instances
+  that do not participate. Do not clear an uncertain row merely because a
+  timeout elapsed, a database connection closed, or a status snapshot matched:
+  delayed requests or the Server helper's automatic rollback may still run.
+  Extend and validate the helper protocol end to end, including integration
+  and provider-specific validation of the owner-guarded pin update against a
+  resumed stale Enterprise process. Then verify the actual binding and
+  Enterprise pin before permitting an authorized recovery to clear the record.
+  Recovery requires a
+  newly verified bootstrap connection when a revoked certificate is active.
+  The current store's `Complete`
+  method is only safe when the caller has already established that the whole
+  operation has finished; it is not a recovery protocol.
 - Test authorization, confirmation, normally trusted unpinned connections,
   revocation enforcement, existing connections and recovery on disposable
   systems before exposing the action.
