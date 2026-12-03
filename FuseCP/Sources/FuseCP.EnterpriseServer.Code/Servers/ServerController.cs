@@ -632,6 +632,19 @@ namespace FuseCP.EnterpriseServer
 			throw new InvalidOperationException("Direct server connection password reset through the GUI or web API is disabled. Use the installer-based recovery flow on the server host, then reconcile Enterprise with Recover-ServerCredential.ps1.");
 		}
 
+		public ServerCertificateAuthorityInfo GetServerCertificateAuthority()
+		{
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0)
+				return null;
+
+			ServerCertificateAuthorityInfo authority = ServerCertificateAuthorityStore.GetPublicInformation();
+			using DataProvider database = Database.Context;
+			authority.Certificates = ServerCertificateEnrollmentStore.GetIssuedByAuthority(database, authority.Thumbprint);
+			return authority;
+		}
+
 		public ServerCertificateEnrollmentResult IssueServerCertificate(int serverId)
 		{
 			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
@@ -649,25 +662,28 @@ namespace FuseCP.EnterpriseServer
 				throw new InvalidOperationException(
 					"Certificate issuance requires a registered non-virtual Server with a pinned HTTPS URL.");
 
-			using DataProvider database = Database.Context;
-			using var transaction = database.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
-			ServerCertificateEnrollmentResult existing = ServerCertificateEnrollmentStore.FindReusable(
-				database,
-				serverId,
-				serverUrl,
-				DateTime.UtcNow);
-			if (existing != null)
-			{
-				transaction.Commit();
-				return existing;
-			}
-
 			List<ServiceInfo> osServices = GetServicesByServerIdGroupName(serverId, ResourceGroups.Os);
 			if (osServices == null || osServices.Count == 0)
 				throw new InvalidOperationException("The Server has no registered operating-system service.");
 
 			var operatingSystem = new OS.OperatingSystem();
 			ServiceProviderProxy.Init(operatingSystem, osServices[0].ServiceId);
+			string[] addresses = ServerCertificateAddresses.Normalize(operatingSystem.GetServerCertificateAddresses());
+
+			using DataProvider database = Database.Context;
+			using var transaction = database.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+			ServerCertificateEnrollmentResult existing = ServerCertificateEnrollmentStore.FindReusable(
+				database,
+				serverId,
+				serverUrl,
+				DateTime.UtcNow,
+				addresses);
+			if (existing != null)
+			{
+				transaction.Commit();
+				return existing;
+			}
+
 			ServerCertificateSigningRequest signingRequest = null;
 			bool commitAttempted = false;
 			try
@@ -680,7 +696,8 @@ namespace FuseCP.EnterpriseServer
 
 				ServerCertificateEnrollmentResult result = WindowsServerCertificateSigner.Issue(
 					signingRequest.Request,
-					serverUrl);
+					serverUrl,
+					addresses);
 				result.KeyId = signingRequest.KeyId;
 				database.Set<FuseCP.EnterpriseServer.Data.Entities.ServerCertificateEnrollment>().Add(
 					ServerCertificateEnrollmentStore.CreateRecord(serverId, server, result, DateTime.UtcNow));

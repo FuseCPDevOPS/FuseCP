@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="locDetails.Text" xml:space="preserve"><value>Certificate authority details</value></data>
+  <data name="locPublicOnly.Text" xml:space="preserve"><value>Public certificate details only. Private keys are not displayed.</value></data>
+  <data name="locSubject.Text" xml:space="preserve"><value>Subject</value></data>
+  <data name="locIssuer.Text" xml:space="preserve"><value>Issuer</value></data>
+  <data name="locSerial.Text" xml:space="preserve"><value>Serial number</value></data>
+  <data name="locThumbprint.Text" xml:space="preserve"><value>CA thumbprint (SHA-1)</value></data>
+  <data name="locFingerprint.Text" xml:space="preserve"><value>SHA-256 fingerprint</value></data>
+  <data name="locValidFrom.Text" xml:space="preserve"><value>Valid from (UTC)</value></data>
+  <data name="locExpires.Text" xml:space="preserve"><value>Expires (UTC)</value></data>
+  <data name="locIssued.Text" xml:space="preserve"><value>Issued Server certificates</value></data>
+  <data name="locInventory.Text" xml:space="preserve"><value>Recorded certificates issued by the currently configured CA, including expired certificates.</value></data>
+  <data name="locEmpty.Text" xml:space="preserve"><value>No certificates have been recorded for this CA.</value></data>
+  <data name="locServer.Text" xml:space="preserve"><value>Server</value></data>
+  <data name="locServerUrl.Text" xml:space="preserve"><value>Server URL</value></data>
+  <data name="locIssuedUtc.Text" xml:space="preserve"><value>Issued (UTC)</value></data>
+  <data name="locCertificateExpires.Text" xml:space="preserve"><value>Expires (UTC)</value></data>
+  <data name="locCertificateFingerprint.Text" xml:space="preserve"><value>SHA-256 fingerprint</value></data>
+  <data name="locCertificate.Text" xml:space="preserve"><value>Certificate</value></data>
+  <data name="locViewCertificate.Text" xml:space="preserve"><value>View certificate</value></data>
+  <data name="locAlternativeNames.Text" xml:space="preserve"><value>Subject alternative names</value></data>
+  <data name="locPublicCertificate.Text" xml:space="preserve"><value>Public certificate (PEM)</value></data>
+  <data name="NoAlternativeNames.Text" xml:space="preserve"><value>No DNS or IP subject alternative names.</value></data>
+</root>

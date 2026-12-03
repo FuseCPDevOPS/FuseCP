@@ -9,6 +9,7 @@
 <%@ Register Src="UserControls/EnableAsyncTasksSupport.ascx" TagName="EnableAsyncTasksSupport" TagPrefix="fcp" %>
 <%@ Register TagPrefix="fcp" TagName="ProductVersion" Src="SkinControls/ProductVersion.ascx" %>
 <%@ Import Namespace="FuseCP.Portal" %>
+<%@ Import Namespace="FuseCP.EnterpriseServer" %>
 
 <fcp:EnableAsyncTasksSupport ID="asyncTasks" runat="server" />
 <asp:ValidationSummary ID="summary" runat="server" ShowMessageBox="true" ShowSummary="false" ValidationGroup="Server" />
@@ -87,6 +88,7 @@
                                             <th>SHA-256 fingerprint</th>
                                             <th>Expires (UTC)</th>
                                             <th>Activation</th>
+                                            <th>Certificate</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -98,16 +100,21 @@
                                                     <td class="font-monospace"><%#: Eval("CertificateFingerprint") %></td>
                                                     <td><%#: Eval("NotAfterUtc", "{0:yyyy-MM-dd HH:mm:ss}") %></td>
                                                     <td><%#: Eval("ActivationStatus") %></td>
+                                                    <td>
+                                                        <details>
+                                                            <summary class="btn btn-outline-primary btn-sm"><asp:Localize runat="server" meta:resourcekey="locViewCertificate" Text="View certificate" /></summary>
+                                                            <label class="form-label mt-2">
+                                                                <asp:Localize runat="server" meta:resourcekey="locCertificateBundle" Text="Public certificate bundle (leaf followed by CA)" />
+                                                                <textarea readonly="readonly" rows="10" class="form-control font-monospace"><%#: GetCertificateBundle((ServerCertificateEnrollmentResult)Container.DataItem) %></textarea>
+                                                            </label>
+                                                        </details>
+                                                    </td>
                                                 </tr>
                                             </ItemTemplate>
                                         </asp:Repeater>
                                     </tbody>
                                 </table>
                             </div>
-                            <asp:Label ID="lblCertificateBundle" runat="server" CssClass="form-label"
-                                meta:resourcekey="lblCertificateBundle" />
-                            <asp:TextBox ID="txtCertificateBundle" runat="server" TextMode="MultiLine"
-                                ReadOnly="true" Rows="10" CssClass="form-control font-monospace" />
                         </asp:Panel>
                     </div>
                 </asp:Panel>

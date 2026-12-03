@@ -906,6 +906,9 @@
   <data name="Error.SERVER_CERTIFICATE_GET_ENROLLMENTS" xml:space="preserve">
     <value>Error retrieving Server certificate issuance history</value>
   </data>
+  <data name="Error.SERVER_CERTIFICATE_AUTHORITY" xml:space="preserve">
+    <value>Error retrieving Enterprise CA details and issued certificates</value>
+  </data>
   <data name="Error.SERVER_CERTIFICATE_ISSUE" xml:space="preserve">
     <value>Error issuing or retrieving the Server TLS certificate</value>
   </data>

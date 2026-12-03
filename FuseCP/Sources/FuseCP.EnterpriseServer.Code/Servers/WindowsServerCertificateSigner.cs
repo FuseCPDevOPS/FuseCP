@@ -25,6 +25,7 @@ using System.Security.Principal;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using FuseCP.Providers.OS;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -38,7 +39,7 @@ namespace FuseCP.EnterpriseServer
 		private const int MaximumMessageBytes = 32 * 1024;
 		private const int ConnectionTimeoutMilliseconds = 5000;
 
-		public static ServerCertificateEnrollmentResult Issue(byte[] certificateSigningRequest, Uri serverUrl)
+		public static ServerCertificateEnrollmentResult Issue(byte[] certificateSigningRequest, Uri serverUrl, string[] discoveredAddresses)
 		{
 			ArgumentNullException.ThrowIfNull(certificateSigningRequest);
 			ArgumentNullException.ThrowIfNull(serverUrl);
@@ -48,13 +49,15 @@ namespace FuseCP.EnterpriseServer
 				!string.Equals(serverUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
 				!string.IsNullOrEmpty(serverUrl.UserInfo))
 				throw new ArgumentException("An absolute HTTPS Server URL without user information is required.", nameof(serverUrl));
+			string[] addresses = ServerCertificateAddresses.Normalize(discoveredAddresses);
 
 			string expectedAuthorityThumbprint = ServerCertificateAuthorityStore.GetConfiguredThumbprint();
 
 			byte[] request = JsonSerializer.SerializeToUtf8Bytes(new SignRequest
 			{
 				ServerUrl = serverUrl.AbsoluteUri,
-				CertificateSigningRequest = certificateSigningRequest
+				CertificateSigningRequest = certificateSigningRequest,
+				DiscoveredAddresses = addresses
 			});
 			using var pipe = new NamedPipeClientStream(
 				".",
@@ -76,6 +79,7 @@ namespace FuseCP.EnterpriseServer
 				response,
 				certificateSigningRequest,
 				serverUrl,
+				addresses,
 				expectedAuthorityThumbprint);
 
 			using X509Certificate2 certificate = X509CertificateLoader.LoadCertificate(response.Certificate);
@@ -93,6 +97,7 @@ namespace FuseCP.EnterpriseServer
 			SignResponse response,
 			byte[] certificateSigningRequest,
 			Uri serverUrl,
+			string[] discoveredAddresses,
 			string expectedAuthorityThumbprint)
 		{
 			using X509Certificate2 authority = X509CertificateLoader.LoadCertificate(response.AuthorityCertificate);
@@ -107,8 +112,8 @@ namespace FuseCP.EnterpriseServer
 				CertificateRequestLoadOptions.Default,
 				RSASignaturePadding.Pkcs1);
 			if (!HasSamePublicKey(signingRequest.PublicKey, certificate.PublicKey) ||
-				!certificate.MatchesHostname(serverUrl.IdnHost.Trim('[', ']'), allowWildcards: false, allowCommonName: false))
-				throw new CryptographicException("The certificate signer returned a certificate for a different key or Server URL.");
+				!ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(certificate, serverUrl, discoveredAddresses))
+				throw new CryptographicException("The certificate signer returned a certificate for a different key or subject alternative names.");
 
 			using var chain = new X509Chain();
 			chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
@@ -206,6 +211,7 @@ namespace FuseCP.EnterpriseServer
 		{
 			public string ServerUrl { get; set; }
 			public byte[] CertificateSigningRequest { get; set; }
+			public string[] DiscoveredAddresses { get; set; }
 		}
 
 		private sealed class SignResponse
@@ -300,6 +306,7 @@ namespace FuseCP.EnterpriseServer
 					?? throw new InvalidDataException("The certificate signer request was empty.");
 				if (request.CertificateSigningRequest == null ||
 					request.CertificateSigningRequest.Length == 0 ||
+					request.DiscoveredAddresses == null ||
 					!Uri.TryCreate(request.ServerUrl, UriKind.Absolute, out Uri serverUrl))
 					throw new InvalidDataException("The certificate signer request is invalid.");
 
@@ -307,7 +314,8 @@ namespace FuseCP.EnterpriseServer
 				using X509Certificate2 certificate = ServerCertificateIssuer.Issue(
 					certificateAuthority,
 					request.CertificateSigningRequest,
-					serverUrl);
+					serverUrl,
+					request.DiscoveredAddresses);
 
 				var response = new SignResponse
 				{

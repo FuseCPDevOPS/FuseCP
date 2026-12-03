@@ -114,6 +114,12 @@ namespace FuseCP.EnterpriseServer
         }
 
         [WebMethod]
+        public ServerCertificateAuthorityInfo GetServerCertificateAuthority()
+        {
+            return ServerController.GetServerCertificateAuthority();
+        }
+
+        [WebMethod]
         public ServerCertificateEnrollmentResult IssueServerCertificate(int serverId)
         {
             return ServerController.IssueServerCertificate(serverId);

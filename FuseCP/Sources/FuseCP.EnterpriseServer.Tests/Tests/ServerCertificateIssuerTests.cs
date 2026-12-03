@@ -15,10 +15,13 @@
 
 using System;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FuseCP.EnterpriseServer;
+using FuseCP.Providers.OS;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using IPAddress = System.Net.IPAddress;
 
 namespace FuseCP.Tests
 {
@@ -96,6 +99,106 @@ namespace FuseCP.Tests
 			Assert.IsFalse(certificate.MatchesHostname("ignored.example", false, false));
 			Assert.IsTrue(certificate.Extensions.OfType<X509KeyUsageExtension>().Single().KeyUsages.HasFlag(
 				X509KeyUsageFlags.KeyEncipherment));
+		}
+
+		[TestMethod]
+		public void IssueIncludesExactlyUrlAndDiscoveredAddresses()
+		{
+			using var caKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+			using var certificateAuthority = CreateCertificateAuthority(caKey);
+			using var serverKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+			var request = new CertificateRequest("CN=ignored.example", serverKey, HashAlgorithmName.SHA256);
+			var url = new Uri("https://server.example.test:9003");
+			string[] addresses = { "192.0.2.42", "2001:db8::1", "2001:0db8:0:0::1" };
+
+			using var certificate = ServerCertificateIssuer.Issue(
+				certificateAuthority, request.CreateSigningRequest(), url, addresses);
+
+			Assert.IsTrue(certificate.MatchesHostname("server.example.test", false, false));
+			Assert.IsTrue(certificate.MatchesHostname("192.0.2.42", false, false));
+			Assert.IsTrue(certificate.MatchesHostname("2001:db8::1", false, false));
+			Assert.IsTrue(ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(certificate, url, addresses));
+			Assert.IsFalse(ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(certificate, url, new[] { "192.0.2.42" }));
+			Assert.IsFalse(ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(
+				certificate, url, new[] { "192.0.2.42", "2001:db8::1", "192.0.2.43" }));
+			Assert.IsFalse(ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(
+				certificate, new Uri("https://other.example.test"), addresses));
+		}
+
+		[TestMethod]
+		public void IssueRetainsConfiguredIpEvenWhenIneligibleForDiscovery()
+		{
+			using var caKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+			using var certificateAuthority = CreateCertificateAuthority(caKey);
+			using var serverKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+			var request = new CertificateRequest("CN=ignored", serverKey, HashAlgorithmName.SHA256);
+			var url = new Uri("https://127.0.0.1:9003");
+			string[] addresses = { "192.0.2.42" };
+
+			using var certificate = ServerCertificateIssuer.Issue(
+				certificateAuthority, request.CreateSigningRequest(), url, addresses);
+			Assert.IsTrue(certificate.MatchesHostname("127.0.0.1", false, false));
+			Assert.IsTrue(ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(certificate, url, addresses));
+			var duplicateUrl = new Uri("https://192.0.2.42:9003");
+			using var duplicateCertificate = ServerCertificateIssuer.Issue(
+				certificateAuthority, request.CreateSigningRequest(), duplicateUrl, addresses);
+			Assert.IsTrue(ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(duplicateCertificate, duplicateUrl, addresses));
+			var linkLocalUrl = new Uri("https://[fe80::1]:9003");
+			using var linkLocalCertificate = ServerCertificateIssuer.Issue(
+				certificateAuthority, request.CreateSigningRequest(), linkLocalUrl, addresses);
+			Assert.IsTrue(linkLocalCertificate.MatchesHostname("fe80::1", false, false));
+			Assert.IsTrue(ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(linkLocalCertificate, linkLocalUrl, addresses));
+		}
+
+		[TestMethod]
+		public void ExpectedNamesRejectUnexpectedDnsAndOtherSanTypes()
+		{
+			using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+			var request = new CertificateRequest("CN=server.example.test", key, HashAlgorithmName.SHA256);
+			var names = new SubjectAlternativeNameBuilder();
+			names.AddDnsName("server.example.test");
+			names.AddDnsName("unexpected.example.test");
+			request.CertificateExtensions.Add(names.Build());
+			using var extraDns = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(1));
+			var url = new Uri("https://server.example.test");
+			Assert.IsFalse(ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(extraDns, url, Array.Empty<string>()));
+
+			var uriRequest = new CertificateRequest("CN=server.example.test", key, HashAlgorithmName.SHA256);
+			var uriNames = new SubjectAlternativeNameBuilder();
+			uriNames.AddDnsName("server.example.test");
+			uriNames.AddUri(new Uri("https://unexpected.example.test"));
+			uriRequest.CertificateExtensions.Add(uriNames.Build());
+			using var extraUri = uriRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(1));
+			Assert.IsFalse(ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(extraUri, url, Array.Empty<string>()));
+		}
+
+		[TestMethod]
+		public void DiscoveryFiltersUnstableAndNonUnicastAddresses()
+		{
+			Assert.IsTrue(ServerCertificateAddresses.IsEligible(IPAddress.Parse("192.0.2.1"),
+				DuplicateAddressDetectionState.Preferred, SuffixOrigin.OriginDhcp));
+			Assert.IsTrue(ServerCertificateAddresses.IsEligible(IPAddress.Parse("2001:db8::1"),
+				DuplicateAddressDetectionState.Preferred, SuffixOrigin.Manual));
+			Assert.IsFalse(ServerCertificateAddresses.IsEligible(IPAddress.Parse("2001:db8::1"),
+				DuplicateAddressDetectionState.Preferred, SuffixOrigin.Random));
+			Assert.IsFalse(ServerCertificateAddresses.IsEligible(IPAddress.Parse("2001:db8::1"),
+				DuplicateAddressDetectionState.Tentative, SuffixOrigin.Manual));
+			foreach (string address in new[] { "127.0.0.1", "169.254.1.1", "224.0.0.1", "0.0.0.0", "::1", "fe80::1", "ff02::1", "::", "::ffff:192.0.2.1" })
+				Assert.IsFalse(ServerCertificateAddresses.IsEligible(IPAddress.Parse(address),
+					DuplicateAddressDetectionState.Preferred, SuffixOrigin.Manual), address);
+		}
+
+		[TestMethod]
+		public void DiscoveredAddressesAreBoundedValidatedAndDeduplicated()
+		{
+			CollectionAssert.AreEqual(new[] { "192.0.2.1", "2001:db8::1" },
+				ServerCertificateAddresses.Normalize(new[] { "2001:0db8::1", "192.0.2.1", "2001:db8::1" }));
+			Assert.ThrowsExactly<ArgumentException>(() => ServerCertificateAddresses.Normalize(new[] { "server.example.test" }));
+			Assert.ThrowsExactly<ArgumentException>(() => ServerCertificateAddresses.Normalize(new[] { "127.0.0.1" }));
+			Assert.ThrowsExactly<ArgumentException>(() => ServerCertificateAddresses.Normalize(new[] { "2001:db8::1%12" }));
+			Assert.ThrowsExactly<ArgumentException>(() => ServerCertificateAddresses.Normalize(
+				Enumerable.Repeat("192.0.2.1", ServerCertificateAddresses.MaximumAddressCount + 1)));
+			Assert.ThrowsExactly<ArgumentNullException>(() => ServerCertificateAddresses.Normalize(null));
 		}
 
 		[TestMethod]

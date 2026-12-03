@@ -118,22 +118,9 @@ namespace FuseCP.Portal
 				throw new InvalidOperationException("The Enterprise Server returned no certificate inventory response.");
 
 			pnlCertificateHistory.Visible = enrollments.Length > 0;
-			txtCertificateBundle.Visible = enrollments.Length > 0;
 			if (enrollments.Length == 0)
-			{
-				txtCertificateBundle.Text = string.Empty;
 				return;
-			}
 			btnActivateServerCertificate.Visible = supportedServer;
-
-			ServerCertificateEnrollmentResult latest = enrollments[0];
-			if (latest.Certificate == null || latest.Certificate.Length == 0 ||
-				latest.AuthorityCertificate == null || latest.AuthorityCertificate.Length == 0)
-				throw new InvalidOperationException("The latest certificate inventory record is missing public certificate material.");
-
-			txtCertificateBundle.Text = ToCertificatePem(latest.Certificate) +
-				Environment.NewLine +
-				ToCertificatePem(latest.AuthorityCertificate);
 
 			foreach (ServerCertificateEnrollmentResult enrollment in enrollments)
 				enrollment.ActivationStatus = "Not verified";
@@ -168,6 +155,16 @@ namespace FuseCP.Portal
 
 			rptServerCertificateEnrollments.DataSource = enrollments;
 			rptServerCertificateEnrollments.DataBind();
+		}
+
+		protected static string GetCertificateBundle(ServerCertificateEnrollmentResult enrollment)
+		{
+			if (enrollment.Certificate == null || enrollment.Certificate.Length == 0 ||
+				enrollment.AuthorityCertificate == null || enrollment.AuthorityCertificate.Length == 0)
+				throw new InvalidOperationException("A certificate inventory record is missing public certificate material.");
+
+			return ToCertificatePem(enrollment.Certificate) + Environment.NewLine +
+				ToCertificatePem(enrollment.AuthorityCertificate);
 		}
 
 		private static string ToCertificatePem(byte[] certificate)

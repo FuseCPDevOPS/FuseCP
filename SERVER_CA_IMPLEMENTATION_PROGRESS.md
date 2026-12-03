@@ -1,7 +1,30 @@
 # Enterprise CA and Server enrollment progress
 
-Status snapshot: 2026-12-02. This includes in-progress working-tree changes and
-is not a production-readiness assessment.
+Status snapshot: 2026-12-03. This is not a production-readiness assessment.
+
+## Enterprise CA inventory (2026-12-03)
+
+- The administrator-only Security > Enterprise CA page reads the configured
+  Windows CA's public certificate metadata and lists recorded Server
+  certificates issued by that CA, including expired certificates. The list
+  is an enrollment inventory, not a live binding or revocation status.
+- Each issued-certificate row shows the subject and offers a public
+  certificate view with its issuer, DNS and IP subject alternative names,
+  SHA-256 fingerprint and PEM. The page obtains certificate material through
+  the existing administrator-only Server enrollment API; no private key is returned.
+- The Enterprise API returns public metadata only; it does not open or export
+  the CA signing key or Server private keys. An unavailable or unconfigured CA
+  is reported as an error rather than an empty inventory.
+- This page requires the existing Windows CA setup. Linux CA support and the
+  clean-install and renewal work below remain outstanding.
+- On the local Windows installation, the page was deployed and verified to
+  show the configured CA and its recorded Server certificate. An unauthenticated
+  SOAP request returned a fault without CA data. Focused SQLite inventory checks
+  passed when run directly without the shared-machine test assembly setup.
+- The subject column and certificate details were checked in the local Portal.
+  The browser also reported a `WebResource.axd` 404 and a missing
+  `ShowProgressDialogInternal` function during page load; this remains to be
+  investigated. The certificate details control was usable.
 
 ## Goal and agreed design
 
@@ -84,8 +107,9 @@ when the issue is resolved.
   removing the pin and continuing with a downgraded connection.
 - An isolated Enterprise issuer core now validates PKCS#10 request signatures,
   accepts ECDSA P-256 or RSA 2048-4096-bit Server keys, derives the certificate
-  identity only from the HTTPS Server URL, and issues a 90-day server-auth
-  certificate whose validity cannot exceed the CA certificate. It ignores
+  identity from the HTTPS Server URL and eligible Server-reported IP addresses,
+  and issues a 90-day server-auth certificate whose validity cannot exceed the
+  CA certificate. It ignores
   CSR-requested names and accepts ECDSA P-256 or RSA 3072-4096-bit CA keys.
   ECDSA P-256 is recommended for new CAs; RSA support remains for migration.
   Windows issuance is now connected to the authenticated Enterprise server
@@ -119,8 +143,29 @@ when the issue is resolved.
 - The signer pipe is a persistent first-instance local pipe with an ACL for
   the configured Enterprise SID, SYSTEM, and Administrators. Enterprise pins
   the expected CA thumbprint from read-only public metadata and verifies the
-  returned chain, CSR public key, Server URL hostname, and expiry before
+  returned chain, CSR public key, exact expected SAN set, and expiry before
   returning the certificate.
+- Issuance queries addresses from the managed Server over the authenticated,
+  fingerprint-pinned OS service before looking for a reusable certificate.
+  Active interfaces contribute preferred unicast IPv4 and IPv6 addresses;
+  loopback, link-local, multicast, unspecified, scoped and deprecated
+  site-local addresses are excluded. The configured HTTPS URL host is always
+  retained, even if it is an excluded IP. IPv6 addresses with random or
+  unknown suffix origins are conservatively excluded because Windows does not
+  reliably distinguish temporary from stable randomized addresses here.
+  DHCP addresses can change; a subsequent issuance detects added or removed
+  addresses and creates a new certificate rather than reusing a stale one.
+  Discovery is capped at 128 addresses and fails explicitly when the response
+  is invalid or too large. The Server's authenticated report is not independent
+  proof of ownership; a compromised Server can claim another eligible address.
+  Update the managed Server before Enterprise and the signer; older components
+  cannot complete this issuance protocol. This does not automatically deploy,
+  activate or renew a certificate.
+- The discovery and signer changes were compiled but have not been deployed
+  or tested end-to-end against the local managed Server. Focused issuer and
+  enrollment tests were invoked directly, and read-only Windows address
+  discovery was checked. The normal test assembly initialization was not run
+  because it changes services, certificates and databases on the shared host.
 - The Windows OS provider now creates ECDSA P-256 CSRs with persistent,
   non-exportable machine CNG keys and can delete those keys by ID. The
   authenticated `OperatingSystem` service exposes these operations; Windows

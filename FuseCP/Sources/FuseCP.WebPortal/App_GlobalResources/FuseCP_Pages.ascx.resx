@@ -633,6 +633,12 @@
   <data name="PageName.SecurityPortalAuthentication" xml:space="preserve">
     <value>Portal Authentication</value>
   </data>
+  <data name="PageName.SecurityEnterpriseCA" xml:space="preserve">
+    <value>Enterprise CA</value>
+  </data>
+  <data name="PageTitle.SecurityEnterpriseCA" xml:space="preserve">
+    <value>Enterprise CA</value>
+  </data>
   <data name="PageTitle.SecurityPortalAuthentication" xml:space="preserve">
     <value>Portal Authentication</value>
   </data>

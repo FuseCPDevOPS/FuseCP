@@ -141,6 +141,24 @@
   <data name="ConnectionHeader.Text" xml:space="preserve">
     <value>Connection Settings</value>
   </data>
+  <data name="ServerCertificateHeader.Text" xml:space="preserve">
+    <value>Server TLS Certificates</value>
+  </data>
+  <data name="lblCertificateSafetyNote.Text" xml:space="preserve">
+    <value>Only public certificates and metadata are stored here; the private key stays on the Server. Issuing a certificate does not change the live IIS binding. Activation is a separate administrator action and requires the restricted Server certificate helper; the previous binding is retained and restored if verification fails. Automatic renewal is not yet configured.</value>
+  </data>
+  <data name="btnIssueServerCertificate.Text" xml:space="preserve">
+    <value>Issue or retrieve certificate</value>
+  </data>
+  <data name="btnActivateServerCertificate.Text" xml:space="preserve">
+    <value>Activate issued certificate</value>
+  </data>
+  <data name="locViewCertificate.Text" xml:space="preserve">
+    <value>View certificate</value>
+  </data>
+  <data name="locCertificateBundle.Text" xml:space="preserve">
+    <value>Public certificate bundle (leaf followed by CA)</value>
+  </data>
   <data name="ddlAdAuthTypeItem.Anonymous" xml:space="preserve">
     <value>Anonymous</value>
   </data>

@@ -35,11 +35,41 @@ namespace FuseCP.EnterpriseServer
 				.ToList();
 		}
 
+		public static ServerCertificateIssuedInfo[] GetIssuedByAuthority(
+			FuseCP.EnterpriseServer.Data.DbContext database,
+			string authorityThumbprint)
+		{
+			ArgumentException.ThrowIfNullOrWhiteSpace(authorityThumbprint);
+			string normalizedThumbprint = authorityThumbprint.ToUpperInvariant();
+			var certificates = database.Set<ServerCertificateEnrollment>()
+				.Where(enrollment => enrollment.AuthorityThumbprint.ToUpper() == normalizedThumbprint)
+				.OrderByDescending(enrollment => enrollment.IssuedUtc)
+				.Select(enrollment => new ServerCertificateIssuedInfo
+				{
+					ServerId = enrollment.ServerId,
+					ServerName = enrollment.ServerName,
+					ServerUrl = enrollment.ServerUrl,
+					CertificateFingerprint = enrollment.CertificateThumbprint,
+					IssuedUtc = enrollment.IssuedUtc,
+					NotBeforeUtc = enrollment.NotBeforeUtc,
+					NotAfterUtc = enrollment.NotAfterUtc
+				})
+				.ToArray();
+			foreach (ServerCertificateIssuedInfo certificate in certificates)
+			{
+				certificate.IssuedUtc = AsUtc(certificate.IssuedUtc);
+				certificate.NotBeforeUtc = AsUtc(certificate.NotBeforeUtc);
+				certificate.NotAfterUtc = AsUtc(certificate.NotAfterUtc);
+			}
+			return certificates;
+		}
+
 		public static ServerCertificateEnrollmentResult FindReusable(
 			FuseCP.EnterpriseServer.Data.DbContext database,
 			int serverId,
 			Uri serverUrl,
-			DateTime utcNow)
+			DateTime utcNow,
+			string[] discoveredAddresses = null)
 		{
 			List<ServerCertificateEnrollment> enrollments = database.Set<ServerCertificateEnrollment>()
 				.Where(enrollment => enrollment.ServerId == serverId && enrollment.NotAfterUtc > utcNow)
@@ -50,7 +80,15 @@ namespace FuseCP.EnterpriseServer
 			{
 				if (Uri.TryCreate(enrollment.ServerUrl, UriKind.Absolute, out Uri issuedUrl) &&
 					string.Equals(issuedUrl.Host, serverUrl.Host, StringComparison.OrdinalIgnoreCase))
+				{
+					if (discoveredAddresses != null)
+					{
+						using X509Certificate2 certificate = X509CertificateLoader.LoadCertificate(enrollment.Certificate);
+						if (!ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(certificate, serverUrl, discoveredAddresses))
+							return null;
+					}
 					return ToResult(enrollment, true);
+				}
 			}
 
 			return null;

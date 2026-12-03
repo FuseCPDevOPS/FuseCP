@@ -14,8 +14,12 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
+using System.Collections.Generic;
+using System.Formats.Asn1;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using FuseCP.Providers.OS;
 using NetIPAddress = System.Net.IPAddress;
 
 namespace FuseCP.EnterpriseServer
@@ -31,6 +35,15 @@ namespace FuseCP.EnterpriseServer
 			byte[] certificateSigningRequest,
 			Uri serverUrl)
 		{
+			return Issue(certificateAuthority, certificateSigningRequest, serverUrl, Array.Empty<string>());
+		}
+
+		public static X509Certificate2 Issue(
+			X509Certificate2 certificateAuthority,
+			byte[] certificateSigningRequest,
+			Uri serverUrl,
+			IEnumerable<string> discoveredAddresses)
+		{
 			ArgumentNullException.ThrowIfNull(certificateAuthority);
 			ArgumentNullException.ThrowIfNull(certificateSigningRequest);
 			ArgumentNullException.ThrowIfNull(serverUrl);
@@ -41,6 +54,7 @@ namespace FuseCP.EnterpriseServer
 
 			ValidateCertificateAuthority(certificateAuthority);
 			string host = GetServerHost(serverUrl, out NetIPAddress ipAddress);
+			string[] addresses = ServerCertificateAddresses.Normalize(discoveredAddresses);
 
 			var request = CertificateRequest.LoadSigningRequest(
 				certificateSigningRequest,
@@ -59,6 +73,12 @@ namespace FuseCP.EnterpriseServer
 				subjectAlternativeNames.AddDnsName(host);
 			else
 				subjectAlternativeNames.AddIpAddress(ipAddress);
+			foreach (string address in addresses)
+			{
+				NetIPAddress discoveredAddress = NetIPAddress.Parse(address);
+				if (!discoveredAddress.Equals(ipAddress))
+					subjectAlternativeNames.AddIpAddress(discoveredAddress);
+			}
 
 			leafRequest.CertificateExtensions.Add(subjectAlternativeNames.Build());
 			leafRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
@@ -112,6 +132,55 @@ namespace FuseCP.EnterpriseServer
 				notBefore,
 				notAfter,
 				serialNumber);
+		}
+
+		public static bool HasExpectedSubjectAlternativeNames(
+			X509Certificate2 certificate,
+			Uri serverUrl,
+			IEnumerable<string> discoveredAddresses)
+		{
+			ArgumentNullException.ThrowIfNull(certificate);
+			ArgumentNullException.ThrowIfNull(serverUrl);
+			string host = GetServerHost(serverUrl, out NetIPAddress urlAddress);
+			string[] addresses = ServerCertificateAddresses.Normalize(discoveredAddresses);
+			var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			expected.Add(urlAddress == null ? "dns:" + host : "ip:" + urlAddress);
+			foreach (string address in addresses)
+				expected.Add("ip:" + address);
+
+			X509Extension[] extensions = certificate.Extensions.Cast<X509Extension>()
+				.Where(extension => extension.Oid?.Value == "2.5.29.17").ToArray();
+			if (extensions.Length != 1)
+				return false;
+
+			var reader = new AsnReader(extensions[0].RawData, AsnEncodingRules.DER);
+			AsnReader names = reader.ReadSequence();
+			reader.ThrowIfNotEmpty();
+			var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			while (names.HasData)
+			{
+				Asn1Tag tag = names.PeekTag();
+				string name;
+				if (tag.HasSameClassAndValue(new Asn1Tag(TagClass.ContextSpecific, 2)))
+				{
+					name = "dns:" + names.ReadCharacterString(
+						UniversalTagNumber.IA5String, new Asn1Tag(TagClass.ContextSpecific, 2)).TrimEnd('.');
+				}
+				else if (tag.HasSameClassAndValue(new Asn1Tag(TagClass.ContextSpecific, 7)))
+				{
+					byte[] bytes = names.ReadOctetString(new Asn1Tag(TagClass.ContextSpecific, 7));
+					if (bytes.Length != 4 && bytes.Length != 16)
+						return false;
+					name = "ip:" + new NetIPAddress(bytes);
+				}
+				else
+				{
+					return false;
+				}
+				if (!actual.Add(name))
+					return false;
+			}
+			return actual.SetEquals(expected);
 		}
 
 		private static void ValidateCertificateAuthority(X509Certificate2 certificateAuthority)

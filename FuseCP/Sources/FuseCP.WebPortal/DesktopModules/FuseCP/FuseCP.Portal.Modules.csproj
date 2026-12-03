@@ -5266,11 +5266,20 @@
         <Compile Include="SecurityPasswordLifecycle.ascx.designer.cs">
             <DependentUpon>SecurityPasswordLifecycle.ascx</DependentUpon>
         </Compile>
+        <Compile Include="SecurityEnterpriseCA.ascx.cs">
+            <DependentUpon>SecurityEnterpriseCA.ascx</DependentUpon>
+            <SubType>ASPXCodeBehind</SubType>
+        </Compile>
+        <Compile Include="SecurityEnterpriseCA.ascx.designer.cs">
+            <DependentUpon>SecurityEnterpriseCA.ascx</DependentUpon>
+        </Compile>
     </ItemGroup>
     <ItemGroup>
         <Content Include="ApplyEnableHardQuotaFeature.ascx" />
         <Content Include="AutoUpdateServers.ascx" />
         <Content Include="SecurityPasswordLifecycle.ascx" />
+        <Content Include="SecurityEnterpriseCA.ascx" />
+        <Content Include="App_LocalResources\SecurityEnterpriseCA.ascx.resx" />
         <Content Include="ExchangeServer\EnterpriseStorageSpaces.ascx" />
         <Content Include="ExchangeServer\ExchangeCreateJournalingMailbox.ascx" />
         <Content Include="ExchangeServer\ExchangeMailboxAutoReply.ascx" />

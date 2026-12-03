@@ -81,6 +81,24 @@ namespace FuseCP.Server
 		}
 
 		[WebMethod, SoapHeader("settings")]
+		public string[] GetServerCertificateAddresses()
+		{
+			try
+			{
+				_ = WinProvider;
+				if (!System.OperatingSystem.IsWindows())
+					throw new PlatformNotSupportedException("Server certificate address discovery requires Windows.");
+
+				return ServerCertificateAddresses.Discover();
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("GetServerCertificateAddresses", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
 		public ServerCertificateSigningRequest CreateServerCertificateSigningRequest()
 		{
 			try

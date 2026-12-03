@@ -75,6 +75,34 @@ namespace FuseCP.EnterpriseServer
 			return thumbprint.ToUpperInvariant();
 		}
 
+		public static ServerCertificateAuthorityInfo GetPublicInformation()
+		{
+			string thumbprint = GetConfiguredThumbprint();
+			using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);
+			store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+			X509Certificate2Collection matches = store.Certificates.Find(
+				X509FindType.FindByThumbprint, thumbprint, validOnly: false);
+			if (matches.Count != 1)
+				throw new CryptographicException(
+					$"Expected exactly one LocalMachine certificate for the configured Server CA thumbprint; found {matches.Count}.");
+
+			using X509Certificate2 authority = X509CertificateLoader.LoadCertificate(matches[0].RawData);
+			var constraints = authority.Extensions["2.5.29.19"] as X509BasicConstraintsExtension;
+			if (constraints?.CertificateAuthority != true)
+				throw new CryptographicException("The configured Server CA certificate is not a CA certificate.");
+
+			return new ServerCertificateAuthorityInfo
+			{
+				Subject = authority.Subject,
+				Issuer = authority.Issuer,
+				SerialNumber = authority.SerialNumber,
+				Thumbprint = authority.Thumbprint,
+				Sha256Fingerprint = authority.GetCertHashString(HashAlgorithmName.SHA256),
+				NotBeforeUtc = authority.NotBefore.ToUniversalTime(),
+				NotAfterUtc = authority.NotAfter.ToUniversalTime()
+			};
+		}
+
 		private static void Validate(X509Certificate2 certificateAuthority)
 		{
 			if (!certificateAuthority.HasPrivateKey ||

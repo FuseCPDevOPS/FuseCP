@@ -984,6 +984,9 @@
   <data name="ModuleTitle.SecurityPortalAuthentication" xml:space="preserve">
     <value>Portal Authentication</value>
   </data>
+  <data name="ModuleTitle.SecurityEnterpriseCA" xml:space="preserve">
+    <value>Enterprise CA</value>
+  </data>
   <data name="ModuleTitle.SecurityPasswordLifecycle" xml:space="preserve">
     <value>Credential Hardening</value>
   </data>
