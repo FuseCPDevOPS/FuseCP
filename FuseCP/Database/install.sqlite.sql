@@ -9772,5 +9772,12 @@ CREATE INDEX "IX_ServerCertificateEnrollments_ServerId" ON "ServerCertificateEnr
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261202144308_AddServerCertificateEnrollments', '9.0.9');
 
+ALTER TABLE "ServerCertificateEnrollments" ADD "RevokedByUserId" INTEGER NULL;
+
+ALTER TABLE "ServerCertificateEnrollments" ADD "RevokedUtc" TEXT NULL;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261203154235_AddServerCertificateRevocation', '9.0.9');
+
 COMMIT;
 

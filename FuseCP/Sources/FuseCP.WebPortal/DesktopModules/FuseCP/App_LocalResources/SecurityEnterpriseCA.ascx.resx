@@ -15,6 +15,7 @@
   <data name="locExpires.Text" xml:space="preserve"><value>Expires (UTC)</value></data>
   <data name="locIssued.Text" xml:space="preserve"><value>Issued Server certificates</value></data>
   <data name="locInventory.Text" xml:space="preserve"><value>Recorded certificates issued by the currently configured CA, including expired certificates.</value></data>
+  <data name="locRevocationUnavailable.Text" xml:space="preserve"><value>Certificate revocation is not yet available.</value></data>
   <data name="locEmpty.Text" xml:space="preserve"><value>No certificates have been recorded for this CA.</value></data>
   <data name="locServer.Text" xml:space="preserve"><value>Server</value></data>
   <data name="locServerUrl.Text" xml:space="preserve"><value>Server URL</value></data>
@@ -22,6 +23,8 @@
   <data name="locCertificateExpires.Text" xml:space="preserve"><value>Expires (UTC)</value></data>
   <data name="locCertificateFingerprint.Text" xml:space="preserve"><value>SHA-256 fingerprint</value></data>
   <data name="locCertificate.Text" xml:space="preserve"><value>Certificate</value></data>
+  <data name="locActions.Text" xml:space="preserve"><value>Actions</value></data>
+  <data name="locRevokeCertificate.Text" xml:space="preserve"><value>Revoke</value></data>
   <data name="locViewCertificate.Text" xml:space="preserve"><value>View certificate</value></data>
   <data name="locAlternativeNames.Text" xml:space="preserve"><value>Subject alternative names</value></data>
   <data name="locPublicCertificate.Text" xml:space="preserve"><value>Public certificate (PEM)</value></data>

@@ -2,6 +2,89 @@
 
 Status snapshot: 2026-12-03. This is not a production-readiness assessment.
 
+## Server certificate revocation
+
+- Revocation is not yet available. The Enterprise CA inventory displays a
+  disabled Revoke button and an availability notice. Before enabling it, add
+  an administrator-authorized and confirmed action and a warning that
+  revoking an active certificate interrupts management of the Server.
+- The enrollment store now has nullable revocation time and actor fields.
+  Recording a revocation preserves the first actor and time, and revoked
+  enrollments are excluded from certificate reuse. This store operation is not
+  exposed by an Enterprise endpoint. EF-generated
+  `AddServerCertificateRevocation` migrations and install scripts cover
+  SqlServer, MySql, PostgreSql and Sqlite; they have not been deployed.
+- Enterprise Server HTTPS clients now check the actual peer fingerprint against
+  the enrollment store on TLS connection and before subsequent requests,
+  including reused channels. Lookup failures reject the request. Unpinned
+  clients retain normal TLS validation; unknown fingerprints remain allowed.
+  These checks also cover direct Server discovery and connectivity probes.
+  HTTP connections have no TLS certificate to check. Apply the migration before
+  deploying these checks, and update all Enterprise instances before enabling
+  revocation; older instances will not enforce it.
+- Each guarded client uses its own WCF factory and checks all fingerprints
+  observed by that handler before sending another request. This is deliberately
+  conservative: after a rotation, revoking an earlier observed certificate can
+  block a client even when a newer connection might be usable. The check queries
+  the database and does not cancel requests already in flight. Guarded NetHttps
+  clients use HTTP rather than WebSockets.
+- Validation used an isolated test project to avoid the Enterprise test
+  assembly's machine-wide setup. Thirty-two focused store, migration and
+  transport tests passed, including reused channels, certificate rotation,
+  lookup failures, the point-in-time revocation guard and HTTPS handshake
+  rejection. Activation and rollback have not been tested end-to-end.
+  Successful unpinned test connections used the existing trust-all test mode;
+  a normally trusted unpinned certificate and trusted-chain hostname mismatch
+  remain unverified.
+  A targeted MariaDB upgrade and store test also passed against an EF-generated
+  prior enrollment schema in a disposable database, which was removed.
+  The full fresh MariaDB migration chain failed earlier on an existing
+  `ServiceDefaultProperties`/`Providers` foreign-key error before reaching this
+  migration. SQL Server and PostgreSQL migrations were generated but not applied.
+- Activation now checks both the issued and rollback fingerprints for recorded
+  revocation before invoking the Server helper, checks the issued fingerprint
+  again before saving the new pin, and checks the rollback fingerprint before
+  restoring a binding or pin. It also verifies the reported rollback point.
+  Unknown fingerprints remain allowed for existing bootstrap certificates.
+  These point-in-time checks do not prevent concurrent revocation.
+- Revocation must be rejected with a retry message while issuance, activation,
+  or rollback is in progress. This coordination is not implemented. It must
+  work across Enterprise processes and remain fail-closed if a process crashes
+  or loses contact with the Server: the Server helper may still be completing
+  activation or an automatic rollback. Recovery must establish the actual
+  binding and pin before clearing an uncertain operation; a process-local lock
+  or automatically expiring lease is insufficient. Recovery requires a newly
+  verified bootstrap connection when a revoked certificate is active.
+- Test authorization, confirmation, normally trusted unpinned connections,
+  revocation enforcement, existing connections and recovery on disposable
+  systems before exposing the action.
+
+## Server onboarding
+
+- The Portal's physical Server add form requires a System provider and registers
+  it before optional software discovery. Selecting certificate enrollment also
+  issues and activates the Enterprise CA certificate for a pinned HTTPS
+  Windows Server. The option is off by default; the initial fingerprint must
+  still be obtained independently and verified before registration.
+- The Portal warns before adding a Server over HTTP and recommends HTTPS.
+  Administrators can confirm the warning to continue with a legacy connection;
+  this client-side warning does not prohibit HTTP through other interfaces.
+- Keep certificate enrollment and software discovery unchecked by default.
+  Enrollment changes the Server's HTTPS binding and has prerequisites;
+  discovery also registers detected services, rather than only listing them.
+  Revisit default enrollment once the required prerequisites can be verified.
+- If setup fails after registration, the Server remains registered and the
+  Portal links to it for inspection; it must not be added again. Activation
+  recovery can itself fail, so check the live binding and Enterprise pin before
+  retrying. This onboarding path still needs clean-install end-to-end testing.
+- Before release, support enrollment and activation for both Windows and Linux
+  Servers through the same provider-selection and pinned-bootstrap workflow.
+  Linux support must include Server-side key generation and retention,
+  certificate activation, verification and rollback, and must be tested with
+  the supported Enterprise signer platforms. Keep the current Windows-only
+  enrollment guard until the Linux implementation is available; selecting a
+  Unix System provider already remains possible without certificate enrollment.
+
 ## Enterprise CA inventory (2026-12-03)
 
 - The administrator-only Security > Enterprise CA page reads the configured

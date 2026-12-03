@@ -4,6 +4,10 @@
 <%@ Register Src="UserControls/EnableAsyncTasksSupport.ascx" TagName="EnableAsyncTasksSupport"
     TagPrefix="fcp" %>
 <fcp:EnableAsyncTasksSupport id="asyncTasks" runat="server" />
+<asp:Panel ID="pnlRegistrationIncomplete" runat="server" Visible="false" CssClass="alert alert-warning">
+    <asp:Localize ID="locRegistrationIncomplete" runat="server" meta:resourcekey="locRegistrationIncomplete" />
+    <asp:HyperLink ID="lnkRegisteredServer" runat="server" meta:resourcekey="lnkRegisteredServer" />
+</asp:Panel>
 <asp:Panel ID="ServersAddServerPanel" runat="server" DefaultButton="btnAdd">
     <div class="card-body form-horizontal">
         <div class="row mb-3">
@@ -28,6 +32,15 @@
                     <asp:Localize ID="locCertificateFingerprintHelp" runat="server" meta:resourcekey="locCertificateFingerprintHelp" />
                 </div>
             </div>
+            <asp:Label ID="lblSystemProvider" runat="server" AssociatedControlID="ddlSystemProvider" CssClass="form-label col-sm-2 fw-bold" meta:resourcekey="lblSystemProvider" />
+            <div class="col-sm-10">
+                <asp:DropDownList ID="ddlSystemProvider" runat="server" CssClass="form-select" />
+                <asp:RequiredFieldValidator ID="valSystemProvider" runat="server" ControlToValidate="ddlSystemProvider" ValidationGroup="Server" ErrorMessage="*" />
+            </div>
+            <div class="col-sm-10 offset-md-2">
+                <asp:CheckBox runat="server" ID="cbEnrollCertificate" Checked="false" meta:resourcekey="cbEnrollCertificate" />
+                <div class="form-text"><asp:Localize ID="locEnrollCertificateHelp" runat="server" meta:resourcekey="locEnrollCertificateHelp" /></div>
+            </div>
             <div class="col-sm-10 offset-md-2">
                 <asp:CheckBox runat="server" ID="cbAutoDiscovery" Checked="false" meta:resourcekey="cbAutoDiscovery" />
             </div>
@@ -39,7 +52,7 @@
             <asp:Localize runat="server" meta:resourcekey="btnCancel"/>
         </asp:LinkButton>
         &nbsp;
-        <asp:LinkButton id="btnAdd" runat="server" ValidationGroup="Server" CssClass="btn btn-success" OnClick="btnAdd_Click" OnClientClick="ShowProgressDialog('Adding New server...');">
+        <asp:LinkButton id="btnAdd" runat="server" ValidationGroup="Server" CssClass="btn btn-success" OnClick="btnAdd_Click" OnClientClick="if (/^http:/i.test(document.getElementById(this.getAttribute('data-server-url-id')).value.trim()) &amp;&amp; !confirm(this.getAttribute('data-http-warning'))) return false; ShowProgressDialog('Adding New server...');">
             <i class="bi bi-plus-lg me-1"></i>
             <asp:Localize runat="server" meta:resourcekey="btnAddText"/>
         </asp:LinkButton>

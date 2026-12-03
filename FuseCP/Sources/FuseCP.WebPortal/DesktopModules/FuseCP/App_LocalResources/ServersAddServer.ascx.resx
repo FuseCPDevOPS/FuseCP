@@ -126,11 +126,32 @@
   <data name="btnAddText.Text" xml:space="preserve">
     <value>Add Server</value>
   </data>
+  <data name="HttpConnectionWarning.Text" xml:space="preserve">
+    <value>HTTP does not encrypt communication between Enterprise and this Server. Sensitive information may be exposed or altered. HTTPS is strongly recommended. Continue with this legacy HTTP connection?</value>
+  </data>
   <data name="btnCancel.Text" xml:space="preserve">
     <value>Cancel</value>
   </data>
   <data name="cbAutoDiscovery.Text" xml:space="preserve">
     <value>Search installed software</value>
+  </data>
+  <data name="lblSystemProvider.Text" xml:space="preserve">
+    <value>System provider:</value>
+  </data>
+  <data name="SelectSystemProvider.Text" xml:space="preserve">
+    <value>Select a System provider</value>
+  </data>
+  <data name="cbEnrollCertificate.Text" xml:space="preserve">
+    <value>Issue and activate an Enterprise CA certificate</value>
+  </data>
+  <data name="locEnrollCertificateHelp.Text" xml:space="preserve">
+    <value>Windows only. Requires HTTPS, the initial certificate fingerprint obtained through a trusted channel, a configured Enterprise CA signer, and the Server certificate activator.</value>
+  </data>
+  <data name="locRegistrationIncomplete.Text" xml:space="preserve">
+    <value>The Server was registered, but setup did not complete. Do not add it again. Open the registered Server to check its System provider and certificate status before retrying.</value>
+  </data>
+  <data name="lnkRegisteredServer.Text" xml:space="preserve">
+    <value>Open registered Server</value>
   </data>
   <data name="lblServerName.Text" xml:space="preserve">
     <value>Server name:</value>

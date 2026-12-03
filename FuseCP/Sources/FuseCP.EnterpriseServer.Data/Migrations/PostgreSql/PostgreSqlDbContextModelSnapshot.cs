@@ -10102,6 +10102,12 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
                     b.Property<DateTime>("NotBeforeUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("RevokedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RevokedUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("ServerId")
                         .HasColumnType("integer")
                         .HasColumnName("ServerID");

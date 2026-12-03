@@ -19,6 +19,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FuseCP.EnterpriseServer.Data.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace FuseCP.EnterpriseServer
 {
@@ -72,7 +73,8 @@ namespace FuseCP.EnterpriseServer
 			string[] discoveredAddresses = null)
 		{
 			List<ServerCertificateEnrollment> enrollments = database.Set<ServerCertificateEnrollment>()
-				.Where(enrollment => enrollment.ServerId == serverId && enrollment.NotAfterUtc > utcNow)
+				.Where(enrollment => enrollment.ServerId == serverId && enrollment.NotAfterUtc > utcNow &&
+					enrollment.RevokedUtc == null)
 				.OrderByDescending(enrollment => enrollment.IssuedUtc)
 				.ToList();
 
@@ -87,11 +89,57 @@ namespace FuseCP.EnterpriseServer
 						if (!ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(certificate, serverUrl, discoveredAddresses))
 							return null;
 					}
+
 					return ToResult(enrollment, true);
 				}
 			}
 
 			return null;
+		}
+
+		public static bool RecordRevocation(
+			FuseCP.EnterpriseServer.Data.DbContext database,
+			string certificateFingerprint,
+			int userId)
+		{
+			ArgumentNullException.ThrowIfNull(database);
+			string fingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(certificateFingerprint)
+				?? throw new ArgumentException("A certificate fingerprint is required.", nameof(certificateFingerprint));
+			if (userId <= 0)
+				throw new ArgumentOutOfRangeException(nameof(userId));
+
+			var matching = database.Set<ServerCertificateEnrollment>()
+				.Where(enrollment => enrollment.CertificateThumbprint.ToUpper() == fingerprint);
+			DateTime revokedUtc = DateTime.UtcNow;
+			int updated = matching.Where(enrollment => enrollment.RevokedUtc == null)
+				.ExecuteUpdate(setters => setters
+					.SetProperty(enrollment => enrollment.RevokedUtc, revokedUtc)
+					.SetProperty(enrollment => enrollment.RevokedByUserId, userId));
+
+			if (updated == 0 && !matching.Any())
+				throw new InvalidOperationException("The certificate enrollment was not found.");
+
+			return updated > 0;
+		}
+
+		public static bool IsRevoked(
+			FuseCP.EnterpriseServer.Data.DbContext database,
+			string certificateFingerprint)
+		{
+			ArgumentNullException.ThrowIfNull(database);
+			string fingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(certificateFingerprint)
+				?? throw new ArgumentException("A certificate fingerprint is required.", nameof(certificateFingerprint));
+			return database.Set<ServerCertificateEnrollment>()
+				.Any(enrollment => enrollment.CertificateThumbprint.ToUpper() == fingerprint &&
+					enrollment.RevokedUtc != null);
+		}
+
+		public static void EnsureNotRevoked(
+			FuseCP.EnterpriseServer.Data.DbContext database,
+			string certificateFingerprint)
+		{
+			if (IsRevoked(database, certificateFingerprint))
+				throw new InvalidOperationException("A revoked Server certificate cannot be activated or restored.");
 		}
 
 		public static ServerCertificateEnrollment CreateRecord(

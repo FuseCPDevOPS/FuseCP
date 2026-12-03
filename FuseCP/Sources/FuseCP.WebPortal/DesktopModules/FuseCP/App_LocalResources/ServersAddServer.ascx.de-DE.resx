@@ -126,6 +126,9 @@
   <data name="btnAddText.Text" xml:space="preserve">
     <value>Server hinzufügen</value>
   </data>
+  <data name="HttpConnectionWarning.Text" xml:space="preserve">
+    <value>HTTP verschlüsselt die Kommunikation zwischen Enterprise und diesem Server nicht. Vertrauliche Informationen können offengelegt oder verändert werden. HTTPS wird dringend empfohlen. Mit dieser älteren HTTP-Verbindung fortfahren?</value>
+  </data>
   <data name="btnCancel.Text" xml:space="preserve">
     <value>Abbrechen</value>
   </data>

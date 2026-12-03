@@ -10006,6 +10006,12 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.Sqlite
                     b.Property<DateTime>("NotBeforeUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("RevokedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("RevokedUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ServerId")
                         .HasColumnType("INTEGER")
                         .HasColumnName("ServerID");

@@ -10101,6 +10101,12 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
                     b.Property<DateTime>("NotBeforeUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int?>("RevokedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RevokedUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("ServerId")
                         .HasColumnType("int")
                         .HasColumnName("ServerID");

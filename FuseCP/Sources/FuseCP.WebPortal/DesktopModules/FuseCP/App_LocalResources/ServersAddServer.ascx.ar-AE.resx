@@ -126,6 +126,9 @@
   <data name="btnAddText.Text" xml:space="preserve">
     <value>إضافة خادم</value>
   </data>
+  <data name="HttpConnectionWarning.Text" xml:space="preserve">
+    <value>لا يقوم HTTP بتشفير الاتصال بين Enterprise وهذا الخادم. قد تنكشف المعلومات الحساسة أو يتم تغييرها. يوصى بشدة باستخدام HTTPS. هل تريد المتابعة باستخدام اتصال HTTP القديم؟</value>
+  </data>
   <data name="btnCancel.Text" xml:space="preserve">
     <value>إلغاء</value>
   </data>

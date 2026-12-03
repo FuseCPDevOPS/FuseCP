@@ -97,6 +97,7 @@ Overall: **PARTIAL** — serveradmin login + space lifecycle exercised; full adm
 | 1b.5 | Resume customer or hosting space | Services back online | Space-level resume: IIS site → Started, panel → Active; propagation ~26s | PARTIAL | via SpaceDetails "Active" button. Re-validated 2026-11-07 (vServer01 / SpaceID 2): resume tasks 3920/3921 + both IIS sites → Started, panel → Active | 2026-11-07 |
 | 1b.6 | Announcements: publish + dismiss | Shows to customers | (not exercised) | TODO | | — |
 | 1b.7 | Admin → Servers: add server | Server added, handshake OK | (server already registered: ServerID 1) | TODO | | — |
+| 1b.7a | Add Server: HTTP security warning | HTTP warns and allows cancellation or confirmation; HTTPS does not warn | Live HTTP warning displayed and cancellation left the form open. The rendered click handler was exercised with simulated HTTP confirmation and HTTPS; both continued to the progress step. | PARTIAL | FCP-Dev003 test Portal; no Server was registered, so confirmed HTTP submission and the full add flow remain untested. | 2026-12-03 |
 | 1b.8 | Server: change credentials | New creds used next op | (not exercised) | TODO | | — |
 | 1b.9 | Server: delete server | Removed; services flagged | (not exercised) | TODO | | — |
 

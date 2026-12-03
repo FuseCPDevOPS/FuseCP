@@ -215,6 +215,7 @@ namespace FuseCP.EnterpriseServer
 			try
 			{
 				var test = new Server.Client.Test();
+				ServiceProviderProxy.ConfigureServerCertificateRevocation(test);
 				test.ServerCertificateFingerprint = certificateFingerprint;
 				test.Url = CryptoUtils.DecryptServerUrl(serverUrl);
 				test.Touch();
@@ -361,6 +362,7 @@ namespace FuseCP.EnterpriseServer
 			try
 			{
 				var discovery = new Server.Client.AutoDiscovery();
+				ServiceProviderProxy.ConfigureServerCertificateRevocation(discovery);
 				discovery.ServerCertificateFingerprint = certificateFingerprint;
                 discovery.Url = serverUrl;
 				var p = discovery.GetOSPlatform();
@@ -424,8 +426,12 @@ namespace FuseCP.EnterpriseServer
 
 				var installedProviderIds = Database.GetProviderIdsByServerId(server.ServerId)
 					.ToHashSet();
+				ResourceGroupInfo osGroup = GetResourceGroupByName(ResourceGroups.Os);
+				bool hasOsService = osGroup != null && providers.Any(provider =>
+					provider.GroupId == osGroup.GroupId && installedProviderIds.Contains(provider.ProviderId));
 				var discovery = providers
-					.Where(provider => !provider.DisableAutoDiscovery && !installedProviderIds.Contains(provider.ProviderId));
+					.Where(provider => !provider.DisableAutoDiscovery && !installedProviderIds.Contains(provider.ProviderId)
+						&& (!hasOsService || provider.GroupId != osGroup.GroupId));
 
 				foreach (var provider in discovery)
 				{
@@ -791,14 +797,30 @@ namespace FuseCP.EnterpriseServer
 			string currentFingerprint =
 				FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(initialStatus.CurrentCertificateFingerprint);
 			string rollbackFingerprint;
-			ServerCertificateActivationResult activation;
-			if (string.Equals(currentFingerprint, issuedFingerprint, StringComparison.Ordinal))
+			bool alreadyActivated = string.Equals(currentFingerprint, issuedFingerprint, StringComparison.Ordinal);
+			if (alreadyActivated)
 			{
 				rollbackFingerprint =
 					FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(initialStatus.PreviousCertificateFingerprint);
 				if (!initialStatus.CanRollback || rollbackFingerprint == null)
 					throw new InvalidOperationException("The issued certificate is already bound, but no verified rollback point exists.");
+			}
+			else
+			{
+				if (!string.Equals(currentFingerprint, serverPin, StringComparison.Ordinal))
+					throw new InvalidOperationException("The active IIS certificate matches neither the Server pin nor the issued certificate.");
+				rollbackFingerprint = serverPin;
+			}
 
+			using (DataProvider database = Database.Context)
+			{
+				ServerCertificateEnrollmentStore.EnsureNotRevoked(database, issuedFingerprint);
+				ServerCertificateEnrollmentStore.EnsureNotRevoked(database, rollbackFingerprint);
+			}
+
+			ServerCertificateActivationResult activation;
+			if (alreadyActivated)
+			{
 				activation = new ServerCertificateActivationResult
 				{
 					CertificateFingerprint = issuedFingerprint,
@@ -807,10 +829,6 @@ namespace FuseCP.EnterpriseServer
 			}
 			else
 			{
-				if (!string.Equals(currentFingerprint, serverPin, StringComparison.Ordinal))
-					throw new InvalidOperationException("The active IIS certificate matches neither the Server pin nor the issued certificate.");
-
-				rollbackFingerprint = serverPin;
 				activation = operatingSystem.ActivateServerCertificate(
 					new ServerCertificateActivationRequest
 					{
@@ -845,8 +863,15 @@ namespace FuseCP.EnterpriseServer
 						FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint),
 						issuedFingerprint,
 						StringComparison.Ordinal) ||
+					!string.Equals(
+						FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(status.PreviousCertificateFingerprint),
+						rollbackFingerprint,
+						StringComparison.Ordinal) ||
 					!status.CanRollback)
 					throw new InvalidOperationException("The IIS binding did not report the issued certificate and a verified rollback point.");
+
+				using (DataProvider database = Database.Context)
+					ServerCertificateEnrollmentStore.EnsureNotRevoked(database, issuedFingerprint);
 
 				ServerInfo updatedServer = GetServerByIdInternal(serverId);
 				updatedServer.CertificateFingerprint = issuedFingerprint;
@@ -873,6 +898,14 @@ namespace FuseCP.EnterpriseServer
 					{
 						if (!currentStatus.CanRollback)
 							throw new InvalidOperationException("The Server no longer has a verified rollback point.");
+						if (!string.Equals(
+								FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(currentStatus.PreviousCertificateFingerprint),
+								rollbackFingerprint,
+								StringComparison.Ordinal))
+							throw new InvalidOperationException("The Server rollback point does not match the previously pinned certificate.");
+
+						using (DataProvider database = Database.Context)
+							ServerCertificateEnrollmentStore.EnsureNotRevoked(database, rollbackFingerprint);
 
 						ServerCertificateRollbackResult rollback =
 							operatingSystem.RollbackServerCertificateActivation(server.ServerUrl, issuedFingerprint);
@@ -893,6 +926,9 @@ namespace FuseCP.EnterpriseServer
 							rollbackFingerprint,
 							StringComparison.Ordinal))
 					{
+						using (DataProvider database = Database.Context)
+							ServerCertificateEnrollmentStore.EnsureNotRevoked(database, rollbackFingerprint);
+
 						savedServer.CertificateFingerprint = rollbackFingerprint;
 						int restoreResult = UpdateServer(savedServer);
 						if (restoreResult < 0)
@@ -1708,7 +1744,7 @@ namespace FuseCP.EnterpriseServer
 			try
 			{
 				AutoDiscovery ad = new AutoDiscovery();
-				ServiceProviderProxy.ServerInit(ad, server.ServerUrl, server.Password, false);
+				ServiceProviderProxy.ServerInit(ad, server.ServerId);
 
 				res = ad.IsInstalled(provider.ProviderType);
 			}

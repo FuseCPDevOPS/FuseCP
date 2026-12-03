@@ -420,6 +420,7 @@ namespace FuseCP.EnterpriseServer
 						.Take(50);
 					foreach (var test in httpUrls.Select(url => new Server.Client.Test { Url = url }))
 					{
+						controller.ServiceProviderProxy.ConfigureServerCertificateRevocation(test);
 						test.TouchAsync();
 					}
 				}

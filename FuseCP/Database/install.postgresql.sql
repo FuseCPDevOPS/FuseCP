@@ -10234,5 +10234,27 @@ BEGIN
     VALUES ('20261202144309_AddServerCertificateEnrollments', '9.0.9');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261203154234_AddServerCertificateRevocation') THEN
+    ALTER TABLE public."ServerCertificateEnrollments" ADD "RevokedByUserId" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261203154234_AddServerCertificateRevocation') THEN
+    ALTER TABLE public."ServerCertificateEnrollments" ADD "RevokedUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261203154234_AddServerCertificateRevocation') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261203154234_AddServerCertificateRevocation', '9.0.9');
+    END IF;
+END $EF$;
 COMMIT;
 

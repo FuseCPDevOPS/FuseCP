@@ -81,6 +81,13 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 
 ## Build & Validation
 
+### Test Environments
+- IIS or application pools may be restarted for development and validation when
+  the environment is explicitly designated for testing and an operator has
+  authorized the restart. Prefer restarting only the affected pool and account
+  for other users. Running from a source checkout alone does not establish that
+  an environment is safe to restart or authorize changes to other services or data.
+
 ### Quick References
 - **Start of day**: `pwsh -File FuseCP/Tools/Start-Of-Day.ps1` — run at the start of each new development day/session before making code changes
 - **Fast validation**: `pwsh -File FuseCP/Tools/run-local-validation.ps1 -ChangedOnly -SkipIfNoChanges -DisableNuGetAudit`

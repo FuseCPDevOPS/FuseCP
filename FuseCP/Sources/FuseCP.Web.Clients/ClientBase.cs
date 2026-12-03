@@ -161,6 +161,21 @@ namespace FuseCP.Web.Clients
 		/// </summary>
 		public string[] ServerCertificateFingerprints { get; set; } = Array.Empty<string>();
 
+		private Func<string, bool> serverCertificateRevocationCheck;
+		protected bool transportInitialized;
+
+		/// <summary>Checks whether the remote TLS certificate's SHA-256 fingerprint is revoked.</summary>
+		public Func<string, bool> ServerCertificateRevocationCheck
+		{
+			get => serverCertificateRevocationCheck;
+			set
+			{
+				if (transportInitialized)
+					throw new InvalidOperationException("Certificate revocation checks must be configured before opening a client.");
+				serverCertificateRevocationCheck = value;
+			}
+		}
+
 		/// <summary>
 		/// Normalizes a SHA-256 certificate fingerprint to 64 uppercase hexadecimal digits.
 		/// Returns null for empty input; throws <see cref="ArgumentException"/> for malformed input.
@@ -419,7 +434,7 @@ namespace FuseCP.Web.Clients
 #endif
 		static readonly Dictionary<string, ChannelFactory<T>> FactoryPool = new Dictionary<string, ChannelFactory<T>>();
 		ChannelFactory<T> factory;
-		bool pinnedFactory = false;
+		bool privateFactory = false;
 
 		T client = null;
 
@@ -546,6 +561,7 @@ namespace FuseCP.Web.Clients
 				if (serviceurl.StartsWith("ssh://")) serviceurl = UseSsh(serviceurl);
 
 				serviceurl = $"{serviceurl}/{this.GetType().Name}";
+				transportInitialized = true;
 
 				if (client != null)
 				{
@@ -609,6 +625,8 @@ namespace FuseCP.Web.Clients
 						case Protocols.NetHttps:
 							var nethttps = new NetHttpBinding(BasicHttpSecurityMode.Transport);
 							nethttps.MaxReceivedMessageSize = MaximumMessageSize;
+							if (ServerCertificateRevocationCheck != null)
+								nethttps.WebSocketSettings.TransportUsage = WebSocketTransportUsage.Never;
 							binding = nethttps;
 							break;
 						case Protocols.WSHttp:
@@ -671,13 +689,14 @@ namespace FuseCP.Web.Clients
 
 					var pinnedFingerprints = NormalizeCertificateFingerprints(
 						ServerCertificateFingerprints?.Concat(new[] { ServerCertificateFingerprint }));
-					if (pinnedFingerprints.Length > 0)
+					bool checkRevocation = ServerCertificateRevocationCheck != null && IsHttpsUrl(serviceurl);
+					if (pinnedFingerprints.Length > 0 || checkRevocation)
 					{
-						if (!IsHttpsUrl(serviceurl))
+						if (pinnedFingerprints.Length > 0 && !IsHttpsUrl(serviceurl))
 							throw new NotSupportedException("A pinned server certificate fingerprint requires an https server URL.");
 
-						// Pinned factories are never pooled: their certificate validation is bound to this client.
-						pinnedFactory = true;
+						// Per-client certificate validation must never use a shared factory.
+						privateFactory = true;
 						factory = new ChannelFactory<T>(binding, endpoint);
 					}
 					else
@@ -694,14 +713,15 @@ namespace FuseCP.Web.Clients
 							}
 						}
 
-						if (TrustAllCertificates)
-						{
-							factory.Credentials.ServiceCertificate.SslCertificateAuthentication =
-								new System.ServiceModel.Security.X509ServiceCertificateAuthentication()
-								{
-									CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.None
-								};
-						}
+					}
+
+					if (pinnedFingerprints.Length == 0 && TrustAllCertificates)
+					{
+						factory.Credentials.ServiceCertificate.SslCertificateAuthentication =
+							new System.ServiceModel.Security.X509ServiceCertificateAuthentication()
+							{
+								CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.None
+							};
 					}
 
 					if (SoapHeader != null || Credentials != null && Credentials.Password != null && (IsSecureProtocol || IsLocal))
@@ -731,6 +751,9 @@ namespace FuseCP.Web.Clients
 						clientCredentials.ServiceCertificate.Authentication.CertificateValidationMode =
 							System.ServiceModel.Security.X509CertificateValidationMode.PeerOrChainTrust;
 					}
+					if (checkRevocation)
+						factory.Endpoint.EndpointBehaviors.Add(
+							new ServerCertificateRevocationBehavior(ServerCertificateRevocationCheck));
 
 					client = factory.CreateChannel();
 					((IClientChannel)client).OperationTimeout = Timeout ?? TimeSpan.FromSeconds(120);
@@ -767,7 +790,7 @@ namespace FuseCP.Web.Clients
 
 		public override void Close()
 		{
-			if (!pinnedFactory)
+			if (!privateFactory)
 			{
 				lock (FactoryPool)
 				{
@@ -778,9 +801,9 @@ namespace FuseCP.Web.Clients
 			if (client != null && client is IClientChannel channel &&
 				(channel.State == CommunicationState.Opening || channel.State == CommunicationState.Opened))
 				channel.Close();
-			if (pinnedFactory && factory != null)
+			if (privateFactory && factory != null)
 			{
-				// Pinned factories are not returned to the shared pool; release them here.
+				// Private factories are not returned to the shared pool; release them here.
 				try { factory.Close(); }
 				catch (CommunicationException) { factory.Abort(); }
 				catch (TimeoutException) { factory.Abort(); }

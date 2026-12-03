@@ -23,6 +23,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.ServiceModel;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using FuseCP.Web.Clients;
 
@@ -104,6 +105,21 @@ namespace FuseCP.Tests
 			}
 
 			return Encoding.UTF8.GetString(request.ToArray());
+		}
+
+		static async Task WriteProbeResponseAsync(SslStream stream, bool close)
+		{
+			var body = Encoding.UTF8.GetBytes(
+				"<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
+				"<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">" +
+				"<s:Body><ProbeResponse xmlns=\"urn:FuseCP.Tests.CertificateFingerprint\">" +
+				"<ProbeResult>certificate-pinned</ProbeResult>" +
+				"</ProbeResponse></s:Body></s:Envelope>");
+			var headers = Encoding.ASCII.GetBytes(
+				$"HTTP/1.1 200 OK\r\nContent-Type: text/xml; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: {(close ? "close" : "keep-alive")}\r\n\r\n");
+			await stream.WriteAsync(headers.AsMemory());
+			await stream.WriteAsync(body.AsMemory());
+			await stream.FlushAsync();
 		}
 
 		[TestMethod]
@@ -327,6 +343,242 @@ namespace FuseCP.Tests
 				StringAssert.Contains(validationException.ToString(), "remote certificate was rejected");
 				Assert.AreEqual(0, await serverTask.WaitAsync(TimeSpan.FromSeconds(10)),
 					"The HTTPS peer received application data before the pinned certificate was accepted.");
+			}
+			finally
+			{
+				listener.Stop();
+			}
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		[DataRow(false, false)]
+		[DataRow(true, false)]
+		[DataRow(false, true)]
+		[DataRow(true, true)]
+		public async Task RevocationIsRecheckedForAnOpenChannel(bool lookupFails, bool unpinned)
+		{
+			bool originalTrustAll = ClientBase.TrustAllCertificates;
+			ClientBase.TrustAllCertificates = unpinned;
+			using var certificate = CreateTestCertificate("CN=127.0.0.1");
+			var listener = new TcpListener(IPAddress.Loopback, 0);
+			listener.Start();
+			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+			int revoked = 0;
+			int checks = 0;
+
+			var serverTask = Task.Run(async () =>
+			{
+				using (var first = await listener.AcceptTcpClientAsync())
+				using (var tls = new SslStream(first.GetStream(), false))
+				{
+					await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
+					string request = await ReadHttpRequestAsync(tls);
+					await WriteProbeResponseAsync(tls, false);
+					int afterResponse;
+					try
+					{
+						afterResponse = await tls.ReadAsync(new byte[4096].AsMemory()).AsTask().WaitAsync(TimeSpan.FromSeconds(3));
+					}
+					catch (TimeoutException) { afterResponse = 0; }
+					catch (IOException) { afterResponse = 0; }
+					return (request, afterResponse);
+				}
+			});
+
+			try
+			{
+				using var client = new CertificateFingerprintProbeClient
+				{
+					Url = $"https://127.0.0.1:{port}",
+					ServerCertificateFingerprint = unpinned ? null : fingerprint,
+					Timeout = TimeSpan.FromSeconds(15),
+					ServerCertificateRevocationCheck = actual =>
+					{
+						Interlocked.Increment(ref checks);
+						if (Volatile.Read(ref revoked) != 0 && lookupFails)
+							throw new InvalidOperationException("The revocation store is unavailable.");
+						return actual == fingerprint && Volatile.Read(ref revoked) != 0;
+					}
+				};
+				client.Credentials.Password = "test-server-secret";
+
+				Assert.AreEqual("certificate-pinned", client.Probe());
+				Assert.AreEqual(1, checks, "The first TLS handshake must run the revocation check.");
+				Volatile.Write(ref revoked, 1);
+				if (lookupFails)
+					Assert.ThrowsExactly<InvalidOperationException>(() => client.Probe());
+				else
+					Assert.ThrowsExactly<AuthenticationException>(() => client.Probe());
+
+				var result = await serverTask.WaitAsync(TimeSpan.FromSeconds(20));
+				Assert.AreEqual(0, result.afterResponse);
+				Assert.AreEqual(2, checks);
+				Assert.ThrowsExactly<InvalidOperationException>(() => client.ServerCertificateRevocationCheck = _ => false);
+			}
+			finally
+			{
+				listener.Stop();
+				ClientBase.TrustAllCertificates = originalTrustAll;
+			}
+		}
+
+		[TestMethod]
+		public async Task RevocationFailsClosedWhenAClientObservedMultiplePeers()
+		{
+			using var firstCertificate = CreateTestCertificate("CN=127.0.0.1");
+			using var secondCertificate = CreateTestCertificate("CN=127.0.0.1");
+			string firstFingerprint = firstCertificate.GetCertHashString(HashAlgorithmName.SHA256);
+			string secondFingerprint = secondCertificate.GetCertHashString(HashAlgorithmName.SHA256);
+			int revoked = 0;
+			var listener = new TcpListener(IPAddress.Loopback, 0);
+			listener.Start();
+			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+			var serverTask = Task.Run(async () =>
+			{
+				using (var first = await listener.AcceptTcpClientAsync())
+				using (var tls = new SslStream(first.GetStream(), false))
+				{
+					await tls.AuthenticateAsServerAsync(firstCertificate, false, SslProtocols.Tls12, false);
+					await ReadHttpRequestAsync(tls);
+					await WriteProbeResponseAsync(tls, true);
+				}
+
+				using var second = await listener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(10));
+				using var secondTls = new SslStream(second.GetStream(), false);
+				await secondTls.AuthenticateAsServerAsync(secondCertificate, false, SslProtocols.Tls12, false);
+				await ReadHttpRequestAsync(secondTls);
+				await WriteProbeResponseAsync(secondTls, false);
+				try
+				{
+					return await secondTls.ReadAsync(new byte[4096].AsMemory()).AsTask().WaitAsync(TimeSpan.FromSeconds(3));
+				}
+				catch (TimeoutException) { return 0; }
+				catch (IOException) { return 0; }
+			});
+
+			try
+			{
+				using var client = new CertificateFingerprintProbeClient
+				{
+					Url = $"https://127.0.0.1:{port}",
+					Timeout = TimeSpan.FromSeconds(15),
+					ServerCertificateFingerprints = new[] { firstFingerprint, secondFingerprint },
+					ServerCertificateRevocationCheck = actual =>
+						actual == firstFingerprint && Volatile.Read(ref revoked) != 0
+				};
+				client.Credentials.Password = "test-server-secret";
+				Assert.AreEqual("certificate-pinned", client.Probe());
+				Assert.AreEqual("certificate-pinned", client.Probe());
+				Volatile.Write(ref revoked, 1);
+				Assert.ThrowsExactly<AuthenticationException>(() => client.Probe());
+				Assert.AreEqual(0, await serverTask.WaitAsync(TimeSpan.FromSeconds(20)));
+			}
+			finally
+			{
+				listener.Stop();
+			}
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		[DataRow("/basic")]
+		[DataRow("/net")]
+		[DataRow("/ws")]
+		public async Task RevocationCheckDoesNotTrustAnUnpinnedUntrustedCertificate(string protocol)
+		{
+			bool originalTrustAll = ClientBase.TrustAllCertificates;
+			ClientBase.TrustAllCertificates = false;
+			using var certificate = CreateTestCertificate("CN=127.0.0.1");
+			var listener = new TcpListener(IPAddress.Loopback, 0);
+			listener.Start();
+			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+			int checks = 0;
+			var serverTask = Task.Run(async () =>
+			{
+				using var connection = await listener.AcceptTcpClientAsync();
+				using var tls = new SslStream(connection.GetStream(), false);
+				try
+				{
+					await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
+					return await tls.ReadAsync(new byte[4096].AsMemory()).AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+				}
+				catch (AuthenticationException) { return 0; }
+				catch (IOException) { return 0; }
+			});
+
+			try
+			{
+				using var client = new CertificateFingerprintProbeClient
+				{
+					Url = $"https://127.0.0.1:{port}{protocol}",
+					Timeout = TimeSpan.FromSeconds(15),
+					ServerCertificateRevocationCheck = _ => { Interlocked.Increment(ref checks); return false; }
+				};
+				client.Credentials.Password = "test-server-secret";
+				Assert.ThrowsExactly<System.ServiceModel.Security.SecurityNegotiationException>(() => client.Probe());
+				Assert.AreEqual(0, await serverTask.WaitAsync(TimeSpan.FromSeconds(10)));
+				Assert.AreEqual(0, checks);
+			}
+			finally
+			{
+				listener.Stop();
+				ClientBase.TrustAllCertificates = originalTrustAll;
+			}
+		}
+
+		[TestMethod]
+		[DataRow("/basic", false)]
+		[DataRow("/net", false)]
+		[DataRow("/ws", false)]
+		[DataRow("/basic", true)]
+		public async Task RevokedOrUnavailableCertificateIsRejectedBeforeSendingCredentials(string protocol, bool lookupFails)
+		{
+			using var certificate = CreateTestCertificate("CN=127.0.0.1");
+			var listener = new TcpListener(IPAddress.Loopback, 0);
+			listener.Start();
+			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+			int checks = 0;
+			var serverTask = Task.Run(async () =>
+			{
+				using var connection = await listener.AcceptTcpClientAsync();
+				using var tls = new SslStream(connection.GetStream(), false);
+				try
+				{
+					await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
+					return await tls.ReadAsync(new byte[4096].AsMemory()).AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+				}
+				catch (AuthenticationException) { return 0; }
+				catch (IOException) { return 0; }
+			});
+
+			try
+			{
+				using var client = new CertificateFingerprintProbeClient
+				{
+					Url = $"https://127.0.0.1:{port}{protocol}",
+					Timeout = TimeSpan.FromSeconds(15),
+					ServerCertificateFingerprints = new[] { new string('A', 64), fingerprint },
+					ServerCertificateRevocationCheck = actual =>
+					{
+						Interlocked.Increment(ref checks);
+						if (lookupFails)
+							throw new InvalidOperationException("The revocation store is unavailable.");
+						return actual == fingerprint;
+					}
+				};
+				client.Credentials.Password = "test-server-secret";
+				if (lookupFails)
+				{
+					var failure = Assert.ThrowsExactly<System.ServiceModel.CommunicationException>(() => client.Probe());
+					StringAssert.Contains(failure.ToString(), "The revocation store is unavailable.");
+				}
+				else
+					Assert.ThrowsExactly<System.ServiceModel.Security.SecurityNegotiationException>(() => client.Probe());
+				Assert.AreEqual(0, await serverTask.WaitAsync(TimeSpan.FromSeconds(10)));
+				Assert.AreEqual(1, checks);
 			}
 			finally
 			{

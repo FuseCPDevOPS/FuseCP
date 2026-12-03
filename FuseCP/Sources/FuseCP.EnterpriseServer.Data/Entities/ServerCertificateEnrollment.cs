@@ -66,5 +66,9 @@ namespace FuseCP.EnterpriseServer.Data.Entities
 		public DateTime NotBeforeUtc { get; set; }
 
 		public DateTime NotAfterUtc { get; set; }
+
+		public DateTime? RevokedUtc { get; set; }
+
+		public int? RevokedByUserId { get; set; }
 	}
 }

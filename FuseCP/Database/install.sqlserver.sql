@@ -78102,6 +78102,31 @@ BEGIN
     VALUES (N'20261202144309_AddServerCertificateEnrollments', N'9.0.9');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203154234_AddServerCertificateRevocation'
+)
+BEGIN
+    ALTER TABLE [ServerCertificateEnrollments] ADD [RevokedByUserId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203154234_AddServerCertificateRevocation'
+)
+BEGIN
+    ALTER TABLE [ServerCertificateEnrollments] ADD [RevokedUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203154234_AddServerCertificateRevocation'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261203154234_AddServerCertificateRevocation', N'9.0.9');
+END;
+
 COMMIT;
 GO
 

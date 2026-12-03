@@ -33,6 +33,7 @@
         </div>
         <div class="card-body">
             <p><asp:Localize runat="server" meta:resourcekey="locInventory" Text="Recorded certificates issued by the currently configured CA, including expired certificates." /></p>
+            <p id="revocationUnavailable" class="text-muted"><asp:Localize runat="server" meta:resourcekey="locRevocationUnavailable" Text="Certificate revocation is not yet available." /></p>
             <asp:Panel ID="pnlEmpty" runat="server" Visible="false">
                 <asp:Localize runat="server" meta:resourcekey="locEmpty" Text="No certificates have been recorded for this CA." />
             </asp:Panel>
@@ -46,6 +47,7 @@
                             <th><asp:Localize runat="server" meta:resourcekey="locIssuedUtc" Text="Issued (UTC)" /></th>
                             <th><asp:Localize runat="server" meta:resourcekey="locCertificateExpires" Text="Expires (UTC)" /></th>
                             <th><asp:Localize runat="server" meta:resourcekey="locCertificate" Text="Certificate" /></th>
+                            <th><asp:Localize runat="server" meta:resourcekey="locActions" Text="Actions" /></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -73,6 +75,11 @@
                                                 <textarea readonly="readonly" rows="8" class="form-control font-monospace"><%#: Eval("CertificatePem") %></textarea>
                                             </label>
                                         </details>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-outline-danger btn-sm" disabled="disabled" aria-describedby="revocationUnavailable">
+                                            <asp:Localize runat="server" meta:resourcekey="locRevokeCertificate" Text="Revoke" />
+                                        </button>
                                     </td>
                                 </tr>
                             </ItemTemplate>

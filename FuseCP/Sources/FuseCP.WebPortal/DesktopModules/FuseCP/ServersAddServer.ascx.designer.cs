@@ -23,6 +23,33 @@ namespace FuseCP.Portal {
         protected global::FuseCP.Portal.EnableAsyncTasksSupport asyncTasks;
         
         /// <summary>
+        /// pnlRegistrationIncomplete control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlRegistrationIncomplete;
+
+        /// <summary>
+        /// locRegistrationIncomplete control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Localize locRegistrationIncomplete;
+
+        /// <summary>
+        /// lnkRegisteredServer control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HyperLink lnkRegisteredServer;
+
+        /// <summary>
         /// ServersAddServerPanel control.
         /// </summary>
         /// <remarks>
@@ -130,6 +157,51 @@ namespace FuseCP.Portal {
         /// </remarks>
         protected global::System.Web.UI.WebControls.Localize locCertificateFingerprintHelp;
         
+        /// <summary>
+        /// lblSystemProvider control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblSystemProvider;
+
+        /// <summary>
+        /// ddlSystemProvider control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.DropDownList ddlSystemProvider;
+
+        /// <summary>
+        /// valSystemProvider control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.RequiredFieldValidator valSystemProvider;
+
+        /// <summary>
+        /// cbEnrollCertificate control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.CheckBox cbEnrollCertificate;
+
+        /// <summary>
+        /// locEnrollCertificateHelp control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Localize locEnrollCertificateHelp;
+
         /// <summary>
         /// cbAutoDiscovery control.
         /// </summary>

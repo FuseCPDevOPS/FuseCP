@@ -17,6 +17,7 @@ using System;
 using System.Data;
 using System.Configuration;
 using System.Collections;
+using System.Linq;
 using System.Web;
 using System.Web.Security;
 using System.Web.UI;
@@ -25,6 +26,8 @@ using System.Web.UI.WebControls.WebParts;
 using System.Web.UI.HtmlControls;
 
 using FuseCP.EnterpriseServer;
+using FuseCP.Providers.Common;
+using FuseCP.Providers.OS;
 
 namespace FuseCP.Portal
 {
@@ -32,6 +35,22 @@ namespace FuseCP.Portal
     {
         protected void Page_Load(object sender, EventArgs e)
         {
+            if (!IsPostBack || ddlSystemProvider.Items.Count == 0)
+                BindSystemProviders();
+
+            btnAdd.Attributes["data-server-url-id"] = txtUrl.ClientID;
+            btnAdd.Attributes["data-http-warning"] = GetLocalizedString("HttpConnectionWarning.Text");
+        }
+
+        private void BindSystemProviders()
+        {
+            ResourceGroupInfo group = ES.Services.Servers.GetResourceGroups()
+                .Single(x => x.GroupName == ResourceGroups.Os);
+            ddlSystemProvider.DataSource = ES.Services.Servers.GetProvidersByGroupId(group.GroupId);
+            ddlSystemProvider.DataTextField = "DisplayName";
+            ddlSystemProvider.DataValueField = "ProviderId";
+            ddlSystemProvider.DataBind();
+            ddlSystemProvider.Items.Insert(0, new ListItem(GetLocalizedString("SelectSystemProvider.Text"), ""));
         }
 
         protected void btnAdd_Click(object sender, EventArgs e)
@@ -39,6 +58,13 @@ namespace FuseCP.Portal
             // add server
             if (!Page.IsValid)
                 return;
+
+            string postedProvider = Request.Form[ddlSystemProvider.UniqueID];
+            if (!int.TryParse(postedProvider, out int providerId))
+            {
+                ShowErrorMessage("SERVER_ADD_SERVICE");
+                return;
+            }
 
             ServerInfo server = new ServerInfo();
             server.ServerName = txtName.Text.Trim();
@@ -48,20 +74,85 @@ namespace FuseCP.Portal
             server.Comments = "";
             server.VirtualServer = false;
 
+            if (cbEnrollCertificate.Checked &&
+                (string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
+                 !Uri.TryCreate(server.ServerUrl, UriKind.Absolute, out Uri serverUri) ||
+                 !string.Equals(serverUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+            {
+                ShowErrorMessage("SERVER_CERTIFICATE_ISSUE",
+                    new InvalidOperationException("Certificate enrollment requires an HTTPS URL and the initial certificate fingerprint."));
+                return;
+            }
+
             int serverId = 0;
+            string errorMessageKey = "SERVER_ADD_SERVER";
             try
             {
+                ResourceGroupInfo group = ES.Services.Servers.GetResourceGroups()
+                    .Single(x => x.GroupName == ResourceGroups.Os);
+                ProviderInfo provider = ES.Services.Servers.GetProvidersByGroupId(group.GroupId)
+                    .SingleOrDefault(x => x.ProviderId == providerId);
+                if (provider == null)
+                    throw new InvalidOperationException("Select a valid System provider.");
+
                 // add a server
-                serverId = ES.Services.Servers.AddServer(server, cbAutoDiscovery.Checked);
+                serverId = ES.Services.Servers.AddServer(server, false);
 
                 if (serverId < 0)
                 {
                     ShowResultMessage(serverId);
                     return;
                 }
+                if (serverId == 0)
+                    throw new InvalidOperationException("Enterprise returned an invalid Server ID.");
+
+                errorMessageKey = "SERVER_ADD_SERVICE";
+                BoolResult installed = ES.Services.Servers.IsInstalled(serverId, providerId);
+                if (installed == null || !installed.IsSuccess)
+                    throw new InvalidOperationException("The selected System provider could not be verified on the Server.");
+                if (!installed.Value)
+                    throw new InvalidOperationException("The selected System provider does not match the Server.");
+
+                int serviceId = ES.Services.Servers.AddService(new ServiceInfo
+                {
+                    ServerId = serverId,
+                    ProviderId = providerId,
+                    ServiceName = provider.DisplayName
+                });
+                if (serviceId <= 0)
+                    throw new InvalidOperationException($"Could not register the System provider (result {serviceId}).");
+
+                if (cbAutoDiscovery.Checked)
+                {
+                    errorMessageKey = "SERVER_DISCOVER_SERVICES";
+                    int discoveryResult = ES.Services.Servers.DiscoverAndAddServices(serverId);
+                    if (discoveryResult <= 0)
+                        throw new InvalidOperationException($"Software discovery failed (result {discoveryResult}).");
+                }
+
+                if (cbEnrollCertificate.Checked)
+                {
+                    errorMessageKey = "SERVER_CERTIFICATE_ISSUE";
+                    ServerInfo registeredServer = ES.Services.Servers.GetServerById(serverId);
+                    if (registeredServer == null || registeredServer.OSPlatform != OSPlatform.Windows)
+                        throw new InvalidOperationException("Automatic certificate enrollment currently supports Windows Servers only.");
+                    if (ES.Services.Servers.IssueServerCertificate(serverId) == null)
+                        throw new InvalidOperationException("Enterprise did not authorize certificate issuance.");
+                    errorMessageKey = "SERVER_CERTIFICATE_ACTIVATE";
+                    if (ES.Services.Servers.ActivateServerCertificate(serverId) == null)
+                        throw new InvalidOperationException("Enterprise did not authorize certificate activation.");
+                }
             }
             catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
             {
+                if (serverId > 0)
+                {
+                    ServersAddServerPanel.Visible = false;
+                    pnlRegistrationIncomplete.Visible = true;
+                    lnkRegisteredServer.NavigateUrl = EditUrl("ServerID", serverId.ToString(), "edit_server");
+                    ShowErrorMessage(errorMessageKey, ex);
+                    return;
+                }
                 if (ex.Message.Contains("Invalid URI"))
                 {
                     ShowErrorMessage("SERVER_INVALID_URL");

@@ -199,7 +199,18 @@ namespace FuseCP.EnterpriseServer
 			}
 		}
 
-		private static FuseCP.Web.Clients.ClientBase ServerInit(FuseCP.Web.Clients.ClientBase proxy,
+		public void ConfigureServerCertificateRevocation(FuseCP.Web.Clients.ClientBase proxy)
+		{
+			ArgumentNullException.ThrowIfNull(proxy);
+			string connectionString = Database.ConnectionString;
+			proxy.ServerCertificateRevocationCheck = fingerprint =>
+			{
+				using var database = new DataProvider(connectionString);
+				return ServerCertificateEnrollmentStore.IsRevoked(database, fingerprint);
+			};
+		}
+
+		private FuseCP.Web.Clients.ClientBase ServerInit(FuseCP.Web.Clients.ClientBase proxy,
 			 ServerProxyConfigurator cnfg, string serverUrl, string serverPassword)
 		{			
 			// set URL & password
@@ -208,6 +219,8 @@ namespace FuseCP.EnterpriseServer
 			{
 				cnfg.ServerPassword = NormalizeServerSharedSecret(serverPassword, cnfg.PasswordIsSHA256);
 			}
+
+			ConfigureServerCertificateRevocation(proxy);
 
 			// configure proxy!
 			cnfg.Configure(proxy);
