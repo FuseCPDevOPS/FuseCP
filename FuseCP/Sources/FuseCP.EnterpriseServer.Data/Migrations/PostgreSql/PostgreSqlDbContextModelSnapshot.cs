@@ -10150,6 +10150,27 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
                     b.Property<DateTime>("StartedUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("TargetHelperIdentity")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("TargetProviderId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TargetProviderType")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("TargetServerFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TargetServerUrl")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int?>("TargetServiceId")
+                        .HasColumnType("integer");
+
                     b.HasKey("ServerId")
                         .HasName("PK_ServerCertificateOperations");
 

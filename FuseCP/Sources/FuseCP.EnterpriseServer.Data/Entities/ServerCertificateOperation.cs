@@ -34,5 +34,20 @@ namespace FuseCP.EnterpriseServer.Data.Entities
 		public string Kind { get; set; }
 
 		public DateTime StartedUtc { get; set; }
+
+		[StringLength(255)]
+		public string TargetServerUrl { get; set; }
+
+		[StringLength(64)]
+		public string TargetServerFingerprint { get; set; }
+
+		public int? TargetServiceId { get; set; }
+
+		public int? TargetProviderId { get; set; }
+
+		[StringLength(400)]
+		public string TargetProviderType { get; set; }
+
+		public Guid? TargetHelperIdentity { get; set; }
 	}
 }

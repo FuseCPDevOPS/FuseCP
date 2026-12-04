@@ -10,7 +10,7 @@ public class WindowsOSVersionDetectionTests
 	[TestMethod]
 	public void WindowsServerIsRecognizedFromRegistryProductName()
 	{
-		if (!OperatingSystem.IsWindows())
+		if (!System.OperatingSystem.IsWindows())
 		{
 			Assert.Inconclusive("Windows is required for OS version detection.");
 			return;

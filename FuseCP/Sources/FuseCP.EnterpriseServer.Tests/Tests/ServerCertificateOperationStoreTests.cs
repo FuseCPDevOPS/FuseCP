@@ -101,6 +101,81 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		public void PreflightReleaseRejectsStartedAndLegacyOperations()
+		{
+			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
+			database.Database.OpenConnection();
+			database.Database.EnsureCreated();
+			Guid owner = Guid.NewGuid();
+			Assert.IsTrue(ServerCertificateOperationStore.TryBeginActivationPreflight(database, 9, owner));
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				ServerCertificateOperationStore.ReleaseActivationPreflight(database, 9, Guid.NewGuid()));
+			ServerCertificateOperationStore.StartActivationRemoteWork(database, 9, owner);
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				ServerCertificateOperationStore.ReleaseActivationPreflight(database, 9, owner));
+			Assert.AreEqual("Activation", database.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+
+			ServerCertificateOperationStore.Complete(database, 9, owner);
+			Assert.IsTrue(ServerCertificateOperationStore.TryBegin(database, 9, owner, ServerCertificateOperationKind.Activation));
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				ServerCertificateOperationStore.ReleaseActivationPreflight(database, 9, owner));
+		}
+
+		[TestMethod]
+		public async Task PreflightReleaseAndRemoteStartHaveExactlyOneWinner()
+		{
+			string path = NewDatabasePath();
+			try
+			{
+				using (DataContext setup = Open(path))
+					setup.Database.EnsureCreated();
+				for (int iteration = 0; iteration < 10; iteration++)
+				{
+					Guid owner = Guid.NewGuid();
+					using (DataContext setup = Open(path))
+						Assert.IsTrue(ServerCertificateOperationStore.TryBeginActivationPreflight(setup, 9, owner));
+					using var barrier = new Barrier(2);
+					Task<bool> start = Task.Run(() => AttemptPreflightChange(path, owner, barrier, true));
+					Task<bool> release = Task.Run(() => AttemptPreflightChange(path, owner, barrier, false));
+					bool[] outcomes = await Task.WhenAll(start, release);
+					Assert.AreEqual(1, outcomes.Count(result => result));
+					using DataContext verify = Open(path);
+					if (outcomes[0])
+					{
+						Assert.AreEqual("Activation", verify.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+						ServerCertificateOperationStore.Complete(verify, 9, owner);
+					}
+					else
+						Assert.AreEqual(0, verify.Set<ServerCertificateOperation>().Count());
+				}
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		private static bool AttemptPreflightChange(string path, Guid owner, Barrier barrier, bool start)
+		{
+			using DataContext database = Open(path);
+			if (!barrier.SignalAndWait(TimeSpan.FromSeconds(30)))
+				throw new TimeoutException("The preflight race did not start.");
+			try
+			{
+				if (start)
+					ServerCertificateOperationStore.StartActivationRemoteWork(database, 9, owner);
+				else
+					ServerCertificateOperationStore.ReleaseActivationPreflight(database, 9, owner);
+				return true;
+			}
+			catch (InvalidOperationException exception)
+			{
+				StringAssert.Contains(exception.Message, "preflight is no longer owned");
+				return false;
+			}
+		}
+
+		[TestMethod]
 		public void DatabaseErrorsAndUncommittedContextsFailClosed()
 		{
 			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
@@ -113,6 +188,12 @@ namespace FuseCP.Tests
 					ServerCertificateOperationStore.TryBegin(database, 9, operationId, ServerCertificateOperationKind.Activation));
 				Assert.ThrowsExactly<InvalidOperationException>(() =>
 					ServerCertificateOperationStore.Complete(database, 9, operationId));
+				Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateOperationStore.TryBeginActivationPreflight(database, 9, operationId));
+				Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateOperationStore.StartActivationRemoteWork(database, 9, operationId));
+				Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateOperationStore.ReleaseActivationPreflight(database, 9, operationId));
 			}
 			database.Set<ServerCertificateOperation>().Add(new ServerCertificateOperation
 			{
@@ -123,6 +204,8 @@ namespace FuseCP.Tests
 			});
 			Assert.ThrowsExactly<InvalidOperationException>(() =>
 				ServerCertificateOperationStore.TryBegin(database, 9, operationId, ServerCertificateOperationKind.Activation));
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				ServerCertificateOperationStore.ReleaseActivationPreflight(database, 9, operationId));
 			database.Context.ChangeTracker.Clear();
 			database.Database.ExecuteSqlRaw("DROP TABLE \"ServerCertificateOperations\"");
 			Assert.ThrowsExactly<DbUpdateException>(() =>
@@ -693,6 +776,30 @@ namespace FuseCP.Tests
 			migrator.Migrate();
 			Assert.AreEqual(9, database.Set<ServerCertificateEnrollment>().Single().ServerId);
 			Assert.AreEqual(0, database.Set<ServerCertificateOperation>().Count());
+		}
+
+		[TestMethod]
+		public void SqliteTargetMigrationPreservesLegacyOperationsWithoutInventingIdentity()
+		{
+			using var database = new SqliteDbContext("Data Source=:memory:", true);
+			database.Database.OpenConnection();
+			var migrator = database.GetService<IMigrator>();
+			migrator.Migrate("20261203202854_AddServerCertificateOperations");
+			Guid owner = Guid.NewGuid();
+			database.Database.ExecuteSqlRaw(
+				"INSERT INTO \"ServerCertificateOperations\" (\"ServerID\", \"OperationId\", \"Kind\", \"StartedUtc\") " +
+				"VALUES (9, {0}, 'Activation', '2026-01-01')", owner);
+
+			migrator.Migrate();
+			ServerCertificateOperation operation = database.Set<ServerCertificateOperation>().Single();
+			Assert.AreEqual(owner, operation.OperationId);
+			Assert.AreEqual("Activation", operation.Kind);
+			Assert.IsNull(operation.TargetServerUrl);
+			Assert.IsNull(operation.TargetServerFingerprint);
+			Assert.IsNull(operation.TargetServiceId);
+			Assert.IsNull(operation.TargetProviderId);
+			Assert.IsNull(operation.TargetProviderType);
+			Assert.IsNull(operation.TargetHelperIdentity);
 		}
 
 		private static bool BeginAtBarrier(string path, Guid operationId, ServerCertificateOperationKind kind, Barrier barrier)

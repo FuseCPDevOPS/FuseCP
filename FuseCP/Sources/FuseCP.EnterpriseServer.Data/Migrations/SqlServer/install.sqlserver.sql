@@ -78150,6 +78150,63 @@ BEGIN
     VALUES (N'20261203202927_AddServerCertificateOperations', N'9.0.9');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204120623_AddServerCertificateOperationTarget'
+)
+BEGIN
+    ALTER TABLE [ServerCertificateOperations] ADD [TargetHelperIdentity] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204120623_AddServerCertificateOperationTarget'
+)
+BEGIN
+    ALTER TABLE [ServerCertificateOperations] ADD [TargetProviderId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204120623_AddServerCertificateOperationTarget'
+)
+BEGIN
+    ALTER TABLE [ServerCertificateOperations] ADD [TargetProviderType] nvarchar(400) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204120623_AddServerCertificateOperationTarget'
+)
+BEGIN
+    ALTER TABLE [ServerCertificateOperations] ADD [TargetServerFingerprint] nvarchar(64) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204120623_AddServerCertificateOperationTarget'
+)
+BEGIN
+    ALTER TABLE [ServerCertificateOperations] ADD [TargetServerUrl] nvarchar(255) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204120623_AddServerCertificateOperationTarget'
+)
+BEGIN
+    ALTER TABLE [ServerCertificateOperations] ADD [TargetServiceId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204120623_AddServerCertificateOperationTarget'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204120623_AddServerCertificateOperationTarget', N'9.0.9');
+END;
+
 COMMIT;
 GO
 

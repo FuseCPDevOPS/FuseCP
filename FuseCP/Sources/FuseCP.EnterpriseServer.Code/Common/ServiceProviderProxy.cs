@@ -228,7 +228,7 @@ namespace FuseCP.EnterpriseServer
 			return proxy;
 		}
 
-		private static string NormalizeServerSharedSecret(string serverPassword, bool passwordIsSha256)
+		internal static string NormalizeServerSharedSecret(string serverPassword, bool passwordIsSha256)
 		{
 			if (string.IsNullOrEmpty(serverPassword))
 				return string.Empty;

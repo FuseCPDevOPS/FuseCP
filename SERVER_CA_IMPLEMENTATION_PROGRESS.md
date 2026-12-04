@@ -1,6 +1,6 @@
 # Enterprise CA and Server enrollment progress
 
-Status snapshot: 2026-12-03. This is not a production-readiness assessment.
+Status snapshot: 2026-12-04. This is not a production-readiness assessment.
 
 ## Server certificate revocation
 
@@ -59,8 +59,9 @@ Status snapshot: 2026-12-03. This is not a production-readiness assessment.
   `ServerCertificateOperations` for SqlServer, MySql, PostgreSql and Sqlite;
   both sets of generated install scripts were updated. The new migrations have
   not been deployed. An isolated SQLite upgrade from the prior revocation
-  migration passed; the new migrations have not been applied to SQL Server,
-  PostgreSQL or MariaDB. Four isolated SQLite tests passed, including
+  migration passed; at this stage the new migrations had not been applied to
+  SQL Server, PostgreSQL or MariaDB. The later target-identity checkpoint
+  below records a disposable MariaDB upgrade. Four isolated SQLite tests passed, including
   competing contexts, retained records, stale-owner rejection, database
   failure and upgrade preservation. An additional disposable SQLite test
   used separate processes to race acquisition and check that a record survives
@@ -89,35 +90,202 @@ Status snapshot: 2026-12-03. This is not a production-readiness assessment.
 - An Enterprise activation coordinator now sequences durable acquisition,
   helper-mode enablement, a caller-supplied activation/verification callback,
   acknowledged fencing, and pin-verified completion. Contention returns a
-  retry message before any helper request. Failures before completion leave
-  the operation record in place; a failure while committing completion can
-  leave the commit outcome uncertain. In particular, a preflight rejection
-  after acquisition can leave a record even when no helper request was sent;
-  recovery cannot assume helper coordination was enabled. Handle this safely
-  before wiring the coordinator into the live lifecycle. Completion locks the
-  operation and Server rows in one serializable transaction, verifies the
-  saved connection and pin, then deletes only the owned record. Its Server-row
-  lock uses a no-op `UPDATE`, which can fire installation-specific triggers.
+  retry message before any helper request. The staged activation coordinator
+  now acquires an `Activation:Preflight` record and atomically changes it to
+  `Activation` before sending any helper request. A recovery attempt can
+  release only the matching preflight record; that delete races atomically
+  with the owner's transition, so a released owner cannot start a helper
+  request. A caught preflight failure uses the same guarded release; cleanup
+  errors report both failures. An uncertain transition or release commit
+  requires inspecting the durable record. Once transitioned, the record must
+  be treated as potentially remote even if the request was never sent.
+  Older `Activation` records cannot be assumed to be preflight records.
+  This staged primitive is not authorized or exposed as a recovery action,
+  applies only to activation, and relies on all participants honoring the
+  protocol; it is not safe to use with the live uncoordinated lifecycle.
+  Isolated SQLite tests exercised concurrent preflight release versus remote
+  start, stale owners, transition failures and existing records. A separate
+  process-termination test confirmed the preflight record survives its owner
+  and can then be released. Other database providers and actual helper crashes
+  have not been tested for this transition.
+  Completion locks the operation and Server rows in one serializable
+  transaction, verifies the saved connection and pin, then deletes only the
+  owned record. Its Server-row lock uses a no-op `UPDATE`, which can fire
+  installation-specific triggers.
   The callback must verify the binding and use the owner-guarded pin update;
   that callback and recovery are not connected to the live controller.
   It is not safe to enable this coordinator on an
   installation yet.
+  Fifteen isolated activation-coordinator tests passed, including rejected
+  preflights, database and cleanup failures, a replacement owner, and lost
+  helper acknowledgements.
   The isolated Enterprise harness passed 34 tests, including SQLite ordering,
   contention, simulated lost responses, changed connection/pin, and a waiting
   stale pin update. A disposable process terminated during pin-verified
   completion left the original pin and operation record intact. This is not an
   end-to-end remote-helper or power-loss test; SQL Server, PostgreSQL and
   MariaDB locking remain untested.
-- A preliminary recovery coordinator handles pending activation, rollback or
-  recovery records. It fences the recorded operation ID before reading
-  status, then completes only if the binding matches the stored pin and the
-  pin is not recorded as revoked. Completion checks revocation inside the
-  same database transaction that verifies the pin and deletes the owned
-  operation record. Unknown fingerprints remain allowed for bootstrap
+- A private experimental recovery sequence handles pending activation,
+  rollback or recovery records in isolated tests only. It fences the recorded
+  operation ID before reading status, then completes only if the binding
+  matches the stored pin and the pin is not recorded as revoked. Completion
+  checks revocation inside the same database transaction that verifies the pin
+  and deletes the owned operation record. Unknown fingerprints remain allowed for bootstrap
   certificates. An acknowledgement failure, missing or mismatched binding,
   revoked pin, changed Server connection, or database error leaves recovery
   unconfirmed and normally retains the record; a completion commit can have
   an uncertain outcome. The coordinator does not alter a binding or pin.
+- A separate staged recovery connection creates one private Server client for
+  fencing and status. It requires the registered Windows HTTPS URL and stored
+  SHA-256 pin, rejects additional pins and legacy client authentication, and
+  installs the enrollment revocation check before opening the client. It
+  sends Server request-authentication signatures and does not fall back to
+  unpinned TLS. It requires exactly one currently registered OS service,
+  verifies the supplied provider and custom settings against that service,
+  rejects reserved or malformed custom setting names, and builds its own
+  SOAP settings from the database instead of the caller's mutable objects.
+  It rechecks the Server URL, stored credentials, pin, service, provider and
+  custom properties before fencing and reading status. This point-in-time
+  check cannot prevent changes between the check and the remote request.
+  It also checks the supplied authentication mode and normalized shared
+  secret against the current registered Server, using the existing
+  encrypted/legacy secret compatibility path. These checks do **not** prevent
+  concurrent service changes after a check or establish which connection,
+  credential, or helper was used by the original operation. A private staged
+  sequence uses this same client to fence and read status, and rejects changes
+  to the Server connection or pin between opening the client and beginning recovery.
+  Completion rechecks the Server
+  connection and pin transactionally. This only establishes what was registered
+  when recovery began: older operation records and the existing staged
+  activation coordinator do not preserve the original target identity. A
+  change before recovery could therefore cause fencing to target a different
+  helper. Both
+  public recovery entry points now reject recovery before sending a request or
+  clearing a record. Preserve and verify the original operation identity and
+  protect the service mapping before enabling recovery. The
+  identity must be captured and bound to the connection actually used, without
+  persisting plaintext credentials.
+  Existing records without that evidence require a separate fail-closed
+  recovery procedure; the current registration alone is not proof.
+  The independently supplied fingerprint needed for mismatch recovery is not
+  supported.
+  Isolated loopback TLS/SOAP tests exercised fence, status, HMAC signatures and
+  completion, plus wrong acknowledgements, mismatched bindings and changed
+  Server connections. Separate tests rejected a mismatched pin, a revoked peer,
+  revocation lookup failure, extra pins, and legacy client configuration before
+  credentials were sent. The test peer is not the real Server service, and
+  does not establish server-side authorization or helper behavior.
+  Isolated tests also reject incorrect credentials and authentication mode,
+  mismatched, missing, ambiguous or changed OS services, injected settings,
+  and reserved SOAP-setting names. They cover encrypted service properties and
+  stored Server secrets with plaintext and pre-hashed SHA-256 inputs.
+- Coordinated Server enable, activation, rollback and fence calls now resolve
+  the configured provider directly and fail if it cannot be loaded or does
+  not support the coordinated Windows contract. They no longer silently use
+  the general OS-provider fallback. Staged recovery now uses a separate
+  coordinated status endpoint that also
+  requires the configured coordinated Windows provider; the legacy status
+  endpoint retains its existing fallback. The generated endpoint uses POST and
+  requires an operation ID and URL. If the Server lacks this endpoint, recovery
+  fails and keeps the operation record rather than retrying the legacy status
+  method. Isolated service-level cases cover missing and incompatible providers
+  across all five coordinated calls, and loopback tests cover the unavailable
+  endpoint. These tests do not exercise a real helper or establish the original
+  operation's provider identity.
+- The Windows helper has a staged identity-aware pipe protocol. Its fence class
+  now prepares and flushes a random helper identifier separately from enabling
+  coordination. Preparation is repeatable and does not disable legacy
+  activation or rollback. The subsequent enable request must supply that
+  exact identifier; a missing or mismatched identifier cannot enable the new
+  mode. Enablement waits for an in-flight legacy operation and permanently
+  disables subsequent legacy operations. Retries flush the existing identity
+  and enabled state again before acknowledging, including after an uncertain
+  prior write or flush. The helper resumes an interrupted
+  initialization using the existing identifier, and rejects an
+  enabled legacy fence without an identifier. Identity-checked execution and
+  fencing reject a different or malformed identifier before acting and use
+  the same in-process serialization as existing fence operations. After
+  identity-aware coordination is enabled, this helper version rejects older
+  coordinated activation and fence commands that omit the identity. Its
+  identified status command works after fencing and acknowledges both the
+  operation and helper identifiers. Separate identified Server endpoints and
+  an Enterprise transport client now carry the prepare, enable, activation,
+  rollback, fence and status calls, checking operation and helper
+  acknowledgements without a legacy fallback. Endpoint provider resolution
+  requires the configured Windows provider and does not use OS fallback.
+  The client is a transport primitive and does not itself configure or enforce
+  TLS, authentication, operation ownership or target binding; those must be
+  provided by the eventual lifecycle integration. Enabling coordination also
+  disables legacy activation and rollback; do not call the enable endpoints
+  on the running installation.
+  The Windows OS provider now implements a separate identified-operation
+  contract that forwards to those pipe commands; Windows 2022 and 2025 inherit
+  it from the Windows 2016 provider. The live lifecycle does not use this
+  contract yet. Isolated provider tests verify that Windows 2016, 2022,
+  and 2025 reject missing identifiers before contacting the helper.
+  The identifier is not a credential and is not sufficient proof by itself:
+  cloned or restored registry state can reproduce it and lose tombstones.
+  Complete lifecycle integration, restore and downgrade protection, and
+  authenticated transport remain necessary. Existing operations without
+  original identity evidence remain blocked by the public recovery coordinator.
+  The selected lightweight direction uses the existing Enterprise database and
+  helper rather than requiring an additional witness. Administrators must
+  isolate old copies and follow a restore procedure before resuming certificate
+  changes after VM restore or cloning. FuseCP cannot automatically detect every
+  restored or cloned running copy; helper identity alone is insufficient.
+  The restore procedure and downgrade protections are not yet implemented.
+  The isolated fence harness passed 11 tests using temporary CurrentUser
+  registry keys, including direct helper dispatch. It does not exercise a
+  real helper service, pipe authentication, IIS or cross-process exclusion.
+  The split makes it possible to persist identity before mode enablement. An
+  uncertain enable response still requires retaining ownership;
+  preparation alone does not establish that enabling is safe. Older helper
+  binaries do not support preparation, and downgrade protection is still
+  required before deploying or relying on this protocol.
+  The updated isolated helper harness passed 12 tests, including mismatched
+  identity, retry after preparation, legacy-mode preservation before enable,
+  and enablement racing an in-flight legacy operation. Three isolated Windows
+  provider checks and 116 Enterprise coordination/recovery tests also passed.
+  These tests do not establish real pipe/IIS safety.
+  With the identified endpoints and client, 149 isolated Enterprise and
+  service-source tests passed, including missing or mismatched acknowledgements,
+  missing or incompatible providers, and pinned authenticated loopback SOAP
+  prepare/fence/status calls. The loopback peer is simulated and does not
+  exercise Server authorization, a real helper pipe or IIS.
+- A new staged `Identified:Preflight` record captures the registered HTTPS URL,
+  normalized pin, OS service ID, provider ID and provider type before sending
+  a helper-identity preparation request on the same pinned, authenticated
+  connection. The acknowledged helper identity is written under the owned
+  preflight row in a serializable transaction; a retry may confirm the same
+  identity but cannot replace it. A changed target, missing or replaced owner,
+  database failure, or mismatched helper leaves the operation unconfirmed.
+  A preflight release races safely with identity binding and a late response
+  cannot bind a released row. No certificate mutation or helper mode enable is
+  performed by this staged preparation method. Passwords and service property
+  values are not copied into the record.
+  This is not yet a complete production identity guarantee: the live
+  lifecycle does not use it, service properties, Server runtime mode and the
+  new certificate pin are not recorded, and existing Server/service/provider
+  writers and older Enterprise versions can bypass coordination. Checks cannot
+  prevent changes after a check. There is no identified remote-start transition, recovery
+  verification, authorization, confirmation, or safe restore workflow yet;
+  public recovery and Revoke remain blocked.
+  `AddServerCertificateOperationTarget` EF migrations add six nullable columns
+  to `ServerCertificateOperations` for SqlServer, MySql, PostgreSql and Sqlite;
+  old records retain null evidence and must not be treated as identified.
+  All four generated install scripts were refreshed in both repository
+  locations. Isolated SQLite tests include upgrade preservation, identity
+  mismatch, changed registration, database failure and preflight release
+  racing a delayed helper response. A disposable MariaDB database successfully
+  applied the generated operation and target migration deltas and preserved an
+  old operation with null target fields. SQL Server and PostgreSQL migration
+  application and non-SQLite coordination locking remain untested. No shared
+  database or running installation was changed.
+  Final checkpoint validation reran seven focused identity-binding, failure
+  and SQLite upgrade cases successfully. The database workflow Quick checks and
+  solution scope sync also passed. These checks do not establish readiness for
+  pre-production: complete the integration and safety work above, then validate
+  on explicitly authorized disposable infrastructure.
 - A staged recovery-ownership handoff can atomically replace an activation,
   rollback or recovery operation ID with a distinct recovery ID, after
   locking and checking the recorded Server connection and pin. The previous
@@ -138,17 +306,18 @@ Status snapshot: 2026-12-03. This is not a production-readiness assessment.
   authorization and explicit confirmation. Rollback needs a new, owned
   operation ID after fencing the previous ID, then its own fence and binding
   verification before completion. It must remain recoverable after failure.
-- Recovery is **not exposed in the Portal or Enterprise service**. Its caller
-  must supply authenticated, pinned connections to the same registered
-  Server for both fencing and status; this prerequisite is not yet enforced
-  by the coordinator. It also requires coordination to have already been
+- Recovery is **not exposed in the Portal or Enterprise service**. The private
+  staged sequence requires authenticated, pinned connections to the same
+  registered Server for both fencing and status; it does not prove that
+  its helper is the one used by the original operation, and service mapping
+  is not yet enforced. It also requires coordination to have already been
   enabled on the helper. Issuance, binding/pin mismatch and an active revoked
   certificate remain blocked and need separately validated recovery workflows.
   Protect other Server edits and service changes, implement administrator
   authorization and confirmation, and validate real transport, helper and IIS
   behavior before exposing recovery. Do not enable coordination in the
   running installation.
-  The isolated Enterprise harness passed 54 tests, including competing
+  The isolated certificate harness passed 116 tests, including competing
   recoveries, stale ownership, revoked pins, lookup failures, and a
   simulated in-flight helper rollback using a temporary CurrentUser registry
   key. It also exercises handoff contention, stale owners, changed connection,
@@ -156,7 +325,9 @@ Status snapshot: 2026-12-03. This is not a production-readiness assessment.
   SQLite worker terminated inside the handoff transaction left the original
   pin and operation record intact. The helper test exercises the fence class
   directly, not the real helper pipe or IIS; handoff locking has not been
-  tested on SQL Server, PostgreSQL, or MariaDB.
+  tested on SQL Server, PostgreSQL, or MariaDB. The staged recovery sequencing
+  tests invoke the private, unverified sequence directly; the public entry
+  points remain blocked until the missing target proof is implemented.
 - The Windows helper has an **opt-in** coordination mode.
   Enabling it is persistent and rejects legacy untagged activation and
   rollback requests. Tagged operations and fencing are serialized within the

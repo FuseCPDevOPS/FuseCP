@@ -25,7 +25,12 @@ namespace FuseCP.EnterpriseServer
 {
 	public static class ServerCertificateRecoveryCoordinator
 	{
-		// Both calls must use an authenticated connection pinned to the same registered Server.
+		public static void Recover(ServerCertificateRecoveryConnection connection)
+		{
+			ArgumentNullException.ThrowIfNull(connection);
+			throw RecoveryUnavailable();
+		}
+
 		public static void Recover(
 			Func<DataContext> openDatabase,
 			int serverId,
@@ -35,6 +40,45 @@ namespace FuseCP.EnterpriseServer
 		{
 			ArgumentNullException.ThrowIfNull(openDatabase);
 			ArgumentNullException.ThrowIfNull(client);
+			ArgumentNullException.ThrowIfNull(readStatus);
+			throw RecoveryUnavailable();
+		}
+
+		private static InvalidOperationException RecoveryUnavailable() =>
+			new InvalidOperationException(
+				"Server certificate recovery is unavailable until the original operation's Server and helper identity can be verified. " +
+				"The operation remains blocked.");
+
+		// Staged sequencing only: do not call until original target identity is durably proven.
+		private static void RecoverUnverified(ServerCertificateRecoveryConnection connection)
+		{
+			ArgumentNullException.ThrowIfNull(connection);
+			RecoverCore(connection.OpenDatabase, connection.Snapshot.ServerId, connection.Snapshot.ServerUrl,
+				connection.Fence, connection.ReadStatus, connection.Snapshot);
+		}
+
+		private static void RecoverUnverified(
+			Func<DataContext> openDatabase,
+			int serverId,
+			string serverUrl,
+			ServerCertificateCoordinatedClient client,
+			Func<ServerCertificateActivationStatus> readStatus)
+		{
+			ArgumentNullException.ThrowIfNull(client);
+			ArgumentNullException.ThrowIfNull(readStatus);
+			RecoverCore(openDatabase, serverId, serverUrl, id => client.Fence(id, serverUrl), _ => readStatus(), null);
+		}
+
+		private static void RecoverCore(
+			Func<DataContext> openDatabase,
+			int serverId,
+			string serverUrl,
+			Action<Guid> fence,
+			Func<Guid, ServerCertificateActivationStatus> readStatus,
+			ServerCertificatePinSnapshot connectionSnapshot)
+		{
+			ArgumentNullException.ThrowIfNull(openDatabase);
+			ArgumentNullException.ThrowIfNull(fence);
 			ArgumentNullException.ThrowIfNull(readStatus);
 			if (serverId <= 0)
 				throw new ArgumentOutOfRangeException(nameof(serverId));
@@ -68,11 +112,12 @@ namespace FuseCP.EnterpriseServer
 			try
 			{
 				if (snapshot.VirtualServer || snapshot.OSPlatform != OSPlatform.Windows ||
-					!string.Equals(snapshot.ServerUrl, serverUrl, StringComparison.Ordinal))
+					!string.Equals(snapshot.ServerUrl, serverUrl, StringComparison.Ordinal) ||
+					(connectionSnapshot != null && !snapshot.Matches(connectionSnapshot)))
 					throw new InvalidOperationException("The Server connection changed before certificate recovery began.");
 
-				client.Fence(operation.OperationId, serverUrl);
-				ServerCertificateActivationStatus status = readStatus()
+				fence(operation.OperationId);
+				ServerCertificateActivationStatus status = readStatus(operation.OperationId)
 					?? throw new InvalidOperationException("The Server returned no certificate activation status.");
 				string pin = ClientBase.NormalizeCertificateFingerprint(snapshot.CertificateFingerprint);
 				string binding = ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint);

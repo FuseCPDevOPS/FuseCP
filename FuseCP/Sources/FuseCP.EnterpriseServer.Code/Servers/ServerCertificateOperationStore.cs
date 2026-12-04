@@ -47,6 +47,7 @@ namespace FuseCP.EnterpriseServer
 			Password = server.Password;
 			VirtualServer = server.VirtualServer;
 			OSPlatform = server.OSPlatform;
+			IsCore = server.IsCore;
 			PasswordIsSHA256 = server.PasswordIsSHA256;
 			CertificateFingerprint = server.CertificateFingerprint;
 		}
@@ -56,6 +57,7 @@ namespace FuseCP.EnterpriseServer
 		internal string Password { get; }
 		internal bool VirtualServer { get; }
 		internal OSPlatform OSPlatform { get; }
+		internal bool? IsCore { get; }
 		internal bool PasswordIsSHA256 { get; }
 		internal string CertificateFingerprint { get; }
 
@@ -66,25 +68,47 @@ namespace FuseCP.EnterpriseServer
 			string.Equals(server.Password, Password, StringComparison.Ordinal) &&
 			server.VirtualServer == VirtualServer &&
 			server.OSPlatform == OSPlatform &&
+			server.IsCore == IsCore &&
 			server.PasswordIsSHA256 == PasswordIsSHA256;
+
+		internal bool Matches(ServerCertificatePinSnapshot other) =>
+			other != null &&
+			other.ServerId == ServerId &&
+			string.Equals(other.ServerUrl, ServerUrl, StringComparison.Ordinal) &&
+			string.Equals(other.Password, Password, StringComparison.Ordinal) &&
+			other.VirtualServer == VirtualServer &&
+			other.OSPlatform == OSPlatform &&
+			other.IsCore == IsCore &&
+			other.PasswordIsSHA256 == PasswordIsSHA256 &&
+			string.Equals(other.CertificateFingerprint, CertificateFingerprint, StringComparison.Ordinal);
 	}
 
 	public static class ServerCertificateOperationStore
 	{
+		private const string ActivationPreflight = "Activation:Preflight";
+
 		// The caller must commit this record before making any external request.
 		public static bool TryBegin(DataContext database, int serverId, Guid operationId, ServerCertificateOperationKind kind)
 		{
-			ArgumentNullException.ThrowIfNull(database);
-			ValidateIdentity(serverId, operationId);
 			if (!Enum.IsDefined(kind))
 				throw new ArgumentOutOfRangeException(nameof(kind));
+			return TryBegin(database, serverId, operationId, kind.ToString());
+		}
+
+		public static bool TryBeginActivationPreflight(DataContext database, int serverId, Guid operationId) =>
+			TryBegin(database, serverId, operationId, ActivationPreflight);
+
+		private static bool TryBegin(DataContext database, int serverId, Guid operationId, string kind)
+		{
+			ArgumentNullException.ThrowIfNull(database);
+			ValidateIdentity(serverId, operationId);
 			RequireCleanContext(database);
 
 			var operation = new ServerCertificateOperation
 			{
 				ServerId = serverId,
 				OperationId = operationId,
-				Kind = kind.ToString(),
+				Kind = kind,
 				StartedUtc = DateTime.UtcNow
 			};
 			database.Set<ServerCertificateOperation>().Add(operation);
@@ -99,6 +123,34 @@ namespace FuseCP.EnterpriseServer
 				database.Context.Entry(operation).State = EntityState.Detached;
 				return false;
 			}
+		}
+
+		// Commit this transition before sending any helper request.
+		public static void StartActivationRemoteWork(DataContext database, int serverId, Guid operationId)
+		{
+			ArgumentNullException.ThrowIfNull(database);
+			ValidateIdentity(serverId, operationId);
+			RequireCleanContext(database);
+			int updated = database.Set<ServerCertificateOperation>()
+				.Where(operation => operation.ServerId == serverId && operation.OperationId == operationId &&
+					operation.Kind == ActivationPreflight)
+				.ExecuteUpdate(set => set.SetProperty(operation => operation.Kind, nameof(ServerCertificateOperationKind.Activation)));
+			if (updated != 1)
+				throw new InvalidOperationException("The activation preflight is no longer owned by this operation identifier.");
+		}
+
+		// A preflight record can be released without contacting the helper only while this state is still owned.
+		public static void ReleaseActivationPreflight(DataContext database, int serverId, Guid operationId)
+		{
+			ArgumentNullException.ThrowIfNull(database);
+			ValidateIdentity(serverId, operationId);
+			RequireCleanContext(database);
+			int deleted = database.Set<ServerCertificateOperation>()
+				.Where(operation => operation.ServerId == serverId && operation.OperationId == operationId &&
+					operation.Kind == ActivationPreflight)
+				.ExecuteDelete();
+			if (deleted != 1)
+				throw new InvalidOperationException("The activation preflight is no longer owned by this operation identifier.");
 		}
 
 		// Only call after the entire operation, including any remote rollback, is known to have finished.
@@ -296,14 +348,14 @@ namespace FuseCP.EnterpriseServer
 				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
 		}
 
-		private static void RequireCleanContext(DataContext database)
+		internal static void RequireCleanContext(DataContext database)
 		{
 			if (database.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null ||
 				database.Context.ChangeTracker.HasChanges())
 				throw new InvalidOperationException("Certificate coordination requires a clean context without an existing transaction.");
 		}
 
-		private static bool IsDuplicateKey(Exception exception)
+		internal static bool IsDuplicateKey(Exception exception)
 		{
 			return exception switch
 			{

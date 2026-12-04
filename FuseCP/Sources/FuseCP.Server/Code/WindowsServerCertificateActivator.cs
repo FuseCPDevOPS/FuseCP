@@ -34,6 +34,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 
+#nullable disable
+
 namespace FuseCP.Server
 {
 	[SupportedOSPlatform("windows")]
@@ -78,40 +80,105 @@ namespace FuseCP.Server
 		}
 
 		private static ServerCertificateActivationPipeResponse HandleRequest(
-			ServerCertificateActivationPipeRequest request)
+			ServerCertificateActivationPipeRequest request) =>
+			HandleRequest(request, OperationFence.Value);
+
+		internal static ServerCertificateActivationPipeResponse HandleRequest(
+			ServerCertificateActivationPipeRequest request, WindowsServerCertificateOperationFence operationFence)
 		{
 			if (request == null)
 				throw new InvalidDataException("The Server certificate activation request was empty.");
+			ArgumentNullException.ThrowIfNull(operationFence);
 			if (!Uri.TryCreate(request.ServerUrl ?? request.Activation?.ServerUrl, UriKind.Absolute, out Uri serverUrl))
 				throw new InvalidDataException("The Server certificate activation request has an invalid URL.");
 			ValidateServerUrl(serverUrl);
 
 			return request.Operation?.ToLowerInvariant() switch
 			{
-				"activate" => OperationFence.Value.ExecuteLegacy(() => Activate(request.Activation, serverUrl)),
+				"activate" => operationFence.ExecuteLegacy(() => Activate(request.Activation, serverUrl)),
 				"activate-fenced" => Acknowledge(
-					OperationFence.Value.Execute(request.OperationId, () => Activate(request.Activation, serverUrl)),
+					operationFence.Execute(request.OperationId, () => Activate(request.Activation, serverUrl)),
 					"activate-fenced", request.OperationId),
 				"status" => GetStatus(serverUrl),
-				"rollback" => OperationFence.Value.ExecuteLegacy(() => Rollback(serverUrl, request.ExpectedCertificateFingerprint)),
+				"rollback" => operationFence.ExecuteLegacy(() => Rollback(serverUrl, request.ExpectedCertificateFingerprint)),
 				"rollback-fenced" => Acknowledge(
-					OperationFence.Value.Execute(request.OperationId, () => Rollback(serverUrl, request.ExpectedCertificateFingerprint)),
+					operationFence.Execute(request.OperationId, () => Rollback(serverUrl, request.ExpectedCertificateFingerprint)),
 					"rollback-fenced", request.OperationId),
-				"enable-coordination" => EnableCoordination(),
-				"fence" => FenceOperation(request.OperationId),
+				"enable-coordination" => EnableCoordination(operationFence),
+				"fence" => FenceOperation(operationFence, request.OperationId),
+				"prepare-helper-identity" => PrepareHelperIdentity(operationFence, request.OperationId),
+				"enable-coordination-identified" => EnableIdentifiedCoordination(operationFence, request.HelperIdentity, request.OperationId),
+				"activate-identified" => AcknowledgeIdentified(
+					operationFence.ExecuteForHelper(request.HelperIdentity, request.OperationId,
+						() => Activate(request.Activation, serverUrl)),
+					"activate-identified", request.OperationId, request.HelperIdentity),
+				"rollback-identified" => AcknowledgeIdentified(
+					operationFence.ExecuteForHelper(request.HelperIdentity, request.OperationId,
+						() => Rollback(serverUrl, request.ExpectedCertificateFingerprint)),
+					"rollback-identified", request.OperationId, request.HelperIdentity),
+				"fence-identified" => FenceIdentified(operationFence, request.HelperIdentity, request.OperationId),
+				"status-identified" => GetIdentifiedStatus(operationFence, request.HelperIdentity, request.OperationId, serverUrl),
 				_ => throw new InvalidDataException("The Server certificate activation operation is not supported.")
 			};
 		}
 
-		private static ServerCertificateActivationPipeResponse EnableCoordination()
+		private static ServerCertificateActivationPipeResponse PrepareHelperIdentity(
+			WindowsServerCertificateOperationFence operationFence, Guid operationId)
 		{
-			OperationFence.Value.Enable();
+			ValidateIdentifiedOperationId(operationId);
+			Guid identity = operationFence.PrepareIdentity();
+			return AcknowledgeIdentified(new ServerCertificateActivationPipeResponse(),
+				"prepare-helper-identity", operationId, identity);
+		}
+
+		private static ServerCertificateActivationPipeResponse EnableIdentifiedCoordination(
+			WindowsServerCertificateOperationFence operationFence, Guid identity, Guid operationId)
+		{
+			ValidateIdentifiedOperationId(operationId);
+			operationFence.EnableWithIdentity(identity);
+			return AcknowledgeIdentified(new ServerCertificateActivationPipeResponse(),
+				"enable-coordination-identified", operationId, identity);
+		}
+
+		private static ServerCertificateActivationPipeResponse FenceIdentified(
+			WindowsServerCertificateOperationFence operationFence, Guid identity, Guid operationId)
+		{
+			operationFence.FenceForHelper(identity, operationId);
+			return AcknowledgeIdentified(new ServerCertificateActivationPipeResponse(), "fence-identified", operationId, identity);
+		}
+
+		private static ServerCertificateActivationPipeResponse GetIdentifiedStatus(
+			WindowsServerCertificateOperationFence operationFence, Guid identity, Guid operationId, Uri serverUrl)
+		{
+			ValidateIdentifiedOperationId(operationId);
+			return AcknowledgeIdentified(
+				operationFence.ReadForHelper(identity, () => GetStatus(serverUrl)),
+				"status-identified", operationId, identity);
+		}
+
+		private static void ValidateIdentifiedOperationId(Guid operationId)
+		{
+			if (operationId == Guid.Empty)
+				throw new InvalidDataException("A certificate operation identifier is required.");
+		}
+
+		private static ServerCertificateActivationPipeResponse AcknowledgeIdentified(
+			ServerCertificateActivationPipeResponse response, string operation, Guid operationId, Guid identity)
+		{
+			response.HelperIdentity = identity;
+			return Acknowledge(response, operation, operationId);
+		}
+
+		private static ServerCertificateActivationPipeResponse EnableCoordination(WindowsServerCertificateOperationFence operationFence)
+		{
+			operationFence.Enable();
 			return Acknowledge(new ServerCertificateActivationPipeResponse(), "enable-coordination", Guid.Empty);
 		}
 
-		private static ServerCertificateActivationPipeResponse FenceOperation(Guid operationId)
+		private static ServerCertificateActivationPipeResponse FenceOperation(
+			WindowsServerCertificateOperationFence operationFence, Guid operationId)
 		{
-			OperationFence.Value.Fence(operationId);
+			operationFence.Fence(operationId);
 			return Acknowledge(new ServerCertificateActivationPipeResponse(), "fence", operationId);
 		}
 

@@ -72,6 +72,23 @@ namespace FuseCP.Providers.OS
 	}
 
 	[Serializable]
+	public class ServerCertificateIdentifiedCoordinationRequest
+	{
+		public Guid HelperIdentity { get; set; }
+		public Guid OperationId { get; set; }
+		public string ServerUrl { get; set; }
+		public string ExpectedCertificateFingerprint { get; set; }
+	}
+
+	[Serializable]
+	public class ServerCertificateIdentifiedActivationRequest
+	{
+		public Guid HelperIdentity { get; set; }
+		public Guid OperationId { get; set; }
+		public ServerCertificateActivationRequest Activation { get; set; }
+	}
+
+	[Serializable]
 	public class ServerCertificateCoordinationAcknowledgement
 	{
 		public string Operation { get; set; }
@@ -83,6 +100,40 @@ namespace FuseCP.Providers.OS
 				!string.Equals(Operation, operation, StringComparison.Ordinal))
 				throw new InvalidDataException("The Server did not acknowledge the expected certificate operation.");
 		}
+	}
+
+	[Serializable]
+	public class ServerCertificateIdentifiedAcknowledgement : ServerCertificateCoordinationAcknowledgement
+	{
+		public Guid HelperIdentity { get; set; }
+
+		public void EnsureAcknowledgedHelper(string operation, Guid operationId, Guid helperIdentity)
+		{
+			EnsureAcknowledged(operation, operationId);
+			if (helperIdentity == Guid.Empty || HelperIdentity != helperIdentity)
+				throw new InvalidDataException("The Server did not acknowledge the expected certificate helper identity.");
+		}
+	}
+
+	[Serializable]
+	public class ServerCertificateIdentifiedActivationResult
+	{
+		public ServerCertificateIdentifiedAcknowledgement Acknowledgement { get; set; }
+		public ServerCertificateActivationResult Activation { get; set; }
+	}
+
+	[Serializable]
+	public class ServerCertificateIdentifiedRollbackResult
+	{
+		public ServerCertificateIdentifiedAcknowledgement Acknowledgement { get; set; }
+		public ServerCertificateRollbackResult Rollback { get; set; }
+	}
+
+	[Serializable]
+	public class ServerCertificateIdentifiedStatusResult
+	{
+		public ServerCertificateIdentifiedAcknowledgement Acknowledgement { get; set; }
+		public ServerCertificateActivationStatus Status { get; set; }
 	}
 
 	[Serializable]
@@ -103,6 +154,7 @@ namespace FuseCP.Providers.OS
 	{
 		public string Operation { get; set; }
 		public Guid OperationId { get; set; }
+		public Guid HelperIdentity { get; set; }
 		public string ServerUrl { get; set; }
 		public string ExpectedCertificateFingerprint { get; set; }
 		public ServerCertificateActivationRequest Activation { get; set; }
@@ -116,12 +168,20 @@ namespace FuseCP.Providers.OS
 		public string Error { get; set; }
 		public string AcknowledgedOperation { get; set; }
 		public Guid AcknowledgedOperationId { get; set; }
+		public Guid HelperIdentity { get; set; }
 
 		public void EnsureAcknowledged(string operation, Guid operationId)
 		{
 			if (!string.Equals(AcknowledgedOperation, operation, StringComparison.Ordinal) ||
 				AcknowledgedOperationId != operationId)
 				throw new InvalidDataException("The Server certificate helper did not acknowledge the expected coordinated operation.");
+		}
+
+		public void EnsureAcknowledgedHelper(string operation, Guid operationId, Guid helperIdentity)
+		{
+			EnsureAcknowledged(operation, operationId);
+			if (helperIdentity == Guid.Empty || HelperIdentity != helperIdentity)
+				throw new InvalidDataException("The Server certificate helper did not acknowledge the expected helper identity.");
 		}
 	}
 
@@ -246,6 +306,114 @@ namespace FuseCP.Providers.OS
 				ServerUrl = serverUrl
 			});
 			response.EnsureAcknowledged("fence", operationId);
+		}
+
+		public static Guid PrepareHelperIdentity(Guid operationId, string serverUrl)
+		{
+			ValidateOperationId(operationId);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "prepare-helper-identity",
+				OperationId = operationId,
+				ServerUrl = serverUrl
+			});
+			response.EnsureAcknowledged("prepare-helper-identity", operationId);
+			if (response.HelperIdentity == Guid.Empty)
+				throw new InvalidDataException("The Server certificate helper did not return an identity.");
+			return response.HelperIdentity;
+		}
+
+		public static void EnableIdentifiedCoordination(Guid helperIdentity, Guid operationId, string serverUrl)
+		{
+			ValidateIdentifiedOperation(helperIdentity, operationId);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "enable-coordination-identified",
+				HelperIdentity = helperIdentity,
+				OperationId = operationId,
+				ServerUrl = serverUrl
+			});
+			response.EnsureAcknowledgedHelper("enable-coordination-identified", operationId, helperIdentity);
+		}
+
+		public static ServerCertificateActivationResult ActivateIdentified(
+			Guid helperIdentity, Guid operationId, ServerCertificateActivationRequest request)
+		{
+			ValidateIdentifiedOperation(helperIdentity, operationId);
+			ArgumentNullException.ThrowIfNull(request);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "activate-identified",
+				HelperIdentity = helperIdentity,
+				OperationId = operationId,
+				Activation = request
+			});
+			response.EnsureAcknowledgedHelper("activate-identified", operationId, helperIdentity);
+			return new ServerCertificateActivationResult
+			{
+				CertificateFingerprint = response.CertificateFingerprint,
+				PreviousCertificateFingerprint = response.PreviousCertificateFingerprint
+			};
+		}
+
+		public static ServerCertificateRollbackResult RollbackIdentified(
+			Guid helperIdentity, Guid operationId, string serverUrl, string expectedCertificateFingerprint)
+		{
+			ValidateIdentifiedOperation(helperIdentity, operationId);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "rollback-identified",
+				HelperIdentity = helperIdentity,
+				OperationId = operationId,
+				ServerUrl = serverUrl,
+				ExpectedCertificateFingerprint = expectedCertificateFingerprint
+			});
+			response.EnsureAcknowledgedHelper("rollback-identified", operationId, helperIdentity);
+			return new ServerCertificateRollbackResult
+			{
+				RestoredCertificateFingerprint = response.PreviousCertificateFingerprint,
+				ReplacedCertificateFingerprint = response.CertificateFingerprint
+			};
+		}
+
+		public static void FenceIdentified(Guid helperIdentity, Guid operationId, string serverUrl)
+		{
+			ValidateIdentifiedOperation(helperIdentity, operationId);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "fence-identified",
+				HelperIdentity = helperIdentity,
+				OperationId = operationId,
+				ServerUrl = serverUrl
+			});
+			response.EnsureAcknowledgedHelper("fence-identified", operationId, helperIdentity);
+		}
+
+		public static ServerCertificateActivationStatus GetIdentifiedStatus(
+			Guid helperIdentity, Guid operationId, string serverUrl)
+		{
+			ValidateIdentifiedOperation(helperIdentity, operationId);
+			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
+			{
+				Operation = "status-identified",
+				HelperIdentity = helperIdentity,
+				OperationId = operationId,
+				ServerUrl = serverUrl
+			});
+			response.EnsureAcknowledgedHelper("status-identified", operationId, helperIdentity);
+			return new ServerCertificateActivationStatus
+			{
+				CurrentCertificateFingerprint = response.CertificateFingerprint,
+				PreviousCertificateFingerprint = response.PreviousCertificateFingerprint,
+				CanRollback = response.CanRollback
+			};
+		}
+
+		private static void ValidateIdentifiedOperation(Guid helperIdentity, Guid operationId)
+		{
+			if (helperIdentity == Guid.Empty)
+				throw new ArgumentException("A Server certificate helper identity is required.", nameof(helperIdentity));
+			ValidateOperationId(operationId);
 		}
 
 		private static void ValidateOperationId(Guid operationId)

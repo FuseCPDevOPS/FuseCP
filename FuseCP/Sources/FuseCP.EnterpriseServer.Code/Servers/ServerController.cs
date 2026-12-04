@@ -136,7 +136,7 @@ namespace FuseCP.EnterpriseServer
 			return server;
 		}
 
-		private static string DecryptServerSecretCompat(string value, string fieldName, int serverId)
+		internal static string DecryptServerSecretCompat(string value, string fieldName, int serverId)
 		{
 			if (string.IsNullOrWhiteSpace(value))
 				return value;

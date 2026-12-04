@@ -9789,5 +9789,20 @@ CREATE TABLE "ServerCertificateOperations" (
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261203202854_AddServerCertificateOperations', '9.0.9');
 
+ALTER TABLE "ServerCertificateOperations" ADD "TargetHelperIdentity" TEXT NULL;
+
+ALTER TABLE "ServerCertificateOperations" ADD "TargetProviderId" INTEGER NULL;
+
+ALTER TABLE "ServerCertificateOperations" ADD "TargetProviderType" TEXT NULL;
+
+ALTER TABLE "ServerCertificateOperations" ADD "TargetServerFingerprint" TEXT NULL;
+
+ALTER TABLE "ServerCertificateOperations" ADD "TargetServerUrl" TEXT NULL;
+
+ALTER TABLE "ServerCertificateOperations" ADD "TargetServiceId" INTEGER NULL;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261204120558_AddServerCertificateOperationTarget', '9.0.9');
+
 COMMIT;
 

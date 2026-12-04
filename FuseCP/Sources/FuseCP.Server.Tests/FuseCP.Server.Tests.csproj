@@ -35,6 +35,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\FuseCP.Server\OperatingSystem.asmx.cs" Link="ServerOperatingSystem.asmx.cs" />
+        <Compile Include="..\FuseCP.Server\Code\WindowsServerCertificateActivator.cs" Link="WindowsServerCertificateActivator.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
       <Folder Include="TestResults\" />
     </ItemGroup>
 

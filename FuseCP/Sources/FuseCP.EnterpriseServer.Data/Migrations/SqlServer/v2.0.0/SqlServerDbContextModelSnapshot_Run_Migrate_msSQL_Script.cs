@@ -10167,6 +10167,27 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
                     b.Property<DateTime>("StartedUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("TargetHelperIdentity")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("TargetProviderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TargetProviderType")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("TargetServerFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("TargetServerUrl")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int?>("TargetServiceId")
+                        .HasColumnType("int");
+
                     b.HasKey("ServerId")
                         .HasName("PK_ServerCertificateOperations");
 

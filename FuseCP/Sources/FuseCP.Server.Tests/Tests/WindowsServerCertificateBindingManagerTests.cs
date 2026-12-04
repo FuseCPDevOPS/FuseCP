@@ -28,7 +28,7 @@ public class WindowsServerCertificateBindingManagerTests
 	[TestMethod]
 	public void ReplacesOnlyTheMatchingFuseCpHttpsBinding()
 	{
-		if (!OperatingSystem.IsWindows())
+		if (!System.OperatingSystem.IsWindows())
 		{
 			Assert.Inconclusive("IIS configuration is available only on Windows.");
 			return;
@@ -40,7 +40,7 @@ public class WindowsServerCertificateBindingManagerTests
 	[TestMethod]
 	public void RejectsUnexpectedCurrentCertificateAndAmbiguousServerBindings()
 	{
-		if (!OperatingSystem.IsWindows())
+		if (!System.OperatingSystem.IsWindows())
 		{
 			Assert.Inconclusive("IIS configuration is available only on Windows.");
 			return;
@@ -52,7 +52,7 @@ public class WindowsServerCertificateBindingManagerTests
 	[TestMethod]
 	public void DoesNotSelectSpecificIpBindingForDnsServerUrl()
 	{
-		if (!OperatingSystem.IsWindows())
+		if (!System.OperatingSystem.IsWindows())
 		{
 			Assert.Inconclusive("IIS configuration is available only on Windows.");
 			return;

@@ -10277,5 +10277,55 @@ BEGIN
     VALUES ('20261203202933_AddServerCertificateOperations', '9.0.9');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204120636_AddServerCertificateOperationTarget') THEN
+    ALTER TABLE public."ServerCertificateOperations" ADD "TargetHelperIdentity" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204120636_AddServerCertificateOperationTarget') THEN
+    ALTER TABLE public."ServerCertificateOperations" ADD "TargetProviderId" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204120636_AddServerCertificateOperationTarget') THEN
+    ALTER TABLE public."ServerCertificateOperations" ADD "TargetProviderType" character varying(400);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204120636_AddServerCertificateOperationTarget') THEN
+    ALTER TABLE public."ServerCertificateOperations" ADD "TargetServerFingerprint" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204120636_AddServerCertificateOperationTarget') THEN
+    ALTER TABLE public."ServerCertificateOperations" ADD "TargetServerUrl" character varying(255);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204120636_AddServerCertificateOperationTarget') THEN
+    ALTER TABLE public."ServerCertificateOperations" ADD "TargetServiceId" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204120636_AddServerCertificateOperationTarget') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261204120636_AddServerCertificateOperationTarget', '9.0.9');
+    END IF;
+END $EF$;
 COMMIT;
 

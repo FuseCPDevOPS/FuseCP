@@ -10054,6 +10054,27 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.Sqlite
                     b.Property<DateTime>("StartedUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("TargetHelperIdentity")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("TargetProviderId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TargetProviderType")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TargetServerFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TargetServerUrl")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("TargetServiceId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("ServerId")
                         .HasName("PK_ServerCertificateOperations");
 

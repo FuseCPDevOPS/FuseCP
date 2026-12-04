@@ -128,7 +128,13 @@ namespace FuseCP.Tests
 				"EnableServerCertificateCoordination",
 				"ActivateServerCertificateCoordinated",
 				"RollbackServerCertificateCoordinated",
-				"FenceServerCertificateOperation"
+				"FenceServerCertificateOperation",
+				"PrepareServerCertificateHelperIdentity",
+				"EnableIdentifiedServerCertificateCoordination",
+				"ActivateIdentifiedServerCertificate",
+				"RollbackIdentifiedServerCertificate",
+				"FenceIdentifiedServerCertificateOperation",
+				"GetIdentifiedServerCertificateStatus"
 			})
 			{
 				MethodInfo method = typeof(FuseCP.Server.Client.IOperatingSystem).GetMethod(name);
@@ -136,6 +142,117 @@ namespace FuseCP.Tests
 				Assert.IsNotNull(method.GetCustomAttribute<OperationContractAttribute>());
 				Assert.IsNotNull(method.GetCustomAttribute<SoapHeaderAttribute>());
 			}
+		}
+
+		[TestMethod]
+		public void IdentifiedClientUsesAndChecksBothIdentitiesAcrossAllOperations()
+		{
+			Guid id = Guid.NewGuid();
+			Guid helper = Guid.NewGuid();
+			const string url = "https://server.example.test";
+			var calls = new List<string>();
+			ServerCertificateIdentifiedAcknowledgement Acknowledge(
+				ServerCertificateIdentifiedCoordinationRequest request, string operation)
+			{
+				Assert.AreEqual(id, request.OperationId);
+				Assert.AreEqual(helper, request.HelperIdentity);
+				Assert.AreEqual(url, request.ServerUrl);
+				calls.Add(operation);
+				return IdentifiedAck(operation, id, helper);
+			}
+			var client = new ServerCertificateIdentifiedClient(
+				request =>
+				{
+					Assert.AreEqual(id, request.OperationId);
+					Assert.AreEqual(url, request.ServerUrl);
+					calls.Add("prepare-helper-identity");
+					return IdentifiedAck("prepare-helper-identity", id, helper);
+				},
+				request => Acknowledge(request, "enable-coordination-identified"),
+				request =>
+				{
+					Assert.AreEqual(id, request.OperationId);
+					Assert.AreEqual(helper, request.HelperIdentity);
+					Assert.AreEqual(url, request.Activation.ServerUrl);
+					calls.Add("activate-identified");
+					return new ServerCertificateIdentifiedActivationResult
+					{
+						Acknowledgement = IdentifiedAck("activate-identified", id, helper),
+						Activation = new ServerCertificateActivationResult { CertificateFingerprint = "new" }
+					};
+				},
+				request =>
+				{
+					Assert.AreEqual("new", request.ExpectedCertificateFingerprint);
+					return new ServerCertificateIdentifiedRollbackResult
+					{
+						Acknowledgement = Acknowledge(request, "rollback-identified"),
+						Rollback = new ServerCertificateRollbackResult { RestoredCertificateFingerprint = "old" }
+					};
+				},
+				request => Acknowledge(request, "fence-identified"),
+				request => new ServerCertificateIdentifiedStatusResult
+				{
+					Acknowledgement = Acknowledge(request, "status-identified"),
+					Status = new ServerCertificateActivationStatus { CurrentCertificateFingerprint = "old" }
+				});
+			Assert.AreEqual(helper, client.Prepare(id, url));
+			client.Enable(helper, id, url);
+			Assert.AreEqual("new", client.Activate(helper, id, new ServerCertificateActivationRequest { ServerUrl = url }).CertificateFingerprint);
+			Assert.AreEqual("old", client.Rollback(helper, id, url, "new").RestoredCertificateFingerprint);
+			client.Fence(helper, id, url);
+			Assert.AreEqual("old", client.ReadStatus(helper, id, url).CurrentCertificateFingerprint);
+			CollectionAssert.AreEqual(new[] { "prepare-helper-identity", "enable-coordination-identified",
+				"activate-identified", "rollback-identified", "fence-identified", "status-identified" }, calls);
+		}
+
+		[TestMethod]
+		public void IdentifiedClientRejectsMissingOrMismatchedAcknowledgementsAndResults()
+		{
+			Guid id = Guid.NewGuid();
+			Guid helper = Guid.NewGuid();
+			const string url = "https://server.example.test";
+			var client = new ServerCertificateIdentifiedClient(
+				_ => IdentifiedAck("prepare-helper-identity", id, Guid.Empty),
+				_ => IdentifiedAck("enable-coordination-identified", id, Guid.NewGuid()),
+				_ => new ServerCertificateIdentifiedActivationResult
+				{
+					Acknowledgement = IdentifiedAck("activate-identified", Guid.NewGuid(), helper),
+					Activation = new ServerCertificateActivationResult()
+				},
+				_ => new ServerCertificateIdentifiedRollbackResult
+				{
+					Acknowledgement = IdentifiedAck("rollback-identified", id, helper)
+				},
+				_ => null,
+				_ => new ServerCertificateIdentifiedStatusResult
+				{
+					Acknowledgement = IdentifiedAck("fence-identified", id, helper),
+					Status = new ServerCertificateActivationStatus()
+				});
+			Assert.ThrowsExactly<InvalidDataException>(() => client.Prepare(id, url));
+			Assert.ThrowsExactly<InvalidDataException>(() => client.Enable(helper, id, url));
+			Assert.ThrowsExactly<InvalidDataException>(() => client.Activate(helper, id, new ServerCertificateActivationRequest { ServerUrl = url }));
+			Assert.ThrowsExactly<InvalidDataException>(() => client.Rollback(helper, id, url, "new"));
+			Assert.ThrowsExactly<InvalidDataException>(() => client.Fence(helper, id, url));
+			Assert.ThrowsExactly<InvalidDataException>(() => client.ReadStatus(helper, id, url));
+			Assert.ThrowsExactly<ArgumentException>(() => client.Fence(Guid.Empty, id, url));
+			Assert.ThrowsExactly<ArgumentException>(() => client.Enable(helper, Guid.Empty, url));
+		}
+
+		[TestMethod]
+		public void IdentifiedClientDoesNotFallBackAfterTransportFailure()
+		{
+			int calls = 0;
+			var client = new ServerCertificateIdentifiedClient(
+				_ => { calls++; throw new NotSupportedException("Old helper"); },
+				_ => throw new AssertFailedException("Unexpected enable"),
+				_ => throw new AssertFailedException("Unexpected activation"),
+				_ => throw new AssertFailedException("Unexpected rollback"),
+				_ => throw new AssertFailedException("Unexpected fence"),
+				_ => throw new AssertFailedException("Unexpected status"));
+			Assert.ThrowsExactly<NotSupportedException>(() => client.Prepare(Guid.NewGuid(), "https://server.example.test"));
+			Assert.AreEqual(1, calls);
 		}
 
 		[TestMethod]
@@ -162,7 +279,48 @@ namespace FuseCP.Tests
 			CollectionAssert.AreEqual(request.Activation.Certificate, copy.Activation.Certificate);
 		}
 
+		[TestMethod]
+		public void IdentifiedContractsPreserveHelperAndOperationIdentifiers()
+		{
+			Guid helperIdentity = Guid.NewGuid();
+			Guid operationId = Guid.NewGuid();
+			var request = new ServerCertificateIdentifiedCoordinationRequest
+			{
+				HelperIdentity = helperIdentity,
+				OperationId = operationId,
+				ServerUrl = "https://server.example.test",
+				ExpectedCertificateFingerprint = "fingerprint"
+			};
+			var serializer = new DataContractSerializer(typeof(ServerCertificateIdentifiedCoordinationRequest));
+			using var stream = new MemoryStream();
+			serializer.WriteObject(stream, request);
+			stream.Position = 0;
+			var copy = (ServerCertificateIdentifiedCoordinationRequest)serializer.ReadObject(stream);
+			Assert.AreEqual(helperIdentity, copy.HelperIdentity);
+			Assert.AreEqual(operationId, copy.OperationId);
+			Assert.AreEqual(request.ServerUrl, copy.ServerUrl);
+			Assert.AreEqual(request.ExpectedCertificateFingerprint, copy.ExpectedCertificateFingerprint);
+
+			var activation = new ServerCertificateIdentifiedActivationRequest
+			{
+				HelperIdentity = helperIdentity,
+				OperationId = operationId,
+				Activation = new ServerCertificateActivationRequest { ServerUrl = request.ServerUrl }
+			};
+			serializer = new DataContractSerializer(typeof(ServerCertificateIdentifiedActivationRequest));
+			using var activationStream = new MemoryStream();
+			serializer.WriteObject(activationStream, activation);
+			activationStream.Position = 0;
+			var activationCopy = (ServerCertificateIdentifiedActivationRequest)serializer.ReadObject(activationStream);
+			Assert.AreEqual(helperIdentity, activationCopy.HelperIdentity);
+			Assert.AreEqual(operationId, activationCopy.OperationId);
+			Assert.AreEqual(request.ServerUrl, activationCopy.Activation.ServerUrl);
+		}
+
 		private static ServerCertificateCoordinationAcknowledgement Ack(string operation, Guid operationId) =>
 			new ServerCertificateCoordinationAcknowledgement { Operation = operation, OperationId = operationId };
+
+		private static ServerCertificateIdentifiedAcknowledgement IdentifiedAck(string operation, Guid operationId, Guid helperIdentity) =>
+			new ServerCertificateIdentifiedAcknowledgement { Operation = operation, OperationId = operationId, HelperIdentity = helperIdentity };
 	}
 }

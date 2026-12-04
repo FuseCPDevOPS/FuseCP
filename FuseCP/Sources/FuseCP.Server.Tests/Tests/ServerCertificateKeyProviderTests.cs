@@ -14,7 +14,7 @@ public class ServerCertificateKeyProviderTests
 	[TestMethod]
 	public void WindowsProviderCreatesNonExportableEcdsaP256CsrAndDeletesKey()
 	{
-		if (!OperatingSystem.IsWindows())
+		if (!System.OperatingSystem.IsWindows())
 		{
 			Assert.Inconclusive("The Windows OS provider is required for this test.");
 			return;

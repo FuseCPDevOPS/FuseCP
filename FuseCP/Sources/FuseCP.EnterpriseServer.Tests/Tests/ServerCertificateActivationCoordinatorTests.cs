@@ -23,6 +23,7 @@ using FuseCP.EnterpriseServer;
 using FuseCP.EnterpriseServer.Data;
 using FuseCP.EnterpriseServer.Data.Entities;
 using FuseCP.Providers.OS;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using DataContext = FuseCP.EnterpriseServer.Data.DbContext;
@@ -49,6 +50,7 @@ namespace FuseCP.Tests
 						operationId = request.OperationId;
 						using DataContext verify = Open(path);
 						Assert.AreEqual(operationId, verify.Set<ServerCertificateOperation>().AsNoTracking().Single().OperationId);
+						Assert.AreEqual("Activation", verify.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
 						calls.Add("enable");
 						return Ack("enable-coordination", operationId);
 					},
@@ -298,7 +300,214 @@ namespace FuseCP.Tests
 						_ => throw new AssertFailedException("Unexpected activation callback")));
 				Assert.IsFalse(enabled);
 				using DataContext verify = Open(path);
-				Assert.AreEqual(1, verify.Set<ServerCertificateOperation>().Count());
+				Assert.AreEqual(0, verify.Set<ServerCertificateOperation>().Count());
+				Assert.IsTrue(ServerCertificateOperationStore.TryBegin(
+					verify, 9, Guid.NewGuid(), ServerCertificateOperationKind.Activation));
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DataRow("missing-server")]
+		[DataRow("missing-pin")]
+		[DataRow("non-windows")]
+		[DataRow("virtual")]
+		public void InvalidServerPreflightReleasesOwnershipWithoutRemoteRequests(string invalid)
+		{
+			string path = CreateDatabase();
+			try
+			{
+				using (DataContext database = Open(path))
+				{
+					var server = database.Set<ServerEntity>().Where(item => item.ServerId == 9);
+					switch (invalid)
+					{
+						case "missing-server":
+							server.ExecuteDelete();
+							break;
+						case "missing-pin":
+							server.ExecuteUpdate(set => set.SetProperty(item => item.CertificateFingerprint, ""));
+							break;
+						case "non-windows":
+							server.ExecuteUpdate(set => set.SetProperty(item => item.OSPlatform, OSPlatform.Linux));
+							break;
+						case "virtual":
+							server.ExecuteUpdate(set => set.SetProperty(item => item.VirtualServer, true));
+							break;
+					}
+				}
+				var client = CreateClient(
+					_ => throw new AssertFailedException("Unexpected enable call"),
+					_ => throw new AssertFailedException("Unexpected activation call"),
+					_ => throw new AssertFailedException("Unexpected fence"));
+
+				Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateActivationCoordinator.Run(() => Open(path), 9, ServerUrl, client,
+						_ => throw new AssertFailedException("Unexpected activation callback")));
+				using DataContext verify = Open(path);
+				Assert.AreEqual(0, verify.Set<ServerCertificateOperation>().Count());
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void PreflightDatabaseFailureReleasesOwnershipWithoutRemoteRequests()
+		{
+			string path = CreateDatabase();
+			try
+			{
+				int opens = 0;
+				var client = CreateClient(
+					_ => throw new AssertFailedException("Unexpected enable call"),
+					_ => throw new AssertFailedException("Unexpected activation call"),
+					_ => throw new AssertFailedException("Unexpected fence"));
+				InvalidOperationException failure = Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateActivationCoordinator.Run(
+						() => ++opens == 2 ? throw new InvalidOperationException("Preflight database failure.") : Open(path),
+						9, ServerUrl, client,
+						_ => throw new AssertFailedException("Unexpected activation callback")));
+				StringAssert.Contains(failure.Message, "Preflight database failure");
+				using DataContext verify = Open(path);
+				Assert.AreEqual(0, verify.Set<ServerCertificateOperation>().Count());
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void PreflightCleanupFailureReportsBothErrorsAndRetainsOwnership()
+		{
+			string path = CreateDatabase();
+			try
+			{
+				using (DataContext database = Open(path))
+					database.Database.ExecuteSqlRaw(
+						"CREATE TRIGGER reject_cleanup BEFORE DELETE ON \"ServerCertificateOperations\" " +
+						"BEGIN SELECT RAISE(ABORT, 'simulated cleanup failure'); END;");
+				var client = CreateClient(
+					_ => throw new AssertFailedException("Unexpected enable call"),
+					_ => throw new AssertFailedException("Unexpected activation call"),
+					_ => throw new AssertFailedException("Unexpected fence"));
+
+				InvalidOperationException failure = Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateActivationCoordinator.Run(() => Open(path), 9, "https://other.example.test", client,
+						_ => throw new AssertFailedException("Unexpected activation callback")));
+				using DataContext verify = Open(path);
+				ServerCertificateOperation operation = verify.Set<ServerCertificateOperation>().AsNoTracking().Single();
+				StringAssert.Contains(failure.Message, operation.OperationId.ToString());
+				var causes = failure.InnerException as AggregateException;
+				Assert.IsNotNull(causes);
+				Assert.IsInstanceOfType<InvalidOperationException>(causes.InnerExceptions[0]);
+				Assert.IsInstanceOfType<SqliteException>(causes.InnerExceptions[1]);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void PreflightCleanupCannotDeleteReplacementOwner()
+		{
+			string path = CreateDatabase();
+			try
+			{
+				Guid replacement = Guid.NewGuid();
+				int opens = 0;
+				var client = CreateClient(
+					_ => throw new AssertFailedException("Unexpected enable call"),
+					_ => throw new AssertFailedException("Unexpected activation call"),
+					_ => throw new AssertFailedException("Unexpected fence"));
+				InvalidOperationException failure = Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateActivationCoordinator.Run(
+						() =>
+						{
+							if (++opens == 2)
+							{
+								using DataContext concurrent = Open(path);
+								Guid original = concurrent.Set<ServerCertificateOperation>().AsNoTracking().Single().OperationId;
+								ServerCertificateOperationStore.ReleaseActivationPreflight(concurrent, 9, original);
+								Assert.IsTrue(ServerCertificateOperationStore.TryBegin(
+									concurrent, 9, replacement, ServerCertificateOperationKind.Recovery));
+							}
+							return Open(path);
+						},
+						9, "https://other.example.test", client,
+						_ => throw new AssertFailedException("Unexpected activation callback")));
+				Assert.IsInstanceOfType<AggregateException>(failure.InnerException);
+				using DataContext verify = Open(path);
+				Assert.AreEqual(replacement, verify.Set<ServerCertificateOperation>().AsNoTracking().Single().OperationId);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void ReleasedPreflightStopsTheOwnerBeforeAnyHelperRequest()
+		{
+			string path = CreateDatabase();
+			try
+			{
+				int opens = 0;
+				var client = CreateClient(
+					_ => throw new AssertFailedException("Unexpected enable call"),
+					_ => throw new AssertFailedException("Unexpected activation call"),
+					_ => throw new AssertFailedException("Unexpected fence"));
+				InvalidOperationException failure = Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateActivationCoordinator.Run(
+						() =>
+						{
+							if (++opens == 3)
+							{
+								using DataContext recovery = Open(path);
+								var operation = recovery.Set<ServerCertificateOperation>().AsNoTracking().Single();
+								Assert.AreEqual("Activation:Preflight", operation.Kind);
+								ServerCertificateOperationStore.ReleaseActivationPreflight(recovery, 9, operation.OperationId);
+							}
+							return Open(path);
+						},
+						9, ServerUrl, client,
+						_ => throw new AssertFailedException("Unexpected activation callback")));
+				Assert.IsInstanceOfType<InvalidOperationException>(failure.InnerException);
+				using DataContext verify = Open(path);
+				Assert.AreEqual(0, verify.Set<ServerCertificateOperation>().Count());
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void FailedRemoteStartRetainsPreflightAndDoesNotCallHelper()
+		{
+			string path = CreateDatabase();
+			try
+			{
+				using (DataContext database = Open(path))
+					database.Database.ExecuteSqlRaw(
+						"CREATE TRIGGER reject_start BEFORE UPDATE ON \"ServerCertificateOperations\" " +
+						"BEGIN SELECT RAISE(ABORT, 'simulated start failure'); END;");
+				var client = CreateClient(
+					_ => throw new AssertFailedException("Unexpected enable call"),
+					_ => throw new AssertFailedException("Unexpected activation call"),
+					_ => throw new AssertFailedException("Unexpected fence"));
+				InvalidOperationException failure = Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateActivationCoordinator.Run(() => Open(path), 9, ServerUrl, client,
+						_ => throw new AssertFailedException("Unexpected activation callback")));
+				Assert.IsInstanceOfType<SqliteException>(failure.InnerException);
+				using DataContext verify = Open(path);
+				Assert.AreEqual("Activation:Preflight", verify.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
 			}
 			finally
 			{

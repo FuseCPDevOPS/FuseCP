@@ -71,9 +71,26 @@ namespace FuseCP.Server
 				else throw new NotSupportedException("This command is only supported on a Windows Server.");
 			}
 		}
-		private ICoordinatedServerCertificateOperatingSystem CoordinatedCertificateProvider =>
-			WinProvider as ICoordinatedServerCertificateOperatingSystem
-			?? throw new NotSupportedException("The operating-system provider does not support coordinated Server certificate operations.");
+		private ICoordinatedServerCertificateOperatingSystem CoordinatedCertificateProvider
+		{
+			get
+			{
+				IHostingServiceProvider provider = base.Provider;
+				if (provider is IWindowsOperatingSystem && provider is ICoordinatedServerCertificateOperatingSystem coordinated)
+					return coordinated;
+				throw new NotSupportedException("The configured operating-system provider does not support coordinated Server certificate operations.");
+			}
+		}
+		private IIdentifiedServerCertificateOperatingSystem IdentifiedCertificateProvider
+		{
+			get
+			{
+				IHostingServiceProvider provider = base.Provider;
+				if (provider is IWindowsOperatingSystem && provider is IIdentifiedServerCertificateOperatingSystem identified)
+					return identified;
+				throw new NotSupportedException("The configured operating-system provider does not support identified Server certificate operations.");
+			}
+		}
 		private IUnixOperatingSystem UnixProvider
 		{
 			get
@@ -265,6 +282,159 @@ namespace FuseCP.Server
 				throw;
 			}
 		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateActivationStatus GetCoordinatedServerCertificateStatus(ServerCertificateCoordinationRequest request)
+		{
+			try
+			{
+				ArgumentNullException.ThrowIfNull(request);
+				if (request.OperationId == Guid.Empty)
+					throw new ArgumentException("A certificate operation identifier is required.", nameof(request));
+				ArgumentException.ThrowIfNullOrWhiteSpace(request.ServerUrl);
+				return ((IWindowsOperatingSystem)CoordinatedCertificateProvider)
+					.GetServerCertificateActivationStatus(request.ServerUrl);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("GetCoordinatedServerCertificateStatus", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateIdentifiedAcknowledgement PrepareServerCertificateHelperIdentity(ServerCertificateCoordinationRequest request)
+		{
+			try
+			{
+				ArgumentNullException.ThrowIfNull(request);
+				ValidateIdentifiedCertificateOperation(request.OperationId, request.ServerUrl);
+				Guid identity = IdentifiedCertificateProvider.PrepareServerCertificateHelperIdentity(request);
+				if (identity == Guid.Empty)
+					throw new InvalidOperationException("The Server certificate helper returned no identity.");
+				return AcknowledgeIdentifiedCertificateOperation("prepare-helper-identity", request.OperationId, identity);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("PrepareServerCertificateHelperIdentity", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateIdentifiedAcknowledgement EnableIdentifiedServerCertificateCoordination(ServerCertificateIdentifiedCoordinationRequest request)
+		{
+			try
+			{
+				ValidateIdentifiedCertificateRequest(request);
+				IdentifiedCertificateProvider.EnableIdentifiedServerCertificateCoordination(request);
+				return AcknowledgeIdentifiedCertificateOperation("enable-coordination-identified", request.OperationId, request.HelperIdentity);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("EnableIdentifiedServerCertificateCoordination", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateIdentifiedActivationResult ActivateIdentifiedServerCertificate(ServerCertificateIdentifiedActivationRequest request)
+		{
+			try
+			{
+				ArgumentNullException.ThrowIfNull(request);
+				ArgumentNullException.ThrowIfNull(request.Activation);
+				ValidateIdentifiedCertificateOperation(request.OperationId, request.Activation.ServerUrl, request.HelperIdentity);
+				ServerCertificateActivationResult result = IdentifiedCertificateProvider.ActivateIdentifiedServerCertificate(request)
+					?? throw new InvalidOperationException("The Server certificate helper returned no activation result.");
+				return new ServerCertificateIdentifiedActivationResult
+				{
+					Acknowledgement = AcknowledgeIdentifiedCertificateOperation("activate-identified", request.OperationId, request.HelperIdentity),
+					Activation = result
+				};
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("ActivateIdentifiedServerCertificate", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateIdentifiedRollbackResult RollbackIdentifiedServerCertificate(ServerCertificateIdentifiedCoordinationRequest request)
+		{
+			try
+			{
+				ValidateIdentifiedCertificateRequest(request);
+				ServerCertificateRollbackResult result = IdentifiedCertificateProvider.RollbackIdentifiedServerCertificate(request)
+					?? throw new InvalidOperationException("The Server certificate helper returned no rollback result.");
+				return new ServerCertificateIdentifiedRollbackResult
+				{
+					Acknowledgement = AcknowledgeIdentifiedCertificateOperation("rollback-identified", request.OperationId, request.HelperIdentity),
+					Rollback = result
+				};
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("RollbackIdentifiedServerCertificate", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateIdentifiedAcknowledgement FenceIdentifiedServerCertificateOperation(ServerCertificateIdentifiedCoordinationRequest request)
+		{
+			try
+			{
+				ValidateIdentifiedCertificateRequest(request);
+				IdentifiedCertificateProvider.FenceIdentifiedServerCertificateOperation(request);
+				return AcknowledgeIdentifiedCertificateOperation("fence-identified", request.OperationId, request.HelperIdentity);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("FenceIdentifiedServerCertificateOperation", ex);
+				throw;
+			}
+		}
+
+		[WebMethod, SoapHeader("settings")]
+		public ServerCertificateIdentifiedStatusResult GetIdentifiedServerCertificateStatus(ServerCertificateIdentifiedCoordinationRequest request)
+		{
+			try
+			{
+				ValidateIdentifiedCertificateRequest(request);
+				ServerCertificateActivationStatus status = IdentifiedCertificateProvider.GetIdentifiedServerCertificateStatus(request)
+					?? throw new InvalidOperationException("The Server certificate helper returned no activation status.");
+				return new ServerCertificateIdentifiedStatusResult
+				{
+					Acknowledgement = AcknowledgeIdentifiedCertificateOperation("status-identified", request.OperationId, request.HelperIdentity),
+					Status = status
+				};
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Log.WriteError("GetIdentifiedServerCertificateStatus", ex);
+				throw;
+			}
+		}
+
+		private static void ValidateIdentifiedCertificateRequest(ServerCertificateIdentifiedCoordinationRequest request)
+		{
+			ArgumentNullException.ThrowIfNull(request);
+			ValidateIdentifiedCertificateOperation(request.OperationId, request.ServerUrl, request.HelperIdentity);
+		}
+
+		private static void ValidateIdentifiedCertificateOperation(Guid operationId, string serverUrl, Guid? helperIdentity = null)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			if (helperIdentity == Guid.Empty)
+				throw new ArgumentException("A Server certificate helper identity is required.", nameof(helperIdentity));
+			ArgumentException.ThrowIfNullOrWhiteSpace(serverUrl);
+		}
+
+		private static ServerCertificateIdentifiedAcknowledgement AcknowledgeIdentifiedCertificateOperation(string operation, Guid operationId, Guid helperIdentity) =>
+			new ServerCertificateIdentifiedAcknowledgement { Operation = operation, OperationId = operationId, HelperIdentity = helperIdentity };
 
 		private static ServerCertificateCoordinationAcknowledgement AcknowledgeCertificateOperation(string operation, Guid operationId)
 		{

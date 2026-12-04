@@ -46,7 +46,7 @@ using System.Threading;
 namespace FuseCP.Providers.OS
 {
 
-    public class Windows2016 : HostingServiceProviderBase, IWindowsOperatingSystem, ICoordinatedServerCertificateOperatingSystem
+    public class Windows2016 : HostingServiceProviderBase, IWindowsOperatingSystem, ICoordinatedServerCertificateOperatingSystem, IIdentifiedServerCertificateOperatingSystem
     {
         #region Constants
         private const string ODBC_SOURCES_KEY = @"SOFTWARE\ODBC\ODBC.INI";
@@ -165,6 +165,43 @@ namespace FuseCP.Providers.OS
         {
             ArgumentNullException.ThrowIfNull(request);
             ServerCertificateActivationClient.Fence(request.OperationId, request.ServerUrl);
+        }
+
+        public Guid PrepareServerCertificateHelperIdentity(ServerCertificateCoordinationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return ServerCertificateActivationClient.PrepareHelperIdentity(request.OperationId, request.ServerUrl);
+        }
+
+        public void EnableIdentifiedServerCertificateCoordination(ServerCertificateIdentifiedCoordinationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ServerCertificateActivationClient.EnableIdentifiedCoordination(request.HelperIdentity, request.OperationId, request.ServerUrl);
+        }
+
+        public ServerCertificateActivationResult ActivateIdentifiedServerCertificate(ServerCertificateIdentifiedActivationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return ServerCertificateActivationClient.ActivateIdentified(request.HelperIdentity, request.OperationId, request.Activation);
+        }
+
+        public ServerCertificateRollbackResult RollbackIdentifiedServerCertificate(ServerCertificateIdentifiedCoordinationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return ServerCertificateActivationClient.RollbackIdentified(
+                request.HelperIdentity, request.OperationId, request.ServerUrl, request.ExpectedCertificateFingerprint);
+        }
+
+        public void FenceIdentifiedServerCertificateOperation(ServerCertificateIdentifiedCoordinationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ServerCertificateActivationClient.FenceIdentified(request.HelperIdentity, request.OperationId, request.ServerUrl);
+        }
+
+        public ServerCertificateActivationStatus GetIdentifiedServerCertificateStatus(ServerCertificateIdentifiedCoordinationRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return ServerCertificateActivationClient.GetIdentifiedStatus(request.HelperIdentity, request.OperationId, request.ServerUrl);
         }
 
         #region Files

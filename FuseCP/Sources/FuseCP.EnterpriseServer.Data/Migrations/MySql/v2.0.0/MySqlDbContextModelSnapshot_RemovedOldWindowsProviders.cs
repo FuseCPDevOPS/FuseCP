@@ -10149,6 +10149,27 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
                     b.Property<DateTime>("StartedUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<Guid?>("TargetHelperIdentity")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int?>("TargetProviderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TargetProviderType")
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)");
+
+                    b.Property<string>("TargetServerFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("TargetServerUrl")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int?>("TargetServiceId")
+                        .HasColumnType("int");
+
                     b.HasKey("ServerId")
                         .HasName("PK_ServerCertificateOperations");
 
