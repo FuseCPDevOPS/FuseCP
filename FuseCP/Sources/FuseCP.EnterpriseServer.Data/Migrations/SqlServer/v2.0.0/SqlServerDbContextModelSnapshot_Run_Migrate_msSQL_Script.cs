@@ -3825,6 +3825,41 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
                         });
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.PortalNotification", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("AudienceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AudienceType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FallbackMessage")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("MessageArgument")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("MessageKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Severity")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id")
+                        .HasName("PK_PortalNotifications");
+
+                    b.ToTable("PortalNotifications");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.PrivateIpAddress", b =>
                 {
                     b.Property<int>("PrivateAddressId")

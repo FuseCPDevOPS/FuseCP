@@ -2235,6 +2235,15 @@
   <data name="SchedulerTask.SCHEDULE_TASK_RENEW_SERVER_CERTIFICATES" xml:space="preserve">
     <value>Renew Server Certificates</value>
   </data>
+  <data name="Notification.ServerCertificateExpiring" xml:space="preserve">
+    <value>The certificate for Server ID {0} expires within 30 days.</value>
+  </data>
+  <data name="Notification.ServerCertificateRenewalFailed" xml:space="preserve">
+    <value>Server certificate renewal failed for Server ID {0}. Check the scheduled task log.</value>
+  </data>
+  <data name="Notification.Unavailable" xml:space="preserve">
+    <value>Portal notifications could not be loaded. Contact your administrator.</value>
+  </data>
   <data name="SchedulerTask.SCHEDULE_TASK_CHECK_WEBSITES_SSL" xml:space="preserve">
     <value>Check websites SSL certificate</value>
   </data>

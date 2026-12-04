@@ -12312,5 +12312,43 @@ DELIMITER ;
 CALL MigrationsScript();
 DROP PROCEDURE MigrationsScript;
 
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261204171101_AddPortalNotifications') THEN
+
+    CREATE TABLE `PortalNotifications` (
+        `Id` varchar(100) CHARACTER SET utf8mb4 NOT NULL,
+        `AudienceType` int NOT NULL,
+        `AudienceId` int NULL,
+        `MessageKey` varchar(100) CHARACTER SET utf8mb4 NOT NULL,
+        `MessageArgument` varchar(255) CHARACTER SET utf8mb4 NULL,
+        `FallbackMessage` varchar(1000) CHARACTER SET utf8mb4 NOT NULL,
+        `Severity` int NOT NULL,
+        CONSTRAINT `PK_PortalNotifications` PRIMARY KEY (`Id`)
+    ) CHARACTER SET=utf8mb4;
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261204171101_AddPortalNotifications') THEN
+
+    INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
+    VALUES ('20261204171101_AddPortalNotifications', '9.0.9');
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
 COMMIT;
 

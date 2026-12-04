@@ -3736,6 +3736,41 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.Sqlite
                         });
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.PortalNotification", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AudienceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AudienceType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FallbackMessage")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MessageArgument")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MessageKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Severity")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id")
+                        .HasName("PK_PortalNotifications");
+
+                    b.ToTable("PortalNotifications");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.PrivateIpAddress", b =>
                 {
                     b.Property<int>("PrivateAddressId")

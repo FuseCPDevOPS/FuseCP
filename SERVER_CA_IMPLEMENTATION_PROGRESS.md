@@ -4,6 +4,18 @@ Status snapshot: 2026-12-04. This is not a production-readiness assessment.
 
 ## Server certificate revocation
 
+- Portal banner source changes add persistent notifications addressed to all
+  users, an actual database role, or an individual user. Certificate expiry
+  and renewal-failure alerts are restricted to administrator-role accounts.
+  Expiry is calculated on request; failures are stored until successful
+  renewal or daily reconciliation confirms a valid replacement is pinned.
+  Notification failures are logged and do not stop renewal attempts. The
+  daily email digest remains unimplemented.
+- The notification table has generated migrations and install scripts for all
+  four database providers. Four isolated notification and SQLite-upgrade
+  tests passed. SQL Server, PostgreSQL and MySQL/MariaDB notification upgrades,
+  Portal browser rendering and real scheduled renewal remain untested. The
+  banner changes have not been deployed or applied to the local database.
 - Renewal task work in progress: source changes register a daily 02:00 local
   schedule at Enterprise startup and renew enrolled, pinned Windows Servers
   at or inside the 30-day window. They issue a replacement and activate it;
@@ -13,11 +25,9 @@ Status snapshot: 2026-12-04. This is not a production-readiness assessment.
   disable, delete or change its daily cadence through the scheduler API.
 - These startup changes force the **entire Enterprise scheduler** on, including
   other enabled schedules, even if configured off. Freeze mode can still skip
-  executions. The user explicitly chose this behavior. Email and persistent
-  login-banner alerts, including
-  deduplication and clearing, are not implemented. Administrators must avoid
-  revocation while scheduled issuance, activation, rollback or delayed helper
-  work is in progress.
+  executions. The user explicitly chose this behavior. Administrators must
+  avoid revocation while scheduled issuance, activation, rollback or delayed
+  helper work is in progress.
 - Twenty-five isolated SQLite enrollment and schedule tests passed, including
   registration, repeat registration, invalid metadata, duplicate detection,
   and preservation of wall-clock values when tagging schedule updates as UTC

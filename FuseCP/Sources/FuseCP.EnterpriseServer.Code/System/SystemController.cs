@@ -19,6 +19,8 @@ using System.Data;
 using System.Collections.Specialized;
 using System.Collections.Generic;
 using System.Text;
+using System.Linq;
+using FuseCP.EnterpriseServer.Data.Entities;
 
 namespace FuseCP.EnterpriseServer
 {
@@ -26,6 +28,32 @@ namespace FuseCP.EnterpriseServer
 	{
 		public SystemController() : this(null) { }
 		public SystemController(ControllerBase provider): base(provider) { }
+
+		public PortalNotificationInfo[] GetPortalNotifications()
+		{
+			if (SecurityContext.CheckAccount(DemandAccount.IsActive) < 0 ||
+				SecurityContext.User.UserId <= 0 || SecurityContext.User.Status != UserStatus.Active)
+				throw new UnauthorizedAccessException("An active authenticated user is required to read portal notifications.");
+
+			using DataProvider database = Database.Context;
+			int userId = SecurityContext.User.UserId;
+			int roleId = database.Set<User>().Where(user => user.UserId == userId && user.StatusId == (int)UserStatus.Active)
+				.Select(user => user.RoleId).SingleOrDefault();
+			if (roleId <= 0)
+				throw new UnauthorizedAccessException("The portal notification user could not be verified.");
+			var notifications = PortalNotificationStore.GetVisible(database, userId, roleId).ToList();
+			if (roleId == (int)UserRole.Administrator)
+			{
+				var existingIds = new HashSet<string>(notifications.Select(notification => notification.Id), StringComparer.Ordinal);
+				foreach (int serverId in ServerCertificateEnrollmentStore.GetServersDueForRenewal(database, DateTime.UtcNow.AddDays(30)))
+				{
+					var notification = ServerCertificateRenewalNotifications.CreateExpiring(serverId);
+					if (existingIds.Add(notification.Id))
+						notifications.Add(notification);
+				}
+			}
+			return notifications.ToArray();
+		}
 
 		public SystemSettings GetSystemSettings(string settingsName)
 		{

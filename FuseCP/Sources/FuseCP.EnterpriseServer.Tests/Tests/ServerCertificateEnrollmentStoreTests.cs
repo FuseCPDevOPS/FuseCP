@@ -223,6 +223,134 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		[DoNotParallelize]
+		public void PortalNotificationsFilterAudiencesAndPersistUntilCleared()
+		{
+			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
+			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-Notifications-{Guid.NewGuid():N}.sqlite");
+			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
+			try
+			{
+				using (var database = new DataProvider(connectionString))
+				{
+					database.Database.EnsureCreated();
+					database.Set<User>().AddRange(
+						new User { UserId = 71, Username = "banner-admin", RoleId = 1, StatusId = 1 },
+						new User { UserId = 72, Username = "banner-reseller", RoleId = 2, StatusId = 1 },
+							new User { UserId = 73, Username = "banner-user", RoleId = 3, StatusId = 1 },
+							new User { UserId = 74, Username = "banner-peer", RoleId = 1, StatusId = 1 });
+					database.SaveChanges();
+					PortalNotificationStore.Set(database, "all", PortalNotificationAudience.Everyone, null, "all", null, "All", 0);
+					PortalNotificationStore.Set(database, "admin", PortalNotificationAudience.Role, 1, "admin", null, "Admin", 2);
+					PortalNotificationStore.Set(database, "user", PortalNotificationAudience.User, 73, "user", null, "User", 1);
+				}
+
+				using var root = new ControllerBase(new DataProvider(connectionString));
+				using var controller = new SystemController(root);
+				foreach (var pair in new[]
+				{
+					(UserId: 71, Role: UserRole.Administrator, Expected: new[] { "admin", "all" }),
+					(UserId: 72, Role: UserRole.Reseller, Expected: new[] { "all" }),
+					(UserId: 73, Role: UserRole.User, Expected: new[] { "all", "user" }),
+					(UserId: 74, Role: UserRole.Administrator, Expected: new[] { "admin", "all" })
+				})
+				{
+					new SecurityContext().SetThreadPrincipal(new UserInfo
+					{
+						UserId = pair.UserId, Role = pair.Role, Status = UserStatus.Active
+					});
+					CollectionAssert.AreEquivalent(pair.Expected, controller.GetPortalNotifications().Select(item => item.Id).ToArray());
+				}
+				new SecurityContext().SetThreadPrincipal(new UserInfo
+				{
+					UserId = 72, Role = UserRole.Administrator, Status = UserStatus.Active
+				});
+				CollectionAssert.AreEquivalent(new[] { "all" }, controller.GetPortalNotifications().Select(item => item.Id).ToArray());
+				using (var database = new DataProvider(connectionString))
+					PortalNotificationStore.Clear(database, "admin");
+				new SecurityContext().SetThreadPrincipal(new UserInfo
+				{
+					UserId = 71, Role = UserRole.Administrator, Status = UserStatus.Active
+				});
+				CollectionAssert.AreEquivalent(new[] { "all" }, controller.GetPortalNotifications().Select(item => item.Id).ToArray());
+				new SecurityContext().SetThreadSupervisorPrincipal();
+				Assert.ThrowsExactly<UnauthorizedAccessException>(() => controller.GetPortalNotifications());
+			}
+			finally
+			{
+				Thread.CurrentPrincipal = previousPrincipal;
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		public void CertificateBannerIsAdministratorOnlyAndDeduplicatesFailure()
+		{
+			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
+			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-CertificateBanner-{Guid.NewGuid():N}.sqlite");
+			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
+			try
+			{
+				DateTime now = DateTime.UtcNow;
+				using (var database = new DataProvider(connectionString))
+				{
+					database.Database.EnsureCreated();
+					database.Set<User>().AddRange(
+						new User { UserId = 71, Username = "banner-admin", RoleId = 1, StatusId = 1 },
+						new User { UserId = 72, Username = "banner-reseller", RoleId = 2, StatusId = 1 });
+					database.Set<FuseCP.EnterpriseServer.Data.Entities.Server>().Add(
+						new() { ServerId = 9, ServerName = "Due", OSPlatform = FuseCP.Providers.OS.OSPlatform.Windows, CertificateFingerprint = new string('A', 64) });
+					database.Set<ServerCertificateEnrollment>().Add(CreateEnrollment(
+						9, Guid.NewGuid(), "https://server.example.test", now, now.AddDays(1)));
+					database.SaveChanges();
+				}
+				using var root = new ControllerBase(new DataProvider(connectionString));
+				using var controller = new SystemController(root);
+				new SecurityContext().SetThreadPrincipal(new UserInfo { UserId = 71, Role = UserRole.Administrator, Status = UserStatus.Active });
+				var alert = controller.GetPortalNotifications().Single();
+				Assert.AreEqual("Notification.ServerCertificateExpiring", alert.MessageKey);
+				Assert.AreEqual("9", alert.MessageArgument);
+				using (var database = new DataProvider(connectionString))
+					PortalNotificationStore.Set(database, "ServerCertificateRenewal:9", PortalNotificationAudience.Role, 1,
+						"Notification.ServerCertificateRenewalFailed", "9", "Failed", 2);
+				alert = controller.GetPortalNotifications().Single();
+				Assert.AreEqual("Notification.ServerCertificateRenewalFailed", alert.MessageKey);
+				new SecurityContext().SetThreadPrincipal(new UserInfo { UserId = 72, Role = UserRole.Reseller, Status = UserStatus.Active });
+				Assert.AreEqual(0, controller.GetPortalNotifications().Length);
+			}
+			finally
+			{
+				Thread.CurrentPrincipal = previousPrincipal;
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void CertificateAlertsClearOnlyAfterAValidReplacementIsPinned()
+		{
+			using DataContext database = CreateDatabase();
+			DateTime now = DateTime.UtcNow;
+			database.Set<FuseCP.EnterpriseServer.Data.Entities.Server>().AddRange(
+				new() { ServerId = 9, ServerName = "Resolved", OSPlatform = FuseCP.Providers.OS.OSPlatform.Windows, CertificateFingerprint = new string('A', 64) },
+				new() { ServerId = 10, ServerName = "Unresolved", OSPlatform = FuseCP.Providers.OS.OSPlatform.Windows, CertificateFingerprint = new string('B', 64) });
+			var valid = CreateEnrollment(9, Guid.NewGuid(), "https://one.example.test", now, now.AddDays(90));
+			var expired = CreateEnrollment(10, Guid.NewGuid(), "https://two.example.test", now.AddDays(-40), now.AddDays(1));
+			expired.CertificateThumbprint = new string('B', 64);
+			database.Set<ServerCertificateEnrollment>().AddRange(valid, expired);
+			database.SaveChanges();
+			PortalNotificationStore.Set(database, "ServerCertificateRenewal:9", PortalNotificationAudience.Role, 1, "failed", "9", "Failed", 2);
+			PortalNotificationStore.Set(database, "ServerCertificateRenewal:10", PortalNotificationAudience.Role, 1, "failed", "10", "Failed", 2);
+
+			Type helper = typeof(ServerController).Assembly.GetType(
+				"FuseCP.EnterpriseServer.ServerCertificateRenewalNotifications", true);
+			helper.GetMethod("ClearResolved", BindingFlags.Static | BindingFlags.NonPublic)
+				.Invoke(null, new object[] { database, now.AddDays(30) });
+			CollectionAssert.AreEquivalent(new[] { "ServerCertificateRenewal:10" },
+				database.Set<PortalNotification>().AsNoTracking().Select(item => item.Id).ToArray());
+		}
+
+		[TestMethod]
 		public void RecordRevocationPersistsAuditAndExcludesCertificateFromReuse()
 		{
 			using DataContext database = CreateDatabase();
@@ -449,6 +577,30 @@ namespace FuseCP.Tests
 			{
 				File.Delete(path);
 			}
+		}
+
+		[TestMethod]
+		public void SqliteNotificationMigrationPreservesExistingEnrollments()
+		{
+			using var database = new FuseCP.EnterpriseServer.Data.SqliteDbContext("Data Source=:memory:", true);
+			database.Database.OpenConnection();
+			var migrator = database.GetService<IMigrator>();
+			migrator.Migrate("20261204120558_AddServerCertificateOperationTarget");
+			DateTime now = DateTime.UtcNow;
+			database.Set<ServerCertificateEnrollment>().Add(CreateEnrollment(
+				9, Guid.NewGuid(), "https://server.example.test", now, now.AddDays(90)));
+			database.SaveChanges();
+
+			migrator.Migrate();
+
+			Assert.AreEqual(9, database.Set<ServerCertificateEnrollment>().Single().ServerId);
+			database.Set<PortalNotification>().Add(new PortalNotification
+			{
+				Id = "upgrade", AudienceType = 0, MessageKey = "upgrade",
+				FallbackMessage = "Upgrade verified", Severity = 0
+			});
+			database.SaveChanges();
+			Assert.AreEqual("Upgrade verified", database.Set<PortalNotification>().Single().FallbackMessage);
 		}
 
 		[TestMethod]

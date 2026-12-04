@@ -78207,6 +78207,32 @@ BEGIN
     VALUES (N'20261204120623_AddServerCertificateOperationTarget', N'9.0.9');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204171100_AddPortalNotifications'
+)
+BEGIN
+    CREATE TABLE [PortalNotifications] (
+        [Id] nvarchar(100) NOT NULL,
+        [AudienceType] int NOT NULL,
+        [AudienceId] int NULL,
+        [MessageKey] nvarchar(100) NOT NULL,
+        [MessageArgument] nvarchar(255) NULL,
+        [FallbackMessage] nvarchar(1000) NOT NULL,
+        [Severity] int NOT NULL,
+        CONSTRAINT [PK_PortalNotifications] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204171100_AddPortalNotifications'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204171100_AddPortalNotifications', N'9.0.9');
+END;
+
 COMMIT;
 GO
 

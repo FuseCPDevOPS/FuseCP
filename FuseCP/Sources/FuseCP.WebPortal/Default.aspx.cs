@@ -34,6 +34,7 @@ using FuseCP.Portal;
 using FuseCP.Providers.OS;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 namespace FuseCP.WebPortal
 {
@@ -426,6 +427,8 @@ namespace FuseCP.WebPortal
                 return;
             }
 
+            AddNotificationBanner(ctrlSkin);
+
             // load page modules
             if (!editMode)
             {
@@ -472,6 +475,48 @@ namespace FuseCP.WebPortal
                     }
                 }
             }
+        }
+
+        private void AddNotificationBanner(Control skin)
+        {
+            if (Context.User?.Identity?.IsAuthenticated != true)
+                return;
+            Control pane = skin.FindControl(CONTENT_PANE_NAME);
+            if (pane == null)
+                return;
+            var placeholder = new PlaceHolder { ID = "portalNotifications" };
+            pane.Controls.AddAt(0, placeholder);
+            RegisterAsyncTask(new PageAsyncTask(() => LoadNotifications(placeholder)));
+        }
+
+        private async Task LoadNotifications(PlaceHolder placeholder)
+        {
+            try
+            {
+                var notifications = await ES.Services.System.GetPortalNotificationsAsync();
+                foreach (var notification in notifications)
+                {
+                    string format = GetGlobalLocalizedString("FuseCP_SharedResources.ascx.resx", notification.MessageKey);
+                    string message = String.IsNullOrEmpty(format)
+                        ? notification.FallbackMessage
+                        : String.Format(CultureInfo.CurrentCulture, format, notification.MessageArgument);
+                    AddNotification(placeholder, message, notification.Severity);
+                }
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                System.Diagnostics.Trace.TraceError("Could not load portal notifications: {0}", ex);
+                AddNotification(placeholder,
+                    GetGlobalLocalizedString("FuseCP_SharedResources.ascx.resx", "Notification.Unavailable"), 2);
+            }
+        }
+
+        private static void AddNotification(PlaceHolder placeholder, string message, int severity)
+        {
+            var panel = new Panel { CssClass = severity == 2 ? "alert alert-danger" : severity == 1 ? "alert alert-warning" : "alert alert-info" };
+            panel.Attributes["role"] = "status";
+            panel.Controls.Add(new Literal { Text = HttpUtility.HtmlEncode(message) });
+            placeholder.Controls.Add(panel);
         }
 
         protected void Page_PreRender(object sender, EventArgs e)

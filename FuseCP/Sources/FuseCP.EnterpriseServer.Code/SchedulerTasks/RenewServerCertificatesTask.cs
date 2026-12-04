@@ -24,10 +24,22 @@ namespace FuseCP.EnterpriseServer
 			DateTime deadline = DateTime.UtcNow.AddDays(30);
 			int[] serverIds;
 			using (DataProvider database = Database.Context)
+			{
 				serverIds = ServerCertificateEnrollmentStore.GetServersDueForRenewal(database, deadline);
+				try
+				{
+					ServerCertificateRenewalNotifications.ClearResolved(database, deadline);
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException) &&
+					!(ex is StackOverflowException) && !(ex is AccessViolationException))
+				{
+					TaskManager.WriteError("Could not reconcile Server certificate alerts: {0}", ex.ToString());
+				}
+			}
 
 			foreach (int serverId in serverIds)
 			{
+				bool renewed = false;
 				try
 				{
 					ServerInfo server = ServerController.GetServerById(serverId, false);
@@ -42,12 +54,37 @@ namespace FuseCP.EnterpriseServer
 						throw new InvalidOperationException("Certificate renewal was not authorized.");
 					if (ServerController.ActivateRenewedServerCertificate(serverId, enrollment.CertificateFingerprint) == null)
 						throw new InvalidOperationException("Certificate activation was not authorized.");
+					renewed = true;
 					TaskManager.Write("Renewed the Server certificate for Server ID {0}.", serverId.ToString());
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException) &&
 					!(ex is StackOverflowException) && !(ex is AccessViolationException))
 				{
 					TaskManager.WriteError("Server certificate renewal failed for Server ID {0}: {1}",
+						serverId.ToString(), ex.ToString());
+					try
+					{
+						using DataProvider database = Database.Context;
+						ServerCertificateRenewalNotifications.SetFailure(database, serverId);
+					}
+					catch (Exception notificationException) when (!(notificationException is OutOfMemoryException) &&
+						!(notificationException is StackOverflowException) && !(notificationException is AccessViolationException))
+					{
+						TaskManager.WriteError("Could not save the renewal alert for Server ID {0}: {1}",
+							serverId.ToString(), notificationException.ToString());
+					}
+				}
+				if (!renewed)
+					continue;
+				try
+				{
+					using DataProvider database = Database.Context;
+					PortalNotificationStore.Clear(database, ServerCertificateRenewalNotifications.GetId(serverId));
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException) &&
+					!(ex is StackOverflowException) && !(ex is AccessViolationException))
+				{
+					TaskManager.WriteError("Could not clear the renewal alert for Server ID {0}: {1}",
 						serverId.ToString(), ex.ToString());
 				}
 			}

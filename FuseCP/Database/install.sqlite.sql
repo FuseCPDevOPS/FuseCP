@@ -9804,5 +9804,18 @@ ALTER TABLE "ServerCertificateOperations" ADD "TargetServiceId" INTEGER NULL;
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261204120558_AddServerCertificateOperationTarget', '9.0.9');
 
+CREATE TABLE "PortalNotifications" (
+    "Id" TEXT NOT NULL CONSTRAINT "PK_PortalNotifications" PRIMARY KEY,
+    "AudienceType" INTEGER NOT NULL,
+    "AudienceId" INTEGER NULL,
+    "MessageKey" TEXT NOT NULL,
+    "MessageArgument" TEXT NULL,
+    "FallbackMessage" TEXT NOT NULL,
+    "Severity" INTEGER NOT NULL
+);
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261204171029_AddPortalNotifications', '9.0.9');
+
 COMMIT;
 

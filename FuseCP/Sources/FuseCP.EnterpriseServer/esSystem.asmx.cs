@@ -32,6 +32,12 @@ namespace FuseCP.EnterpriseServer
 	public class esSystem: WebService
 	{
 		[WebMethod]
+		public PortalNotificationInfo[] GetPortalNotifications()
+		{
+			return SystemController.GetPortalNotifications();
+		}
+
+		[WebMethod]
 		public SystemSettings GetSystemSettings(string settingsName)
 		{
 			return SystemController.GetSystemSettings(settingsName);

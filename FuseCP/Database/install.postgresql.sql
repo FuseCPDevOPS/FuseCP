@@ -10327,5 +10327,29 @@ BEGIN
     VALUES ('20261204120636_AddServerCertificateOperationTarget', '9.0.9');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204171100_AddPortalNotifications') THEN
+    CREATE TABLE public."PortalNotifications" (
+        "Id" character varying(100) NOT NULL,
+        "AudienceType" integer NOT NULL,
+        "AudienceId" integer,
+        "MessageKey" character varying(100) NOT NULL,
+        "MessageArgument" character varying(255),
+        "FallbackMessage" character varying(1000) NOT NULL,
+        "Severity" integer NOT NULL,
+        CONSTRAINT "PK_PortalNotifications" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204171100_AddPortalNotifications') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261204171100_AddPortalNotifications', '9.0.9');
+    END IF;
+END $EF$;
 COMMIT;
 

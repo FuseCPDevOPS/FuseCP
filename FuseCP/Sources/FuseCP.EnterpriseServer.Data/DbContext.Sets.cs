@@ -229,6 +229,9 @@ namespace FuseCP.EnterpriseServer.Data
 		DbSet<ScheduleTaskViewConfiguration> scheduleTaskViewConfigurations = null;
 		public virtual DbSet<ScheduleTaskViewConfiguration> ScheduleTaskViewConfigurations => scheduleTaskViewConfigurations ??= Set<ScheduleTaskViewConfiguration>();
 
+		DbSet<PortalNotification> portalNotifications = null;
+		public virtual DbSet<PortalNotification> PortalNotifications => portalNotifications ??= Set<PortalNotification>();
+
 		DbSet<Server> servers = null;
 		public virtual DbSet<Server> Servers => servers ??= Set<Server>();
 

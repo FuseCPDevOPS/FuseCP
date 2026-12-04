@@ -211,6 +211,8 @@ namespace FuseCP.EnterpriseServer.Context
 
 		public virtual DbSet<ScheduleTaskViewConfiguration> ScheduleTaskViewConfigurations { get; set; }
 
+		public virtual DbSet<PortalNotification> PortalNotifications { get; set; }
+
 		public virtual DbSet<Server> Servers { get; set; }
 
 		public virtual DbSet<ServerCertificateEnrollment> ServerCertificateEnrollments { get; set; }
@@ -424,6 +426,7 @@ namespace FuseCP.EnterpriseServer.Context
 			ApplyConfiguration(model, new ScheduleTaskConfiguration());
 			ApplyConfiguration(model, new ScheduleTaskParameterConfiguration());
 			ApplyConfiguration(model, new ScheduleTaskViewConfigurationConfiguration());
+			ApplyConfiguration(model, new PortalNotificationConfiguration());
 			ApplyConfiguration(model, new ServerConfiguration());
 			ApplyConfiguration(model, new ServerCertificateEnrollmentConfiguration());
 			ApplyConfiguration(model, new ServerCertificateOperationConfiguration());
