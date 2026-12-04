@@ -35,6 +35,7 @@ namespace FuseCP.EnterpriseServer
             UsernamePasswordValidator.Init();
             //Web.Clients.CertificateValidator.Init();
 			//Web.Clients.AssemblyLoader.Init(null, null, false);
+            Web.Services.Server.ConfigurationComplete = () => Web.Services.Configuration.SchedulerEnabled = true;
 			Web.Services.Server.ConfigureBuilder = builder => builder.Services.AddHostedService<Code.ScheduleWorker>();
 			Web.Services.StartupCore.Init(args);
         }

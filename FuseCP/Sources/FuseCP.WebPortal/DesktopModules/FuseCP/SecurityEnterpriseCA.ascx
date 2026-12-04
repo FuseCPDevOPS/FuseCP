@@ -33,7 +33,8 @@
         </div>
         <div class="card-body">
             <p><asp:Localize runat="server" meta:resourcekey="locInventory" Text="Recorded certificates issued by the currently configured CA, including expired certificates." /></p>
-            <p id="revocationUnavailable" class="text-muted"><asp:Localize runat="server" meta:resourcekey="locRevocationUnavailable" Text="Certificate revocation is not yet available." /></p>
+            <p id="revocationWarning" class="text-muted"><asp:Localize runat="server" meta:resourcekey="locRevocationWarning" Text="Do not revoke while certificate issuance, activation, or rollback may still be running. Revoking the active certificate can interrupt Server management." /></p>
+            <asp:Label ID="lblRevocationResult" runat="server" CssClass="alert alert-info d-block" Visible="false" />
             <asp:Panel ID="pnlEmpty" runat="server" Visible="false">
                 <asp:Localize runat="server" meta:resourcekey="locEmpty" Text="No certificates have been recorded for this CA." />
             </asp:Panel>
@@ -51,7 +52,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <asp:Repeater ID="rptCertificates" runat="server">
+                        <asp:Repeater ID="rptCertificates" runat="server" OnItemCommand="rptCertificates_ItemCommand">
                             <ItemTemplate>
                                 <tr>
                                     <td><%#: Eval("ServerName") %></td>
@@ -77,9 +78,13 @@
                                         </details>
                                     </td>
                                     <td>
-                                        <button type="button" class="btn btn-outline-danger btn-sm" disabled="disabled" aria-describedby="revocationUnavailable">
-                                            <asp:Localize runat="server" meta:resourcekey="locRevokeCertificate" Text="Revoke" />
-                                        </button>
+                                        <asp:LinkButton runat="server" CssClass="btn btn-outline-danger btn-sm"
+                                            CommandName="Revoke" CommandArgument='<%# Eval("CertificateFingerprint") %>'
+                                            Visible='<%# !(bool)Eval("IsRevoked") %>'
+                                            OnClientClick='<%# Eval("RevokeConfirmation") %>' CausesValidation="false"
+                                            aria-describedby="revocationWarning" meta:resourcekey="btnRevokeCertificate" Text="Revoke" />
+                                        <asp:Localize runat="server" Visible='<%# (bool)Eval("IsRevoked") %>'
+                                            meta:resourcekey="locRevoked" Text="Revoked" />
                                     </td>
                                 </tr>
                             </ItemTemplate>

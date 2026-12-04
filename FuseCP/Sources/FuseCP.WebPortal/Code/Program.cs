@@ -31,7 +31,14 @@ public class Program
 	public static void Main(string[] args)
 	{
 		Configuration.IsPortal = true;
-		Server.ConfigurationComplete = () => AssemblyLoader.Init(Configuration.ProbingPaths, Configuration.ExposeWebServices, true);
+		Assembly embeddedEnterprise = null;
+		Server.ConfigurationComplete = () =>
+		{
+			AssemblyLoader.Init(Configuration.ProbingPaths, Configuration.ExposeWebServices, true);
+			embeddedEnterprise = TryLoadEnterpriseServerAssembly();
+			if (embeddedEnterprise != null)
+				Configuration.SchedulerEnabled = true;
+		};
 		Server.ConfigureApp = app =>
 		{
 			WebAuthnServices.SetProvider(app.Services);
@@ -41,10 +48,9 @@ public class Program
 		{
 			WebAuthnServices.Register(builder.Services);
 
-			var es = TryLoadEnterpriseServerAssembly();
-			if (es != null)
+			if (embeddedEnterprise != null)
 			{
-				var initializer = es.GetType("FuseCP.EnterpriseServer.Code.Initializer");
+				var initializer = embeddedEnterprise.GetType("FuseCP.EnterpriseServer.Code.Initializer");
 				var init = initializer.GetMethod("Init");
 				init?.Invoke(null, new[] { builder.Services });
 			}

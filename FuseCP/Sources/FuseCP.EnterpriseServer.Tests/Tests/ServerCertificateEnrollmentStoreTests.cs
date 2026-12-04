@@ -15,8 +15,11 @@
 
 using System;
 using System.IO;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Security.Principal;
+using System.Threading;
 using FuseCP.EnterpriseServer;
 using FuseCP.EnterpriseServer.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -74,6 +77,152 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		public void FindReusableCanRequireValidityBeyondRenewalWindow()
+		{
+			using DataContext database = CreateDatabase();
+			DateTime now = DateTime.UtcNow;
+			var expiring = CreateEnrollment(9, Guid.NewGuid(), "https://server.example.test",
+				now.AddHours(-1), now.AddDays(30));
+			database.Set<ServerCertificateEnrollment>().Add(expiring);
+			database.SaveChanges();
+			var serverUrl = new Uri(expiring.ServerUrl);
+
+			Assert.IsNotNull(ServerCertificateEnrollmentStore.FindReusable(database, 9, serverUrl, now));
+			Assert.IsNull(ServerCertificateEnrollmentStore.FindReusable(
+				database, 9, serverUrl, now, minimumValidUntilUtc: now.AddDays(30)));
+
+			var replacement = CreateEnrollment(9, Guid.NewGuid(), serverUrl.AbsoluteUri, now, now.AddDays(90));
+			replacement.CertificateThumbprint = new string('C', 64);
+			database.Set<ServerCertificateEnrollment>().Add(replacement);
+			database.SaveChanges();
+			Assert.AreEqual(replacement.KeyId, ServerCertificateEnrollmentStore.FindReusable(
+				database, 9, serverUrl, now, minimumValidUntilUtc: now.AddDays(30)).KeyId);
+		}
+
+		[TestMethod]
+		public void RenewalSelectsOnlyEnrolledPinnedWindowsServersAtTheDeadline()
+		{
+			using DataContext database = CreateDatabase();
+			DateTime now = DateTime.UtcNow;
+			database.Set<FuseCP.EnterpriseServer.Data.Entities.Server>().AddRange(
+				new() { ServerId = 9, ServerName = "Due", OSPlatform = FuseCP.Providers.OS.OSPlatform.Windows, CertificateFingerprint = new string('a', 64) },
+				new() { ServerId = 10, ServerName = "Not due", OSPlatform = FuseCP.Providers.OS.OSPlatform.Windows, CertificateFingerprint = new string('B', 64) },
+				new() { ServerId = 11, ServerName = "Unmanaged", OSPlatform = FuseCP.Providers.OS.OSPlatform.Windows, CertificateFingerprint = new string('C', 64) },
+				new() { ServerId = 12, ServerName = "Linux", OSPlatform = FuseCP.Providers.OS.OSPlatform.Linux, CertificateFingerprint = new string('A', 64) });
+			var due = CreateEnrollment(9, Guid.NewGuid(), "https://one.example.test", now, now.AddDays(30));
+			var future = CreateEnrollment(10, Guid.NewGuid(), "https://two.example.test", now, now.AddDays(31));
+			future.CertificateThumbprint = new string('B', 64);
+			var unmanaged = CreateEnrollment(11, Guid.NewGuid(), "https://three.example.test", now, now.AddDays(1));
+			var linux = CreateEnrollment(12, Guid.NewGuid(), "https://four.example.test", now, now.AddDays(1));
+			database.Set<ServerCertificateEnrollment>().AddRange(due, future, unmanaged, linux);
+			database.SaveChanges();
+
+			var method = typeof(ServerCertificateEnrollmentStore).GetMethod(
+				"GetServersDueForRenewal", BindingFlags.Static | BindingFlags.NonPublic);
+			var selected = (int[])method.Invoke(null, new object[] { database, now.AddDays(30) });
+			CollectionAssert.AreEquivalent(new[] { 9 }, selected);
+		}
+
+		[TestMethod]
+		public void RenewalScheduleIsCreatedOnceAndPreservesAdministratorChanges()
+		{
+			using var database = new DataContext("Data Source=:memory:", FuseCP.EnterpriseServer.Data.DbType.Sqlite, true);
+			database.Database.OpenConnection();
+			database.Database.EnsureCreated();
+			if (!database.Set<Package>().Any(item => item.PackageId == 1))
+			{
+				database.Set<User>().Add(new User { UserId = 1, Username = "test-admin", RoleId = 1, StatusId = 1 });
+				database.Set<Package>().Add(new Package { PackageId = 1, UserId = 1, PackageName = "System", StatusId = 1 });
+				database.SaveChanges();
+			}
+			Type scheduleType = typeof(ServerController).Assembly.GetType(
+				"FuseCP.EnterpriseServer.ServerCertificateRenewalSchedule", true);
+			MethodInfo ensure = scheduleType.GetMethod("EnsureCreated", BindingFlags.Static | BindingFlags.NonPublic);
+			DateTime now = new DateTime(2026, 12, 4, 10, 0, 0);
+			ensure.Invoke(null, new object[] { database, now });
+
+			const string taskId = "SCHEDULE_TASK_RENEW_SERVER_CERTIFICATES";
+			var schedule = database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>().Single(item => item.TaskId == taskId);
+			Assert.IsTrue(schedule.Enabled);
+			Assert.AreEqual("Daily", schedule.ScheduleTypeId);
+			Assert.AreEqual(new DateTime(2026, 12, 5, 2, 0, 0), schedule.NextRun.Value);
+			schedule.StartTime = new DateTime(2026, 12, 4, 4, 0, 0, DateTimeKind.Utc);
+			schedule.Enabled = false;
+			database.SaveChanges();
+			ensure.Invoke(null, new object[] { database, now });
+			Assert.AreEqual(1, database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>().Count(item => item.TaskId == taskId));
+			Assert.IsTrue(database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>().Single(item => item.TaskId == taskId).Enabled);
+			Assert.AreEqual(4, database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>()
+				.Single(item => item.TaskId == taskId).StartTime.Value.Hour);
+
+			database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>().Add(
+				new FuseCP.EnterpriseServer.Data.Entities.Schedule
+				{
+					TaskId = taskId,
+					PackageId = 1,
+					ScheduleName = "Duplicate",
+					ScheduleTypeId = "Daily",
+					Enabled = true
+				});
+			database.SaveChanges();
+			TargetInvocationException error = Assert.ThrowsExactly<TargetInvocationException>(
+				() => ensure.Invoke(null, new object[] { database, now }));
+			Assert.IsInstanceOfType<InvalidOperationException>(error.InnerException);
+		}
+
+		[TestMethod]
+		public void RenewalScheduleRejectsUnexpectedTaskMetadata()
+		{
+			using var database = new DataContext("Data Source=:memory:", FuseCP.EnterpriseServer.Data.DbType.Sqlite, true);
+			database.Database.OpenConnection();
+			database.Database.EnsureCreated();
+			const string taskId = "SCHEDULE_TASK_RENEW_SERVER_CERTIFICATES";
+			database.Set<ScheduleTask>().Add(new ScheduleTask
+			{
+				TaskId = taskId,
+				TaskType = "Unexpected.Task, Unexpected.Assembly",
+				RoleId = 1
+			});
+			database.SaveChanges();
+
+			Type scheduleType = typeof(ServerController).Assembly.GetType(
+				"FuseCP.EnterpriseServer.ServerCertificateRenewalSchedule", true);
+			MethodInfo ensure = scheduleType.GetMethod("EnsureCreated", BindingFlags.Static | BindingFlags.NonPublic);
+			TargetInvocationException error = Assert.ThrowsExactly<TargetInvocationException>(
+				() => ensure.Invoke(null, new object[] { database, DateTime.Now }));
+
+			Assert.IsInstanceOfType<InvalidOperationException>(error.InnerException);
+			Assert.AreEqual(0, database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>()
+				.Count(item => item.TaskId == taskId));
+		}
+
+		[TestMethod]
+		public void RenewalSchedulePreservesWallClockTimesForDatabaseUpdates()
+		{
+			DateTime wallTime = new DateTime(2026, 12, 4, 2, 0, 0, DateTimeKind.Local);
+			var schedule = new ScheduleInfo
+			{
+				FromTime = wallTime,
+				ToTime = wallTime,
+				StartTime = wallTime,
+				LastRun = wallTime,
+				NextRun = wallTime.AddDays(1)
+			};
+			Type scheduleType = typeof(ServerController).Assembly.GetType(
+				"FuseCP.EnterpriseServer.ServerCertificateRenewalSchedule", true);
+			scheduleType.GetMethod("NormalizeSchedulerTimes", BindingFlags.Static | BindingFlags.NonPublic)
+				.Invoke(null, new object[] { schedule });
+
+			foreach (DateTime time in new[] { schedule.FromTime, schedule.ToTime, schedule.StartTime, schedule.LastRun })
+			{
+				Assert.AreEqual(wallTime.Ticks, time.Ticks);
+				Assert.AreEqual(DateTimeKind.Utc, time.Kind);
+			}
+			Assert.AreEqual(wallTime.AddDays(1).Ticks, schedule.NextRun.Ticks);
+			Assert.AreEqual(DateTimeKind.Utc, schedule.NextRun.Kind);
+		}
+
+		[TestMethod]
 		public void RecordRevocationPersistsAuditAndExcludesCertificateFromReuse()
 		{
 			using DataContext database = CreateDatabase();
@@ -116,6 +265,138 @@ namespace FuseCP.Tests
 				ServerCertificateEnrollmentStore.RecordRevocation(database, new string('B', 64), 3));
 			Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
 				ServerCertificateEnrollmentStore.RecordRevocation(database, first.CertificateThumbprint, 0));
+		}
+
+		[TestMethod]
+		public void FindReusableRejectsFingerprintRevokedOnAnotherEnrollment()
+		{
+			using DataContext database = CreateDatabase();
+			DateTime now = DateTime.UtcNow;
+			var revoked = CreateEnrollment(1, Guid.NewGuid(), "https://one.example.test", now.AddHours(-2), now.AddDays(1));
+			revoked.RevokedUtc = now.AddHours(-1);
+			revoked.RevokedByUserId = 1;
+			var duplicate = CreateEnrollment(9, Guid.NewGuid(), "https://server.example.test", now, now.AddDays(1));
+			duplicate.CertificateThumbprint = duplicate.CertificateThumbprint.ToLowerInvariant();
+			database.Set<ServerCertificateEnrollment>().AddRange(revoked, duplicate);
+			database.SaveChanges();
+
+			Assert.IsTrue(ServerCertificateEnrollmentStore.IsRevoked(database, duplicate.CertificateThumbprint));
+			Assert.IsNull(ServerCertificateEnrollmentStore.FindReusable(
+				database, 9, new Uri(duplicate.ServerUrl), now));
+		}
+
+		[TestMethod]
+		public void FindReusableCanSelectDifferentFingerprintAfterDuplicateIsRevoked()
+		{
+			using DataContext database = CreateDatabase();
+			DateTime now = DateTime.UtcNow;
+			var revoked = CreateEnrollment(1, Guid.NewGuid(), "https://one.example.test", now.AddHours(-3), now.AddDays(1));
+			revoked.RevokedUtc = now.AddHours(-1);
+			revoked.RevokedByUserId = 1;
+			var duplicate = CreateEnrollment(9, Guid.NewGuid(), "https://server.example.test", now, now.AddDays(1));
+			var valid = CreateEnrollment(9, Guid.NewGuid(), duplicate.ServerUrl, now.AddHours(-2), now.AddDays(1));
+			valid.CertificateThumbprint = new string('C', 64);
+			database.Set<ServerCertificateEnrollment>().AddRange(revoked, duplicate, valid);
+			database.SaveChanges();
+
+			ServerCertificateEnrollmentResult result = ServerCertificateEnrollmentStore.FindReusable(
+				database, 9, new Uri(duplicate.ServerUrl), now);
+			Assert.IsNotNull(result);
+			Assert.AreEqual(valid.KeyId, result.KeyId);
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		[DataRow("unconfirmed")]
+		[DataRow("unauthenticated")]
+		[DataRow("non-admin")]
+		[DataRow("demo")]
+		[DataRow("suspended")]
+		[DataRow("unknown-status")]
+		[DataRow("supervisor")]
+		public void RevocationRejectsMissingAuthorizationOrConfirmation(string failure)
+		{
+			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
+			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-TestRevocation-{Guid.NewGuid():N}.sqlite");
+			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
+			try
+			{
+				DateTime now = DateTime.UtcNow;
+				using (var database = new DataProvider(connectionString))
+				{
+					database.Database.EnsureCreated();
+					database.Set<ServerCertificateEnrollment>().Add(
+						CreateEnrollment(9, Guid.NewGuid(), "https://server.example.test", now, now.AddDays(1)));
+					database.SaveChanges();
+				}
+				new SecurityContext().SetThreadPrincipal(new UserInfo
+				{
+					UserId = failure == "supervisor" ? -1 : 7,
+					Role = failure == "non-admin" ? UserRole.User : UserRole.Administrator,
+					Status = failure == "suspended" ? UserStatus.Suspended :
+						failure == "unknown-status" ? (UserStatus)0 : UserStatus.Active,
+					IsDemo = failure == "demo"
+				});
+				if (failure == "unauthenticated")
+					Thread.CurrentPrincipal = new GenericPrincipal(new GenericIdentity(string.Empty), Array.Empty<string>());
+				using var root = new ControllerBase(new DataProvider(connectionString));
+				using var controller = new ServerController(root);
+				if (failure == "unconfirmed")
+					Assert.ThrowsExactly<InvalidOperationException>(() =>
+						controller.SetServerCertificateRevoked(new string('A', 64), false));
+				else
+					Assert.ThrowsExactly<UnauthorizedAccessException>(() =>
+						controller.SetServerCertificateRevoked(new string('A', 64), true));
+				using var verify = new DataProvider(connectionString);
+				Assert.IsFalse(ServerCertificateEnrollmentStore.IsRevoked(verify, new string('A', 64)));
+			}
+			finally
+			{
+				Thread.CurrentPrincipal = previousPrincipal;
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		public void RevocationRecordsConfirmedAdministrator()
+		{
+			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
+			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-TestRevocation-{Guid.NewGuid():N}.sqlite");
+			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
+			try
+			{
+				DateTime now = DateTime.UtcNow;
+				using (var database = new DataProvider(connectionString))
+				{
+					database.Database.EnsureCreated();
+					database.Set<ServerCertificateEnrollment>().AddRange(
+						CreateEnrollment(9, Guid.NewGuid(), "https://server.example.test", now, now.AddDays(1)),
+						CreateEnrollment(10, Guid.NewGuid(), "https://other.example.test", now, now.AddDays(1)));
+					database.SaveChanges();
+				}
+				new SecurityContext().SetThreadPrincipal(new UserInfo
+				{
+					UserId = 7, Role = UserRole.Administrator, Status = UserStatus.Active
+				});
+				using var root = new ControllerBase(new DataProvider(connectionString));
+				using var controller = new ServerController(root);
+				Assert.IsTrue(controller.SetServerCertificateRevoked(new string('a', 64), true));
+				Assert.IsFalse(controller.SetServerCertificateRevoked(new string('A', 64), true));
+				using var verify = new DataProvider(connectionString);
+				var records = verify.Set<ServerCertificateEnrollment>().AsNoTracking().ToArray();
+				Assert.AreEqual(2, records.Length);
+				foreach (ServerCertificateEnrollment record in records)
+				{
+					Assert.AreEqual(7, record.RevokedByUserId);
+					Assert.IsNotNull(record.RevokedUtc);
+				}
+			}
+			finally
+			{
+				Thread.CurrentPrincipal = previousPrincipal;
+				File.Delete(path);
+			}
 		}
 
 		[TestMethod]
@@ -214,6 +495,30 @@ namespace FuseCP.Tests
 			Assert.AreEqual(1, results[1].ServerId);
 			Assert.AreEqual(DateTimeKind.Utc, results[0].IssuedUtc.Kind);
 			Assert.AreEqual("https://two.example.test", results[0].ServerUrl);
+		}
+
+		[TestMethod]
+		public void GetIssuedByAuthorityReportsRevocationAcrossMatchingFingerprints()
+		{
+			using DataContext database = CreateDatabase();
+			DateTime now = DateTime.UtcNow;
+			var duplicate = CreateEnrollment(1, Guid.NewGuid(), "https://one.example.test", now, now.AddDays(1));
+			duplicate.CertificateThumbprint = duplicate.CertificateThumbprint.ToLowerInvariant();
+			var valid = CreateEnrollment(2, Guid.NewGuid(), "https://two.example.test", now, now.AddDays(1));
+			valid.CertificateThumbprint = new string('C', 64);
+			var revoked = CreateEnrollment(3, Guid.NewGuid(), "https://three.example.test", now, now.AddDays(1));
+			revoked.AuthorityThumbprint = new string('D', 40);
+			revoked.RevokedUtc = now;
+			revoked.RevokedByUserId = 1;
+			database.Set<ServerCertificateEnrollment>().AddRange(duplicate, valid, revoked);
+			database.SaveChanges();
+
+			ServerCertificateIssuedInfo[] results =
+				ServerCertificateEnrollmentStore.GetIssuedByAuthority(database, new string('B', 40));
+
+			Assert.AreEqual(2, results.Length);
+			Assert.IsTrue(results.Single(result => result.ServerId == 1).IsRevoked);
+			Assert.IsFalse(results.Single(result => result.ServerId == 2).IsRevoked);
 		}
 
 		[TestMethod]

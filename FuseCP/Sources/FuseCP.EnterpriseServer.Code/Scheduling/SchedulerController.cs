@@ -981,6 +981,8 @@ namespace FuseCP.EnterpriseServer
             // check account
             int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive);
             if (accountCheck < 0) return accountCheck;
+            if (string.Equals(schedule.TaskId, ServerCertificateRenewalSchedule.TaskId, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The required Server certificate renewal schedule is created automatically.");
 
             // check quota
             if (PackageController.GetPackageQuota(schedule.PackageId, Quotas.OS_SCHEDULEDTASKS).QuotaExhausted)
@@ -1014,8 +1016,17 @@ namespace FuseCP.EnterpriseServer
 
             // load original schedule to preserve server-managed fields
             ScheduleInfo original = GetScheduleInternal(schedule.ScheduleId);
+            if (string.Equals(schedule.TaskId, ServerCertificateRenewalSchedule.TaskId, StringComparison.OrdinalIgnoreCase) &&
+                (original == null || !string.Equals(original.TaskId, ServerCertificateRenewalSchedule.TaskId, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("The required Server certificate renewal schedule is created automatically.");
+            if (original != null && string.Equals(original.TaskId, ServerCertificateRenewalSchedule.TaskId, StringComparison.OrdinalIgnoreCase) &&
+                (!schedule.Enabled || !string.Equals(schedule.ScheduleTypeId, "Daily", StringComparison.OrdinalIgnoreCase) ||
+                 !string.Equals(schedule.TaskId, original.TaskId, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("Server certificate renewal must remain enabled and run daily.");
             schedule.LastRun = original?.LastRun ?? schedule.LastRun;
             CalculateNextStartTime(schedule);
+            if (original != null && string.Equals(original.TaskId, ServerCertificateRenewalSchedule.TaskId, StringComparison.OrdinalIgnoreCase))
+                ServerCertificateRenewalSchedule.NormalizeSchedulerTimes(schedule);
             EnforceExecutionModeParameterAccess(schedule, true);
             int approvalCheck = EnforceHighRiskApprovalPolicy(schedule, true);
             if (approvalCheck < 0)
@@ -1282,6 +1293,8 @@ namespace FuseCP.EnterpriseServer
             ScheduleInfo schedule = GetSchedule(scheduleId);
             if (schedule == null)
                 return -1;
+            if (string.Equals(schedule.TaskId, ServerCertificateRenewalSchedule.TaskId, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The required Server certificate renewal schedule cannot be deleted.");
 
             if (schedule.PackageId > 0)
             {

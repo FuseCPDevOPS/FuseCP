@@ -77,9 +77,25 @@ public class ScheduleWorker: BackgroundService
 		await Task.Delay(5000, stoppingToken);
 
 		int runs = 0;
+		bool certificateScheduleReady = false;
 
 		while (!stoppingToken.IsCancellationRequested)
 		{
+			if (!certificateScheduleReady)
+			{
+				try
+				{
+					using var controller = new ControllerBase();
+					using DataProvider database = controller.Database.Context;
+					ServerCertificateRenewalSchedule.EnsureCreated(database, DateTime.Now);
+					certificateScheduleReady = true;
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException) &&
+					!(ex is StackOverflowException) && !(ex is AccessViolationException))
+				{
+					Log.LogError(ex, "Unable to initialize the Server certificate renewal schedule; retrying.");
+				}
+			}
 			try
 			{
 				adaptiveTuner?.TuneIfNeeded();

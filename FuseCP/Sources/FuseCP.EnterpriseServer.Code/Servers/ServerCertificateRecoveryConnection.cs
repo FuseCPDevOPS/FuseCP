@@ -39,6 +39,8 @@ namespace FuseCP.EnterpriseServer
 	{
 		private const string IdentifiedPreflight = "Identified:Preflight";
 		private const string IdentifiedBinding = "Identified:Binding";
+		private const string IdentifiedStarting = "Identified:Starting";
+		private const string IdentifiedActivation = "Identified:Activation";
 		private readonly ServerCertificatePinSnapshot snapshot;
 		private readonly RegisteredOsService registeredOsService;
 		private readonly RemoteOperatingSystem operatingSystem;
@@ -255,6 +257,39 @@ namespace FuseCP.EnterpriseServer
 			operation.TargetServiceId == registeredOsService.ServiceId &&
 			operation.TargetProviderId == registeredOsService.ProviderId &&
 			string.Equals(operation.TargetProviderType, registeredOsService.ProviderType, StringComparison.Ordinal);
+
+		// Staged only: the recorded identity is not yet sufficient to authorize remote mutation.
+		private void StartIdentifiedActivation(Guid operationId, Guid helperIdentity)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			if (helperIdentity == Guid.Empty)
+				throw new ArgumentException("A certificate helper identifier is required.", nameof(helperIdentity));
+
+			using DataContext database = OpenDatabase();
+			ServerCertificateOperationStore.RequireCleanContext(database);
+			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			int owned = database.Set<ServerCertificateOperationEntity>()
+				.Where(item => item.ServerId == snapshot.ServerId &&
+					item.OperationId == operationId && item.Kind == IdentifiedPreflight)
+				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedStarting));
+			if (owned != 1)
+				throw new InvalidOperationException("The identified certificate preflight is no longer owned by this operation.");
+
+			EnsureCurrentTarget(database);
+			var operation = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
+				.Single(item => item.ServerId == snapshot.ServerId);
+			if (!MatchesRecordedTarget(operation) || operation.TargetHelperIdentity != helperIdentity)
+				throw new InvalidOperationException("The recorded certificate operation target or helper does not match.");
+
+			int started = database.Set<ServerCertificateOperationEntity>()
+				.Where(item => item.ServerId == snapshot.ServerId &&
+					item.OperationId == operationId && item.Kind == IdentifiedStarting)
+				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedActivation));
+			if (started != 1)
+				throw new InvalidOperationException("The identified certificate activation could not be started.");
+			transaction.Commit();
+		}
 
 		public void ReleaseActivationIdentityPreflight(Guid operationId)
 		{

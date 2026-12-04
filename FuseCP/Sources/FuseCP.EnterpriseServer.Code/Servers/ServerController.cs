@@ -653,6 +653,16 @@ namespace FuseCP.EnterpriseServer
 
 		public ServerCertificateEnrollmentResult IssueServerCertificate(int serverId)
 		{
+			return IssueServerCertificate(serverId, null);
+		}
+
+		internal ServerCertificateEnrollmentResult IssueServerCertificateForRenewal(int serverId, DateTime minimumValidUntilUtc)
+		{
+			return IssueServerCertificate(serverId, minimumValidUntilUtc);
+		}
+
+		private ServerCertificateEnrollmentResult IssueServerCertificate(int serverId, DateTime? minimumValidUntilUtc)
+		{
 			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
 				| DemandAccount.IsAdmin);
 			if (accountCheck < 0)
@@ -683,7 +693,8 @@ namespace FuseCP.EnterpriseServer
 				serverId,
 				serverUrl,
 				DateTime.UtcNow,
-				addresses);
+				addresses,
+				minimumValidUntilUtc);
 			if (existing != null)
 			{
 				transaction.Commit();
@@ -748,7 +759,32 @@ namespace FuseCP.EnterpriseServer
 			return ServerCertificateEnrollmentStore.GetEnrollments(database, serverId);
 		}
 
+		public bool SetServerCertificateRevoked(string certificateFingerprint, bool confirmed)
+		{
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0 || SecurityContext.User.UserId <= 0 ||
+				SecurityContext.User.Status != UserStatus.Active)
+				throw new UnauthorizedAccessException("An active, non-demo administrator is required to revoke a Server certificate.");
+			if (!confirmed)
+				throw new InvalidOperationException("Certificate revocation must be explicitly confirmed.");
+			using DataProvider database = Database.Context;
+			return ServerCertificateEnrollmentStore.RecordRevocation(
+				database, certificateFingerprint, SecurityContext.User.UserId);
+		}
+
 		public ServerCertificateActivationResult ActivateServerCertificate(int serverId)
+		{
+			return ActivateServerCertificate(serverId, null);
+		}
+
+		internal ServerCertificateActivationResult ActivateRenewedServerCertificate(int serverId, string expectedFingerprint)
+		{
+			ArgumentException.ThrowIfNullOrWhiteSpace(expectedFingerprint);
+			return ActivateServerCertificate(serverId, expectedFingerprint);
+		}
+
+		private ServerCertificateActivationResult ActivateServerCertificate(int serverId, string expectedFingerprint)
 		{
 			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
 				| DemandAccount.IsAdmin);
@@ -776,6 +812,11 @@ namespace FuseCP.EnterpriseServer
 				enrollment.AuthorityCertificate.Length == 0 ||
 				enrollment.KeyId == Guid.Empty)
 				throw new InvalidOperationException("The Server has no valid issued certificate available for activation.");
+			if (expectedFingerprint != null && !string.Equals(
+				FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(enrollment.CertificateFingerprint),
+				FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(expectedFingerprint),
+				StringComparison.Ordinal))
+				throw new InvalidOperationException("The available certificate changed during renewal; activation was not started.");
 
 			List<ServiceInfo> osServices = GetServicesByServerIdGroupName(serverId, ResourceGroups.Os);
 			if (osServices == null || osServices.Count == 0)

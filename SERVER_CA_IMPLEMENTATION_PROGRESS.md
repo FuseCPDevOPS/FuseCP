@@ -4,16 +4,154 @@ Status snapshot: 2026-12-04. This is not a production-readiness assessment.
 
 ## Server certificate revocation
 
-- Revocation is not yet available. The Enterprise CA inventory displays a
-  disabled Revoke button and an availability notice. Before enabling it, add
-  an administrator-authorized and confirmed action and a warning that
-  revoking an active certificate interrupts management of the Server.
+- Renewal task work in progress: source changes register a daily 02:00 local
+  schedule at Enterprise startup and renew enrolled, pinned Windows Servers
+  at or inside the 30-day window. They issue a replacement and activate it;
+  per-Server failures are written to the task log. Existing manual issuance
+  retains its original reuse behavior. The schedule is created without a
+  database migration and the administrator can change its time, but not
+  disable, delete or change its daily cadence through the scheduler API.
+- These startup changes force the **entire Enterprise scheduler** on, including
+  other enabled schedules, even if configured off. Freeze mode can still skip
+  executions. The user explicitly chose this behavior. Email and persistent
+  login-banner alerts, including
+  deduplication and clearing, are not implemented. Administrators must avoid
+  revocation while scheduled issuance, activation, rollback or delayed helper
+  work is in progress.
+- Twenty-five isolated SQLite enrollment and schedule tests passed, including
+  registration, repeat registration, invalid metadata, duplicate detection,
+  and preservation of wall-clock values when tagging schedule updates as UTC
+  for PostgreSQL.
+  Isolated compile-only checks of the standalone and embedded startup code
+  passed. Actual scheduled renewal/activation has not been verified;
+  PostgreSQL and MySQL/MariaDB startup, cross-provider registration, time-zone
+  behavior, and production readiness remain open.
+- On 2026-12-04 the renewal changes were deployed to the authorized local
+  test installation. A copy-only SQL Server database backup was verified
+  before deployment, and the previous Portal and Enterprise binaries were
+  saved in the session backup directory. The Portal and Enterprise IIS pools
+  and certificate signer were restarted; the Server activator was not stopped.
+  SQL Server registered one enabled daily renewal schedule for 02:00 on
+  2026-12-05, and the authenticated Portal displayed it. The Portal HTTPS
+  probe returned 200 and the signer and both application pools were running.
+  No enrolled certificate was within 30 days of expiry at deployment; no
+  scheduled run or certificate renewal was performed.
+
+- Current design: the administrator is responsible for ensuring that
+  issuance, activation, rollback and delayed helper work are not running
+  before revoking. The action does not automatically coordinate with them.
+  Overlapping operations can leave the Server binding and Enterprise pin
+  mismatched and require manual repair. A timeout or Enterprise process exit
+  does not establish that the helper has stopped.
+- Before use, apply the revocation migration and update every Enterprise
+  instance that can contact Servers; older versions do not enforce revocation.
+  Verify the fingerprint and the intended replacement before revoking an
+  active certificate: Enterprise will stop managing Servers that present it.
+  If the status of an earlier operation is uncertain, resolve that uncertainty
+  before proceeding. The confirmation warns about the operational restriction.
+  Revocation affects all matching enrollment fingerprints in Enterprise only;
+  it does not change the Server certificate or system trust stores. Requests
+  already in flight may complete. Recovery remains unavailable.
+- The source now exposes the administrator-confirmed revocation action without
+  the test-only environment gate and displays revoked inventory entries.
+  Twenty-eight isolated enrollment and revocation tests passed, including
+  authorization, confirmation, fingerprint-wide revocation and inventory
+  status. The Enterprise service, generated client, Portal and Portal Modules
+  compiled with isolated output; the generated REST action uses POST.
+  The local test installation was updated and the obsolete Portal pool opt-in
+  removed. The two FuseCP IIS pools and signer were restarted with operator
+  confirmation; the authenticated CA page displayed the new warning and
+  Revoke button, and its confirmation was cancelled. No certificate was
+  revoked. An accepted Portal postback, actual end-to-end revocation and
+  production deployment have not yet been validated.
+- The entries below are historical checkpoints. References in those entries
+  to production revocation being blocked reflect the earlier automatic
+  coordination design, not the current administrator-managed restriction.
+
+- On 2026-12-04 the Portal JavaScript failure was traced to the earlier
+  compile-only deployment omitting embedded resources. Portal and Portal
+  Modules were rebuilt with `PrepareResources`, deployed, and the Portal pool
+  restarted. On the authenticated CA page both WebResource requests returned
+  HTTP 200, `ShowProgressDialogInternal` was present, and a reload produced no
+  page errors. The isolated build used
+  `-t:PrepareResources;Compile;CopyFilesToOutputDirectory`; a `Compile`-only
+  output is not suitable for deployment because it can omit embedded resources.
+  No revocation was performed. Production revocation remains blocked until
+  activation and rollback participate in durable coordination.
+- On 2026-12-04 the disposable local SQL Server database `FuseCP` received
+  `AddServerCertificateRevocation`, `AddServerCertificateOperations`, and
+  `AddServerCertificateOperationTarget`. The EF-generated delta was rehearsed
+  in a rolled-back transaction before application. A copy-only database backup
+  was created with checksum and verified with `RESTORE VERIFYONLY`.
+  The Enterprise and Portal binaries were deployed, their IIS pools and the
+  certificate signer were restarted. This Portal invokes Enterprise in-process
+  using an assembly URL, so the test-only opt-in is on the Portal pool, not
+  the separate Enterprise pool. Both pools and the signer are running;
+  Portal login responds and the Enterprise SOAP WSDL advertises the revocation
+  operation. After signing in again, the CA page loaded with the action enabled;
+  its confirmation appeared and cancellation was tested without revoking a
+  certificate. An accepted postback and actual revocation remain unverified.
+  At that checkpoint the page reported a `WebResource.axd` 404 and
+  `ShowProgressDialogInternal` JavaScript error; the subsequent resource-complete
+  deployment above fixed those errors. Remove the Portal pool opt-in after
+  disposable testing.
+  The migrations add nullable revocation columns, the operations table and its
+  nullable target identity columns; no generated install scripts were changed
+  during deployment.
+- On 2026-12-04, reran the isolated enrollment/revocation selection: 29 passed.
+  Separately, 23 isolated certificate fingerprint and HTTPS transport tests
+  passed. At that checkpoint, the test-only action was not deployed and no
+  authenticated end-to-end revocation had been performed.
+- Production revocation is not available. An explicitly opted-in,
+  **uncoordinated test-only** action is now present in source for disposable
+  environments, as authorized by the user. It is deployed locally for testing,
+  but has not been end-to-end validated. The Enterprise process must have
+  `FUSECP_TEST_ONLY_UNCOORDINATED_CERTIFICATE_REVOCATION=1` to enable it;
+  absence or any other value disables it. The CA inventory shows a test-only
+  button and warns that activation and rollback are not coordinated.
+  The action requires an active non-demo administrator with a positive user
+  ID and an explicit confirmation; the built-in supervisor fallback cannot
+  perform it. The generated Enterprise REST contract uses POST. Revocation
+  applies to every matching enrollment fingerprint and does not change the
+  Server certificate or system trust stores.
+  **Do not use this bypass outside disposable tests.** It does not reject
+  concurrent issuance, activation, rollback or delayed helper work; a race can
+  leave the Server binding and Enterprise pin mismatched. Revoking the active
+  certificate interrupts Enterprise management, already in-flight requests
+  may complete, and older Enterprise instances do not enforce revocation.
+  Isolate or update other Enterprise instances and do not test while any
+  certificate operation or helper rollback may still be running. Do not infer
+  quiescence from a timeout or Enterprise process exit.
+  Recovery remains unavailable. Remove the opt-in after testing; this bypass
+  is not a replacement for durable coordination.
+- The test-only controller and duplicate-fingerprint revocation were exercised
+  using a disposable SQLite database, including missing/misconfigured opt-in,
+  missing confirmation, unauthenticated, non-administrator, demo, suspended,
+  invalid-status and supervisor callers. Twenty-nine isolated enrollment and
+  revocation cases passed. The Enterprise generated contract was inspected for
+  POST; the Enterprise service, generated client, Portal and Portal Modules
+  compiled with isolated output, without deployment post-build targets. The
+  first isolated service compile attempt failed while generator output was
+  shared in parallel; the serial retry passed.
+  Neither the actual authenticated SOAP/REST route nor Portal postback has
+  been exercised. No service, live database, certificate, or local runtime
+  configuration was changed in this pass.
+
+  ```powershell
+  dotnet test C:\Users\Administrator\.copilot\session-state\a0fcacd2-59ed-4063-9660-c3bc62d6e05d\files\ca-operation-tests\OperationStore.Tests.csproj --no-restore --filter "FullyQualifiedName~ServerCertificateEnrollmentStoreTests|FullyQualifiedName~Revok" -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-revoke-tests\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-revoke-providers\ -p:NuGetAudit=false -v minimal
+  dotnet msbuild FuseCP\Sources\FuseCP.EnterpriseServer\FuseCP.EnterpriseServer.csproj -t:Compile -m:1 -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v:minimal
+  dotnet build FuseCP\Sources\FuseCP.EnterpriseServer\WebServices\FuseCP.Build\FuseCP.EnterpriseServer.Client.csproj --no-restore -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v minimal
+  dotnet msbuild FuseCP\Sources\FuseCP.WebPortal\FuseCP.WebPortal.csproj '-t:Compile;CopyFilesToOutputDirectory' -m:1 -p:BuildProjectReferences=false -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v:minimal
+  dotnet msbuild FuseCP\Sources\FuseCP.WebPortal\DesktopModules\FuseCP\FuseCP.Portal.Modules.csproj -t:Compile -m:1 -p:BuildProjectReferences=false -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v:minimal
+  pwsh -NoProfile -File FuseCP\Tools\run-gui-modernization-guards.ps1 -FailOnHardRegressions
+  ```
 - The enrollment store now has nullable revocation time and actor fields.
-  Recording a revocation preserves the first actor and time, and revoked
-  enrollments are excluded from certificate reuse. This store operation is not
-  exposed by an Enterprise endpoint. EF-generated
+  Recording a revocation preserves the first actor and time, and fingerprints
+  revoked on any enrollment are excluded from certificate reuse. It is exposed
+  only through the explicitly opted-in test-only endpoint described above. EF-generated
   `AddServerCertificateRevocation` migrations and install scripts cover
-  SqlServer, MySql, PostgreSql and Sqlite; they have not been deployed.
+  SqlServer, MySql, PostgreSql and Sqlite; the local SQL Server migrations have
+  since been deployed as noted above.
 - Enterprise Server HTTPS clients now check the actual peer fingerprint against
   the enrollment store on TLS connection and before subsequent requests,
   including reused channels. Lookup failures reject the request. Unpinned
@@ -41,6 +179,22 @@ Status snapshot: 2026-12-04. This is not a production-readiness assessment.
   The full fresh MariaDB migration chain failed earlier on an existing
   `ServiceDefaultProperties`/`Providers` foreign-key error before reaching this
   migration. SQL Server and PostgreSQL migrations were generated but not applied.
+- Certificate reuse now checks revocation across every enrollment with the
+  same fingerprint, including enrollments for other Servers and differences in
+  letter case. Previously, a later unrevoked duplicate row could be selected
+  for issuance or activation even though Enterprise already rejected that
+  fingerprint. A different unrevoked fingerprint can still be reused.
+  Isolated SQLite tests covered both cases; 19 focused enrollment and
+  revocation cases passed with the existing isolated harness. No Server
+  component, database schema, migration or install script changed. This does
+  not serialize revocation with in-flight issuance, activation or automatic
+  rollback, and did not enable the Revoke action at that checkpoint.
+  Validation:
+
+  ```powershell
+  dotnet test C:\Users\Administrator\.copilot\session-state\a0fcacd2-59ed-4063-9660-c3bc62d6e05d\files\ca-operation-tests\OperationStore.Tests.csproj --no-restore --filter "FullyQualifiedName~ServerCertificateEnrollmentStoreTests" -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\revoke-tests\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\revoke-providers\ -p:NuGetAudit=false -v minimal
+  dotnet test C:\Users\Administrator\.copilot\session-state\a0fcacd2-59ed-4063-9660-c3bc62d6e05d\files\ca-operation-tests\OperationStore.Tests.csproj --no-build --no-restore --filter "FullyQualifiedName~Revok|FullyQualifiedName~ServerCertificateEnrollmentStoreTests" -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\revoke-tests\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\revoke-providers\ -v minimal
+  ```
 - Activation now checks both the issued and rollback fingerprints for recorded
   revocation before invoking the Server helper, checks the issued fingerprint
   again before saving the new pin, and checks the rollback fingerprint before
@@ -54,7 +208,8 @@ Status snapshot: 2026-12-04. This is not a production-readiness assessment.
   foundation only: issuance, activation, rollback and revocation do **not**
   use it yet, and it does not itself authorize requests, report a retry
   message, establish remote quiescence, or provide a user-facing recovery
-  action. Do not deploy it as completed lifecycle coordination or enable Revoke.
+  action. Do not deploy it as completed lifecycle coordination or enable
+  production revocation.
 - The EF-generated `AddServerCertificateOperations` migrations add
   `ServerCertificateOperations` for SqlServer, MySql, PostgreSql and Sqlite;
   both sets of generated install scripts were updated. The new migrations have
@@ -267,9 +422,9 @@ Status snapshot: 2026-12-04. This is not a production-readiness assessment.
   lifecycle does not use it, service properties, Server runtime mode and the
   new certificate pin are not recorded, and existing Server/service/provider
   writers and older Enterprise versions can bypass coordination. Checks cannot
-  prevent changes after a check. There is no identified remote-start transition, recovery
-  verification, authorization, confirmation, or safe restore workflow yet;
-  public recovery and Revoke remain blocked.
+  prevent changes after a check. There is no usable identified remote-start transition,
+  recovery verification, authorization, confirmation, or safe restore workflow yet;
+  public recovery and production revocation remain blocked.
   `AddServerCertificateOperationTarget` EF migrations add six nullable columns
   to `ServerCertificateOperations` for SqlServer, MySql, PostgreSql and Sqlite;
   old records retain null evidence and must not be treated as identified.
@@ -286,6 +441,37 @@ Status snapshot: 2026-12-04. This is not a production-readiness assessment.
   solution scope sync also passed. These checks do not establish readiness for
   pre-production: complete the integration and safety work above, then validate
   on explicitly authorized disposable infrastructure.
+- A private, isolated-test-only identified activation transition now locks the
+  owned `Identified:Preflight` row, rechecks the recorded target and acknowledged
+  helper against the current connection, and commits `Identified:Activation`.
+  Release and start race on the same row: once start commits, preflight release
+  fails; if release wins, start fails. A failed transaction preserves preflight;
+  an uncertain commit must be resolved by inspecting the durable record.
+  The transition sends no remote request and is deliberately not callable by
+  the live lifecycle. It is **not** sufficient to permit helper enablement or
+  certificate mutation: the new fingerprint, runtime and service-property
+  evidence are still not durably bound, competing writers and older binaries
+  remain unprotected, and the snapshot checks cannot prevent edits after
+  commit. Older or incomplete identity records remain unusable. Recovery and
+  production revocation remain disabled.
+  Isolated SQLite tests covered both sequential orderings and a concurrent
+  start/release race, stale ownership, missing or different helper identity,
+  incomplete or changed target, changed service, and a failed final update.
+  The isolated coordination, operation-store and recovery regression selection
+  passed 117 cases. SQL Server, PostgreSQL and MariaDB locking, a crashed
+  helper and real transport/IIS were not tested. No schema, migration or
+  generated install SQL changed; the staged EF transaction updates only the
+  operation kind and rolls back on verification failure.
+  Validation commands:
+
+  ```powershell
+  pwsh -NoProfile -File FuseCP\Tools\Start-Of-Day.ps1 -SkipEnvironmentCheck
+  dotnet test C:\Users\Administrator\.copilot\session-state\a0fcacd2-59ed-4063-9660-c3bc62d6e05d\files\ca-operation-tests\OperationStore.Tests.csproj --no-restore --filter "FullyQualifiedName~ServerCertificateRecoveryCoordinatorTests|FullyQualifiedName~ServerCertificateOperationStoreTests|FullyQualifiedName~ServerCertificateActivationCoordinatorTests" -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\identified-tests\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\server-providers\ -p:NuGetAudit=false -v minimal
+  ```
+
+  Both passed. The start-of-day environment check was skipped to avoid
+  starting shared services; the isolated harness does not run the normal
+  Enterprise or Server test initializers.
 - A staged recovery-ownership handoff can atomically replace an activation,
   rollback or recovery operation ID with a distinct recovery ID, after
   locking and checking the recorded Server connection and pin. The previous
@@ -846,11 +1032,11 @@ the Portal IIS application-pool identity.
 3. Integrate and validate restricted activator installation on clean Windows
    Server deployments, and repeat rollback and recovery tests before
    production.
-4. Transition Enterprise connections to verified CA trust and implement
-   automatic renewal for Windows and Linux. Add a required daily scheduler
-   task, with configurable run time but no disable/frequency option, to renew
-   certificates at 30 days remaining and report failures or impending expiry
-   by email and a persistent ServerAdmin login banner.
+4. Validate the in-progress Windows daily renewal task and implement Linux
+   renewal. Add deduplicated email and persistent ServerAdmin login-banner
+   alerts for failures or impending expiry, clearing them on resolution.
+   CA-root trust distribution remains separate from the current pin-based
+   Enterprise connections.
 5. Implement the isolated Linux signer service and keep it available to
    embedded Enterprise through restricted local IPC.
 6. Exercise fresh enrollment, rejection paths, renewal, rollback and recovery

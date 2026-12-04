@@ -21,6 +21,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
 using System.Web;
+using System.Web.UI.WebControls;
 using FuseCP.EnterpriseServer;
 
 namespace FuseCP.Portal
@@ -37,6 +38,11 @@ namespace FuseCP.Portal
 			if (IsPostBack)
 				return;
 
+			await BindAuthority();
+		}
+
+		private async Task BindAuthority()
+		{
 			try
 			{
 				ServerCertificateAuthorityInfo authority = await ES.Services.Servers.GetServerCertificateAuthorityAsync();
@@ -63,7 +69,29 @@ namespace FuseCP.Portal
 			}
 		}
 
-		private async Task<List<IssuedCertificateView>> GetCertificateDetails(ServerCertificateIssuedInfo[] certificates)
+		protected async void rptCertificates_ItemCommand(object source, RepeaterCommandEventArgs e)
+		{
+			if (!string.Equals(e.CommandName, "Revoke", StringComparison.Ordinal))
+				return;
+
+			try
+			{
+				bool changed = await ES.Services.Servers.SetServerCertificateRevokedAsync(
+					(string)e.CommandArgument, true);
+				await BindAuthority();
+				lblRevocationResult.Text = HttpUtility.HtmlEncode(GetLocalizedString(
+					changed ? "RevokeCompleted.Text" : "RevokeAlreadyRecorded.Text"));
+				lblRevocationResult.Visible = true;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) &&
+				!(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				ShowErrorMessage("SERVER_CERTIFICATE_REVOKE", ex);
+			}
+		}
+
+		private async Task<List<IssuedCertificateView>> GetCertificateDetails(
+			ServerCertificateIssuedInfo[] certificates)
 		{
 			var enrollmentsByServer = new Dictionary<int, ServerCertificateEnrollmentResult[]>();
 			var result = new List<IssuedCertificateView>(certificates.Length);
@@ -96,6 +124,9 @@ namespace FuseCP.Portal
 					CertificateFingerprint = issued.CertificateFingerprint,
 					Subject = certificate.Subject,
 					Issuer = certificate.Issuer,
+					IsRevoked = issued.IsRevoked,
+					RevokeConfirmation = "return confirm('" +
+						HttpUtility.JavaScriptStringEncode(GetLocalizedString("RevokeConfirmation.Text")) + "');",
 					SubjectAlternativeNames = GetSubjectAlternativeNames(certificate, GetLocalizedString("NoAlternativeNames.Text")),
 					CertificatePem = "-----BEGIN CERTIFICATE-----" + Environment.NewLine +
 						Convert.ToBase64String(certificate.RawData, Base64FormattingOptions.InsertLineBreaks) +
@@ -127,6 +158,8 @@ namespace FuseCP.Portal
 			public string CertificateFingerprint { get; set; }
 			public string Subject { get; set; }
 			public string Issuer { get; set; }
+			public bool IsRevoked { get; set; }
+			public string RevokeConfirmation { get; set; }
 			public string SubjectAlternativeNames { get; set; }
 			public string CertificatePem { get; set; }
 		}

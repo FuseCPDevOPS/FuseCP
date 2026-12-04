@@ -132,6 +132,12 @@ namespace FuseCP.EnterpriseServer
         }
 
         [WebMethod]
+        public bool SetServerCertificateRevoked(string certificateFingerprint, bool confirmed)
+        {
+            return ServerController.SetServerCertificateRevoked(certificateFingerprint, confirmed);
+        }
+
+        [WebMethod]
         public ServerCertificateActivationResult ActivateServerCertificate(int serverId)
         {
             return ServerController.ActivateServerCertificate(serverId);

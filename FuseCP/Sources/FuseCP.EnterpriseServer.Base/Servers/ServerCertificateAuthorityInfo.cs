@@ -37,6 +37,7 @@ namespace FuseCP.EnterpriseServer
 		public string ServerName { get; set; }
 		public string ServerUrl { get; set; }
 		public string CertificateFingerprint { get; set; }
+		public bool IsRevoked { get; set; }
 		public DateTime IssuedUtc { get; set; }
 		public DateTime NotBeforeUtc { get; set; }
 		public DateTime NotAfterUtc { get; set; }

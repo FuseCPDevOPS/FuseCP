@@ -42,6 +42,8 @@ namespace FuseCP.EnterpriseServer
 		{
 			ArgumentException.ThrowIfNullOrWhiteSpace(authorityThumbprint);
 			string normalizedThumbprint = authorityThumbprint.ToUpperInvariant();
+			var revokedEnrollments = database.Set<ServerCertificateEnrollment>()
+				.Where(enrollment => enrollment.RevokedUtc != null);
 			var certificates = database.Set<ServerCertificateEnrollment>()
 				.Where(enrollment => enrollment.AuthorityThumbprint.ToUpper() == normalizedThumbprint)
 				.OrderByDescending(enrollment => enrollment.IssuedUtc)
@@ -51,6 +53,8 @@ namespace FuseCP.EnterpriseServer
 					ServerName = enrollment.ServerName,
 					ServerUrl = enrollment.ServerUrl,
 					CertificateFingerprint = enrollment.CertificateThumbprint,
+					IsRevoked = revokedEnrollments.Any(revoked =>
+						revoked.CertificateThumbprint.ToUpper() == enrollment.CertificateThumbprint.ToUpper()),
 					IssuedUtc = enrollment.IssuedUtc,
 					NotBeforeUtc = enrollment.NotBeforeUtc,
 					NotAfterUtc = enrollment.NotAfterUtc
@@ -70,11 +74,16 @@ namespace FuseCP.EnterpriseServer
 			int serverId,
 			Uri serverUrl,
 			DateTime utcNow,
-			string[] discoveredAddresses = null)
+			string[] discoveredAddresses = null,
+			DateTime? minimumValidUntilUtc = null)
 		{
+			DateTime validUntil = minimumValidUntilUtc > utcNow ? minimumValidUntilUtc.Value : utcNow;
+			var revokedEnrollments = database.Set<ServerCertificateEnrollment>()
+				.Where(enrollment => enrollment.RevokedUtc != null);
 			List<ServerCertificateEnrollment> enrollments = database.Set<ServerCertificateEnrollment>()
-				.Where(enrollment => enrollment.ServerId == serverId && enrollment.NotAfterUtc > utcNow &&
-					enrollment.RevokedUtc == null)
+				.Where(enrollment => enrollment.ServerId == serverId && enrollment.NotAfterUtc > validUntil &&
+					!revokedEnrollments.Any(revoked =>
+						revoked.CertificateThumbprint.ToUpper() == enrollment.CertificateThumbprint.ToUpper()))
 				.OrderByDescending(enrollment => enrollment.IssuedUtc)
 				.ToList();
 
@@ -95,6 +104,23 @@ namespace FuseCP.EnterpriseServer
 			}
 
 			return null;
+		}
+
+		internal static int[] GetServersDueForRenewal(
+			FuseCP.EnterpriseServer.Data.DbContext database,
+			DateTime renewalDeadlineUtc)
+		{
+			return (from server in database.Set<FuseCP.EnterpriseServer.Data.Entities.Server>()
+				join enrollment in database.Set<ServerCertificateEnrollment>()
+					on server.ServerId equals enrollment.ServerId
+				where !server.VirtualServer &&
+					server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Windows &&
+					server.CertificateFingerprint != null &&
+					server.CertificateFingerprint.ToUpper() == enrollment.CertificateThumbprint.ToUpper() &&
+					enrollment.NotAfterUtc <= renewalDeadlineUtc
+				select server.ServerId)
+				.Distinct()
+				.ToArray();
 		}
 
 		public static bool RecordRevocation(

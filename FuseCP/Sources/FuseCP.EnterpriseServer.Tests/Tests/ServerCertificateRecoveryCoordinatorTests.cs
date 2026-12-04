@@ -613,6 +613,187 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		[DataRow("missing-helper")]
+		[DataRow("wrong-helper")]
+		[DataRow("recorded-target")]
+		[DataRow("current-service")]
+		[DataRow("stale-owner")]
+		[DataRow("unidentified")]
+		public void IdentifiedStartRejectsUnprovenOrChangedIdentity(string failure)
+		{
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			try
+			{
+				SeedIdentifiedPreflight(path, helper);
+				using var connection = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
+				using (DataContext database = Open(path))
+				{
+					if (failure == "missing-helper")
+						database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
+							set.SetProperty(item => item.TargetHelperIdentity, (Guid?)null));
+					else if (failure == "recorded-target")
+						database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
+							set.SetProperty(item => item.TargetProviderType, "different-provider"));
+					else if (failure == "unidentified")
+						database.Set<ServerCertificateOperation>().ExecuteUpdate(set => set
+							.SetProperty(item => item.TargetServerUrl, (string)null)
+							.SetProperty(item => item.TargetHelperIdentity, (Guid?)null));
+					else if (failure == "current-service")
+						database.Set<Provider>().Where(item => item.ProviderId == 90001).ExecuteUpdate(set =>
+							set.SetProperty(item => item.ProviderType, "different-provider"));
+				}
+				Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(
+					connection, failure == "stale-owner" ? Guid.NewGuid() : owner,
+					failure == "wrong-helper" ? Guid.NewGuid() : helper));
+				using DataContext verify = Open(path);
+				Assert.AreEqual("Identified:Preflight", verify.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void IdentifiedStartAndReleaseRejectTheSecondAction(bool startFirst)
+		{
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			try
+			{
+				SeedIdentifiedPreflight(path, helper);
+				using var connection = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
+				if (startFirst)
+				{
+					StartIdentifiedActivation(connection, owner, helper);
+					Assert.ThrowsExactly<InvalidOperationException>(() => connection.ReleaseActivationIdentityPreflight(owner));
+				}
+				else
+				{
+					connection.ReleaseActivationIdentityPreflight(owner);
+					Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(connection, owner, helper));
+				}
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void IdentifiedStartDatabaseFailureRollsBackPreflight()
+		{
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			try
+			{
+				SeedIdentifiedPreflight(path, helper);
+				using var connection = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
+				using (DataContext database = Open(path))
+					database.Database.ExecuteSqlRaw(
+						"CREATE TRIGGER \"FailIdentifiedStart\" BEFORE UPDATE ON \"ServerCertificateOperations\" " +
+						"WHEN NEW.\"Kind\" = 'Identified:Activation' " +
+						"BEGIN SELECT RAISE(ABORT, 'simulated start failure'); END;");
+				Assert.ThrowsExactly<Microsoft.Data.Sqlite.SqliteException>(() => StartIdentifiedActivation(connection, owner, helper));
+				using DataContext verify = Open(path);
+				ServerCertificateOperation record = verify.Set<ServerCertificateOperation>().AsNoTracking().Single();
+				Assert.AreEqual("Identified:Preflight", record.Kind);
+				Assert.AreEqual(helper, record.TargetHelperIdentity);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public async Task IdentifiedStartAndPreflightReleaseHaveExactlyOneWinner()
+		{
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			try
+			{
+				SeedIdentifiedPreflight(path, helper);
+				using var starter = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
+				using var releaser = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
+				using var barrier = new Barrier(2);
+				Task<bool> start = Task.Run(() => AttemptIdentifiedTransition(
+					barrier, () => StartIdentifiedActivation(starter, owner, helper)));
+				Task<bool> release = Task.Run(() => AttemptIdentifiedTransition(
+					barrier, () => releaser.ReleaseActivationIdentityPreflight(owner)));
+				bool[] outcomes = await Task.WhenAll(start, release);
+				Assert.AreEqual(1, outcomes.Count(result => result));
+				using DataContext verify = Open(path);
+				ServerCertificateOperation record = verify.Set<ServerCertificateOperation>().AsNoTracking().SingleOrDefault();
+				if (outcomes[0])
+				{
+					Assert.IsNotNull(record);
+					Assert.AreEqual("Identified:Activation", record.Kind);
+					Assert.AreEqual(helper, record.TargetHelperIdentity);
+					Assert.ThrowsExactly<InvalidOperationException>(() => releaser.ReleaseActivationIdentityPreflight(owner));
+				}
+				else
+				{
+					Assert.IsNull(record);
+					Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(starter, owner, helper));
+				}
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		private static bool AttemptIdentifiedTransition(Barrier barrier, Action action)
+		{
+			if (!barrier.SignalAndWait(TimeSpan.FromSeconds(30)))
+				throw new TimeoutException("The identified preflight race did not start.");
+			try
+			{
+				action();
+				return true;
+			}
+			catch (InvalidOperationException exception)
+			{
+				StringAssert.Contains(exception.Message, "preflight is no longer owned");
+				return false;
+			}
+		}
+
+		private static void SeedIdentifiedPreflight(string path, Guid helper)
+		{
+			using DataContext database = Open(path);
+			database.Set<ServerCertificateOperation>().ExecuteUpdate(set => set
+				.SetProperty(item => item.Kind, "Identified:Preflight")
+				.SetProperty(item => item.TargetServerUrl, ServerUrl)
+				.SetProperty(item => item.TargetServerFingerprint, Pin)
+				.SetProperty(item => item.TargetServiceId, 90001)
+				.SetProperty(item => item.TargetProviderId, 90001)
+				.SetProperty(item => item.TargetProviderType, "test-os-provider")
+				.SetProperty(item => item.TargetHelperIdentity, helper));
+		}
+
+		private static void StartIdentifiedActivation(
+			ServerCertificateRecoveryConnection connection, Guid owner, Guid helper)
+		{
+			MethodInfo method = typeof(ServerCertificateRecoveryConnection).GetMethod(
+				"StartIdentifiedActivation", BindingFlags.Instance | BindingFlags.NonPublic)
+				?? throw new InvalidOperationException("The staged identified transition was not found.");
+			try
+			{
+				method.Invoke(connection, new object[] { owner, helper });
+			}
+			catch (TargetInvocationException exception) when (exception.InnerException != null)
+			{
+				ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
+				throw;
+			}
+		}
+
+		[TestMethod]
 		public async Task PreparedIdentityIsBoundToRecordedTargetAndCannotBeReplaced()
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();

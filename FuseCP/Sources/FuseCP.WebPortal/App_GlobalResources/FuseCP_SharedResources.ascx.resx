@@ -912,6 +912,9 @@
   <data name="Error.SERVER_CERTIFICATE_ISSUE" xml:space="preserve">
     <value>Error issuing or retrieving the Server TLS certificate</value>
   </data>
+  <data name="Error.SERVER_CERTIFICATE_REVOKE" xml:space="preserve">
+    <value>Error recording Server certificate revocation</value>
+  </data>
   <data name="Error.SERVER_CERTIFICATE_STATUS" xml:space="preserve">
     <value>Error verifying the Server IIS certificate binding</value>
   </data>
@@ -2228,6 +2231,9 @@
   </data>
   <data name="SchedulerTask.SCHEDULE_TASK_AUDIT_LOG_REPORT" xml:space="preserve">
     <value>Send Audit Log Report</value>
+  </data>
+  <data name="SchedulerTask.SCHEDULE_TASK_RENEW_SERVER_CERTIFICATES" xml:space="preserve">
+    <value>Renew Server Certificates</value>
   </data>
   <data name="SchedulerTask.SCHEDULE_TASK_CHECK_WEBSITES_SSL" xml:space="preserve">
     <value>Check websites SSL certificate</value>
