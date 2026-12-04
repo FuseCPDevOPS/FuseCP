@@ -23,9 +23,40 @@ Status snapshot: 2026-12-04. This is not a production-readiness assessment.
 - Isolated issuer and Windows CA-key validation tests passed for P-256 and
   P-384 combinations and rejection of P-521; the isolated activator algorithm
   selection test passed. The Windows 2016 provider compiled in isolated output.
-  Real signer bootstrap, P-384 CSR generation with machine keys, Server
-  transport, helper activation and IIS have not been tested for this change.
-  These changes have not been deployed.
+  The new CA bootstrap path remains untested on real infrastructure.
+- On 2026-12-04 the P-384 support and renewal-error email source changes were
+  deployed to the authorized local test installation. Enterprise and the
+  signer were updated first, followed by the Server activator and Windows
+  provider. The previous binaries were backed up and deployment hashes
+  verified. The signer, activator, and affected IIS pools were running after
+  restart; the Portal returned a login redirect and the Server returned HTTP
+  200. The activator was unexpectedly stopped during the Enterprise phase;
+  its stop cause was not established, and it was restarted before continuing.
+  The existing CA and Server certificates were not changed, and no
+  database migration was applied.
+- On 2026-12-04 an administrator authorized an issuance and activation test
+  for local test Server 9 (`127.0.0.1:9003`). Enterprise issued a new
+  certificate from the existing P-256 CA; its P-384 public key, SHA-256
+  fingerprint and chain were verified before activation. The Portal reported
+  successful IIS activation and Enterprise pin update with rollback retained.
+  An independent pinned TLS probe confirmed the expected P-384 certificate,
+  hostname and TLS 1.3. This was manual issuance, not a scheduled renewal.
+- An authorized simulated renewal-error summary was attempted through the
+  renewal email sender, with test-only content. The configured local SMTP
+  port 25 initially refused connections. After the administrator authorized
+  starting the manually configured MailEnable SMTP Connector, a second
+  attempt also returned `-1921`; no successful acceptance was confirmed.
+  Diagnostics found the configured SMTP authentication password absent.
+  The local connection did not use TLS, and the connector listens on all
+  interfaces. After SMTP settings were saved, authentication succeeded and
+  one test summary was accepted by SMTP. The administrator then authorized
+  starting the MailEnable transfer and postoffice services; the inbound SMTP
+  queue dropped from one file to zero, and the administrator confirmed receipt.
+  All three services were left running. A real scheduled renewal remains
+  unverified.
+- The administrator-only System Settings page was temporarily restored so an
+  administrator could save SMTP settings. Its uncommitted menu change was
+  subsequently reverted at the user's request; saved SMTP settings were kept.
 
 ## Server certificate revocation
 
