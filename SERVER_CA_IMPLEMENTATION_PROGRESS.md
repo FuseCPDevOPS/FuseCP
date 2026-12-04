@@ -2,6 +2,31 @@
 
 Status snapshot: 2026-12-04. This is not a production-readiness assessment.
 
+## P-384 default and upgrade order
+
+- New Windows Server CA keys and Server CSR keys use ECDSA P-384 and
+  SHA-384. Issuance and activation continue to accept existing P-256 keys;
+  supported RSA issuance remains unchanged. Certificate fingerprints remain
+  SHA-256. P-384 is not post-quantum cryptography.
+- Upgrade every Enterprise instance and its signer to versions accepting
+  P-384 CSRs before deploying the Windows OS provider that generates them.
+  Upgrade the Server activation helper before deploying the provider, since
+  the daily task may issue and activate a replacement automatically. Complete
+  the other protocol upgrades described below before attempting issuance.
+  Mixed older components may reject the new keys.
+- The upgrade does not automatically replace an existing CA. Existing enrolled
+  Server certificates remain subject to the normal renewal schedule; renewed
+  certificates use the upgraded provider's new keys. Replacing an existing CA
+  changes trust and pins and requires a separately designed and validated
+  migration and recovery procedure; do not reinitialize a live CA as an upgrade
+  step.
+- Isolated issuer and Windows CA-key validation tests passed for P-256 and
+  P-384 combinations and rejection of P-521; the isolated activator algorithm
+  selection test passed. The Windows 2016 provider compiled in isolated output.
+  Real signer bootstrap, P-384 CSR generation with machine keys, Server
+  transport, helper activation and IIS have not been tested for this change.
+  These changes have not been deployed.
+
 ## Server certificate revocation
 
 - Portal banner source changes add persistent notifications addressed to all
@@ -668,12 +693,9 @@ renewal should be automatic. A narrowly scoped privileged Windows helper was
 approved for IIS binding activation, not unrestricted command execution or
 blanket administrator privileges.
 
-The current algorithm recommendation is ECDSA P-256 with SHA-256 for new
-Server TLS certificates, while accepting RSA 2048-4096-bit CSRs during
-transition. The CA signing key is a separate choice; the issuer prototype
-supports ECDSA P-256 or RSA 3072-4096-bit CA keys. Since the Server component
-requires .NET 10, ECDSA P-256 is the recommendation for newly created CAs;
-RSA CA support remains for migration and interoperability.
+The default for new CA and Server keys is ECDSA P-384 with SHA-384.
+The issuer also accepts existing P-256 keys and RSA 2048-4096-bit Server
+keys or RSA 3072-4096-bit CA keys for compatibility.
 
 ### CA signing-key protection recommendation
 
@@ -730,12 +752,12 @@ when the issue is resolved.
 - Updating a pinned Server to an HTTP URL now fails instead of silently
   removing the pin and continuing with a downgraded connection.
 - An isolated Enterprise issuer core now validates PKCS#10 request signatures,
-  accepts ECDSA P-256 or RSA 2048-4096-bit Server keys, derives the certificate
+  accepts ECDSA P-256/P-384 or RSA 2048-4096-bit Server keys, derives the certificate
   identity from the HTTPS Server URL and eligible Server-reported IP addresses,
   and issues a 90-day server-auth certificate whose validity cannot exceed the
   CA certificate. It ignores
-  CSR-requested names and accepts ECDSA P-256 or RSA 3072-4096-bit CA keys.
-  ECDSA P-256 is recommended for new CAs; RSA support remains for migration.
+  CSR-requested names and accepts ECDSA P-256/P-384 or RSA 3072-4096-bit CA keys.
+  ECDSA P-384 is the default for new CAs; RSA support remains for migration.
   Windows issuance is now connected to the authenticated Enterprise server
   API and a protected machine certificate store.
 - `FuseCP/Tools/Install-ServerCertificateSigner.ps1` installs a dedicated
@@ -750,7 +772,7 @@ when the issue is resolved.
   Enterprise identity is separate and must match the actual Enterprise
   process identity.
 - `FuseCP/Tools/Initialize-ServerCertificateAuthority.ps1` requires the
-  signer service to be installed and running. It creates a 10-year ECDSA P-256
+  signer service to be installed and running. It creates a 10-year ECDSA P-384
   CA with a random full-GUID subject and non-exportable signing-only
   LocalMachine CNG key. The key file grants access only to SYSTEM,
   Administrators, and the signer service. The public metadata directory is
@@ -782,15 +804,15 @@ when the issue is resolved.
   Discovery is capped at 128 addresses and fails explicitly when the response
   is invalid or too large. The Server's authenticated report is not independent
   proof of ownership; a compromised Server can claim another eligible address.
-  Update the managed Server before Enterprise and the signer; older components
-  cannot complete this issuance protocol. This does not automatically deploy,
+  All components must support this issuance protocol; follow the P-384 upgrade
+  order above. This does not automatically deploy,
   activate or renew a certificate.
 - The discovery and signer changes were compiled but have not been deployed
   or tested end-to-end against the local managed Server. Focused issuer and
   enrollment tests were invoked directly, and read-only Windows address
   discovery was checked. The normal test assembly initialization was not run
   because it changes services, certificates and databases on the shared host.
-- The Windows OS provider now creates ECDSA P-256 CSRs with persistent,
+- The Windows OS provider now creates ECDSA P-384 CSRs with persistent,
   non-exportable machine CNG keys and can delete those keys by ID. The
   authenticated `OperatingSystem` service exposes these operations; Windows
   2019/2022/2025 providers inherit the implementation. Linux Server key

@@ -92,7 +92,7 @@ try {
     $keyParameters.KeyUsage = [System.Security.Cryptography.CngKeyUsages]::Signing
     $keyParameters.ExportPolicy = [System.Security.Cryptography.CngExportPolicies]::None
     $key = [System.Security.Cryptography.CngKey]::Create(
-        [System.Security.Cryptography.CngAlgorithm]::ECDsaP256,
+        [System.Security.Cryptography.CngAlgorithm]::ECDsaP384,
         $keyName,
         $keyParameters)
 
@@ -125,7 +125,7 @@ try {
         $request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
             "CN=FuseCP Server CA $authorityId",
             $ecdsa,
-            [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+            [System.Security.Cryptography.HashAlgorithmName]::SHA384)
         $request.CertificateExtensions.Add(
             [System.Security.Cryptography.X509Certificates.X509BasicConstraintsExtension]::new(
                 $true, $false, 0, $true))

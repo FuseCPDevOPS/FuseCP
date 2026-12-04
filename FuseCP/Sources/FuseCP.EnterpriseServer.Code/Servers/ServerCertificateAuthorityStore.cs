@@ -132,13 +132,9 @@ namespace FuseCP.EnterpriseServer
 			if (ecdsa is not ECDsaCng ecdsaCng ||
 				ecdsaCng.Key.ExportPolicy != CngExportPolicies.None ||
 				ecdsaCng.Key.KeyUsage != CngKeyUsages.Signing ||
-				ecdsa.KeySize != 256 ||
-				!string.Equals(
-					ecdsa.ExportParameters(false).Curve.Oid.Value,
-					ECCurve.NamedCurves.nistP256.Oid.Value,
-					StringComparison.Ordinal))
+				!ServerCertificateIssuer.IsSupportedEcdsaKey(ecdsa))
 				throw new CryptographicException(
-					"The Server CA must use a non-exportable, signing-only ECDSA P-256 CNG key or an approved RSA CNG key.");
+					"The Server CA must use a non-exportable, signing-only ECDSA P-256 or P-384 CNG key or an approved RSA CNG key.");
 		}
 
 		private static bool IsHex(string value)

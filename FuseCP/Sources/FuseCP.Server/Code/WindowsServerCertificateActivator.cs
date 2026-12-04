@@ -203,8 +203,8 @@ namespace FuseCP.Server
 				ServerCertificatePrivateKeyNames.GetName(request.KeyId),
 				CngProvider.MicrosoftSoftwareKeyStorageProvider,
 				CngKeyOpenOptions.MachineKey);
-			if (!string.Equals(key.Algorithm.Algorithm, CngAlgorithm.ECDsaP256.Algorithm, StringComparison.OrdinalIgnoreCase))
-				throw new CryptographicException("The Server certificate private key is not ECDSA P-256.");
+			if (!IsSupportedServerKeyAlgorithm(key.Algorithm))
+				throw new CryptographicException("The Server certificate private key is not ECDSA P-256 or P-384.");
 
 			using var keyAlgorithm = new ECDsaCng(key);
 			using ECDsa certificatePublicKey = certificate.GetECDsaPublicKey()
@@ -292,6 +292,12 @@ namespace FuseCP.Server
 				RollbackAfterFailure(serverUrl, bindingManager, ReadJournal(), newHash, activationException);
 				throw;
 			}
+		}
+
+		internal static bool IsSupportedServerKeyAlgorithm(CngAlgorithm algorithm)
+		{
+			return string.Equals(algorithm?.Algorithm, CngAlgorithm.ECDsaP256.Algorithm, StringComparison.OrdinalIgnoreCase) ||
+				string.Equals(algorithm?.Algorithm, CngAlgorithm.ECDsaP384.Algorithm, StringComparison.OrdinalIgnoreCase);
 		}
 
 		private static ServerCertificateActivationPipeResponse GetStatus(Uri serverUrl)

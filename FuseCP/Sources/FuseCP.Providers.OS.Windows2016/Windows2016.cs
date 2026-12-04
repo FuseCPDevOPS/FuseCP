@@ -87,11 +87,11 @@ namespace FuseCP.Providers.OS
                 ExportPolicy = CngExportPolicies.None
             };
 
-            using CngKey key = CngKey.Create(CngAlgorithm.ECDsaP256, keyName, creationParameters);
+            using CngKey key = CngKey.Create(CngAlgorithm.ECDsaP384, keyName, creationParameters);
             try
             {
                 using var ecdsa = new ECDsaCng(key);
-                var request = new CertificateRequest("CN=FuseCP Server", ecdsa, HashAlgorithmName.SHA256);
+                var request = new CertificateRequest("CN=FuseCP Server", ecdsa, HashAlgorithmName.SHA384);
                 return new ServerCertificateSigningRequest
                 {
                     KeyId = keyId,

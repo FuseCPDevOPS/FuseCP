@@ -12,7 +12,7 @@ namespace FuseCP.Server.Tests;
 public class ServerCertificateKeyProviderTests
 {
 	[TestMethod]
-	public void WindowsProviderCreatesNonExportableEcdsaP256CsrAndDeletesKey()
+	public void WindowsProviderCreatesNonExportableEcdsaP384CsrAndDeletesKey()
 	{
 		if (!System.OperatingSystem.IsWindows())
 		{
@@ -69,13 +69,13 @@ public class ServerCertificateKeyProviderTests
 
 				var request = CertificateRequest.LoadSigningRequest(
 					requestData.Request,
-					HashAlgorithmName.SHA256,
+					HashAlgorithmName.SHA384,
 					CertificateRequestLoadOptions.Default,
 					RSASignaturePadding.Pkcs1);
 				using ECDsa publicKey = request.PublicKey.GetECDsaPublicKey()!;
-				Assert.AreEqual(256, publicKey.KeySize);
+				Assert.AreEqual(384, publicKey.KeySize);
 				Assert.AreEqual(
-					ECCurve.NamedCurves.nistP256.Oid.Value,
+					ECCurve.NamedCurves.nistP384.Oid.Value,
 					publicKey.ExportParameters(false).Curve.Oid.Value);
 
 				string keyName = $"FuseCP.ServerCertificate.{requestData.KeyId:N}";

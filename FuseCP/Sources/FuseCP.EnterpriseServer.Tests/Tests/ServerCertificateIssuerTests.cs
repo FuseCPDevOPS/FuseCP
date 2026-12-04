@@ -16,6 +16,7 @@
 using System;
 using System.Linq;
 using System.Net.NetworkInformation;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FuseCP.EnterpriseServer;
@@ -202,9 +203,74 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		[DataRow(false, true)]
+		[DataRow(true, false)]
+		[DataRow(true, true)]
+		public void IssueSupportsNewAndExistingEcdsaKeys(bool p384Authority, bool p384Server)
+		{
+			using var caKey = ECDsa.Create(p384Authority ? ECCurve.NamedCurves.nistP384 : ECCurve.NamedCurves.nistP256);
+			using var certificateAuthority = CreateCertificateAuthority(caKey);
+			using var serverKey = ECDsa.Create(p384Server ? ECCurve.NamedCurves.nistP384 : ECCurve.NamedCurves.nistP256);
+			var request = new CertificateRequest("CN=server.example.test", serverKey,
+				p384Server ? HashAlgorithmName.SHA384 : HashAlgorithmName.SHA256);
+
+			using var certificate = ServerCertificateIssuer.Issue(
+				certificateAuthority, request.CreateSigningRequest(), new Uri("https://server.example.test:9003"));
+			using var issuedKey = certificate.GetECDsaPublicKey();
+			Assert.AreEqual(serverKey.KeySize, issuedKey.KeySize);
+			Assert.AreEqual(p384Authority ? "1.2.840.10045.4.3.3" : "1.2.840.10045.4.3.2",
+				certificate.SignatureAlgorithm.Value);
+			using var chain = new X509Chain();
+			chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+			chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+			chain.ChainPolicy.CustomTrustStore.Add(certificateAuthority);
+			Assert.IsTrue(chain.Build(certificate), string.Join("; ", chain.ChainStatus.Select(status => status.StatusInformation)));
+		}
+
+		[TestMethod]
+		[DataRow(256, true)]
+		[DataRow(384, true)]
+		[DataRow(521, false)]
+		public void WindowsAuthorityStoreAcceptsOnlySupportedProtectedCngKeys(int bits, bool accepted)
+		{
+			if (!OperatingSystem.IsWindows())
+			{
+				Assert.Inconclusive("The Windows CA store is required for this test.");
+				return;
+			}
+			CngAlgorithm algorithm = bits == 256 ? CngAlgorithm.ECDsaP256 :
+				bits == 384 ? CngAlgorithm.ECDsaP384 : CngAlgorithm.ECDsaP521;
+			var parameters = new CngKeyCreationParameters
+			{
+				KeyUsage = CngKeyUsages.Signing,
+				ExportPolicy = CngExportPolicies.None
+			};
+			using CngKey key = CngKey.Create(algorithm, $"FuseCP.Test.CA.{Guid.NewGuid():N}", parameters);
+			try
+			{
+				using var ecdsa = new ECDsaCng(key);
+				var request = new CertificateRequest("CN=FuseCP Server CA test", ecdsa, HashAlgorithmName.SHA384);
+				request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+				request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
+				using var authority = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(1));
+				Type store = typeof(ServerCertificateIssuer).Assembly.GetType("FuseCP.EnterpriseServer.ServerCertificateAuthorityStore", true);
+				MethodInfo validate = store.GetMethod("Validate", BindingFlags.NonPublic | BindingFlags.Static);
+
+				if (accepted)
+					validate.Invoke(null, new object[] { authority });
+				else
+				{
+					var error = Assert.ThrowsExactly<TargetInvocationException>(() => validate.Invoke(null, new object[] { authority }));
+					Assert.IsInstanceOfType<CryptographicException>(error.InnerException);
+				}
+			}
+			finally { key.Delete(); }
+		}
+
+		[TestMethod]
 		public void IssueRejectsUnsupportedEcdsaCertificateAuthorityKeys()
 		{
-			using var caKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+			using var caKey = ECDsa.Create(ECCurve.NamedCurves.nistP521);
 			using var certificateAuthority = CreateCertificateAuthority(caKey);
 			using var serverKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 			var request = new CertificateRequest("CN=server.example.test", serverKey, HashAlgorithmName.SHA256);
@@ -213,6 +279,18 @@ namespace FuseCP.Tests
 				certificateAuthority,
 				request.CreateSigningRequest(),
 				new Uri("https://server.example.test:9003")));
+		}
+
+		[TestMethod]
+		public void IssueRejectsUnsupportedEcdsaServerKeys()
+		{
+			using var caKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+			using var certificateAuthority = CreateCertificateAuthority(caKey);
+			using var serverKey = ECDsa.Create(ECCurve.NamedCurves.nistP521);
+			var request = new CertificateRequest("CN=server.example.test", serverKey, HashAlgorithmName.SHA512);
+
+			Assert.ThrowsExactly<CryptographicException>(() => ServerCertificateIssuer.Issue(
+				certificateAuthority, request.CreateSigningRequest(), new Uri("https://server.example.test:9003")));
 		}
 
 		[TestMethod]

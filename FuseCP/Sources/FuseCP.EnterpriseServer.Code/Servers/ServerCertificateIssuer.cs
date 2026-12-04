@@ -64,10 +64,30 @@ namespace FuseCP.EnterpriseServer
 
 			X509KeyUsageFlags serverKeyUsage = ValidateServerPublicKey(request.PublicKey);
 
+			using RSA rsaIssuerKey = certificateAuthority.GetRSAPrivateKey();
+			using ECDsa ecdsaIssuerKey = certificateAuthority.GetECDsaPrivateKey();
+			X509SignatureGenerator signatureGenerator;
+			HashAlgorithmName signatureHash;
+			if (rsaIssuerKey != null && rsaIssuerKey.KeySize >= 3072 && rsaIssuerKey.KeySize <= 4096)
+			{
+				signatureGenerator = X509SignatureGenerator.CreateForRSA(rsaIssuerKey, RSASignaturePadding.Pkcs1);
+				signatureHash = HashAlgorithmName.SHA256;
+			}
+			else if (IsSupportedEcdsaKey(ecdsaIssuerKey))
+			{
+				signatureGenerator = X509SignatureGenerator.CreateForECDsa(ecdsaIssuerKey);
+				signatureHash = ecdsaIssuerKey.KeySize == 384 ? HashAlgorithmName.SHA384 : HashAlgorithmName.SHA256;
+			}
+			else
+			{
+				throw new CryptographicException(
+					"The certificate authority must use an ECDSA P-256 or P-384 key or an RSA private key between 3072 and 4096 bits.");
+			}
+
 			var leafRequest = new CertificateRequest(
 				new X500DistinguishedName($"CN={host}"),
 				request.PublicKey,
-				HashAlgorithmName.SHA256);
+				signatureHash);
 			var subjectAlternativeNames = new SubjectAlternativeNameBuilder();
 			if (ipAddress == null)
 				subjectAlternativeNames.AddDnsName(host);
@@ -104,27 +124,6 @@ namespace FuseCP.EnterpriseServer
 			serialNumber[0] &= 0x7f;
 			if (Array.TrueForAll(serialNumber, value => value == 0))
 				serialNumber[^1] = 1;
-
-			using RSA rsaIssuerKey = certificateAuthority.GetRSAPrivateKey();
-			using ECDsa ecdsaIssuerKey = certificateAuthority.GetECDsaPrivateKey();
-			X509SignatureGenerator signatureGenerator;
-			if (rsaIssuerKey != null && rsaIssuerKey.KeySize >= 3072 && rsaIssuerKey.KeySize <= 4096)
-			{
-				signatureGenerator = X509SignatureGenerator.CreateForRSA(rsaIssuerKey, RSASignaturePadding.Pkcs1);
-			}
-			else if (ecdsaIssuerKey != null &&
-				ecdsaIssuerKey.KeySize == 256 &&
-				string.Equals(ecdsaIssuerKey.ExportParameters(false).Curve.Oid.Value,
-					ECCurve.NamedCurves.nistP256.Oid.Value,
-					StringComparison.Ordinal))
-			{
-				signatureGenerator = X509SignatureGenerator.CreateForECDsa(ecdsaIssuerKey);
-			}
-			else
-			{
-				throw new CryptographicException(
-					"The certificate authority must use an ECDSA P-256 key or an RSA private key between 3072 and 4096 bits.");
-			}
 
 			return leafRequest.Create(
 				certificateAuthority.SubjectName,
@@ -212,13 +211,20 @@ namespace FuseCP.EnterpriseServer
 
 			using (ECDsa ecdsa = publicKey.GetECDsaPublicKey())
 			{
-				string curveOid = ecdsa?.ExportParameters(false).Curve.Oid.Value;
-				if (ecdsa == null || ecdsa.KeySize != 256 ||
-					!string.Equals(curveOid, ECCurve.NamedCurves.nistP256.Oid.Value, StringComparison.Ordinal))
-					throw new CryptographicException("ECDSA certificate signing requests must use the NIST P-256 curve.");
+				if (!IsSupportedEcdsaKey(ecdsa))
+					throw new CryptographicException("ECDSA certificate signing requests must use the NIST P-256 or P-384 curve.");
 
 				return X509KeyUsageFlags.DigitalSignature;
 			}
+		}
+
+		internal static bool IsSupportedEcdsaKey(ECDsa key)
+		{
+			if (key == null)
+				return false;
+			string curveOid = key.ExportParameters(false).Curve.Oid.Value;
+			return (key.KeySize == 256 && string.Equals(curveOid, ECCurve.NamedCurves.nistP256.Oid.Value, StringComparison.Ordinal)) ||
+				(key.KeySize == 384 && string.Equals(curveOid, ECCurve.NamedCurves.nistP384.Oid.Value, StringComparison.Ordinal));
 		}
 
 		private static string GetServerHost(Uri serverUrl, out NetIPAddress ipAddress)

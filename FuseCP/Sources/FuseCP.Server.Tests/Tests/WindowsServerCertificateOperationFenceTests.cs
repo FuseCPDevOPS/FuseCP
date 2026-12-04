@@ -14,6 +14,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System.Runtime.Versioning;
+using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using FuseCP.Providers.OS;
 using FuseCP.Server;
@@ -25,6 +27,21 @@ namespace FuseCP.Server.Tests;
 [TestClass]
 public class WindowsServerCertificateOperationFenceTests
 {
+	[TestMethod]
+	public void ActivatorAcceptsExistingAndNewEcdsaKeysOnly()
+	{
+		if (!OperatingSystem.IsWindows())
+		{
+			Assert.Inconclusive("The Windows certificate activator is required for this test.");
+			return;
+		}
+		var method = typeof(WindowsServerCertificateActivator).GetMethod(
+			"IsSupportedServerKeyAlgorithm", BindingFlags.Static | BindingFlags.NonPublic)!;
+		Assert.IsTrue((bool)method.Invoke(null, new object[] { CngAlgorithm.ECDsaP256 })!);
+		Assert.IsTrue((bool)method.Invoke(null, new object[] { CngAlgorithm.ECDsaP384 })!);
+		Assert.IsFalse((bool)method.Invoke(null, new object[] { CngAlgorithm.ECDsaP521 })!);
+	}
+
 	[TestMethod]
 	public void CoordinatedAcknowledgementMustMatchOperationAndIdentifier()
 	{
