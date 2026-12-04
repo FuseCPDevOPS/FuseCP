@@ -55,6 +55,9 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 			//UpdateSpaceRequiredInformation();
 			lblSpaceRequired.Visible = lblSpaceRequiredValue.Visible = false;
+			chkStandaloneWebDav.Visible = Settings is StandaloneSettings standaloneSettings && standaloneSettings.WebDavOptionEditable;
+			if (Settings is StandaloneSettings standalone)
+				chkStandaloneWebDav.Checked = standalone.IncludeWebDavPortal;
 
 			if (!string.IsNullOrEmpty(Settings.InstallPath))
 			{
@@ -117,8 +120,9 @@ namespace FuseCP.UniversalInstaller.WinForms
 					Log.WriteStart("Created a new folder");
 				}
 				Settings.InstallPath = installFolder;
-				if (Settings is StandaloneSettings)
+				if (Settings is StandaloneSettings standalone)
 				{
+					if (standalone.WebDavOptionEditable) standalone.IncludeWebDavPortal = chkStandaloneWebDav.Checked;
 					Installer.Current.Settings.Server.InstallPath = Path.Combine(installFolder, Installer.Current.ServerFolder);
 					Installer.Current.Settings.EnterpriseServer.InstallPath = Path.Combine(installFolder, Installer.Current.EnterpriseServerFolder);
 					Installer.Current.Settings.WebDavPortal.InstallPath = Path.Combine(installFolder, Installer.Current.WebDavPortalFolder);

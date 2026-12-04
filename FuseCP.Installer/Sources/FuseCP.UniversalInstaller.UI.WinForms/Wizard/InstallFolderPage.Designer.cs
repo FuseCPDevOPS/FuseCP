@@ -51,6 +51,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.lblSpaceAvailable = new System.Windows.Forms.Label();
 			this.lblSpaceAvailableValue = new System.Windows.Forms.Label();
 			this.lblSpaceRequiredValue = new System.Windows.Forms.Label();
+			this.chkStandaloneWebDav = new System.Windows.Forms.CheckBox();
 			this.grpFolder.SuspendLayout();
 			this.SuspendLayout();
 			// 
@@ -130,12 +131,20 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.lblSpaceRequiredValue.Size = new System.Drawing.Size(134, 16);
 			this.lblSpaceRequiredValue.TabIndex = 8;
 			this.lblSpaceRequiredValue.TextAlign = System.Drawing.ContentAlignment.TopRight;
+			// chkStandaloneWebDav
+			this.chkStandaloneWebDav.AutoSize = true;
+			this.chkStandaloneWebDav.Location = new System.Drawing.Point(3, 203);
+			this.chkStandaloneWebDav.Name = "chkStandaloneWebDav";
+			this.chkStandaloneWebDav.Size = new System.Drawing.Size(293, 17);
+			this.chkStandaloneWebDav.Text = "Install the optional WebDAV Portal (adds a website)";
+			this.chkStandaloneWebDav.Visible = false;
 			// 
 			// InstallFolderPage
 			// 
 			this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
 			this.Controls.Add(this.lblSpaceAvailableValue);
+			this.Controls.Add(this.chkStandaloneWebDav);
 			this.Controls.Add(this.lblSpaceRequiredValue);
 			this.Controls.Add(this.lblSpaceAvailable);
 			this.Controls.Add(this.lblSpaceRequired);
@@ -159,6 +168,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		private System.Windows.Forms.Label lblSpaceAvailable;
 		private System.Windows.Forms.Label lblSpaceAvailableValue;
 		private System.Windows.Forms.Label lblSpaceRequiredValue;
+		private System.Windows.Forms.CheckBox chkStandaloneWebDav;
 
 
 

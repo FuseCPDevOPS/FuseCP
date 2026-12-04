@@ -46,6 +46,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.tabControl = new System.Windows.Forms.TabControl();
 			this.tabPageCertStore = new System.Windows.Forms.TabPage();
 			this.groupBoxStore = new System.Windows.Forms.GroupBox();
+			this.btnChooseInstalledCertificate = new System.Windows.Forms.Button();
 			this.lblStoreLocation = new System.Windows.Forms.Label();
 			this.lblStoreFindValue = new System.Windows.Forms.Label();
 			this.txtStoreLocation = new System.Windows.Forms.ComboBox();
@@ -66,8 +67,11 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.labelProviderCertLE = new System.Windows.Forms.Label();
 			this.lblLECertEmail = new System.Windows.Forms.Label();
 			this.txtLetsEncryptEmail = new System.Windows.Forms.TextBox();
+			this.chkLetsEncryptTerms = new System.Windows.Forms.CheckBox();
 			this.tabPageManual = new System.Windows.Forms.TabPage();
 			this.tabPageSelfSigned = new System.Windows.Forms.TabPage();
+			this.tabPageNoCertificate = new System.Windows.Forms.TabPage();
+			this.lblNoCertificate = new System.Windows.Forms.Label();
 			this.lblSelfSigned = new System.Windows.Forms.Label();
 			this.groupBox1 = new System.Windows.Forms.GroupBox();
 			this.manualCert = new System.Windows.Forms.CheckBox();
@@ -90,6 +94,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.tabControl.Controls.Add(this.tabPageLetsEncrypt);
 			this.tabControl.Controls.Add(this.tabPageManual);
 			this.tabControl.Controls.Add(this.tabPageSelfSigned);
+			this.tabControl.Controls.Add(this.tabPageNoCertificate);
 			this.tabControl.Location = new System.Drawing.Point(3, 3);
 			this.tabControl.Name = "tabControl";
 			this.tabControl.SelectedIndex = 0;
@@ -110,6 +115,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			// groupBoxStore
 			// 
 			this.groupBoxStore.Controls.Add(this.lblStoreLocation);
+			this.groupBoxStore.Controls.Add(this.btnChooseInstalledCertificate);
 			this.groupBoxStore.Controls.Add(this.lblStoreFindValue);
 			this.groupBoxStore.Controls.Add(this.txtStoreLocation);
 			this.groupBoxStore.Controls.Add(this.lblStoreFindType);
@@ -123,6 +129,16 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.groupBoxStore.TabIndex = 8;
 			this.groupBoxStore.TabStop = false;
 			this.groupBoxStore.Text = "Certificate Store Settings";
+			//
+			// btnChooseInstalledCertificate
+			//
+			this.btnChooseInstalledCertificate.Location = new System.Drawing.Point(109, 136);
+			this.btnChooseInstalledCertificate.Name = "btnChooseInstalledCertificate";
+			this.btnChooseInstalledCertificate.Size = new System.Drawing.Size(258, 23);
+			this.btnChooseInstalledCertificate.TabIndex = 4;
+			this.btnChooseInstalledCertificate.Text = "Choose an installed certificate...";
+			this.btnChooseInstalledCertificate.UseVisualStyleBackColor = true;
+			this.btnChooseInstalledCertificate.Click += new System.EventHandler(this.btnChooseInstalledCertificate_Click);
 			// 
 			// lblStoreLocation
 			// 
@@ -277,6 +293,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.grpLESettings.Controls.Add(this.labelProviderCertLE);
 			this.grpLESettings.Controls.Add(this.lblLECertEmail);
 			this.grpLESettings.Controls.Add(this.txtLetsEncryptEmail);
+			this.grpLESettings.Controls.Add(this.chkLetsEncryptTerms);
 			this.grpLESettings.Location = new System.Drawing.Point(21, 20);
 			this.grpLESettings.Name = "grpLESettings";
 			this.grpLESettings.Size = new System.Drawing.Size(396, 141);
@@ -286,12 +303,12 @@ namespace FuseCP.UniversalInstaller.WinForms
 			// 
 			// labelProviderCertLE
 			// 
-			this.labelProviderCertLE.AutoSize = true;
+			this.labelProviderCertLE.AutoSize = false;
 			this.labelProviderCertLE.Location = new System.Drawing.Point(30, 32);
 			this.labelProviderCertLE.Name = "labelProviderCertLE";
-			this.labelProviderCertLE.Size = new System.Drawing.Size(261, 13);
+			this.labelProviderCertLE.Size = new System.Drawing.Size(350, 28);
 			this.labelProviderCertLE.TabIndex = 7;
-			this.labelProviderCertLE.Text = "Provide a Certificate for your server with Let\'s Encrypt:";
+			this.labelProviderCertLE.Text = "Experimental. HTTP-01 needs public port 80 for renewal.\r\nTerms: https://letsencrypt.org/repository/";
 			// 
 			// lblLECertEmail
 			// 
@@ -307,6 +324,13 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.txtLetsEncryptEmail.Name = "txtLetsEncryptEmail";
 			this.txtLetsEncryptEmail.Size = new System.Drawing.Size(327, 20);
 			this.txtLetsEncryptEmail.TabIndex = 5;
+			//
+			// chkLetsEncryptTerms
+			//
+			this.chkLetsEncryptTerms.AutoSize = true;
+			this.chkLetsEncryptTerms.Location = new System.Drawing.Point(33, 112);
+			this.chkLetsEncryptTerms.Name = "chkLetsEncryptTerms";
+			this.chkLetsEncryptTerms.Text = "I accept the Let's Encrypt subscriber agreement.";
 			// 
 			// tabPageManual
 			// 
@@ -352,6 +376,20 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.lblSelfSigned.Size = new System.Drawing.Size(400, 125);
 			this.lblSelfSigned.Text = "Create a self-signed certificate for the website address and use HTTPS. " +
 				"Clients will not trust this certificate automatically. Use a trusted certificate for production.";
+			//
+			// tabPageNoCertificate
+			//
+			this.tabPageNoCertificate.BackColor = System.Drawing.SystemColors.Control;
+			this.tabPageNoCertificate.Controls.Add(this.lblNoCertificate);
+			this.tabPageNoCertificate.Name = "tabPageNoCertificate";
+			this.tabPageNoCertificate.Text = "No certificate";
+			//
+			// lblNoCertificate
+			//
+			this.lblNoCertificate.Location = new System.Drawing.Point(20, 25);
+			this.lblNoCertificate.Size = new System.Drawing.Size(400, 125);
+			this.lblNoCertificate.Text = "Run the Server over HTTP without a TLS certificate. Traffic will not be encrypted. " +
+				"This is not recommended and should only be used on isolated networks or through a protected tunnel.";
 			// 
 			// openCertFileDialog
 			// 
@@ -392,6 +430,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		private System.Windows.Forms.Label labelProviderCertLE;
 		private System.Windows.Forms.Label lblLECertEmail;
 		private System.Windows.Forms.TextBox txtLetsEncryptEmail;
+		private System.Windows.Forms.CheckBox chkLetsEncryptTerms;
 		private System.Windows.Forms.TabPage tabPageLetsEncrypt;
 		private System.Windows.Forms.Label lblStoreFindValue;
 		private System.Windows.Forms.Label lblStoreFindType;
@@ -402,6 +441,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		private System.Windows.Forms.ComboBox txtStoreName;
 		private System.Windows.Forms.ComboBox txtStoreLocation;
 		private System.Windows.Forms.GroupBox groupBoxStore;
+		private System.Windows.Forms.Button btnChooseInstalledCertificate;
 		private System.Windows.Forms.GroupBox groupBoxCertFile;
 		private System.Windows.Forms.Label lblCertFilePassword;
 		private System.Windows.Forms.Label lblCertFileFile;
@@ -414,5 +454,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		private System.Windows.Forms.CheckBox manualCert;
 		private System.Windows.Forms.TabPage tabPageSelfSigned;
 		private System.Windows.Forms.Label lblSelfSigned;
+		private System.Windows.Forms.TabPage tabPageNoCertificate;
+		private System.Windows.Forms.Label lblNoCertificate;
 	}
 }

@@ -39,6 +39,18 @@ The installer sets up three components on your Windows Server:
 
 All three can run on the same machine for small deployments, or be split across servers for larger environments.
 
+The Windows Standalone Server setup embeds Enterprise in the Portal and uses
+separate Portal and Server IIS sites. WebDAV Portal is optional and disabled
+by default. Embedding does not automatically make Enterprise web services
+private; review their exposure and network access.
+
+The Windows .NET 10 installer offers Portal certificates from Let's Encrypt,
+the machine certificate store, a file, or a self-signed certificate. The
+Let's Encrypt flow is experimental and has not been tested end to end.
+Separate Windows Server installs default to self-signed HTTPS; HTTP without a
+certificate is not recommended. For prerequisites, trust requirements and
+validation limits, see the [installer documentation](FuseCP.Installer/Sources/README.md).
+
 ### Supported platforms
 
 * **Operating system**: Windows Server 2016 / 2019 / 2022 / 2025

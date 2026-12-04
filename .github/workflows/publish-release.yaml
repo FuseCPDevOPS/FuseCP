@@ -108,7 +108,20 @@ jobs:
             $entries = @($listing | Where-Object { $_ -like 'Path = *' } |
               ForEach-Object { $_.Substring(7).Replace('/', '\') })
             $required = if ($package -eq 'FuseCP-Installer.zip') {
-              @('FuseCP.Installer.exe', 'FuseCP.Installer.Console.exe', 'FuseCP.Installer.dll', 'FuseCP.Installer.runtimeconfig.json')
+              @(
+                'FuseCP.Installer.exe',
+                'FuseCP.Installer.Console.exe',
+                'FuseCP.Installer.dll',
+                'FuseCP.Installer.runtimeconfig.json',
+                'Tools\Install-ServerCertificateSigner.ps1',
+                'Tools\Install-ServerCertificateActivator.ps1',
+                'Tools\Initialize-ServerCertificateAuthority.ps1',
+                'Tools\Install-PortalLetsEncrypt.ps1',
+                'Tools\PortalAcme\Update-PortalAcmeBinding.ps1',
+                'Tools\PortalAcme\wacs.exe',
+                'Tools\PortalAcme\settings_default.json',
+                'Tools\PortalAcme\public_suffix_list.dat'
+              )
             } elseif ($package -eq 'FuseCP-Portal-Embedded.7z') {
               @(
                 'bin\FuseCP.WebPortal.dll',

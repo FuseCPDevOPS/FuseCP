@@ -126,8 +126,19 @@ public class BaseSetup
 	{
 		if (ParseArgs(args) && CheckInstallerVersion())
 		{
+			Settings.Standalone.WebDavWizardActive = IsStandalone && OS.OSInfo.IsWindows;
+			Settings.Standalone.WebDavOptionEditable = Settings.Standalone.WebDavWizardActive &&
+				!setup && Settings.Installer.Action != SetupActions.Update;
+			if (Settings.Standalone.WebDavWizardActive)
+			{
+				if (!Settings.Standalone.WebDavOptionEditable) Installer.Current.ReadStandaloneWebDavSelection();
+				else if (!Settings.Installer.IsUnattended) Settings.Standalone.IncludeWebDavPortal = false;
+			}
 			Installer.Current.SelectIisRuntimeForWizard(CommonSettings,
 				setup ? SetupActions.Setup : Settings.Installer.Action);
+			if (IsServer && !setup && Settings.Installer.Action == SetupActions.Install)
+				Installer.SetServerCertificateDefault(Settings.Server,
+					OS.OSInfo.IsWindows && Installer.Current.VerifiedNet10IisHost);
 			if (!Installer.Current.Settings.Installer.IsUnattended)
 			{
 				var wizard = UI.Current.Wizard
@@ -137,10 +148,10 @@ public class BaseSetup
 				if (!IsStandalone)
 				{
 					if (!setup) wizard = wizard.InstallFolder(CommonSettings);
-					wizard = wizard
-						.Web(CommonSettings)
-						.InsecureHttpWarning(CommonSettings)
-						.Certificate(CommonSettings);
+					wizard = wizard.Web(CommonSettings);
+					wizard = IsServer || IsWebPortal
+						? wizard.Certificate(CommonSettings).InsecureHttpWarning(CommonSettings)
+						: wizard.InsecureHttpWarning(CommonSettings).Certificate(CommonSettings);
 					if (!setup) wizard = wizard.UserAccount(CommonSettings);
 
 					if (IsServer)
@@ -182,10 +193,9 @@ public class BaseSetup
 					wizard = wizard
 						.ServerAdminPassword();
 					if (!setup) wizard = wizard.Database();
-					wizard = wizard
-						.Web(Settings.Server)
-						.InsecureHttpWarning(Settings.Server)
-						.Certificate(Settings.Server);
+					wizard = wizard.Web(Settings.Server)
+						.Certificate(Settings.Server)
+						.InsecureHttpWarning(Settings.Server);
 					if (!setup) wizard = wizard.UserAccount(Settings.Server);
 					wizard = wizard
 						.ServerPassword();

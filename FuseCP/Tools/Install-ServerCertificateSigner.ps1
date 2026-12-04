@@ -15,7 +15,9 @@ param(
     [string]$ServiceAccountType,
 
     [ValidatePattern('^[A-Za-z0-9._-]{1,20}$')]
-    [string]$LocalUserName = 'FuseCPEntCertSigner'
+    [string]$LocalUserName = 'FuseCPEntCertSigner',
+
+    [switch]$UpdateExisting
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,7 +72,37 @@ if ([System.IO.Path]::GetFileName($assemblyPath) -ne 'FuseCP.EnterpriseServer.dl
     throw 'EnterpriseAssemblyPath must point to FuseCP.EnterpriseServer.dll.'
 }
 
-if ([string]::IsNullOrWhiteSpace($ServiceAccountType)) {
+$existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+if ($UpdateExisting -and -not $existingService) {
+    throw "Service '$serviceName' does not exist; cannot update it."
+}
+if ($existingService -and -not $UpdateExisting) {
+    throw "Service '$serviceName' already exists; refusing to overwrite its configuration."
+}
+
+if ($UpdateExisting) {
+    $existingConfig = Get-CimInstance -ClassName Win32_Service -Filter "Name = '$serviceName'"
+    if (-not $existingConfig) {
+        throw "Could not read the existing '$serviceName' configuration."
+    }
+
+    $serviceIdentity = $existingConfig.StartName
+    if ([string]::Equals($serviceIdentity, $virtualServiceIdentity, [StringComparison]::OrdinalIgnoreCase)) {
+        $ServiceAccountType = 'VirtualServiceAccount'
+    }
+    elseif ($serviceIdentity.StartsWith("$env:COMPUTERNAME\", [StringComparison]::OrdinalIgnoreCase)) {
+        $ServiceAccountType = 'LocalUser'
+        $LocalUserName = $serviceIdentity.Substring($env:COMPUTERNAME.Length + 1)
+    }
+    elseif ($serviceIdentity.StartsWith('.\', [StringComparison]::OrdinalIgnoreCase)) {
+        $ServiceAccountType = 'LocalUser'
+        $LocalUserName = $serviceIdentity.Substring(2)
+    }
+    else {
+        throw "The existing '$serviceName' must run as its dedicated virtual service account or a local account; found '$serviceIdentity'."
+    }
+}
+elseif ([string]::IsNullOrWhiteSpace($ServiceAccountType)) {
     if ($WhatIfPreference -or [Console]::IsInputRedirected) {
         $ServiceAccountType = 'VirtualServiceAccount'
     }
@@ -97,9 +129,11 @@ if ($ServiceAccountType -eq 'LocalUser') {
     if ($LocalUserName -notmatch '^[A-Za-z0-9._-]{1,20}$') {
         throw 'LocalUserName must be 1-20 characters using only letters, digits, dot, underscore, or hyphen.'
     }
-    $serviceIdentity = "$env:COMPUTERNAME\$LocalUserName"
+    if (-not $UpdateExisting) {
+        $serviceIdentity = "$env:COMPUTERNAME\$LocalUserName"
+    }
 }
-else {
+elseif (-not $UpdateExisting) {
     $serviceIdentity = $virtualServiceIdentity
 }
 
@@ -113,12 +147,7 @@ catch [System.Security.Principal.IdentityNotMappedException] {
     throw "Enterprise runtime identity '$EnterpriseIdentity' could not be resolved. Provide the configured Portal application-pool or service identity."
 }
 
-$existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
-if ($existingService) {
-    throw "Service '$serviceName' already exists; refusing to overwrite its configuration."
-}
-
-if ($ServiceAccountType -eq 'LocalUser' -and -not $WhatIfPreference) {
+if ($ServiceAccountType -eq 'LocalUser' -and -not $WhatIfPreference -and -not $UpdateExisting) {
     if (-not (Get-Command New-LocalUser -ErrorAction SilentlyContinue)) {
         throw 'New-LocalUser is unavailable. Use 64-bit PowerShell 7 on Windows or retain the virtual service account.'
     }
@@ -304,7 +333,14 @@ $serviceLogonRightGranted = $false
 $serviceCreated = $false
 $servicePassword = $null
 try {
-    if ($ServiceAccountType -eq 'LocalUser') {
+    if ($UpdateExisting) {
+        Invoke-ServiceControl @(
+            'config', $serviceName,
+            'binPath=', $binaryPath,
+            'start=', 'auto'
+        ) | Out-Host
+    }
+    elseif ($ServiceAccountType -eq 'LocalUser') {
         $servicePassword = New-GeneratedServicePassword
         New-LocalUser `
             -Name $LocalUserName `
@@ -343,7 +379,7 @@ try {
             'password=', ''
         ) | Out-Host
     }
-    $serviceCreated = $true
+    $serviceCreated = -not $UpdateExisting
 
     Invoke-ServiceControl @('sidtype', $serviceName, 'unrestricted') | Out-Host
     Invoke-ServiceControl @(
@@ -351,7 +387,9 @@ try {
         'reset=', '86400',
         'actions=', 'restart/5000/restart/5000/restart/5000'
     ) | Out-Host
-    Invoke-ServiceControl @('start', $serviceName) | Out-Host
+    if ((Get-Service -Name $serviceName).Status -ne 'Running') {
+        Invoke-ServiceControl @('start', $serviceName) | Out-Host
+    }
 
     $startupDeadline = [DateTime]::UtcNow.AddSeconds(30)
     do {
@@ -368,8 +406,9 @@ try {
         throw "Service '$serviceName' did not reach Running state within 30 seconds."
     }
 
-    Write-Output "Installed and started '$serviceName' as '$serviceIdentity'."
-    if ($ServiceAccountType -eq 'LocalUser') {
+    $operation = if ($UpdateExisting) { 'Updated and started' } else { 'Installed and started' }
+    Write-Output "$operation '$serviceName' as '$serviceIdentity'."
+    if ($ServiceAccountType -eq 'LocalUser' -and -not $UpdateExisting) {
         Write-Output "Created '$LocalUserName' with a cryptographically random password. It was not displayed or written to a file; Windows retains the account and service credentials in its protected stores."
     }
     Write-Output "The named pipe grants access only to the Enterprise SID '$enterpriseSid', SYSTEM, and Administrators."

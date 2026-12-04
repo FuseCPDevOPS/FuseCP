@@ -7,7 +7,9 @@ param(
 	[Parameter(Mandatory = $true)]
 	[string]$ServerSid,
 
-	[string]$ServiceName = "FuseCP.ServerCertificateActivator"
+	[string]$ServiceName = "FuseCP.ServerCertificateActivator",
+
+	[switch]$UpdateExisting
 )
 
 $ErrorActionPreference = "Stop"
@@ -39,20 +41,44 @@ if ([IO.Path]::GetFileName($resolvedServerDll) -ne "FuseCP.Server.dll")
 }
 
 $dotnetPath = (Get-Command "dotnet.exe" -ErrorAction Stop).Source
-if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)
+$existingService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+if ($existingService -and -not $UpdateExisting)
 {
 	throw "Service '$ServiceName' already exists. Review it before changing its configuration."
+}
+if ($UpdateExisting -and -not $existingService)
+{
+	throw "Service '$ServiceName' does not exist; cannot update it."
 }
 
 $binaryPath = '"{0}" "{1}" --server-certificate-activation-service --server-sid "{2}"' -f `
 	$dotnetPath, $resolvedServerDll, $serverSidObject.Value
-New-Service -Name $ServiceName `
-	-DisplayName "FuseCP Server Certificate Activator" `
-	-Description "Restricted IIS certificate binding helper for the FuseCP Server." `
-	-BinaryPathName $binaryPath `
-	-StartupType Automatic | Out-Null
+if ($UpdateExisting)
+{
+	$existingConfig = Get-CimInstance -ClassName Win32_Service -Filter "Name = '$ServiceName'"
+	if (-not $existingConfig -or $existingConfig.StartName -notin @('LocalSystem', 'NT AUTHORITY\SYSTEM'))
+	{
+		throw "The existing '$ServiceName' must run as LocalSystem."
+	}
+	& (Join-Path $env:SystemRoot 'System32\sc.exe') config $ServiceName binPath= $binaryPath start= auto | Out-Null
+	if ($LASTEXITCODE -ne 0)
+	{
+		throw "Could not update the '$ServiceName' service configuration (sc.exe exit $LASTEXITCODE)."
+	}
+}
+else
+{
+	New-Service -Name $ServiceName `
+		-DisplayName "FuseCP Server Certificate Activator" `
+		-Description "Restricted IIS certificate binding helper for the FuseCP Server." `
+		-BinaryPathName $binaryPath `
+		-StartupType Automatic | Out-Null
+}
 
-Start-Service -Name $ServiceName
+if ((Get-Service -Name $ServiceName).Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running)
+{
+	Start-Service -Name $ServiceName
+}
 $deadline = [DateTime]::UtcNow.AddSeconds(30)
 do
 {

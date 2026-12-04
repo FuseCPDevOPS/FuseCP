@@ -100,6 +100,26 @@ public class IisSiteNamingTests
 	}
 
 	[TestMethod]
+	[DataRow("FuseCPWebDavPortal")]
+	[DataRow("FuseCP-WebDavPortal")]
+	public void StandaloneDetectionRecognizesExistingWebDavSite(string site)
+	{
+		var (installer, web, _, _) = Create("WebDavPortal");
+		Assert.IsFalse(installer.StandaloneWebDavSiteExists());
+		web.Sites.Add(site);
+		Assert.IsTrue(installer.StandaloneWebDavSiteExists());
+	}
+
+	[TestMethod]
+	public void StandaloneDetectionRejectsAmbiguousWebDavSites()
+	{
+		var (installer, web, _, _) = Create("WebDavPortal");
+		web.Sites.Add("FuseCPWebDavPortal");
+		web.Sites.Add("FuseCP-WebDavPortal");
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.StandaloneWebDavSiteExists());
+	}
+
+	[TestMethod]
 	[DataRow("Server", "FuseCP-Server")]
 	[DataRow("EnterpriseServer", "FuseCP-EnterpriseServer")]
 	[DataRow("Portal", "FuseCP-Portal")]

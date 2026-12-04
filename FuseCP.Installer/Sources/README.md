@@ -66,19 +66,98 @@ hosts, remain supported deployment goals and require their own testing.
 Embedding Enterprise does not eliminate the separate Server component or its
 authentication and transport requirements.
 
+The Windows **Standalone Server Setup** also embeds Enterprise in the Portal
+and creates separate Portal and Server IIS sites. For a fresh standalone
+installation, the WebDAV Portal is optional and disabled by default; selecting
+it adds a third site for its file-access features and requires a complete
+WebDAV Portal in the standalone package. The default orchestrated build does
+not currently build WebDAV; selecting it with an incomplete package fails
+before installation. The installer records the
+choice in `.fusecp-standalone-webdav` under the standalone installation root.
+Keep this marker with the installation. For older installations without a
+marker, the installer detects the existing WebDAV IIS site; it refuses
+ambiguous site names. Setup and updates retain the existing selection, rather
+than removing a WebDAV site or enabling one implicitly. If an unselected
+WebDAV directory is present, the update stops for administrator inspection.
+Standalone setup and upgrade of this option have not been tested end to end.
+
+Embedding removes the separate Enterprise IIS site, but does not by itself
+guarantee that Enterprise endpoints are private. Standalone configuration
+currently allows Enterprise web services to be exposed through the Portal;
+review that setting and network access. The Portal and Enterprise also share a
+process and identity, so a compromise of that process affects both.
+
 A public Portal certificate protects browser-to-Portal traffic. When Enterprise
 is separate, Portal-to-Enterprise traffic also needs HTTPS with certificate
 chain and hostname validation; a Portal certificate alone does not provide it.
-Do not disable certificate validation to make a connection work. SQL Server
-connections currently trust its certificate permissively; use an isolated
-test database until SQL certificate validation is addressed.
+Configure the Portal's Enterprise URL with a hostname covered by the
+Enterprise HTTPS certificate. The Portal host must trust its issuing CA:
 
-The installer does not currently offer a working Let's Encrypt flow. The
-intended first option is HTTP-01 when public port 80 reaches Portal, alongside
-the ability to use an existing certificate. Issuance, IIS binding, automatic
-renewal and failure handling must be implemented and tested before enabling
-the option. DNS-01 remains future work for Let's Encrypt; the separate
-private-CA enrollment and activation flow is documented below.
+- A public CA is normally already trusted; verify the complete chain.
+- For a private CA, obtain its public root certificate through a trusted
+  channel and install it in the Portal host's trusted root store. Provide any
+  required intermediate certificates to complete the chain.
+- For a self-signed Enterprise certificate, verify its fingerprint through a
+  trusted channel and explicitly trust that public certificate on the Portal
+  host. Plan to update that trust when the certificate is replaced.
+
+On Windows, use the machine certificate stores accessible to the Portal IIS
+application pool. Install only verified public certificates, never a CA
+private key. Do not disable certificate validation to make a connection work.
+Embedded Enterprise is called in-process and does not need a separate
+Portal-to-Enterprise HTTPS certificate; Portal still needs its own HTTPS
+certificate. The Enterprise HTTPS certificate is distinct from the private CA
+signing certificate used to issue managed Server certificates. Separate-site
+HTTPS installation and validation remain untested end to end.
+
+SQL Server connections currently trust its certificate permissively; use an
+isolated test database until SQL certificate validation is addressed.
+
+On Windows, new .NET 10 Server installs default to HTTPS with an installer-
+generated self-signed certificate. The certificate wizard also offers an
+existing/manual certificate and a **No certificate** option; no-certificate
+mode switches the Server URLs to HTTP and is not recommended because traffic
+is unencrypted. Obtain the self-signed certificate fingerprint through a
+trusted channel and pin it when adding the Server in Enterprise.
+
+The Windows Universal Installer bundles PowerShell 7 integration scripts for
+the Enterprise certificate signer and Server IIS activator. Enterprise uses a
+separate signer Windows service, never its IIS application-pool identity; the
+installer offers an optional dedicated local account for interactive setup and
+uses the virtual service account in unattended setup. Existing CA metadata and
+certificates are checked before bootstrap, and an existing CA is not rotated.
+The installer refuses partial or mismatched CA state instead of silently
+reinitializing it. .NET 10 Windows certificate integration requires PowerShell
+7. Fresh bootstrap, upgrades, service recovery, and clean-install end-to-end
+validation remain incomplete; inspect retained services and CA state after a
+failed installation. Do not rely on this flow for production.
+
+Fresh Windows .NET 10 Portal installs offer Let's Encrypt by default, an
+installed certificate, a certificate file, or a self-signed certificate.
+In the graphical wizard, **Certificate Store** includes a picker for installed
+certificates in `LocalMachine\My`. The console wizard accepts a store lookup:
+use `LocalMachine`, `My`, `FindByThumbprint`, and the certificate thumbprint.
+The installed certificate must have a private key, be currently valid, match
+the Portal hostname, and permit TLS server authentication. It is bound
+without exporting its private key; ensure HTTP.sys can access the key and
+clients trust the complete certificate chain.
+
+The Let's Encrypt option is **experimental and not validated end to end**.
+It requires PowerShell 7, an externally resolvable Portal hostname, a contact
+email address and explicit acceptance of the
+[subscriber agreement](https://letsencrypt.org/repository/). HTTP-01 requires
+public port 80 to reach the host for both issuance and renewal; the
+self-hosted challenge listener can conflict with existing listeners. The
+installer uses a dedicated win-acme client and renewal task and updates the
+selected Portal IIS binding. Monitor the task, win-acme logs and certificate
+expiry. Failures are reported without switching to another certificate.
+After a failure, inspect the IIS site, scheduled task and protected
+`%ProgramFiles%\FuseCP-Portal-ACME` directory before an administrator decides
+how to recover; the installer refuses to overwrite an existing ACME directory
+or task. Do not remove or replace these resources while renewal is running.
+Actual issuance, automatic renewal, failure recovery and upgrade/uninstall
+have not been validated; do not rely on this flow for production. DNS-01
+remains future work.
 
 For a Windows Server installation using an installer-generated self-signed
 certificate, the setup completion log displays its SHA-256 fingerprint and a
@@ -95,8 +174,8 @@ Private-CA enrollment and guarded IIS activation are implemented for pinned,
 non-virtual Windows Servers, and a local end-to-end activation has been
 verified. The CA root is not installed into Windows trust stores automatically,
 so unpinned chain validation is not yet available. Automatic renewal,
-protected CA backup and recovery, installer integration, and clean-install
-validation remain incomplete; do not rely on this flow for production. See the
+protected CA backup and recovery, and clean-install validation remain
+incomplete; do not rely on this flow for production. See the
 [implementation progress](../../SERVER_CA_IMPLEMENTATION_PROGRESS.md).
 
 Release discovery uses exactly one source. The default is GitHub releases at

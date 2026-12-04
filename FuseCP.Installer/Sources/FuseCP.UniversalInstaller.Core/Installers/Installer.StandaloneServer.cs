@@ -32,6 +32,67 @@ namespace FuseCP.UniversalInstaller
 {
 	public abstract partial class Installer
 	{
+		private const string StandaloneWebDavMarker = ".fusecp-standalone-webdav";
+		private string StandaloneWebDavMarkerPath => Path.Combine(Settings.Standalone.InstallPath, StandaloneWebDavMarker);
+		public bool SkipStandaloneWebDavPage(CommonSettings settings) =>
+			settings is WebDavPortalSettings && Settings.Standalone.WebDavWizardActive && !Settings.Standalone.IncludeWebDavPortal;
+		public virtual bool StandaloneWebDavSiteExists() => false;
+
+		public void ReadStandaloneWebDavSelection()
+		{
+			if (!OSInfo.IsWindows) return;
+			string value;
+			try
+			{
+				value = File.ReadAllText(StandaloneWebDavMarkerPath).Trim();
+			}
+			catch (IOException ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+			{
+				Settings.Standalone.IncludeWebDavPortal = StandaloneWebDavSiteExists();
+				return;
+			}
+			if (value == "enabled")
+			{
+				if (!StandaloneWebDavSiteExists())
+					throw new InvalidOperationException("The standalone WebDAV site is missing; inspect the installation before continuing.");
+				Settings.Standalone.IncludeWebDavPortal = true;
+			}
+			else if (value == "disabled") Settings.Standalone.IncludeWebDavPortal = false;
+			else throw new InvalidOperationException("The standalone WebDAV selection marker is invalid; inspect the installation before continuing.");
+		}
+
+		public void PrepareStandaloneWebDavUpdate()
+		{
+			ReadStandaloneWebDavSelection();
+			if (OSInfo.IsWindows && !IncludeStandaloneWebDav && Directory.Exists(Settings.WebDavPortal.InstallPath))
+				throw new IOException("The unselected WebDAV directory exists; inspect it before updating the standalone installation.");
+		}
+
+		private bool IncludeStandaloneWebDav => OSInfo.IsWindows && Settings.Standalone.IncludeWebDavPortal;
+		private void CheckStandaloneWebDavInstall()
+		{
+			if (!OSInfo.IsWindows) return;
+			if (File.Exists(StandaloneWebDavMarkerPath) || Directory.Exists(Settings.WebDavPortal.InstallPath))
+				throw new IOException("Standalone WebDAV installation state already exists; inspect it before installing.");
+			if (IncludeStandaloneWebDav && StandaloneWebDavSiteExists())
+				throw new InvalidOperationException("A WebDAV Portal IIS site already exists; it will not be overwritten.");
+			if (IncludeStandaloneWebDav)
+			{
+				string package = Path.Combine(ComponentTempPath, WebDavPortalFolder);
+				if (!File.Exists(Path.Combine(package, "Web.config")) ||
+					(!File.Exists(Path.Combine(package, "bin", "FuseCP.WebDavPortal.dll")) &&
+					 IisApplicationLayout.FindNet10(package, Settings.WebDavPortal) == null))
+					throw new InvalidOperationException("The standalone package does not contain a complete WebDAV Portal. Use a package that includes WebDAV or leave it unselected.");
+			}
+		}
+		private string FilterStandaloneWebDav(string path, Func<string, string> filter)
+		{
+			if (OSInfo.IsWindows && !IncludeStandaloneWebDav && path != null &&
+				(path.Equals(WebDavPortalFolder, StringComparison.OrdinalIgnoreCase) ||
+				 path.StartsWith(WebDavPortalFolder + "/", StringComparison.OrdinalIgnoreCase)))
+				return null;
+			return filter(path);
+		}
 		public virtual void InstallStandaloneServerPrerequisites() { }
 		public virtual void RemoveStandaloneServerPrerequisites() { }
 		public virtual void CreateStandaloneUsers()
@@ -39,7 +100,7 @@ namespace FuseCP.UniversalInstaller
 			CreateServerUser();
 			if (!Settings.WebPortal.EmbedEnterpriseServer) CreateEnterpriseServerUser();
 			CreateWebPortalUser();
-			if (OSInfo.IsWindows) CreateWebDavPortalUser();
+			if (IncludeStandaloneWebDav) CreateWebDavPortalUser();
 		}
 
 		public virtual void RemoveStandaloneUsers()
@@ -47,28 +108,29 @@ namespace FuseCP.UniversalInstaller
 			RemoveServerUser();
 			if (!Settings.WebPortal.EmbedEnterpriseServer) RemoveEnterpriseServerUser();
 			RemoveWebPortalUser();
-			if (OSInfo.IsWindows) RemoveWebDavPortalUser();
+			if (IncludeStandaloneWebDav) RemoveWebDavPortalUser();
 		}
 		public virtual void SetStandaloneServerFilePermissions() {
 			SetEnterpriseServerFilePermissions();
 			SetServerFilePermissions();
 			SetWebPortalFilePermissions();
-			if (OSInfo.IsWindows) SetWebDavPortalFilePermissions();
+			if (IncludeStandaloneWebDav) SetWebDavPortalFilePermissions();
 		}
 		public virtual void SetStandaloneServerFileOwner()
 		{
 			SetEnterpriseServerFileOwner();
 			SetServerFileOwner();
 			SetWebPortalFileOwner();
-			if (OSInfo.IsWindows) SetWebDavPortalFileOwner();
+			if (IncludeStandaloneWebDav) SetWebDavPortalFileOwner();
 		}
 		public virtual void SetStandaloneServerSettings() { }
 		public virtual void InstallStandaloneServer()
 		{
+			CheckStandaloneWebDavInstall();
 			ResetEstimatedOutputLines();
 			CountInstallDatabaseStatements();
 			InstallStandaloneServerPrerequisites();
-			CopyStandaloneServer(true, StandaloneInstallFilter);
+			CopyStandaloneServer(true, path => FilterStandaloneWebDav(path, StandaloneInstallFilter));
 			CreateStandaloneUsers();
 			InstallDatabase();
 			RemoveSchedulerService();
@@ -77,21 +139,28 @@ namespace FuseCP.UniversalInstaller
 			SetStandaloneServerFileOwner();
 			InstallServerWebsite();
 			InstallWebPortalWebsite();
-			if (OSInfo.IsWindows) InstallWebDavPortalWebsite();
-			else RemoveWebDavPortalFolder();
+			if (IncludeStandaloneWebDav) InstallWebDavPortalWebsite();
+			else if (!OSInfo.IsWindows) RemoveWebDavPortalFolder();
+			if (OSInfo.IsWindows)
+			{
+				using var marker = new FileStream(StandaloneWebDavMarkerPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+				using var writer = new StreamWriter(marker);
+				writer.Write(IncludeStandaloneWebDav ? "enabled" : "disabled");
+			}
 		}
 		public virtual void UpdateStandaloneServerConfig() {
 			UpdateServerConfig();
 			UpdateEnterpriseServerConfig();
 			UpdateWebPortalConfig();
-			if (OSInfo.IsWindows) UpdateWebDavPortalConfig();
+			if (IncludeStandaloneWebDav) UpdateWebDavPortalConfig();
 		}
 		public virtual void UpdateStandaloneServer()
 		{
+			PrepareStandaloneWebDavUpdate();
 			ResetEstimatedOutputLines();
 			CountUpdateDatabaseStatements();
 			InstallStandaloneServerPrerequisites();
-			CopyStandaloneServer(true, StandaloneUpdateFiler);
+			CopyStandaloneServer(true, path => FilterStandaloneWebDav(path, StandaloneUpdateFiler));
 			UpdateDatabase();
 			UpdateStandaloneServerConfig();
 		            RemoveSchedulerService();
@@ -100,20 +169,21 @@ namespace FuseCP.UniversalInstaller
 			SetStandaloneServerFileOwner();
 			InstallServerWebsite();
 			InstallWebPortalWebsite();
-			if (OSInfo.IsWindows) InstallWebDavPortalWebsite();
-			else RemoveWebDavPortalFolder();
+			if (IncludeStandaloneWebDav) InstallWebDavPortalWebsite();
+			else if (!OSInfo.IsWindows) RemoveWebDavPortalFolder();
 		}
 
 		public virtual void SetupStandaloneServer()
 		{
+			ReadStandaloneWebDavSelection();
 			RemoveServerWebsite();
 			RemoveWebPortalWebsite();
-			if (OSInfo.IsWindows) RemoveWebDavPortalWebsite();
+			if (IncludeStandaloneWebDav) RemoveWebDavPortalWebsite();
 		            RemoveSchedulerService();
             ConfigureStandaloneServer();
 			InstallServerWebsite();
 			InstallWebPortalWebsite();
-			if (OSInfo.IsWindows) InstallWebDavPortalWebsite();
+			if (IncludeStandaloneWebDav) InstallWebDavPortalWebsite();
 		}
 		public virtual void InstallStandaloneServerWebsite() => InstallWebPortalWebsite();
 		public virtual void RemoveSetupFolder()
@@ -126,18 +196,21 @@ namespace FuseCP.UniversalInstaller
 			RemoveEnterpriseServerFolder();
 			RemoveServerFolder();
 			RemoveWebPortalFolder();
-			RemoveWebDavPortalFolder();
+			if (!OSInfo.IsWindows || IncludeStandaloneWebDav) RemoveWebDavPortalFolder();
 			RemoveSetupFolder();
 		}
 
 		public virtual void RemoveStandaloneServer()
 		{
-			RemoveWebDavPortalWebsite();
+			ReadStandaloneWebDavSelection();
+			if (IncludeStandaloneWebDav) RemoveWebDavPortalWebsite();
 			RemoveWebPortalWebsite();
 			RemoveServerWebsite();
             RemoveSchedulerService();
 			DeleteDatabase();
 			RemoveStandaloneServerFolder();
+			if (OSInfo.IsWindows && File.Exists(StandaloneWebDavMarkerPath))
+				File.Delete(StandaloneWebDavMarkerPath);
 		}
 		public virtual void ReadStandaloneServerConfiguration() { }
 
@@ -151,7 +224,7 @@ namespace FuseCP.UniversalInstaller
 			ConfigureServer();
 			ConfigureEnterpriseServer();
 			ConfigureWebPortal();
-			if (OSInfo.IsWindows) ConfigureWebDavPortal();
+			if (IncludeStandaloneWebDav) ConfigureWebDavPortal();
 		}
 
 		public virtual void CopyStandaloneServer(bool clearDestination = false, Func<string, string> filter = null)

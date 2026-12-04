@@ -56,7 +56,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 		bool IsHttps => (iis7 || !OSInfo.IsWindows) && Utils.IsHttps(Installer.Current.GetUrls(Settings));
 
-		public override bool Hidden => IsHttps || OSInfo.IsWindows;
+		public override bool Hidden => Installer.Current.SkipStandaloneWebDavPage(Settings) || IsHttps || OSInfo.IsWindows;
 
 		protected internal override void OnAfterDisplay(EventArgs e)
 		{

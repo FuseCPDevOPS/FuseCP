@@ -43,6 +43,7 @@ public class ConsoleUI : UI
 		List<Action> Pages = new();
 
 		int CurrentPage = 0;
+		bool movingBackward;
 		public string NewLine => Environment.NewLine;
 
 		protected void AddInteractivePage(Action action)
@@ -51,11 +52,19 @@ public class ConsoleUI : UI
 		}
 		protected void Next()
 		{
+			movingBackward = false;
 			if (CurrentPage < Pages.Count) CurrentPage++;
 		}
 		protected void Back()
 		{
+			movingBackward = true;
 			if (CurrentPage > 0) CurrentPage--;
+		}
+		private bool SkipStandaloneWebDav(CommonSettings settings)
+		{
+			if (!Installer.Current.SkipStandaloneWebDavPage(settings)) return false;
+			if (movingBackward) Back(); else Next();
+			return true;
 		}
 		protected void Exit()
 		{
@@ -171,6 +180,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS ""AS IS"" AN
 		{
 			AddInteractivePage(() =>
 			{
+				bool offerWebDav = settings is StandaloneSettings standalone && standalone.WebDavOptionEditable;
 				var form = new ConsoleForm(@"
 Install Folder:
 ===============
@@ -178,13 +188,17 @@ Install Folder:
 Install Component to:
 [?InstallPath                                                          ]
 
+ " + (offerWebDav ? "[xIncludeWebDavPortal] Install the optional WebDAV Portal (adds a website)" : "") + @"
+
 [  Next  ]  [  Back  ]");
 				form["InstallPath"].Text = settings.InstallPath;
+				if (offerWebDav) form["IncludeWebDavPortal"].Checked = ((StandaloneSettings)settings).IncludeWebDavPortal;
 				form.ShowDialog();
 				if (form["Next"].Clicked)
 				{
 					if (settings is StandaloneSettings)
 					{
+						if (offerWebDav) ((StandaloneSettings)settings).IncludeWebDavPortal = form["IncludeWebDavPortal"].Checked;
 						settings.InstallPath = form["InstallPath"].Text;
 						Installer.Current.Settings.Server.InstallPath = Path.Combine(settings.InstallPath, Installer.Current.Settings.Server.InstallFolder);
 						Installer.Current.Settings.EnterpriseServer.InstallPath = Path.Combine(settings.InstallPath, Installer.Current.Settings.EnterpriseServer.InstallFolder);
@@ -351,6 +365,7 @@ Install Component to:
 			{
 				AddInteractivePage(() =>
 				{
+					if (SkipStandaloneWebDav(settings)) return;
 					bool passwordMatch = true, settingsValid = false;
 					ConsoleForm form;
 					do
@@ -437,6 +452,7 @@ Passwords must match!
 		{
 			AddInteractivePage(() =>
 			{
+				if (SkipStandaloneWebDav(settings)) return;
 				var component = settings.ComponentName;
 				var componentUnderline = new string('=', component.Length);
 
@@ -571,6 +587,7 @@ EnterpriseServer Settings:
 		{
 			AddInteractivePage(() =>
 			{
+				if (SkipStandaloneWebDav(settings)) return;
 				if (!IsSecure(settings.Urls))
 				{
 					var form = new ConsoleForm(@"
@@ -923,33 +940,47 @@ Passwords must match!
 		{
 			AddInteractivePage(() =>
 			{
+				if (SkipStandaloneWebDav(settings)) return;
 				bool exit = false;
 				string message = "";
+				bool canSelfSign = (settings is ServerSettings || settings is WebPortalSettings) &&
+					OSInfo.IsWindows && Installer.Current.VerifiedNet10IisHost && Installer.Current.IsInstallAction;
+				bool canPortalAcme = settings is WebPortalSettings &&
+					OSInfo.IsWindows && Installer.Current.VerifiedNet10IisHost && Installer.Current.IsInstallAction;
+				string certificateOptions = string.Join(Environment.NewLine, new[]
+				{
+					canPortalAcme ? "[*  Use a Let's Encrypt certificate   ]" :
+					Installer.UseLettuceEncrypt && (OSInfo.IsWindows && settings.RunOnNetCore || !OSInfo.IsWindows)
+						? "[   Use a Let's Encrypt certificate   ]" : null,
+					canSelfSign ? "[ Create a self-signed certificate ]" : null,
+					settings is ServerSettings ? "[ Run without a certificate (not recommended) ]" : null,
+					"[ Configure the certificate manually ]"
+				}.Where(option => option != null));
 
-				var form = new ConsoleForm(@$"
+				var form = new ConsoleForm($@"
 Certificate Settings:
 =====================
 
+{certificateOptions}
 [  Use a certificate from the store  ]
 [   Use a certificate from a file    ]
-{(Installer.UseLettuceEncrypt && (OSInfo.IsWindows && settings.RunOnNetCore || !OSInfo.IsWindows) ? $"[   Use a Let's Encrypt certificate   ]{Environment.NewLine}" : "")}" +
-@"[ Configure the certificate manually ]
-
 [Back  ]")
 				.ShowDialog();
 				if (form["Back"].Clicked)
 				{
 					Back();
-					if (IsSecure(settings.Urls)) Back(); // Go also back in InsecureHttpWarnings
+					if (settings is not ServerSettings && settings is not WebPortalSettings && IsSecure(settings.Urls)) Back();
 				}
 				else if (form["Use a certificate from the store"].Clicked)
 				{
+					Installer.ClearCertificateSettings(settings);
 					do
 					{
 						form = new ConsoleForm(@"
 Certificate from Store:
 =======================
 
+For a Windows Portal use LocalMachine, My and FindByThumbprint.
 Store Location:  [?CertificateStoreLocation                                     ]
 Store Name:      [?CertificateStoreName                                     ]
 Find Type:       [?CertificateFindType                                     ]
@@ -964,7 +995,11 @@ Find Value:      [?CertificateFindValue                                     ]
 						{
 							form.Save(settings);
 							exit = CheckCertificate(settings, ref message);
-							if (exit) Next();
+							if (exit)
+							{
+								settings.Urls = Installer.SetHttpScheme(settings.Urls, true);
+								Next();
+							}
 						}
 						else
 						{
@@ -975,6 +1010,7 @@ Find Value:      [?CertificateFindValue                                     ]
 				}
 				else if (form["Use a certificate from a file"].Clicked)
 				{
+					Installer.ClearCertificateSettings(settings);
 					do
 					{
 						form = new ConsoleForm(@"
@@ -993,7 +1029,11 @@ Password: [?CertificatePassword                                     ]
 						{
 							form.Save(settings);
 							exit = CheckCertificate(settings, ref message);
-							if (exit) Next();
+							if (exit)
+							{
+								settings.Urls = Installer.SetHttpScheme(settings.Urls, true);
+								Next();
+							}
 						}
 						else
 						{
@@ -1002,9 +1042,60 @@ Password: [?CertificatePassword                                     ]
 						}
 					} while (!exit);
 				}
+				else if (canPortalAcme && form["Use a Let's Encrypt certificate"].Clicked)
+				{
+					string host = settings.WebSiteDomain?.Trim();
+					if (string.IsNullOrEmpty(host) || !host.Contains('.') || Uri.CheckHostName(host) != UriHostNameType.Dns)
+					{
+						UI.Current.ShowWarning("Enter a public DNS hostname on the Web Settings page for HTTP-01 validation.");
+						Back();
+						return;
+					}
+					Installer.ClearCertificateSettings(settings);
+					form = new ConsoleForm(@"
+Experimental Let's Encrypt Certificate:
+==========================
+Public port 80 must reach this host for issuance and renewal.
+Terms: https://letsencrypt.org/repository/
+
+Email: [?LetsEncryptCertificateEmail                                     ]
+[xAcceptLetsEncryptTerms] I accept the Let's Encrypt subscriber agreement
+
+[  Next  ]  [  Back  ]")
+						.Load(settings)
+						.ShowDialog();
+					if (form["Next"].Clicked)
+					{
+						form.Save(settings);
+						string warning = "";
+						if (!form["AcceptLetsEncryptTerms"].Checked ||
+							!CheckCertificate(settings, ref warning))
+						{
+							UI.Current.ShowWarning("Accept the Let's Encrypt subscriber agreement and enter a valid email address.");
+							Back();
+							return;
+						}
+						settings.AcceptLetsEncryptTerms = true;
+						settings.LetsEncryptCertificateDomains = host;
+						try
+						{
+							WindowsInstaller.ValidatePortalAcmeSettings((WebPortalSettings)settings);
+						}
+						catch (InvalidOperationException ex)
+						{
+							UI.Current.ShowWarning(ex.Message);
+							Back();
+							return;
+						}
+						settings.Urls = Installer.SetHttpScheme(settings.Urls, true);
+						Next();
+					}
+					else Back();
+				}
 				else if (Installer.UseLettuceEncrypt && (OSInfo.IsWindows && settings.RunOnNetCore || !OSInfo.IsWindows) && 
 					form["Use a Let's Encrypt certificate"].Clicked)
 				{
+					Installer.ClearCertificateSettings(settings);
 					do
 					{
 						System.Net.IPAddress ip;
@@ -1039,8 +1130,25 @@ Domains: [?LetsEncryptCertificateDomains                                     ]
 						}
 					} while (!exit);
 				}
+				else if (canSelfSign && form["Create a self-signed certificate"].Clicked)
+				{
+					Installer.ClearCertificateSettings(settings);
+					settings.CreateSelfSignedCertificate = true;
+					settings.UseNoCertificate = false;
+					settings.Urls = Installer.SetHttpScheme(settings.Urls, true);
+					Next();
+				}
+				else if (settings is ServerSettings && form["Run without a certificate (not recommended)"].Clicked)
+				{
+					Installer.ClearCertificateSettings(settings);
+					settings.UseNoCertificate = true;
+					settings.Urls = Installer.SetHttpScheme(settings.Urls, false);
+					Next();
+				}
 				else
 				{
+					bool configureManually = settings.ConfigureCertificateManually;
+					Installer.ClearCertificateSettings(settings);
 					form = new ConsoleForm(@"
 Configure Certificate Manually:
 ===============================
@@ -1048,7 +1156,7 @@ Configure Certificate Manually:
 [x] Configure certificate manually
 
 [  Next  ]  [  Back  ]")
-						.Apply(f => f[0].Checked = settings.ConfigureCertificateManually)
+						.Apply(f => f[0].Checked = configureManually)
 						.ShowDialog();
 					if (form["Next"].Clicked)
 					{
@@ -1107,6 +1215,21 @@ Configure Certificate Manually:
 				!string.IsNullOrEmpty(settings.CertificateFindType) &&
 				!string.IsNullOrEmpty(settings.CertificateFindValue))
 			{
+				if (settings is WebPortalSettings portal && OSInfo.IsWindows &&
+					Installer.Current.VerifiedNet10IisHost && Installer.Current.IsInstallAction)
+				{
+					try
+					{
+						using var certificate = WindowsInstaller.FindPortalCertificate(portal);
+						return true;
+					}
+					catch (Exception ex) when (ex is InvalidOperationException || ex is System.Security.Cryptography.CryptographicException ||
+						ex is UnauthorizedAccessException || ex is ArgumentException)
+					{
+						warning = ex.Message;
+						return false;
+					}
+				}
 				try
 				{
 					StoreLocation location;

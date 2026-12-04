@@ -32,6 +32,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 	{
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public CommonSettings Settings { get; set; }
+		public override bool Hidden => Installer.Current.SkipStandaloneWebDavPage(Settings);
 		SecurityUtils SecurityUtils => Installer.Current.SecurityUtils;
 		public UserAccountPage()
 		{

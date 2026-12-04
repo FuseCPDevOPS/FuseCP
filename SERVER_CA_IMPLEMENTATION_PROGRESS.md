@@ -1054,12 +1054,26 @@ shared host until the disposable-host checks are complete.
 
 ## Remaining implementation
 
-Installer integration is still future work: include signer-service
-installation and configuration in both standalone Enterprise Server installs
-and Embedded Enterprise installs. Embedded Enterprise must continue to use a
-separate signer service rather than hosting the signing key in-process or in
-its scheduler; the signer must retain its own dedicated service identity, not
-the Portal IIS application-pool identity.
+Windows Universal Installer source integration now packages the signer,
+activator, and CA bootstrap PowerShell scripts for Windows .NET 10 installs.
+Standalone and Embedded Enterprise install paths configure a separate signer
+service using the Enterprise worker identity for pipe access; the signer
+itself runs under a virtual service account by default or an optional dedicated
+local account during interactive setup. The Windows Server activator runs as
+LocalSystem with access restricted to the Server worker SID. Existing CA
+metadata is checked before bootstrap, and missing or mismatched state fails
+closed rather than rotating the CA. PowerShell 7 is required by these
+integration paths.
+
+New Windows .NET 10 Server installs now default to HTTPS with a self-signed
+certificate. The wizard also offers manual certificate setup and a warned
+no-certificate choice that uses HTTP. The focused installer defaults tests
+passed (14 cases), and the Windows Universal Installer built successfully.
+All three bundled PowerShell scripts passed parser checks; none was executed.
+The build reported existing package-compatibility warnings in FuseCP.Setup.
+No live services, databases, certificates, or deployments were changed.
+Fresh CA bootstrap, clean installation, upgrades, service recovery, and
+rollback remain unvalidated; do not rely on the integration for production.
 
 1. Exercise authenticated issuance, persisted history, certificate delivery
    and key activation on disposable Enterprise and Server installations. The
@@ -1076,9 +1090,9 @@ the Portal IIS application-pool identity.
    credential support is unavailable. Add provider-specific protected
    backup/recovery and rotation outside the panel, and test restore before
    production use.
-3. Integrate and validate restricted activator installation on clean Windows
-   Server deployments, and repeat rollback and recovery tests before
-   production.
+3. Validate signer and restricted activator installation on clean Windows
+   Enterprise and Server deployments, and repeat update, rollback and recovery
+   tests before production.
 4. Validate the in-progress Windows daily renewal task and implement Linux
    renewal. Add deduplicated email and persistent ServerAdmin login-banner
    alerts for failures or impending expiry, clearing them on resolution.

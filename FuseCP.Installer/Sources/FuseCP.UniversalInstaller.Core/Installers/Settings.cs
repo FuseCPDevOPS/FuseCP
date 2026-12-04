@@ -88,8 +88,10 @@ namespace FuseCP.UniversalInstaller
 		public string CertificatePassword { get; set; }
 		public string LetsEncryptCertificateDomains { get; set; }
 		public string LetsEncryptCertificateEmail { get; set; }
+		public bool AcceptLetsEncryptTerms { get; set; }
 		public bool ConfigureCertificateManually { get; set; }
 		public bool CreateSelfSignedCertificate { get; set; }
+		public bool UseNoCertificate { get; set; }
 		public Version Version { get; set; }
 		public bool RunOnNetCore { get; set; } = !OSInfo.IsWindows;
 	}
@@ -164,6 +166,11 @@ namespace FuseCP.UniversalInstaller
 	}
 	public class StandaloneSettings: ComponentSettings
 	{
+		public bool IncludeWebDavPortal { get; set; }
+		[JsonIgnore]
+		public bool WebDavWizardActive { get; set; }
+		[JsonIgnore]
+		public bool WebDavOptionEditable { get; set; }
 		public override string ComponentCode => Global.StandaloneServer.ComponentCode;
 		public override string ComponentName => Global.StandaloneServer.ComponentName;
 	}

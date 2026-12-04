@@ -1,0 +1,413 @@
+// Copyright (C) 2026 FuseCP
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Security.Principal;
+using System.Threading;
+using FuseCP.Providers.OS;
+
+namespace FuseCP.UniversalInstaller;
+
+public partial class WindowsInstaller
+{
+	private const string CertificateSignerServiceName = "FuseCP.CertificateSigner";
+	private const string CertificateActivatorServiceName = "FuseCP.ServerCertificateActivator";
+	private const string CertificateAuthorityDirectoryName = "ServerCertificateAuthority";
+	private const string CertificateAuthorityThumbprintFileName = "authority-thumbprint.txt";
+	private const string CertificateAuthorityPublicFileName = "authority.cer";
+	private const string CertificateAuthoritySubjectPrefix = "CN=FuseCP Server CA ";
+
+	private static string CertificateToolsPath =>
+		Path.Combine(AppContext.BaseDirectory, "Tools");
+
+	private static string CertificateAuthorityDirectory =>
+		Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+			"FuseCP", CertificateAuthorityDirectoryName);
+
+	protected virtual void RequireCertificateIntegrationPrerequisites(params CommonSettings[] components)
+		=> RequireCertificateIntegrationPrerequisites(ComponentTempPath, components);
+
+	protected virtual void RequireCertificateIntegrationPrerequisites(string packagePath, params CommonSettings[] components)
+	{
+		if (!OperatingSystem.IsWindows()) return;
+		if (!components.Any(component => IisApplicationLayout.FindNet10(packagePath, component) != null))
+			return;
+
+		_ = FindPowerShell7();
+		foreach (string scriptName in new[]
+		{
+			"Install-ServerCertificateSigner.ps1",
+			"Install-ServerCertificateActivator.ps1",
+			"Initialize-ServerCertificateAuthority.ps1"
+		})
+		{
+			string scriptPath = Path.Combine(CertificateToolsPath, scriptName);
+			if (!File.Exists(scriptPath))
+				throw new FileNotFoundException(
+					$"The installer package is missing its Windows certificate integration script '{scriptName}'.",
+					scriptPath);
+		}
+	}
+
+	private static string FindPowerShell7()
+	{
+		var candidates = new List<string>();
+		string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+		candidates.AddRange(path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+			.Select(directory => Path.Combine(directory.Trim('"'), "pwsh.exe")));
+		string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+		if (!string.IsNullOrWhiteSpace(programFiles))
+			candidates.Add(Path.Combine(programFiles, "PowerShell", "7", "pwsh.exe"));
+
+		string executable = candidates.FirstOrDefault(candidate => File.Exists(candidate));
+		return executable ?? throw new InvalidOperationException(
+			"PowerShell 7 (pwsh.exe) is required to install the Windows certificate signer and activator. Install PowerShell 7, then rerun the installer.");
+	}
+
+	public static void ValidatePortalAcmeSettings(WebPortalSettings settings)
+	{
+		ArgumentNullException.ThrowIfNull(settings);
+		if (!settings.AcceptLetsEncryptTerms)
+			throw new InvalidOperationException("The Let's Encrypt terms must be accepted before certificate issuance.");
+		string domain = settings.WebSiteDomain?.Trim();
+		if (string.IsNullOrWhiteSpace(domain) || !string.Equals(domain, settings.WebSiteDomain, StringComparison.Ordinal) ||
+			!domain.Contains('.') || domain.Length > 253 ||
+			!System.Text.RegularExpressions.Regex.IsMatch(domain, @"^[a-zA-Z0-9]+(?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?$") ||
+			Uri.CheckHostName(domain) != UriHostNameType.Dns ||
+			!string.Equals(domain, settings.LetsEncryptCertificateDomains, StringComparison.OrdinalIgnoreCase))
+			throw new InvalidOperationException("Portal ACME requires the website's public DNS hostname as its sole certificate domain.");
+		if (settings.WebSitePort < 1 || settings.WebSitePort > 65535)
+			throw new InvalidOperationException("Portal ACME requires a valid HTTPS port.");
+		if (string.IsNullOrWhiteSpace(settings.LetsEncryptCertificateEmail))
+			throw new InvalidOperationException("Portal ACME requires a valid contact email address.");
+		try
+		{
+			var address = new System.Net.Mail.MailAddress(settings.LetsEncryptCertificateEmail);
+			if (!string.Equals(address.Address, settings.LetsEncryptCertificateEmail, StringComparison.Ordinal))
+				throw new InvalidOperationException("Portal ACME requires a valid contact email address.");
+		}
+		catch (FormatException ex)
+		{
+			throw new InvalidOperationException("Portal ACME requires a valid contact email address.", ex);
+		}
+	}
+
+	private void RequirePortalAcmePrerequisites()
+	{
+		if (!OperatingSystem.IsWindows())
+			throw new PlatformNotSupportedException("Portal ACME installation requires Windows IIS.");
+		ValidatePortalAcmeSettings(Settings.WebPortal);
+		_ = FindPowerShell7();
+		foreach (string path in new[]
+		{
+			Path.Combine(CertificateToolsPath, "Install-PortalLetsEncrypt.ps1"),
+			Path.Combine(CertificateToolsPath, "PortalAcme", "Update-PortalAcmeBinding.ps1"),
+			Path.Combine(CertificateToolsPath, "PortalAcme", "wacs.exe"),
+			Path.Combine(CertificateToolsPath, "PortalAcme", "settings_default.json"),
+			Path.Combine(CertificateToolsPath, "PortalAcme", "public_suffix_list.dat")
+		})
+			if (!File.Exists(path)) throw new FileNotFoundException("The installer package is missing a Portal ACME file.", path);
+	}
+
+	public static void ValidatePortalCertificate(X509Certificate2 certificate, string host)
+	{
+		ArgumentNullException.ThrowIfNull(certificate);
+		var now = DateTime.UtcNow;
+		if (!certificate.HasPrivateKey || certificate.NotBefore.ToUniversalTime() > now ||
+			certificate.NotAfter.ToUniversalTime() <= now || string.IsNullOrWhiteSpace(host) ||
+			!certificate.MatchesHostname(host, false, false))
+			throw new InvalidOperationException("The selected Portal certificate must have a private key, be currently valid, and match the website hostname.");
+		foreach (var extension in certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>())
+			if (!extension.EnhancedKeyUsages.Cast<Oid>().Any(oid => oid.Value == "1.3.6.1.5.5.7.3.1" || oid.Value == "2.5.29.37.0"))
+				throw new InvalidOperationException("The selected Portal certificate does not permit TLS server authentication.");
+	}
+
+	public static X509Certificate2 FindPortalCertificate(WebPortalSettings settings)
+	{
+		ArgumentNullException.ThrowIfNull(settings);
+		if (!string.Equals(settings.CertificateStoreLocation, nameof(StoreLocation.LocalMachine), StringComparison.OrdinalIgnoreCase) ||
+			!string.Equals(settings.CertificateStoreName, nameof(StoreName.My), StringComparison.OrdinalIgnoreCase) ||
+			!Enum.TryParse(settings.CertificateFindType, true, out X509FindType findType) ||
+			string.IsNullOrWhiteSpace(settings.CertificateFindValue))
+			throw new InvalidOperationException("Choose a Portal certificate from the LocalMachine\\My certificate store.");
+		using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);
+		store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+		var matches = store.Certificates.Find(findType, settings.CertificateFindValue, false);
+		if (matches.Count != 1)
+			throw new InvalidOperationException("The Portal certificate lookup must identify exactly one certificate in LocalMachine\\My.");
+		var certificate = matches[0];
+		try
+		{
+			ValidatePortalCertificate(certificate, string.IsNullOrWhiteSpace(settings.WebSiteDomain) ? settings.WebSiteIp : settings.WebSiteDomain);
+			return certificate;
+		}
+		catch
+		{
+			certificate.Dispose();
+			throw;
+		}
+	}
+
+	protected virtual void RunCertificateIntegrationScript(string scriptName, params string[] arguments)
+	{
+		string scriptPath = Path.Combine(CertificateToolsPath, scriptName);
+		if (!File.Exists(scriptPath))
+			throw new FileNotFoundException($"The installer package is missing '{scriptName}'.", scriptPath);
+
+		var startInfo = new ProcessStartInfo
+		{
+			FileName = FindPowerShell7(),
+			WorkingDirectory = CertificateToolsPath,
+			UseShellExecute = true,
+			CreateNoWindow = false,
+			WindowStyle = ProcessWindowStyle.Normal
+		};
+		foreach (string argument in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath }
+			.Concat(arguments))
+			startInfo.ArgumentList.Add(argument);
+
+		InstallLog($"Running Windows certificate integration step: {scriptName}.");
+		using Process process = Process.Start(startInfo)
+			?? throw new InvalidOperationException($"Could not start PowerShell 7 for '{scriptName}'.");
+		process.WaitForExit();
+		if (process.ExitCode != 0)
+			throw new InvalidOperationException(
+				$"Windows certificate integration script '{scriptName}' failed with exit code {process.ExitCode}.");
+	}
+
+	private string GetIisWorkerIdentity(CommonSettings settings)
+	{
+		if (!string.IsNullOrWhiteSpace(settings.Username))
+			return WebUtils.GetWebIdentity(settings);
+		return $"IIS AppPool\\{AppPoolName(settings)}";
+	}
+
+	private void EnsureCertificateSigner(bool embeddedEnterprise)
+	{
+		if (!OperatingSystem.IsWindows()) return;
+
+		string enterprisePath = embeddedEnterprise
+			? Path.GetFullPath(Path.Combine(Settings.WebPortal.InstallPath, Settings.WebPortal.EnterpriseServerPath))
+			: Settings.EnterpriseServer.InstallPath;
+		IisApplicationLayout layout = IisApplicationLayout.FindNet10(
+			enterprisePath, Settings.EnterpriseServer);
+		if (layout == null)
+		{
+			InstallLog("Skipped the Windows certificate signer because this Enterprise installation does not use .NET 10.");
+			return;
+		}
+
+		CommonSettings enterpriseRuntime = embeddedEnterprise ? Settings.WebPortal : Settings.EnterpriseServer;
+		string enterpriseIdentity = GetIisWorkerIdentity(enterpriseRuntime);
+		bool updateExisting = ServiceController.Info(CertificateSignerServiceName) != null;
+		var signerArguments = new List<string>
+		{
+			"-EnterpriseIdentity", enterpriseIdentity,
+			"-EnterpriseAssemblyPath", layout.AssemblyPath
+		};
+		if (updateExisting)
+			signerArguments.Add("-UpdateExisting");
+		else if (Settings.Installer.IsUnattended)
+			signerArguments.AddRange(new[] { "-ServiceAccountType", "VirtualServiceAccount" });
+		signerArguments.Add("-Confirm:$false");
+
+		RunCertificateIntegrationScript("Install-ServerCertificateSigner.ps1", signerArguments.ToArray());
+		EnsureServerCertificateAuthority(enterpriseIdentity);
+	}
+
+	private void EnsureServerCertificateAuthority(string enterpriseIdentity)
+	{
+		string authorityDirectory = CertificateAuthorityDirectory;
+		string thumbprintPath = Path.Combine(authorityDirectory, CertificateAuthorityThumbprintFileName);
+		string publicCertificatePath = Path.Combine(authorityDirectory, CertificateAuthorityPublicFileName);
+		bool metadataExists = Directory.Exists(authorityDirectory);
+
+		using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);
+		store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+		var existingAuthorities = store.Certificates
+			.Cast<X509Certificate2>()
+			.Where(certificate => certificate.Subject.StartsWith(
+				CertificateAuthoritySubjectPrefix, StringComparison.Ordinal))
+			.ToArray();
+
+		if (metadataExists)
+		{
+			if (!File.Exists(thumbprintPath) || !File.Exists(publicCertificatePath))
+				throw new InvalidOperationException(
+					$"Existing Server CA metadata at '{authorityDirectory}' is incomplete. The installer will not create or rotate a CA; repair the existing installation before retrying.");
+
+			string configuredThumbprint = File.ReadAllText(thumbprintPath).Trim();
+			if (configuredThumbprint.Length != 40 || configuredThumbprint.Any(character => !Uri.IsHexDigit(character)))
+				throw new InvalidDataException("The existing Server CA thumbprint metadata is invalid; refusing to create or rotate a CA.");
+
+			using X509Certificate2 publicCertificate =
+				X509CertificateLoader.LoadCertificateFromFile(publicCertificatePath);
+			var matchingAuthorities = store.Certificates.Find(
+				X509FindType.FindByThumbprint, configuredThumbprint, validOnly: false);
+			var basicConstraints = publicCertificate.Extensions
+				.OfType<X509BasicConstraintsExtension>()
+				.FirstOrDefault();
+			var keyUsage = publicCertificate.Extensions
+				.OfType<X509KeyUsageExtension>()
+				.FirstOrDefault();
+			if (matchingAuthorities.Count != 1 ||
+				!string.Equals(matchingAuthorities[0].Thumbprint, publicCertificate.Thumbprint, StringComparison.OrdinalIgnoreCase) ||
+				!string.Equals(matchingAuthorities[0].Thumbprint, configuredThumbprint, StringComparison.OrdinalIgnoreCase) ||
+				!matchingAuthorities[0].HasPrivateKey ||
+				!publicCertificate.Subject.StartsWith(CertificateAuthoritySubjectPrefix, StringComparison.Ordinal) ||
+				!string.Equals(publicCertificate.Subject, publicCertificate.Issuer, StringComparison.Ordinal) ||
+				basicConstraints?.CertificateAuthority != true ||
+				keyUsage?.KeyUsages.HasFlag(X509KeyUsageFlags.KeyCertSign) != true)
+				throw new InvalidOperationException(
+					$"The existing Server CA metadata at '{authorityDirectory}' does not match exactly one usable LocalMachine CA certificate. The installer will not create or rotate a CA.");
+
+			InstallLog($"Preserved the existing Server CA '{configuredThumbprint}'; no CA rotation or replacement was attempted.");
+			return;
+		}
+
+		if (existingAuthorities.Length > 0)
+			throw new InvalidOperationException(
+				"A FuseCP Server CA certificate exists in LocalMachine\\My but its metadata directory is missing. The installer will not initialize or rotate a CA; restore the metadata or use the approved recovery procedure.");
+
+		RunCertificateIntegrationScript(
+			"Initialize-ServerCertificateAuthority.ps1",
+			"-EnterpriseIdentity", enterpriseIdentity,
+			"-Confirm:$false");
+	}
+
+	private void EnsureCertificateActivator()
+	{
+		if (!OperatingSystem.IsWindows()) return;
+
+		IisApplicationLayout layout = IisApplicationLayout.FindNet10(
+			Settings.Server.InstallPath, Settings.Server);
+		if (layout == null)
+		{
+			InstallLog("Skipped the Windows certificate activator because this Server installation does not use .NET 10.");
+			return;
+		}
+
+		string serverIdentity = GetIisWorkerIdentity(Settings.Server);
+		string serverSid = new NTAccount(serverIdentity)
+			.Translate(typeof(SecurityIdentifier))
+			.Value;
+		var arguments = new List<string>
+		{
+			"-ServerDllPath", layout.AssemblyPath,
+			"-ServerSid", serverSid
+		};
+		if (ServiceController.Info(CertificateActivatorServiceName) != null)
+			arguments.Add("-UpdateExisting");
+
+		RunCertificateIntegrationScript("Install-ServerCertificateActivator.ps1", arguments.ToArray());
+	}
+
+	private void StopCertificateServiceForUpdate(string serviceName)
+	{
+		if (!OperatingSystem.IsWindows()) return;
+
+		OSService service = ServiceController.Info(serviceName);
+		if (service == null || service.Status != OSServiceStatus.Running) return;
+
+		using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+		var principal = new WindowsPrincipal(identity);
+		if (!principal.IsInRole(WindowsBuiltInRole.Administrator))
+			throw new UnauthorizedAccessException("An elevated Windows administrator is required to update the certificate services.");
+
+		var previousPrincipal = Thread.CurrentPrincipal;
+		try
+		{
+			Thread.CurrentPrincipal = principal;
+			ServiceController[serviceName].Stop();
+		}
+		finally
+		{
+			Thread.CurrentPrincipal = previousPrincipal;
+		}
+
+		DateTime deadline = DateTime.UtcNow.AddSeconds(30);
+		while (DateTime.UtcNow < deadline)
+		{
+			service = ServiceController.Info(serviceName);
+			if (service == null || service.Status == OSServiceStatus.Stopped) return;
+			Thread.Sleep(500);
+		}
+
+		throw new TimeoutException($"Certificate service '{serviceName}' did not stop within 30 seconds.");
+	}
+
+	private void StopCertificateServicesForUpdate(params CommonSettings[] components)
+	{
+		if (components.Any(component => component is EnterpriseServerSettings &&
+			IisApplicationLayout.FindNet10(ComponentTempPath, component) != null))
+			StopCertificateServiceForUpdate(CertificateSignerServiceName);
+		if (components.Any(component => component is ServerSettings &&
+			IisApplicationLayout.FindNet10(ComponentTempPath, component) != null))
+			StopCertificateServiceForUpdate(CertificateActivatorServiceName);
+	}
+
+	public override void UpdateEnterpriseServer()
+	{
+		StopCertificateServicesForUpdate(Settings.EnterpriseServer);
+		base.UpdateEnterpriseServer();
+	}
+
+	public override void UpdateServer()
+	{
+		StopCertificateServicesForUpdate(Settings.Server);
+		base.UpdateServer();
+	}
+
+	public override void UpdateStandaloneServer()
+	{
+		PrepareStandaloneWebDavUpdate();
+		StopCertificateServicesForUpdate(Settings.EnterpriseServer, Settings.Server);
+		base.UpdateStandaloneServer();
+	}
+
+	public override void InstallEnterpriseServerWebsite()
+	{
+		StopCertificateServiceForUpdate(CertificateSignerServiceName);
+		base.InstallEnterpriseServerWebsite();
+		EnsureCertificateSigner(embeddedEnterprise: false);
+	}
+
+	public override void InstallWebPortalWebsite()
+	{
+		if (Settings.WebPortal.EmbedEnterpriseServer)
+			StopCertificateServiceForUpdate(CertificateSignerServiceName);
+		base.InstallWebPortalWebsite();
+		if (Settings.WebPortal.EmbedEnterpriseServer)
+			EnsureCertificateSigner(embeddedEnterprise: true);
+	}
+
+	public override void InstallServerWebsite()
+	{
+		StopCertificateServiceForUpdate(CertificateActivatorServiceName);
+		if (Settings.Server.UseNoCertificate)
+		{
+			Settings.Server.Urls = Installer.SetHttpScheme(Settings.Server.Urls, false);
+			InstallLog("WARNING: the Server is configured without TLS; traffic is unencrypted and must remain on an isolated network or protected tunnel.");
+		}
+		base.InstallServerWebsite();
+		EnsureCertificateActivator();
+	}
+}

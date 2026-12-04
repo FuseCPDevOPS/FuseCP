@@ -103,6 +103,38 @@
         <Content Include="FuseCP.Installer.runtimeconfig.json">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
+        <Content Include="..\..\..\FuseCP\Tools\Install-ServerCertificateSigner.ps1">
+            <Link>Tools\Install-ServerCertificateSigner.ps1</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\..\..\FuseCP\Tools\Install-ServerCertificateActivator.ps1">
+            <Link>Tools\Install-ServerCertificateActivator.ps1</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\..\..\FuseCP\Tools\Initialize-ServerCertificateAuthority.ps1">
+            <Link>Tools\Initialize-ServerCertificateAuthority.ps1</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\..\..\FuseCP\Tools\Install-PortalLetsEncrypt.ps1">
+            <Link>Tools\Install-PortalLetsEncrypt.ps1</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\..\..\FuseCP\Tools\Update-PortalAcmeBinding.ps1">
+            <Link>Tools\PortalAcme\Update-PortalAcmeBinding.ps1</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\..\..\FuseCP\Sources\FuseCP.Providers.Web.LetsEncrypt\wacs.exe">
+            <Link>Tools\PortalAcme\wacs.exe</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\..\..\FuseCP\Sources\FuseCP.Providers.Web.LetsEncrypt\settings_default.json">
+            <Link>Tools\PortalAcme\settings_default.json</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\..\..\FuseCP\Sources\FuseCP.Providers.Web.LetsEncrypt\public_suffix_list.dat">
+            <Link>Tools\PortalAcme\public_suffix_list.dat</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
     </ItemGroup>
 
     <ItemGroup>
@@ -159,6 +191,7 @@
             <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.deps.json" />
             <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.pdb" />
             <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.Core.deps.json" />
+            <DllsToKeep Include="$(OutputPath)\Tools\**\*.*" />
             <DllsToDelete Include="$(OutputPath)\**\*.*" Exclude="@(DllsToKeep)" />
         </ItemGroup>
         <Delete Files="@(DllsToDelete)" />

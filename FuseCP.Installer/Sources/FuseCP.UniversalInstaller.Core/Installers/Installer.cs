@@ -65,6 +65,50 @@ public abstract partial class Installer
 		if (settings is WebPortalSettings) return "FCPPortal";
 		return settings.ComponentName.Replace(" ", string.Empty).Replace("FuseCP", "FCP");
 	}
+	public static string SetHttpScheme(string urls, bool useHttps)
+	{
+		if (string.IsNullOrWhiteSpace(urls)) return urls;
+		var scheme = useHttps ? "https" : "http";
+		return Regex.Replace(urls, @"(?i)(^|[;,]\s*)https?://", match => match.Groups[1].Value + scheme + "://");
+	}
+	public static void SetServerCertificateDefault(ServerSettings settings, bool useSelfSigned)
+	{
+		if (settings.UseNoCertificate)
+		{
+			settings.CreateSelfSignedCertificate = false;
+			settings.Urls = SetHttpScheme(settings.Urls, false);
+			return;
+		}
+
+		if (!string.IsNullOrEmpty(settings.CertificateFile) ||
+			!string.IsNullOrEmpty(settings.CertificateStoreName) ||
+			!string.IsNullOrEmpty(settings.CertificateFindValue) ||
+		!string.IsNullOrEmpty(settings.CertificateStoreLocation) ||
+		!string.IsNullOrEmpty(settings.CertificateFindType) ||
+			!string.IsNullOrEmpty(settings.CertificatePassword) ||
+			!string.IsNullOrEmpty(settings.LetsEncryptCertificateEmail) ||
+			!string.IsNullOrEmpty(settings.LetsEncryptCertificateDomains) ||
+			settings.ConfigureCertificateManually)
+			return;
+
+		settings.CreateSelfSignedCertificate = useSelfSigned && !settings.UseNoCertificate;
+		settings.Urls = SetHttpScheme(settings.Urls, settings.CreateSelfSignedCertificate);
+	}
+	public static void ClearCertificateSettings(CommonSettings settings)
+	{
+		settings.CertificateStoreName = null;
+		settings.CertificateStoreLocation = null;
+		settings.CertificateFindValue = null;
+		settings.CertificateFindType = null;
+		settings.CertificateFile = null;
+		settings.CertificatePassword = null;
+		settings.LetsEncryptCertificateDomains = null;
+		settings.LetsEncryptCertificateEmail = null;
+		settings.AcceptLetsEncryptTerms = false;
+		settings.ConfigureCertificateManually = false;
+		settings.CreateSelfSignedCertificate = false;
+		settings.UseNoCertificate = false;
+	}
 	public virtual string FuseCPWebUsersGroup => "FCP_IUSRS";
 	public virtual string UnixAppRootPath => "/usr/share";
 	public virtual string NewLine => Environment.NewLine;
@@ -702,6 +746,8 @@ public abstract partial class Installer
 	protected bool IsIis7 => OSInfo.IsWindows && OSInfo.Windows.WebServer.Version.Major >= 7;
 	protected bool IsHttps(CommonSettings settings)
 	{
+		if (settings is WebPortalSettings && !string.IsNullOrEmpty(settings.LetsEncryptCertificateEmail))
+			return true;
 		if (IsWindows && settings.CreateSelfSignedCertificate && string.IsNullOrEmpty(settings.Urls))
 			return true;
 		if (!string.IsNullOrEmpty(settings.Urls))
@@ -1310,7 +1356,17 @@ public abstract partial class Installer
 		if (allowedHosts.Any(host => host == "*")) appsettings.AllowedHosts = null;
 		else appsettings.AllowedHosts = string.Join(";", allowedHosts.Distinct());
 
-		if (!string.IsNullOrEmpty(settings.LetsEncryptCertificateEmail) && !string.IsNullOrEmpty(settings.LetsEncryptCertificateDomains))
+		if (settings.UseNoCertificate)
+		{
+			appsettings.Certificate = null;
+			appsettings.LettuceEncrypt = null;
+		}
+		else if (layout != null && settings is WebPortalSettings && !string.IsNullOrEmpty(settings.LetsEncryptCertificateEmail))
+		{
+			appsettings.LettuceEncrypt = null;
+			appsettings.Certificate = null;
+		}
+		else if (!string.IsNullOrEmpty(settings.LetsEncryptCertificateEmail) && !string.IsNullOrEmpty(settings.LetsEncryptCertificateDomains))
 		{
 			appsettings.LettuceEncrypt = new AppSettings.LettuceEncryptSetting()
 			{

@@ -53,6 +53,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 			// init fields
 			txtLetsEncryptEmail.Text = Settings.LetsEncryptCertificateEmail ?? "";
+			chkLetsEncryptTerms.Checked = Settings.AcceptLetsEncryptTerms;
 			txtCertFileFile.Text = Settings.CertificateFile ?? "";
 			txtCertFilePassword.Text = Settings.CertificatePassword ?? "";
 			txtStoreLocation.Text = Settings.CertificateStoreLocation ?? "";
@@ -62,7 +63,10 @@ namespace FuseCP.UniversalInstaller.WinForms
 			manualCert.Checked = false;
 			tabControl.Selected += SetAllowedMoveNext;
 			manualCert.CheckedChanged += SetAllowedMoveNext;
-			if (!Installer.UseLettuceEncrypt || OSInfo.IsWindows && !Settings.RunOnNetCore) // TODO support Let's Encrypt also on Windows
+			bool portalAcme = Settings is WebPortalSettings && OSInfo.IsWindows &&
+				Installer.Current.VerifiedNet10IisHost && Installer.Current.IsInstallAction;
+			btnChooseInstalledCertificate.Visible = portalAcme;
+			if (!portalAcme && (!Installer.UseLettuceEncrypt || OSInfo.IsWindows && !Settings.RunOnNetCore))
 			{
 				// remove Let's Encrypt tab pages
 				tabControl.TabPages.Remove(tabPageLetsEncrypt);
@@ -71,10 +75,13 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 			if (!OSInfo.IsWindows || !Installer.Current.VerifiedNet10IisHost || !Installer.Current.IsInstallAction)
 				tabControl.TabPages.Remove(tabPageSelfSigned);
-			if (Settings.CreateSelfSignedCertificate && tabControl.TabPages.Contains(tabPageSelfSigned)) tabControl.SelectedTab = tabPageSelfSigned;
+			if (Settings is not ServerSettings) tabControl.TabPages.Remove(tabPageNoCertificate);
+			if (Settings.UseNoCertificate && Settings is ServerSettings) tabControl.SelectedTab = tabPageNoCertificate;
+			else if (Settings.CreateSelfSignedCertificate && tabControl.TabPages.Contains(tabPageSelfSigned)) tabControl.SelectedTab = tabPageSelfSigned;
 			else if (!string.IsNullOrEmpty(Settings.CertificateFindValue)) tabControl.SelectedTab = tabPageCertStore;
 			else if (!string.IsNullOrEmpty(Settings.CertificateFile)) tabControl.SelectedTab = tabPageCertFile;
 			else if (!string.IsNullOrEmpty(Settings.LetsEncryptCertificateEmail)) tabControl.SelectedTab = tabPageLetsEncrypt;
+			else if (portalAcme && !Settings.ConfigureCertificateManually) tabControl.SelectedTab = tabPageLetsEncrypt;
 			else tabControl.SelectedTab = tabPageManual;
 
 			string[] names, locations;
@@ -107,7 +114,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		bool IsSecure(string urls) => (urls ?? "").Split(',', ';')
 			.Any(url => !string.IsNullOrEmpty(url) && IsSecure(new Uri(url)));
 
-		public override bool Hidden => false; // always needs certificate, at least for WSHttpBinding. !IsSecure(Settings.Urls);
+		public override bool Hidden => Installer.Current.SkipStandaloneWebDavPage(Settings);
 		protected internal override void OnAfterDisplay(EventArgs e)
 		{
 			base.OnAfterDisplay(e);
@@ -130,6 +137,29 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 		private bool CheckCertStore()
 		{
+			if (Settings is WebPortalSettings portal && btnChooseInstalledCertificate.Visible)
+			{
+				var selection = new WebPortalSettings
+				{
+					WebSiteDomain = portal.WebSiteDomain,
+					WebSiteIp = portal.WebSiteIp,
+					CertificateStoreLocation = txtStoreLocation.Text,
+					CertificateStoreName = txtStoreName.Text,
+					CertificateFindType = txtStoreFindType.Text,
+					CertificateFindValue = txtStoreFindValue.Text
+				};
+				try
+				{
+					using var certificate = WindowsInstaller.FindPortalCertificate(selection);
+					return true;
+				}
+				catch (Exception ex) when (ex is InvalidOperationException || ex is System.Security.Cryptography.CryptographicException ||
+					ex is UnauthorizedAccessException || ex is ArgumentException)
+				{
+					ShowWarning(ex.Message);
+					return false;
+				}
+			}
 			X509FindType findType;
 			StoreLocation location;
 			StoreName name;
@@ -186,15 +216,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		}
 		protected internal override void OnBeforeMoveNext(CancelEventArgs e)
 		{
-			Settings.LetsEncryptCertificateEmail = null;
-			Settings.CertificateFile = null;
-			Settings.CertificatePassword = null;
-			Settings.CertificateStoreLocation = null;
-			Settings.CertificateStoreName = null;
-			Settings.CertificateFindType = null;
-			Settings.CertificateFindValue = null;
-			Settings.ConfigureCertificateManually = false;
-			Settings.CreateSelfSignedCertificate = false;
+			Installer.ClearCertificateSettings(Settings);
 
 			if (!Hidden)
 			{
@@ -209,6 +231,12 @@ namespace FuseCP.UniversalInstaller.WinForms
 						return;
 					}
 					Settings.CreateSelfSignedCertificate = true;
+					Settings.Urls = Installer.SetHttpScheme(Settings.Urls, true);
+				}
+				else if (tabControl.SelectedTab == tabPageNoCertificate && Settings is ServerSettings)
+				{
+					Settings.UseNoCertificate = true;
+					Settings.Urls = Installer.SetHttpScheme(Settings.Urls, false);
 				}
 				else if (tabControl.SelectedTab == tabPageCertStore)
 				{
@@ -221,6 +249,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 					Settings.CertificateStoreName = txtStoreName.Text;
 					Settings.CertificateFindType = txtStoreFindType.Text;
 					Settings.CertificateFindValue = txtStoreFindValue.Text;
+					Settings.Urls = Installer.SetHttpScheme(Settings.Urls, true);
 				} else if (tabControl.SelectedTab == tabPageCertFile)
 				{
 					if (!CheckCertFile())
@@ -230,11 +259,45 @@ namespace FuseCP.UniversalInstaller.WinForms
 					}
 					Settings.CertificateFile = txtCertFileFile.Text;
 					Settings.CertificatePassword = txtCertFilePassword.Text;
+					Settings.Urls = Installer.SetHttpScheme(Settings.Urls, true);
 				} else if (tabControl.SelectedTab == tabPageLetsEncrypt)
 				{
 					if (!CheckEmail())
 					{
 						e.Cancel = true;
+						return;
+					}
+					if (Settings is WebPortalSettings portal && OSInfo.IsWindows &&
+						Installer.Current.VerifiedNet10IisHost && Installer.Current.IsInstallAction)
+					{
+						string host = Settings.WebSiteDomain?.Trim();
+						if (string.IsNullOrEmpty(host) || !host.Contains('.') || Uri.CheckHostName(host) != UriHostNameType.Dns)
+						{
+							ShowWarning("Enter a public DNS hostname on the Web Settings page for HTTP-01 validation.");
+							e.Cancel = true;
+							return;
+						}
+						if (!chkLetsEncryptTerms.Checked)
+						{
+							ShowWarning("Accept the Let's Encrypt subscriber agreement to continue.");
+							e.Cancel = true;
+							return;
+						}
+						Settings.AcceptLetsEncryptTerms = true;
+						Settings.LetsEncryptCertificateDomains = host;
+						Settings.LetsEncryptCertificateEmail = txtLetsEncryptEmail.Text.Trim();
+						try
+						{
+							WindowsInstaller.ValidatePortalAcmeSettings(portal);
+						}
+						catch (InvalidOperationException ex)
+						{
+							ShowWarning(ex.Message);
+							e.Cancel = true;
+							return;
+						}
+						Settings.Urls = Installer.SetHttpScheme(Settings.Urls, true);
+						base.OnBeforeMoveNext(e);
 						return;
 					}
 					Settings.LetsEncryptCertificateEmail = txtLetsEncryptEmail.Text;
@@ -266,6 +329,35 @@ namespace FuseCP.UniversalInstaller.WinForms
 			if (openCertFileDialog.ShowDialog() == DialogResult.OK)
 			{
 				txtCertFileFile.Text = openCertFileDialog.FileName;
+			}
+		}
+
+		private void btnChooseInstalledCertificate_Click(object sender, EventArgs e)
+		{
+			try
+			{
+				using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);
+				store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+				var available = new X509Certificate2Collection();
+				foreach (var certificate in store.Certificates)
+					if (certificate.HasPrivateKey) available.Add(certificate);
+				if (available.Count == 0)
+				{
+					ShowWarning("No installed machine certificates with private keys were found.");
+					return;
+				}
+				var selected = X509Certificate2UI.SelectFromCollection(available,
+					"Choose a Portal certificate", "Select an installed certificate for the Portal.",
+					X509SelectionFlag.SingleSelection, Handle);
+				if (selected.Count == 0) return;
+				txtStoreLocation.Text = nameof(StoreLocation.LocalMachine);
+				txtStoreName.Text = nameof(StoreName.My);
+				txtStoreFindType.Text = nameof(X509FindType.FindByThumbprint);
+				txtStoreFindValue.Text = selected[0].Thumbprint;
+			}
+			catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException || ex is UnauthorizedAccessException)
+			{
+				ShowWarning($"Could not open the machine certificate store: {ex.Message}");
 			}
 		}
 	}

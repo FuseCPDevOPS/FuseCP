@@ -40,7 +40,7 @@ using System.Collections.Immutable;
 
 namespace FuseCP.UniversalInstaller;
 
-public class WindowsInstaller : Installer
+public partial class WindowsInstaller : Installer
 {
 	private readonly Dictionary<string, string> existingSiteNames = new(StringComparer.OrdinalIgnoreCase);
 
@@ -322,11 +322,13 @@ Add-AppxPackage ""{tmpFile}""");
 
     public override void InstallServerPrerequisites()
     {
+		RequireCertificateIntegrationPrerequisites(Settings.Server);
 		InstallComponentPrerequisites(Settings.Server, false);
     }
 
     public override void InstallStandaloneServerPrerequisites()
     {
+		RequireCertificateIntegrationPrerequisites(Settings.Server, Settings.EnterpriseServer);
         if (Settings.EnterpriseServer.RunOnNetCore || Settings.WebPortal.RunOnNetCore) InstallNet10Runtime();
         InstallNet48();
         ConfigureAspNetTempFolderPermissions();
@@ -334,6 +336,7 @@ Add-AppxPackage ""{tmpFile}""");
     }
     public override void InstallEnterpriseServerPrerequisites()
     {
+		RequireCertificateIntegrationPrerequisites(Settings.EnterpriseServer);
 		InstallComponentPrerequisites(Settings.EnterpriseServer, true);
     }
     public override void InstallWebDavPortalPrerequisites()
@@ -345,6 +348,18 @@ Add-AppxPackage ""{tmpFile}""");
     }
     public override void InstallWebPortalPrerequisites()
     {
+		if (Settings.WebPortal.AcceptLetsEncryptTerms ||
+			!string.IsNullOrEmpty(Settings.WebPortal.LetsEncryptCertificateDomains) ||
+			!string.IsNullOrEmpty(Settings.WebPortal.LetsEncryptCertificateEmail))
+			RequirePortalAcmePrerequisites();
+		if (VerifiedNet10IisHost && !string.IsNullOrEmpty(Settings.WebPortal.CertificateFindValue))
+		{
+			using var certificate = FindPortalCertificate(Settings.WebPortal);
+		}
+		RequireCertificateIntegrationPrerequisites(Settings.WebPortal);
+		string embeddedEnterprisePackage = Path.Combine(ComponentTempPath, "EmbeddedEnterprise");
+		if (Settings.WebPortal.EmbedEnterpriseServer && Directory.Exists(embeddedEnterprisePackage))
+			RequireCertificateIntegrationPrerequisites(embeddedEnterprisePackage, Settings.EnterpriseServer);
 		InstallComponentPrerequisites(Settings.WebPortal, true);
     }
 	public override bool IsRunningAsAdmin
@@ -396,6 +411,9 @@ Add-AppxPackage ""{tmpFile}""");
 			throw new InvalidOperationException($"Both IIS sites '{legacyName}' and '{modernName}' exist. Resolve the ambiguity before continuing.");
 		return modernExists ? modernName : legacyName;
 	}
+
+	public override bool StandaloneWebDavSiteExists() =>
+		WebUtils.SiteExists(ExistingSiteName(WebDavPortalSiteId, Settings.WebDavPortal));
 
 	public void CreateApplicationPool(CommonSettings setting) => CreateApplicationPool(setting, false);
 
@@ -661,7 +679,10 @@ Add-AppxPackage ""{tmpFile}""");
 				}
 		};
 
-		if (setting.CreateSelfSignedCertificate && WebUtils.SiteExists(siteName))
+		if ((setting.CreateSelfSignedCertificate ||
+			setting is WebPortalSettings && (!string.IsNullOrEmpty(setting.LetsEncryptCertificateEmail) ||
+				VerifiedNet10IisHost && !string.IsNullOrEmpty(setting.CertificateFindValue))) &&
+			WebUtils.SiteExists(siteName))
 			throw new InvalidOperationException($"IIS site '{siteName}' already exists; it will not be overwritten.");
 		var newSiteId = WebUtils.CreateSite(site);
 		
@@ -669,7 +690,13 @@ Add-AppxPackage ""{tmpFile}""");
 		{
 			var webServer = OSInfo.Windows.WebServer;
 			// Install certificate
-			if (setting.CreateSelfSignedCertificate)
+			if (setting is WebPortalSettings && !string.IsNullOrEmpty(setting.LetsEncryptCertificateEmail))
+			{
+				RunCertificateIntegrationScript("Install-PortalLetsEncrypt.ps1",
+					"-SiteName", newSiteId, "-HostName", domain, "-Port", port,
+					"-EmailAddress", setting.LetsEncryptCertificateEmail);
+			}
+			else if (setting.CreateSelfSignedCertificate)
 			{
 				string storedThumbprint = null;
 				try
@@ -718,6 +745,12 @@ Add-AppxPackage ""{tmpFile}""");
 						throw new AggregateException("Certificate installation failed and cleanup was incomplete.", new[] { ex }.Concat(cleanupErrors));
 					throw;
 				}
+			}
+			else if (setting is WebPortalSettings portal && VerifiedNet10IisHost &&
+				!string.IsNullOrEmpty(setting.CertificateFindValue))
+			{
+				using var certificate = FindPortalCertificate(portal);
+				WebUtils.BindCertificate(newSiteId, ip, port, domain, certificate.GetCertHash(), nameof(StoreName.My));
 			}
 			else if (!string.IsNullOrEmpty(setting.CertificateFile))
 			{

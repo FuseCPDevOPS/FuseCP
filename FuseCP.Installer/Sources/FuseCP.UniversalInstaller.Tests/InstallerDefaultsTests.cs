@@ -7,6 +7,7 @@
 
 using System;
 using System.IO;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
 using FuseCP.UniversalInstaller;
@@ -39,6 +40,146 @@ public class InstallerDefaultsTests
 		Assert.AreEqual("FCPEnterprise", Installer.DefaultWindowsUsername(new EnterpriseServerSettings(), "host"));
 		Assert.AreEqual("FCPPortal", Installer.DefaultWindowsUsername(new WebPortalSettings(), "host"));
 		Assert.ThrowsExactly<ArgumentException>(() => Installer.DefaultWindowsUsername(new ServerSettings(), ""));
+	}
+
+	[TestMethod]
+	public void FreshWindowsServerInstallDefaultsToSelfSignedHttps()
+	{
+		var server = new ServerSettings();
+		Installer.SetServerCertificateDefault(server, useSelfSigned: true);
+		Assert.AreEqual("https://localhost:9003", server.Urls);
+		Assert.IsTrue(server.CreateSelfSignedCertificate);
+		Assert.IsFalse(server.UseNoCertificate);
+	}
+
+	[TestMethod]
+	public void ServerInstallWithoutWindowsIisDefaultsToHttp()
+	{
+		var server = new ServerSettings();
+		Installer.SetServerCertificateDefault(server, useSelfSigned: false);
+		Assert.AreEqual("http://localhost:9003", server.Urls);
+		Assert.IsFalse(server.CreateSelfSignedCertificate);
+	}
+
+	[TestMethod]
+	public void NoCertificateChoiceOverridesHttpsDefault()
+	{
+		var server = new ServerSettings { Urls = "https://server.example.test:9003", UseNoCertificate = true };
+		Installer.SetServerCertificateDefault(server, useSelfSigned: true);
+		Assert.AreEqual("http://server.example.test:9003", server.Urls);
+		Assert.IsFalse(server.CreateSelfSignedCertificate);
+	}
+
+	[TestMethod]
+	public void ExistingManualCertificateSettingsArePreserved()
+	{
+		var server = new ServerSettings
+		{
+			Urls = "https://server.example.test:9003",
+			CertificateFile = "server.pfx",
+			CertificatePassword = "not-a-real-password"
+		};
+		Installer.SetServerCertificateDefault(server, useSelfSigned: true);
+		Assert.AreEqual("https://server.example.test:9003", server.Urls);
+		Assert.IsFalse(server.CreateSelfSignedCertificate);
+		Assert.AreEqual("server.pfx", server.CertificateFile);
+	}
+
+	[TestMethod]
+	public void PortalAcmeRequiresExplicitTermsAndMatchingDnsHost()
+	{
+		var portal = new WebPortalSettings
+		{
+			WebSiteDomain = "portal.example.test",
+			WebSitePort = 443,
+			LetsEncryptCertificateDomains = "portal.example.test",
+			LetsEncryptCertificateEmail = "operator@example.test",
+			AcceptLetsEncryptTerms = true
+		};
+		WindowsInstaller.ValidatePortalAcmeSettings(portal);
+
+		portal.AcceptLetsEncryptTerms = false;
+		Assert.ThrowsExactly<InvalidOperationException>(() => WindowsInstaller.ValidatePortalAcmeSettings(portal));
+		portal.AcceptLetsEncryptTerms = true;
+		portal.LetsEncryptCertificateDomains = "other.example.test";
+		Assert.ThrowsExactly<InvalidOperationException>(() => WindowsInstaller.ValidatePortalAcmeSettings(portal));
+		portal.LetsEncryptCertificateDomains = "portal.example.test";
+		portal.LetsEncryptCertificateEmail = "bad-email";
+		Assert.ThrowsExactly<InvalidOperationException>(() => WindowsInstaller.ValidatePortalAcmeSettings(portal));
+	}
+
+	[TestMethod]
+	public void PortalInstalledCertificateRequiresMatchingHostnameAndPrivateKey()
+	{
+		using var certificate = WindowsInstaller.CreateSelfSignedCertificate("portal.example.test");
+		WindowsInstaller.ValidatePortalCertificate(certificate, "portal.example.test");
+		Assert.ThrowsExactly<InvalidOperationException>(() =>
+			WindowsInstaller.ValidatePortalCertificate(certificate, "other.example.test"));
+		using var publicOnly = X509CertificateLoader.LoadCertificate(certificate.Export(X509ContentType.Cert));
+		Assert.ThrowsExactly<InvalidOperationException>(() =>
+			WindowsInstaller.ValidatePortalCertificate(publicOnly, "portal.example.test"));
+	}
+
+	[TestMethod]
+	public void PortalInstalledCertificateRejectsClientOnlyKeyUsage()
+	{
+		using var key = RSA.Create(2048);
+		var request = new CertificateRequest("CN=portal.example.test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+		var names = new SubjectAlternativeNameBuilder();
+		names.AddDnsName("portal.example.test");
+		request.CertificateExtensions.Add(names.Build());
+		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
+			new OidCollection { new Oid("1.3.6.1.5.5.7.3.2") }, false));
+		using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(1));
+		Assert.ThrowsExactly<InvalidOperationException>(() =>
+			WindowsInstaller.ValidatePortalCertificate(certificate, "portal.example.test"));
+	}
+
+	[TestMethod]
+	public void CertificateChoiceCanSwitchAllHttpBindingsWithoutChangingOtherSchemes()
+	{
+		const string urls = "https://server.example.test:9003;http://192.0.2.5:9003,net.tcp://server.example.test:9004";
+		Assert.AreEqual(
+			"http://server.example.test:9003;http://192.0.2.5:9003,net.tcp://server.example.test:9004",
+			Installer.SetHttpScheme(urls, false));
+		Assert.AreEqual(
+			"https://server.example.test:9003;https://192.0.2.5:9003,net.tcp://server.example.test:9004",
+			Installer.SetHttpScheme(urls, true));
+	}
+
+	[TestMethod]
+	public void ClearingCertificateSelectionRemovesEarlierChoices()
+	{
+		var settings = new ServerSettings
+		{
+			CertificateFile = "server.pfx",
+			CertificatePassword = "not-a-real-password",
+			CertificateStoreName = "My",
+			CertificateStoreLocation = "LocalMachine",
+			CertificateFindType = "FindByThumbprint",
+			CertificateFindValue = "thumbprint",
+			LetsEncryptCertificateEmail = "operator@example.test",
+			LetsEncryptCertificateDomains = "server.example.test",
+			AcceptLetsEncryptTerms = true,
+			ConfigureCertificateManually = true,
+			CreateSelfSignedCertificate = true,
+			UseNoCertificate = true
+		};
+
+		Installer.ClearCertificateSettings(settings);
+
+		Assert.IsNull(settings.CertificateFile);
+		Assert.IsNull(settings.CertificatePassword);
+		Assert.IsNull(settings.CertificateStoreName);
+		Assert.IsNull(settings.CertificateStoreLocation);
+		Assert.IsNull(settings.CertificateFindType);
+		Assert.IsNull(settings.CertificateFindValue);
+		Assert.IsNull(settings.LetsEncryptCertificateEmail);
+		Assert.IsNull(settings.LetsEncryptCertificateDomains);
+		Assert.IsFalse(settings.AcceptLetsEncryptTerms);
+		Assert.IsFalse(settings.ConfigureCertificateManually);
+		Assert.IsFalse(settings.CreateSelfSignedCertificate);
+		Assert.IsFalse(settings.UseNoCertificate);
 	}
 
 	[TestMethod]

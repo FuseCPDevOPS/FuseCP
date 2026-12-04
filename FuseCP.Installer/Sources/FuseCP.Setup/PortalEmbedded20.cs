@@ -39,8 +39,8 @@ namespace FuseCP.Setup
 				.LicenseAgreement()
 				.FreshInstallFolder(Settings.WebPortal)
 				.Web(Settings.WebPortal)
-				.InsecureHttpWarning(Settings.WebPortal)
 				.Certificate(Settings.WebPortal)
+				.InsecureHttpWarning(Settings.WebPortal)
 				.UserAccount(Settings.WebPortal)
 				.Database()
 				.ServerAdminPassword();
