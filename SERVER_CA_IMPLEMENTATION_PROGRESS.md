@@ -11,11 +11,26 @@ Status snapshot: 2026-12-04. This is not a production-readiness assessment.
   renewal or daily reconciliation confirms a valid replacement is pinned.
   Notification failures are logged and do not stop renewal attempts. The
   daily email digest remains unimplemented.
+- The renewal task sends one plain-text summary per run when it encounters
+  errors, and sends nothing for a successful run. It uses the Server
+  administrator account's email as recipient and the configured SMTP username
+  as sender, following the existing scheduled-report convention. Configure
+  both as usable email addresses; missing settings or SMTP failures are logged
+  in the task. The message contains Server IDs and directs administrators to
+  the task log for details. Actual SMTP delivery has not been tested.
 - The notification table has generated migrations and install scripts for all
   four database providers. Four isolated notification and SQLite-upgrade
   tests passed. SQL Server, PostgreSQL and MySQL/MariaDB notification upgrades,
-  Portal browser rendering and real scheduled renewal remain untested. The
-  banner changes have not been deployed or applied to the local database.
+  reseller/user browser isolation and real scheduled renewal remain untested.
+- On 2026-12-04 the banner was deployed to the authorized local test
+  installation. A copy-only SQL Server backup was verified, and the generated
+  `AddPortalNotifications` delta was rehearsed in a rolled-back transaction
+  before application. The Portal and Enterprise binaries were backed up and
+  replaced; both IIS pools and the certificate signer were restarted. The
+  migration record and seven-column table were verified. A temporary
+  user-targeted notification appeared in the authenticated administrator's
+  Portal and disappeared after its test row was removed. Actual renewal
+  failure alerts and other roles have not been tested in the live Portal.
 - Renewal task work in progress: source changes register a daily 02:00 local
   schedule at Enterprise startup and renew enrolled, pinned Windows Servers
   at or inside the 30-day window. They issue a replacement and activate it;

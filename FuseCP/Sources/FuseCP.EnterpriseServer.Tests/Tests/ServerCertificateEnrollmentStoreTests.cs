@@ -580,6 +580,86 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		public void RenewalFailureEmailIsSentOnceOnlyWhenThereAreErrors()
+		{
+			var method = typeof(RenewServerCertificatesTask).GetMethod(
+				"SendFailureSummary", BindingFlags.Static | BindingFlags.NonPublic);
+			int sends = 0;
+			string sentBody = null;
+			Func<string, string, int> send = (subject, body) =>
+			{
+				sends++;
+				sentBody = body;
+				return 0;
+			};
+
+			method.Invoke(null, new object[] { Array.Empty<string>(), send });
+			Assert.AreEqual(0, sends);
+			method.Invoke(null, new object[]
+			{
+				new[] { "Server ID 9: certificate renewal failed.", "Server ID 10: certificate renewal failed." }, send
+			});
+			Assert.AreEqual(1, sends);
+			StringAssert.Contains(sentBody, "Server ID 9");
+			StringAssert.Contains(sentBody, "Server ID 10");
+		}
+
+		[TestMethod]
+		public void RenewalFailureEmailSurfacesSmtpErrors()
+		{
+			var method = typeof(RenewServerCertificatesTask).GetMethod(
+				"SendFailureSummary", BindingFlags.Static | BindingFlags.NonPublic);
+			Func<string, string, int> send = (subject, body) => -1921;
+			var exception = Assert.ThrowsExactly<TargetInvocationException>(() =>
+				method.Invoke(null, new object[] { new[] { "Server ID 9: certificate renewal failed." }, send }));
+			Assert.IsInstanceOfType<InvalidOperationException>(exception.InnerException);
+			StringAssert.Contains(exception.InnerException.Message, "-1921");
+		}
+
+		[TestMethod]
+		public void RenewalFailureEmailUsesOnlyServerAdministratorAndConfiguredSender()
+		{
+			using DataContext database = CreateDatabase();
+			var admin = new User
+			{
+				UserId = 1, Username = "serveradmin", RoleId = 1, StatusId = 1, Email = "serveradmin@example.test"
+			};
+			database.Set<User>().AddRange(admin, new User
+			{
+				UserId = 72, Username = "reseller", RoleId = 2, StatusId = 1, Email = "reseller@example.test"
+			});
+			database.SaveChanges();
+			var settings = new SystemSettings();
+			settings["SmtpUsername"] = "sender@example.test";
+			string from = null;
+			string to = null;
+			Func<string, string, string, string, bool, int> send = (sender, recipient, subject, body, isHtml) =>
+			{
+				from = sender;
+				to = recipient;
+				Assert.IsFalse(isHtml);
+				return 0;
+			};
+			var method = typeof(RenewServerCertificatesTask).GetMethod(
+				"SendFailureEmail", BindingFlags.Static | BindingFlags.NonPublic);
+			object[] args = { database, settings, "subject", "body", send };
+
+			method.Invoke(null, args);
+			Assert.AreEqual("sender@example.test", from);
+			Assert.AreEqual("serveradmin@example.test", to);
+
+			admin.Email = "";
+			database.SaveChanges();
+			var missingRecipient = Assert.ThrowsExactly<TargetInvocationException>(() => method.Invoke(null, args));
+			StringAssert.Contains(missingRecipient.InnerException.Message, "no email address");
+			admin.Email = "serveradmin@example.test";
+			database.SaveChanges();
+			settings["SmtpUsername"] = "";
+			var missingSender = Assert.ThrowsExactly<TargetInvocationException>(() => method.Invoke(null, args));
+			StringAssert.Contains(missingSender.InnerException.Message, "SMTP username");
+		}
+
+		[TestMethod]
 		public void SqliteNotificationMigrationPreservesExistingEnrollments()
 		{
 			using var database = new FuseCP.EnterpriseServer.Data.SqliteDbContext("Data Source=:memory:", true);
