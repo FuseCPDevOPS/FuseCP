@@ -963,6 +963,9 @@
   <data name="ModuleTitle.ConfigurationMailTemplates" xml:space="preserve">
     <value>E-Mail-Vorlagen</value>
   </data>
+  <data name="ModuleTitle.SmtpServerSettings" xml:space="preserve">
+    <value>SMTP-Server-Einstellungen</value>
+  </data>
   <data name="ModuleTitle.ConfigurationAppearanceSettings" xml:space="preserve">
     <value>Darstellungseinstellungen</value>
   </data>

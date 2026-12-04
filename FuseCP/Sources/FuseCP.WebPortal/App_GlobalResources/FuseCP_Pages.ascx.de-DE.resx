@@ -612,6 +612,12 @@
   <data name="PageTitle.ConfigurationMailTemplates" xml:space="preserve">
     <value>E-Mail-Vorlagen</value>
   </data>
+  <data name="PageName.SmtpServerSettings" xml:space="preserve">
+    <value>SMTP-Server-Einstellungen</value>
+  </data>
+  <data name="PageTitle.SmtpServerSettings" xml:space="preserve">
+    <value>SMTP-Server-Einstellungen</value>
+  </data>
   <data name="PageName.ConfigurationAppearance" xml:space="preserve">
     <value>Darstellungseinstellungen</value>
   </data>

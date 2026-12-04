@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="HeaderSmtpSettings.Text" xml:space="preserve"><value>SMTP SERVER SETTINGS</value></data>
+  <data name="SettingbtnSaveSettings.Text" xml:space="preserve"><value>&amp;lt;span class='bi bi-floppy' aria-hidden='true'&amp;gt;&amp;nbsp;&amp;lt;/span&amp;gt;&amp;nbsp;Save Settings</value></data>
+  <data name="SettinglblSmtpEnableSSL.Text" xml:space="preserve"><value>SMTP SSL:</value></data>
+  <data name="SettinglblSmtpPort.Text" xml:space="preserve"><value>SMTP Port:</value></data>
+  <data name="SettinglblSmtpServer.Text" xml:space="preserve"><value>SMTP Server:</value></data>
+  <data name="SettinglblSmtpUser.Text" xml:space="preserve"><value>SMTP User:</value></data>
+  <data name="SettinglblSmtpUserPassword.Text" xml:space="preserve"><value>SMTP Password:</value></data>
+  <data name="SettinglblSmtpEnableLegacySSL.Text" xml:space="preserve"><value>Enable Support for unsecure SSL Versions TLS1 and TLS1.1 (Not recommended):</value></data>
+  <data name="SettingchkSmtpEnableSSL.Text" xml:space="preserve"><value>Enable</value></data>
+  <data name="SettingchkSmtpEnableLegacySSL.Text" xml:space="preserve"><value>Enable</value></data>
+  <data name="SettingPlcSmtpPort.placeholder" xml:space="preserve"><value>587</value></data>
+  <data name="SettingPlcSmtpServer.placeholder" xml:space="preserve"><value>mail.yourdomain.com</value></data>
+  <data name="SettingPlcSmtpUser.placeholder" xml:space="preserve"><value>User Name or YourEmail@yourdomain.com</value></data>
+  <data name="SettingPlcSmtpUserPassword.placeholder" xml:space="preserve"><value>Password</value></data>
+  <data name="Settingsconfiguremailtemplates.Text" xml:space="preserve"><value>*** Please do not forget to configure your email templates (From name/  From Email address).  They can be configured at:</value></data>
+</root>

@@ -966,6 +966,9 @@
   <data name="ModuleTitle.ConfigurationMailTemplates" xml:space="preserve">
     <value>قوالب البريد</value>
   </data>
+  <data name="ModuleTitle.SmtpServerSettings" xml:space="preserve">
+    <value>إعدادات خادم SMTP</value>
+  </data>
   <data name="ModuleTitle.ConfigurationAppearanceSettings" xml:space="preserve">
     <value>إعدادات المظهر</value>
   </data>

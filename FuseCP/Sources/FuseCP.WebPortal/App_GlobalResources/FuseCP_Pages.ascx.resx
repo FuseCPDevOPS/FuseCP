@@ -624,6 +624,12 @@
   <data name="PageTitle.ConfigurationMailTemplates" xml:space="preserve">
     <value>Mail Templates</value>
   </data>
+  <data name="PageName.SmtpServerSettings" xml:space="preserve">
+    <value>SMTP Server Settings</value>
+  </data>
+  <data name="PageTitle.SmtpServerSettings" xml:space="preserve">
+    <value>SMTP Server Settings</value>
+  </data>
   <data name="PageName.ConfigurationAppearance" xml:space="preserve">
     <value>Appearance Settings</value>
   </data>

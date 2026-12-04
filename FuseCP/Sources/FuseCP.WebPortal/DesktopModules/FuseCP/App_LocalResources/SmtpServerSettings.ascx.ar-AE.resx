@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="HeaderSmtpSettings.Text" xml:space="preserve"><value>إعدادات خادم SMTP</value></data>
+  <data name="SettingbtnSaveSettings.Text" xml:space="preserve"><value>&amp;lt;span class='bi bi-floppy' aria-hidden='true'&amp;gt;&amp;nbsp;&amp;lt;/span&amp;gt;&amp;nbsp;احفظ التغييرات</value></data>
+  <data name="SettinglblSmtpEnableSSL.Text" xml:space="preserve"><value>SMTP SSL:</value></data>
+  <data name="SettinglblSmtpPort.Text" xml:space="preserve"><value>منفذ SMTP:</value></data>
+  <data name="SettinglblSmtpServer.Text" xml:space="preserve"><value>خادم SMTP:</value></data>
+  <data name="SettinglblSmtpUser.Text" xml:space="preserve"><value>مستخدم SMTP:</value></data>
+  <data name="SettinglblSmtpUserPassword.Text" xml:space="preserve"><value>كلمة مرور SMTP:</value></data>
+  <data name="SettinglblSmtpEnableLegacySSL.Text" xml:space="preserve"><value>تمكين دعم إصدارات SSL غير الآمنة TLS1 وTLS1.1 (غير مستحسن):</value></data>
+  <data name="SettingchkSmtpEnableSSL.Text" xml:space="preserve"><value>تمكين</value></data>
+  <data name="SettingchkSmtpEnableLegacySSL.Text" xml:space="preserve"><value>تمكين</value></data>
+  <data name="SettingPlcSmtpPort.placeholder" xml:space="preserve"><value>587</value></data>
+  <data name="SettingPlcSmtpServer.placeholder" xml:space="preserve"><value>mail.yourdomain.com</value></data>
+  <data name="SettingPlcSmtpUser.placeholder" xml:space="preserve"><value>اسم المستخدم أو Email@yourdomain.com</value></data>
+  <data name="SettingPlcSmtpUserPassword.placeholder" xml:space="preserve"><value>كلمه المرور</value></data>
+  <data name="Settingsconfiguremailtemplates.Text" xml:space="preserve"><value>*** من فضلك لا تنسى تكوين قوالب البريد الإلكتروني الخاصة بك (من الاسم / من عنوان البريد الإلكتروني). يمكن تهيئتها على:</value></data>
+</root>

@@ -31,12 +31,6 @@ namespace FuseCP.Portal
 {
     public partial class SystemSettings : FuseCPModuleBase
     {
-        public const string SMTP_SERVER = "SmtpServer";
-        public const string SMTP_PORT = "SmtpPort";
-        public const string SMTP_USERNAME = "SmtpUsername";
-        public const string SMTP_PASSWORD = "SmtpPassword";
-        public const string SMTP_ENABLE_SSL = "SmtpEnableSsl";
-        public const string SMTP_ENABLE_LEGACYSSL = "SmtpEnableLegacySSL";
         public const string BACKUPS_PATH = "BackupsPath";
         public const string FILE_MANAGER_EDITABLE_EXTENSIONS = "EditableExtensions";
         public const string RDS_MAIN_CONTROLLER = "RdsMainController";
@@ -74,21 +68,8 @@ namespace FuseCP.Portal
 		}
         private void LoadSettings()
         {
-            // SMTP
-            FCP.SystemSettings settings = ES.Services.System.GetSystemSettings(FCP.SystemSettings.SMTP_SETTINGS);
-
-            if (settings != null)
-            {
-                txtSmtpServer.Text = settings[SMTP_SERVER];
-                txtSmtpPort.Text = settings[SMTP_PORT];
-                txtSmtpUser.Text = settings[SMTP_USERNAME];
-                txtSmtpPassword.Text = settings[SMTP_PASSWORD];
-                chkEnableSsl.Checked = Utils.ParseBool(settings[SMTP_ENABLE_SSL], false);
-                chkEnableLegacySSL.Checked = Utils.ParseBool(settings[SMTP_ENABLE_LEGACYSSL], false);
-            }
-
             // BACKUP
-            settings = ES.Services.System.GetSystemSettings(FCP.SystemSettings.BACKUP_SETTINGS);
+            FCP.SystemSettings settings = ES.Services.System.GetSystemSettings(FCP.SystemSettings.BACKUP_SETTINGS);
 
             if (settings != null)
             {
@@ -175,37 +156,6 @@ namespace FuseCP.Portal
                 }*/
             }
 		}
-		private void SaveSMTP()
-        {
-            try
-            {
-                FCP.SystemSettings settings = new FCP.SystemSettings();
-
-                // SMTP
-                settings[SMTP_SERVER] = txtSmtpServer.Text.Trim();
-                settings[SMTP_PORT] = txtSmtpPort.Text.Trim();
-                settings[SMTP_USERNAME] = txtSmtpUser.Text.Trim();
-                settings[SMTP_PASSWORD] = txtSmtpPassword.Text;
-                settings[SMTP_ENABLE_SSL] = chkEnableSsl.Checked.ToString();
-                settings[SMTP_ENABLE_LEGACYSSL] = chkEnableLegacySSL.Checked.ToString();
-
-                // SMTP
-                int result = ES.Services.System.SetSystemSettings(FCP.SystemSettings.SMTP_SETTINGS, settings);
-
-                if (result < 0)
-                {
-                    ShowResultMessage(result);
-                    return;
-                }
-            }
-            catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
-            {
-                ShowErrorMessage("SYSTEM_SETTINGS_SAVE", ex);
-                return;
-            }
-
-            ShowSuccessMessage("SYSTEM_SETTINGS_SAVE");
-        }
         private void SaveBACKUP()
         {
             try
@@ -416,10 +366,6 @@ namespace FuseCP.Portal
             }
         }
 		#region Button Calls
-		protected void btnSaveSMTP_Click(object sender, EventArgs e)
-        {
-            SaveSMTP();
-        }
         protected void btnSaveBACKUP_Click(object sender, EventArgs e)
         {
             SaveBACKUP();

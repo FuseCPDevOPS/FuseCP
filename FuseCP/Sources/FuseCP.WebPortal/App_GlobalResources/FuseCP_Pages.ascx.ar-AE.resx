@@ -612,6 +612,12 @@
   <data name="PageTitle.ConfigurationMailTemplates" xml:space="preserve">
     <value>قوالب البريد</value>
   </data>
+  <data name="PageName.SmtpServerSettings" xml:space="preserve">
+    <value>إعدادات خادم SMTP</value>
+  </data>
+  <data name="PageTitle.SmtpServerSettings" xml:space="preserve">
+    <value>إعدادات خادم SMTP</value>
+  </data>
   <data name="PageName.ConfigurationAppearance" xml:space="preserve">
     <value>إعدادات المظهر</value>
   </data>
