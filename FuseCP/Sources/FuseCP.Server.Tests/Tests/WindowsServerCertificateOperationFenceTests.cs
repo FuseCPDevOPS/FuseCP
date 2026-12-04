@@ -30,7 +30,7 @@ public class WindowsServerCertificateOperationFenceTests
 	[TestMethod]
 	public void ActivatorAcceptsExistingAndNewEcdsaKeysOnly()
 	{
-		if (!OperatingSystem.IsWindows())
+		if (!System.OperatingSystem.IsWindows())
 		{
 			Assert.Inconclusive("The Windows certificate activator is required for this test.");
 			return;
