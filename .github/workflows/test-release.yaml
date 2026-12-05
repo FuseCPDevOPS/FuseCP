@@ -293,22 +293,37 @@ jobs:
           throw "Expected all three Linux console cases to execute and pass."
         }
 
-    - name: Build console-only installer and setup
+    - name: Publish console-only Linux installer and build setup
       shell: pwsh
       run: |
         $properties = @('-p:InstallerTargetFramework=net10.0', '-p:InstallerConsoleOnly=true', '-p:EmbedReferences=false')
-        dotnet build .\FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FuseCP.UniversalInstaller.csproj `
-          --configuration Release @properties -p:UseAppHost=false
-        if ($LASTEXITCODE -ne 0) { throw "Console installer build failed (exit $LASTEXITCODE)." }
+        $publish = Join-Path $env:RUNNER_TEMP 'fusecp-linux-installer'
+        dotnet publish .\FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FuseCP.UniversalInstaller.csproj `
+          --configuration Release --runtime linux-x64 --self-contained false --output $publish @properties
+        if ($LASTEXITCODE -ne 0) { throw "Console installer publish failed (exit $LASTEXITCODE)." }
         dotnet build .\FuseCP.Installer\Sources\FuseCP.Setup\FuseCP.Setup.csproj --configuration Release @properties
         if ($LASTEXITCODE -ne 0) { throw "Console setup build failed (exit $LASTEXITCODE)." }
 
         foreach ($path in @(
-          '.\FuseCP.Installer\Sources\FuseCP.UniversalInstaller\bin\Release\net10.0\FuseCP.Installer.deps.json',
+          (Join-Path $publish 'FuseCP.Installer.deps.json'),
           '.\FuseCP.Installer\Sources\FuseCP.Setup\obj\project.assets.json'
         )) {
           $libraries = (Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable).libraries.Keys
           if (@($libraries | Where-Object { $_ -match '^Avalonia' -or $_ -match '^FuseCP\.UniversalInstaller\.UI\.Avalonia' }).Count -ne 0) {
             throw "$path contains graphical installer dependencies."
           }
+        }
+
+        $executable = Join-Path $publish 'FuseCP.Installer'
+        if (!(Test-Path -LiteralPath $executable -PathType Leaf)) {
+          throw 'Linux installer apphost is missing from the publish output.'
+        }
+        Push-Location $env:RUNNER_TEMP
+        try {
+          $output = & $executable '-emergency=help' 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0 -or $output -notmatch 'Emergency modes:') {
+            throw "Published Linux installer failed to start: $output"
+          }
+        } finally {
+          Pop-Location
         }

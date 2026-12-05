@@ -26,6 +26,10 @@ The Linux interface is console-only. To exclude the graphical installer
 dependency from a portable development build, add `-p:InstallerConsoleOnly=true`
 when building both the installer and setup assemblies. This does not yet create
 a Linux Server package or add Linux assets to the release workflow.
+The Linux CI job publishes a framework-dependent `linux-x64` console installer
+and checks its startup. This only tests the installer payload, not Server
+installation, provider functionality, or any of the requested distributions.
+It requires the .NET 10 runtime; it is not an installable package.
 When the generated installer `VersionInfo.cs` is absent, the universal installer
 uses the shared version file from `FuseCP/Sources`.
 
