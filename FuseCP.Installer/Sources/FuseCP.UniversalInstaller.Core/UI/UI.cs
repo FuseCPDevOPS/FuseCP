@@ -36,8 +36,11 @@ namespace FuseCP.UniversalInstaller
 				{
 					var naUI = new NotAvailableUI();
 					UI ui = naUI;
-					if (!ui.IsAvailable && UseWinForms) ui = WinFormsUI;
-					if (!ui.IsAvailable) ui = AvaloniaUI;
+					if (!OperatingSystem.IsLinux())
+					{
+						if (!ui.IsAvailable && UseWinForms) ui = WinFormsUI;
+						if (!ui.IsAvailable) ui = AvaloniaUI;
+					}
 					if (!ui.IsAvailable) ui = ConsoleUI;
 					if (!ui.IsAvailable) ui = naUI;
 					current = ui;
@@ -53,6 +56,10 @@ namespace FuseCP.UniversalInstaller
 
 		public static UI SetCurrent(string name)
 		{
+			if (OperatingSystem.IsLinux() &&
+				(name == nameof(AvaloniaUI) || name == nameof(WinFormsUI)))
+				throw new PlatformNotSupportedException("The Linux installer supports only the console interface.");
+
 			switch (name)
 			{
 				case nameof(AvaloniaUI): Current = AvaloniaUI; break;

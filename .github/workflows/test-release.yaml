@@ -262,4 +262,53 @@ jobs:
 
         Write-Host "No failed tests detected in TRX results."
 
+  LinuxInstallerConsole:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
 
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v5
+      with:
+        submodules: recursive
+
+    - name: Install .NET 10 SDK
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Test Linux console selection
+      shell: pwsh
+      run: |
+        $results = Join-Path $env:RUNNER_TEMP 'fusecp-linux-console-tests'
+        dotnet test .\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Tests\FuseCP.UniversalInstaller.Tests.csproj `
+          --configuration Release --filter 'FullyQualifiedName~InstallerSettingsStartupTests.Linux' `
+          --logger 'trx;LogFileName=linux-console.trx' --results-directory $results
+        if ($LASTEXITCODE -ne 0) { throw "Linux console tests failed (exit $LASTEXITCODE)." }
+        [xml]$report = Get-Content -LiteralPath (Join-Path $results 'linux-console.trx')
+        $counters = $report.TestRun.ResultSummary.Counters
+        if ([int]$counters.executed -ne 3 -or [int]$counters.passed -ne 3) {
+          throw "Expected all three Linux console cases to execute and pass."
+        }
+
+    - name: Build console-only installer and setup
+      shell: pwsh
+      run: |
+        $properties = @('-p:InstallerTargetFramework=net10.0', '-p:InstallerConsoleOnly=true', '-p:EmbedReferences=false')
+        dotnet build .\FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FuseCP.UniversalInstaller.csproj `
+          --configuration Release @properties -p:UseAppHost=false
+        if ($LASTEXITCODE -ne 0) { throw "Console installer build failed (exit $LASTEXITCODE)." }
+        dotnet build .\FuseCP.Installer\Sources\FuseCP.Setup\FuseCP.Setup.csproj --configuration Release @properties
+        if ($LASTEXITCODE -ne 0) { throw "Console setup build failed (exit $LASTEXITCODE)." }
+
+        foreach ($path in @(
+          '.\FuseCP.Installer\Sources\FuseCP.UniversalInstaller\bin\Release\net10.0\FuseCP.Installer.deps.json',
+          '.\FuseCP.Installer\Sources\FuseCP.Setup\obj\project.assets.json'
+        )) {
+          $libraries = (Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable).libraries.Keys
+          if (@($libraries | Where-Object { $_ -match '^Avalonia' -or $_ -match '^FuseCP\.UniversalInstaller\.UI\.Avalonia' }).Count -ne 0) {
+            throw "$path contains graphical installer dependencies."
+          }
+        }

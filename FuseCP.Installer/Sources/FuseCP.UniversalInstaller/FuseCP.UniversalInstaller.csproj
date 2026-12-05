@@ -52,7 +52,7 @@
             <SetTargetFramework>TargetFramework=net10.0</SetTargetFramework>
             <Aliases>runtimeonly</Aliases>
         </ProjectReference>
-        <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.Avalonia\FuseCP.UniversalInstaller.UI.Avalonia.csproj" />
+        <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.Avalonia\FuseCP.UniversalInstaller.UI.Avalonia.csproj" Condition="'$(InstallerConsoleOnly)' != 'true'" />
         <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.Console\FuseCP.UniversalInstaller.UI.Console.csproj" />
     </ItemGroup>
 

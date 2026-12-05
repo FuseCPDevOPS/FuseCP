@@ -17,6 +17,36 @@ namespace FuseCP.UniversalInstaller.Tests;
 [DoNotParallelize]
 public class InstallerSettingsStartupTests
 {
+	[TestMethod]
+	public void LinuxDefaultsToConsoleUi()
+	{
+		if (!OperatingSystem.IsLinux())
+			Assert.Inconclusive("This test requires Linux.");
+
+		var previousUi = UI.Current;
+		try
+		{
+			UI.Current = null;
+			Assert.AreEqual(nameof(UI.ConsoleUI), UI.Current.GetType().Name);
+			Assert.IsTrue(UI.Current.IsAvailable);
+		}
+		finally
+		{
+			UI.Current = previousUi;
+		}
+	}
+
+	[TestMethod]
+	[DataRow(nameof(UI.AvaloniaUI))]
+	[DataRow(nameof(UI.WinFormsUI))]
+	public void LinuxRejectsGraphicalUiSelection(string uiName)
+	{
+		if (!OperatingSystem.IsLinux())
+			Assert.Inconclusive("This test requires Linux.");
+
+		Assert.ThrowsExactly<PlatformNotSupportedException>(() => UI.SetCurrent(uiName));
+	}
+
 	private sealed class TestInstaller : WindowsInstaller
 	{
 		private readonly string root;

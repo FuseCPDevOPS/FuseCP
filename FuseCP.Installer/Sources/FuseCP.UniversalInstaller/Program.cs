@@ -331,6 +331,11 @@ public class Program
 
 	public static void StartMain(string[] args)
 	{
+		if (OperatingSystem.IsLinux() && args.Any(arg =>
+			arg.Equals("-ui=winforms", StringComparison.OrdinalIgnoreCase) ||
+			arg.Equals("-ui=avalonia", StringComparison.OrdinalIgnoreCase)))
+			throw new PlatformNotSupportedException("The Linux installer supports only the console interface.");
+
 		if (args.Any(arg => arg.Equals("-ui=winforms", StringComparison.OrdinalIgnoreCase))) UI.Current = UI.WinFormsUI;
 		else if (args.Any(arg => arg.Equals("-ui=avalonia", StringComparison.OrdinalIgnoreCase))) UI.Current = UI.AvaloniaUI;
 		else if (args.Any(arg => arg.Equals("-ui=console", StringComparison.OrdinalIgnoreCase))) UI.Current = UI.ConsoleUI;

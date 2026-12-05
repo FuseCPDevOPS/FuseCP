@@ -359,7 +359,7 @@ public abstract class UnixInstaller : Installer
 		try
 		{
 			var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Log.File);
-			if (Shell.Find("gedit") != null) Shell.Standard.Exec($"gedit \"{path}\"");
+			if (UI.IsGraphical && Shell.Find("gedit") != null) Shell.Standard.Exec($"gedit \"{path}\"");
 			else UI.ShowLogFile();
 		}
 		catch { }
