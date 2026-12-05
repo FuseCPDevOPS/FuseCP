@@ -50,6 +50,20 @@
         <ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
         <ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
     </ItemGroup>
+    <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-'))">
+        <ProjectReference Include="..\FuseCP.Providers.OS.Unix\FuseCP.Providers.OS.Unix.csproj" />
+        <ProjectReference Include="..\FuseCP.Providers.Web.Apache\FuseCP.Providers.Web.Apache.csproj" />
+        <ProjectReference Include="..\FuseCP.Providers.FTP.VsFtp\FuseCP.Providers.FTP.VsFtp.csproj" />
+        <ProjectReference Include="..\FuseCP.Providers.DNS.Bind\FuseCP.Providers.DNS.Bind.csproj" />
+        <ProjectReference Include="..\FuseCP.Providers.DNS.PowerDNS\FuseCP.Providers.DNS.PowerDNS.csproj" />
+        <ProjectReference Include="..\FuseCP.Providers.Database.MySQL\FuseCP.Providers.Database.MySQL.csproj" />
+        <ProjectReference Include="..\FuseCP.Providers.Database.MariaDB\FuseCP.Providers.Database.MariaDB.csproj" />
+        <ProjectReference Include="..\FuseCP.Providers.Statistics.AWStats\FuseCP.Providers.Statistics.AWStats.csproj" />
+    </ItemGroup>
+    <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-'))">
+        <Content Update="appsettings.json;appsettings.*.json;Web.config;Web.Net6.config;WsePolicyCache.Config"
+                 CopyToPublishDirectory="Never" />
+    </ItemGroup>
     <ItemGroup>
         <Reference Include="Microsoft.Web.Administration">
           <HintPath>..\..\Lib\References\Microsoft\Microsoft.Web.Administration.dll</HintPath>
@@ -90,13 +104,13 @@
         <Copy SourceFiles="$(PkgSystem_ServiceProcess_ServiceController)\runtimes\win\lib\net10.0\System.ServiceProcess.ServiceController.dll" DestinationFolder="$(OutputPath)" />
     </Target>
 
-    <Target Name="BuildAndCopyModernOsProviders" AfterTargets="Build" Condition="'$(TargetFramework)' == 'net10.0' and '$(OS)' == 'Windows_NT'">
+    <Target Name="BuildAndCopyModernOsProviders" AfterTargets="Build" Condition="'$(TargetFramework)' == 'net10.0' and '$(OS)' == 'Windows_NT' and !$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-'))">
         <MSBuild Projects="..\FuseCP.Providers.OS.Windows2016\FuseCP.Providers.OS.Windows2016.csproj;..\FuseCP.Providers.OS.Windows2022\FuseCP.Providers.OS.Windows2022.csproj;..\FuseCP.Providers.OS.Windows2025\FuseCP.Providers.OS.Windows2025.csproj"
                  Targets="Build"
                  Properties="Configuration=$(Configuration)" />
     </Target>
 
-    <Target Name="PruneEmptyRuntimeOutputDirectories" AfterTargets="Build" Condition="'$(TargetFramework)' == 'net10.0' and '$(OS)' == 'Windows_NT'">
+    <Target Name="PruneEmptyRuntimeOutputDirectories" AfterTargets="Build" Condition="'$(TargetFramework)' == 'net10.0' and '$(OS)' == 'Windows_NT' and !$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-'))">
         <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;$root = [IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\\$(OutputPath)'); if (Test-Path $root) { Get-ChildItem -Path $root -Directory -Recurse | Sort-Object FullName -Descending | ForEach-Object { if (-not (Get-ChildItem -Path $_.FullName -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1)) { Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue } } }&quot;" />
     </Target>
 

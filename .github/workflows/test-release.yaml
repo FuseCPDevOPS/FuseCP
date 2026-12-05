@@ -327,3 +327,52 @@ jobs:
         } finally {
           Pop-Location
         }
+
+  LinuxServerPayload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v5
+      with:
+        submodules: recursive
+
+    - name: Install .NET 10 SDK
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Publish Linux Server and check provider payload
+      shell: pwsh
+      run: |
+        $publish = Join-Path $env:RUNNER_TEMP 'fusecp-linux-server'
+        dotnet publish .\FuseCP\Sources\FuseCP.Server\FuseCP.Server.csproj `
+          --configuration Release --runtime linux-x64 --self-contained false --output $publish
+        if ($LASTEXITCODE -ne 0) { throw "Linux Server publish failed (exit $LASTEXITCODE)." }
+
+        $dependencies = (Get-Content -LiteralPath (Join-Path $publish 'FuseCP.Server.deps.json') -Raw |
+          ConvertFrom-Json -AsHashtable).libraries.Keys
+        foreach ($provider in @(
+          'OS.Unix', 'Web.Apache', 'FTP.VsFtp', 'DNS.Bind', 'DNS.PowerDNS',
+          'Database.MySQL', 'Database.MariaDB', 'Statistics.AWStats'
+        )) {
+          $name = "FuseCP.Providers.$provider"
+          if (!(Test-Path -LiteralPath (Join-Path $publish "$name.dll") -PathType Leaf) -or
+              @($dependencies | Where-Object { $_ -like "$name/*" }).Count -ne 1) {
+            throw "Linux Server publish is missing provider $name or its runtime dependency entry."
+          }
+        }
+        foreach ($file in @('FuseCP.Server', 'FuseCP.Server.runtimeconfig.json', 'Mono.Unix.dll', 'libMono.Unix.so')) {
+          if (!(Test-Path -LiteralPath (Join-Path $publish $file) -PathType Leaf)) {
+            throw "Linux Server publish is missing $file."
+          }
+        }
+        $configuration = @(Get-ChildItem -LiteralPath $publish -File |
+          Where-Object { $_.Name -like 'appsettings*.json' -or
+            $_.Name -in @('Web.config', 'Web.Net6.config', 'WsePolicyCache.Config') })
+        if ($configuration.Count -ne 0) {
+          throw "Linux Server publish contains local configuration: $($configuration.Name -join ', ')."
+        }

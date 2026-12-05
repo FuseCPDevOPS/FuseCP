@@ -73,6 +73,37 @@ exit $Result
     [xml] $build = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\build.xml') -Raw
     $ns = [System.Xml.XmlNamespaceManager]::new($build.NameTable)
     $ns.AddNamespace('m', 'http://schemas.microsoft.com/developer/msbuild/2003')
+    [xml] $serverProject = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.Server\FuseCP.Server.csproj') -Raw
+    $targetNames = @('BuildAndCopyModernOsProviders', 'PruneEmptyRuntimeOutputDirectories')
+    $targetFixtures = foreach ($name in $targetNames) {
+        $target = $serverProject.SelectSingleNode("//Target[@Name='$name']").Clone()
+        $target.RemoveAttribute('AfterTargets')
+        while ($target.HasChildNodes) { $null = $target.RemoveChild($target.FirstChild) }
+        $message = $serverProject.CreateElement('Message')
+        $message.SetAttribute('Text', "RAN_$name")
+        $message.SetAttribute('Importance', 'high')
+        $null = $target.AppendChild($message)
+        $target.OuterXml
+    }
+    $targetProject = Join-Path $directory 'server-platform-targets.proj'
+    Set-Content -LiteralPath $targetProject -Encoding utf8NoBOM -Value (
+        '<Project>' + ($targetFixtures -join '') + '</Project>')
+    foreach ($case in @(
+        @{ Os = 'Windows_NT'; Rid = ''; Expected = $true },
+        @{ Os = 'Windows_NT'; Rid = 'win-x64'; Expected = $true },
+        @{ Os = 'Windows_NT'; Rid = 'linux-x64'; Expected = $false },
+        @{ Os = 'Windows_NT'; Rid = 'linux-musl-x64'; Expected = $false },
+        @{ Os = 'Unix'; Rid = 'linux-x64'; Expected = $false }
+    )) {
+        $output = @(& dotnet msbuild $targetProject '-nologo' '-v:normal' `
+            '-t:BuildAndCopyModernOsProviders;PruneEmptyRuntimeOutputDirectories' `
+            '-p:TargetFramework=net10.0' "-p:OS=$($case.Os)" "-p:RuntimeIdentifier=$($case.Rid)")
+        Assert-True ($LASTEXITCODE -eq 0) "Server platform target evaluation failed: $output"
+        foreach ($name in $targetNames) {
+            $ran = @($output | Where-Object { $_.Trim() -ceq "RAN_$name" }).Count -eq 1
+            Assert-True ($ran -eq $case.Expected) "Unexpected $name execution for $($case.Os) / $($case.Rid)."
+        }
+    }
     $archiveDefault = $build.SelectSingleNode('//m:PublishReleaseAssetsOnly', $ns)
     $archiveTargets = foreach ($name in @('ZipWebDavPortal', 'ZipUpdates')) {
         $target = $build.SelectSingleNode("//m:Target[@Name='$name']", $ns).Clone()
@@ -350,7 +381,7 @@ finally {
     if (Test-Path -LiteralPath $legacyTemplatePath) { Remove-Item -LiteralPath $legacyTemplatePath }
     foreach ($file in @(
         'localization-stub.proj', 'localization-test.proj', 'localization-built.txt',
-        'localization-output\localization-built.txt', 'archive-targets.proj', 'portal-target.proj',
+        'localization-output\localization-built.txt', 'archive-targets.proj', 'portal-target.proj', 'server-platform-targets.proj',
         'progress-child.ps1', 'progress.stdout.log', 'progress.stderr.log'
     )) {
         $path = Join-Path $directory $file

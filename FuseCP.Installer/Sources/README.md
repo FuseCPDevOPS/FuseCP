@@ -30,8 +30,22 @@ The Linux CI job publishes a framework-dependent `linux-x64` console installer
 and checks its startup. This only tests the installer payload, not Server
 installation, provider functionality, or any of the requested distributions.
 It requires the .NET 10 runtime; it is not an installable package.
+Server can also be cross-published for `linux-x64` without building the Windows
+OS providers. The publish includes the Unix, Apache, vsftpd, BIND, PowerDNS,
+MySQL, MariaDB and AWStats provider assemblies; their Linux behavior remains
+untested. Local Server configuration files are excluded from this output. It is
+not a distributable package: separate protected configuration and provider
+validation are still required. Publish to a new empty directory; `dotnet publish`
+does not remove configuration left by an earlier build.
 When the generated installer `VersionInfo.cs` is absent, the universal installer
 uses the shared version file from `FuseCP/Sources`.
+
+The initial Linux Server packaging is intended to run Server as root so that
+existing providers can perform privileged host operations. A compromised Server
+could therefore take full control of the host. Restrict network access to trusted
+Enterprise hosts and use authenticated, encrypted connections; these measures do
+not eliminate the risk. Linux Portal must run under an unprivileged account.
+Neither package nor its service setup is implemented or validated yet.
 
 Fresh SQL Server database installation verifies that the bundled baseline
 records a contiguous prefix of the current EF migration chain, then applies the
