@@ -24,6 +24,7 @@ using FuseCP.EnterpriseServer;
 using FuseCP.EnterpriseServer.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using DataContext = FuseCP.EnterpriseServer.Data.DbContext;
@@ -657,6 +658,18 @@ namespace FuseCP.Tests
 			settings["SmtpUsername"] = "";
 			var missingSender = Assert.ThrowsExactly<TargetInvocationException>(() => method.Invoke(null, args));
 			StringAssert.Contains(missingSender.InnerException.Message, "SMTP username");
+		}
+
+		[TestMethod]
+		public void SqliteAdminSeedMatchesMigrationTimestamp()
+		{
+			using var database = new FuseCP.EnterpriseServer.Data.SqliteDbContext("Data Source=:memory:", true);
+			var model = database.GetService<IDesignTimeModel>().Model;
+			var admin = model.FindEntityType(typeof(User)).GetSeedData()
+				.Single(seed => (int)seed["UserId"] == 1);
+			var changed = (DateTime)admin["Changed"];
+			Assert.AreEqual(new DateTime(2010, 7, 16, 10, 53, 2, 453, DateTimeKind.Utc), changed);
+			Assert.AreEqual(DateTimeKind.Utc, changed.Kind);
 		}
 
 		[TestMethod]

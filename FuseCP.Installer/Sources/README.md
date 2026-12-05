@@ -26,6 +26,8 @@ The Linux interface is console-only. To exclude the graphical installer
 dependency from a portable development build, add `-p:InstallerConsoleOnly=true`
 when building both the installer and setup assemblies. This does not yet create
 a Linux Server package or add Linux assets to the release workflow.
+When the generated installer `VersionInfo.cs` is absent, the universal installer
+uses the shared version file from `FuseCP/Sources`.
 
 Fresh SQL Server database installation verifies that the bundled baseline
 records a contiguous prefix of the current EF migration chain, then applies the

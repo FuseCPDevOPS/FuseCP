@@ -79,7 +79,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="..\VersionInfo.cs" Link="VersionInfo.cs" />
+        <Compile Include="..\VersionInfo.cs" Link="VersionInfo.cs" Condition="Exists('..\VersionInfo.cs')" />
+        <Compile Include="..\..\..\FuseCP\Sources\VersionInfo.cs" Link="VersionInfo.cs" Condition="!Exists('..\VersionInfo.cs')" />
     </ItemGroup>
 
     <ItemGroup Condition="$(EmbedReferences) == 'true'">

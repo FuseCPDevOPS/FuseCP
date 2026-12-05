@@ -61,7 +61,7 @@ public partial class UserConfiguration: EntityTypeConfiguration<User>
 
 		#region Seed Data
 		HasData(() => new User[] {
-			new User() { UserId = 1, Address = "", Changed = DateTime.Parse("2010-07-16T12:53:02.4530000").ToUniversalTime(), City = "", Comments = "", Country = "",
+			new User() { UserId = 1, Address = "", Changed = new DateTime(2010, 7, 16, 10, 53, 2, 453, DateTimeKind.Utc), City = "", Comments = "", Country = "",
 				Created = DateTime.Parse("2010-07-16T12:53:02.4530000Z").ToUniversalTime(), EcommerceEnabled = true, Email = "serveradmin@myhosting.com", Fax = "", FirstName = "Enterprise", HtmlMail = true,
 				InstantMessenger = "", LastName = "Administrator", Password = "", PrimaryPhone = "", RoleId = 1, SecondaryEmail = "",
 				SecondaryPhone = "", State = "", StatusId = 1, Username = "serveradmin", Zip = "" }
