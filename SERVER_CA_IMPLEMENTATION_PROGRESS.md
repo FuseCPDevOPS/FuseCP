@@ -1,13 +1,13 @@
 # Enterprise CA and Server enrollment progress
 
-Status snapshot: 2026-12-06. This is not a production-readiness assessment.
+Status snapshot: 2026-12-07. This is not a production-readiness assessment.
 
 ## Current handoff
 
 - Linux enrollment, renewal and public recovery remain disabled. The staged
   paths require writer coordination, service-setting identity, downgrade and
   snapshot/restore safeguards, and a usable recovery entry point.
-- The latest isolated Enterprise regression run passed 190 cases. The installed
+- The latest isolated Enterprise regression run passed 257 cases. The installed
   Linux activator and systemd integration, complete enrollment and scheduled
   renewal have not been tested. MySQL/MariaDB migration compatibility remains
   unverified. Do not enable the Linux gate based on component tests alone.
@@ -1551,3 +1551,66 @@ the CA or live fingerprint security.
   mixed-version/downgrade and snapshot/restore safeguards, usable recovery,
   deployed systemd integration and end-to-end testing remain prerequisites
   before enabling Linux.
+- A staged registered-target recovery dispatcher now reads the pending
+  identified operation and registered connection details from Enterprise.
+  It forces authenticated requests and selects only recorded pins, without
+  first performing authentication autodiscovery against the old pin, which may
+  no longer be live. It routes an existing rollback claim to rollback retry
+  and an activation claim to verified recovery. Unknown or incomplete
+  operation evidence remains blocked. The dispatcher is not a public
+  administrator entry point and the hard gate remains disabled; service
+  properties are still not durably bound across restart. The isolated
+  Enterprise regression suite passed 200 cases, including recovery when the
+  issued pin is live, previous-pin settlement, rollback retry, missing
+  evidence and the disabled recovery gate. These used simulated peers, not
+  the installed VM services.
+- Identified status now reports the retained journal version: 0 means no
+  journal, 1 means a legacy journal, and 2 means an identified journal.
+  Missing evidence from an older helper, a legacy or inconsistent journal,
+  or a journal owned by another operation blocks staged recovery. Deploy a
+  compatible helper and provider before any eventual enablement.
+- A private preactivation recovery path claims the pending operation before
+  preparing and binding the helper, enabling coordination and fencing that
+  operation. It releases ownership only after the helper reports the
+  original live certificate and an empty journal. A lost response or
+  inconsistent evidence leaves the operation blocked for retry or operator
+  investigation. This path remains gated and is not an administrator action.
+- The source-linked isolated Enterprise recovery, operation and enrollment
+  tests passed 250 cases, including preactivation claim races, lost prepare,
+  enable, fence and status responses, and unsupported journal evidence. A
+  separate Linux harness on the disposable VM passed interrupted-activation
+  scenarios and four installer
+  test methods, including journal-version and Unix-socket status checks.
+  It used private namespaces and temporary test certificates, not the installed
+  helper or systemd. The harness build emitted ten platform-analysis warnings.
+  Neither result verifies deployed recovery, enrollment or renewal.
+- A recovery connection now also rechecks the AD settings included in its
+  Server requests, including the password, before remote work and before
+  committing a pin. Six changed-setting cases and a simulated change during
+  activation are included in the 257-case isolated Enterprise regression run.
+  Settings are compared in memory, not added to operation records. This is a
+  point-in-time check only: it does not prevent concurrent writers or establish
+  the original settings after a restart. Those safeguards remain necessary.
+
+## Linux snapshot and downgrade precautions
+
+These are isolation precautions, not a validated restore procedure or
+permission to enable managed Linux certificates.
+
+1. Before restoring or cloning, isolate the restored Enterprise and Server
+   copies from production and from each other as needed. Do not start a copy
+   that can reach the original database or Server: the Enterprise scheduler
+   is always enabled.
+2. Keep the original operation records, helper journal, certificates and keys
+   intact. Never clear a pending operation, copy credentials into logs, or
+   disable TLS pin checks merely to make a restored copy connect.
+3. Use a consistent, verified backup of Enterprise and Server state; compare
+   the registered Server target and pin, durable operation evidence, helper
+   identity and the live certificate independently before reconnecting. If
+   any evidence is missing or inconsistent, leave both sides isolated and
+   escalate for operator-assisted recovery.
+4. Do not run older Enterprise or helper binaries against identified
+   operations or version-2 journals. Coordinate upgrades across every
+   Enterprise instance, provider and helper before use. A tested rollback
+   and restore procedure is still required; an older binary or snapshot is
+   not a safe automatic fallback.

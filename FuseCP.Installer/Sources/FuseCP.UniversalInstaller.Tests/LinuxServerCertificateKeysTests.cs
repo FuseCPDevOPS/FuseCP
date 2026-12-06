@@ -168,6 +168,7 @@ public class LinuxServerCertificateKeysTests
 			ServerCertificateActivationPipeResponse status = SendActivatorRequest(socketPath, operation);
 			status.EnsureAcknowledgedHelper(operation.Operation, operation.OperationId, operation.HelperIdentity);
 			Assert.AreEqual(certificate.GetCertHashString(HashAlgorithmName.SHA256), status.CertificateFingerprint);
+			Assert.AreEqual(0, status.RetainedJournalVersion);
 			var issuedKey = LinuxServerCertificateKeys.Create(directory);
 			var csr = CertificateRequest.LoadSigningRequest(issuedKey.Request, HashAlgorithmName.SHA384);
 			using X509Certificate2 authority = ServerCertificateActivationValidationTests.CreateAuthority();
@@ -188,6 +189,7 @@ public class LinuxServerCertificateKeysTests
 			status.EnsureAcknowledgedHelper(operation.Operation, operation.OperationId, operation.HelperIdentity);
 			Assert.AreEqual(activationOperationId, status.ActivationOperationId);
 			Assert.IsTrue(status.CanRollback);
+			Assert.AreEqual(2, status.RetainedJournalVersion);
 			operation.Operation = "rollback-identified";
 			operation.ExpectedCertificateFingerprint = activation.CertificateFingerprint;
 			Assert.IsFalse(string.IsNullOrEmpty(SendActivatorRequest(socketPath, operation).Error));
@@ -664,6 +666,7 @@ public class LinuxServerCertificateKeysTests
 			fence.FenceForHelper(identity, blocked);
 			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Activate(identity, blocked, request));
 			Assert.IsFalse(File.Exists(journalPath));
+			Assert.AreEqual(0, transaction.GetStatus(identity).RetainedJournalVersion);
 
 			Guid activationOperationId = Guid.NewGuid();
 			var result = transaction.Activate(identity, activationOperationId, request);
@@ -672,6 +675,7 @@ public class LinuxServerCertificateKeysTests
 			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(journalPath));
 			Assert.IsTrue(transaction.GetStatus(identity).CanRollback);
 			Assert.AreEqual(activationOperationId, transaction.GetStatus(identity).ActivationOperationId);
+			Assert.AreEqual(2, transaction.GetStatus(identity).RetainedJournalVersion);
 			using X509Certificate2 nextIssued = ServerCertificateActivationValidationTests.Issue(authority, csr, "server.example.test", true);
 			var nextRequest = ServerCertificateActivationValidationTests.CreateRequest(authority, nextIssued, url);
 			nextRequest.KeyId = key.KeyId;
@@ -693,6 +697,7 @@ public class LinuxServerCertificateKeysTests
 			File.WriteAllText(journalPath, journal.ToJsonString());
 			Assert.AreEqual(Guid.Empty, transaction.GetStatus(identity).ActivationOperationId);
 			Assert.IsFalse(transaction.GetStatus(identity).CanRollback);
+			Assert.AreEqual(1, transaction.GetStatus(identity).RetainedJournalVersion);
 			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(identity, Guid.NewGuid(), issuedFingerprint));
 			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Activate(identity, Guid.NewGuid(), nextRequest));
 			File.WriteAllBytes(journalPath, originalJournal);
@@ -705,7 +710,7 @@ public class LinuxServerCertificateKeysTests
 			transaction.Rollback(identity, Guid.NewGuid(), issuedFingerprint);
 			Assert.IsFalse(File.Exists(journalPath));
 			Assert.AreEqual(request.ExpectedPreviousCertificateFingerprint, transaction.GetStatus(identity).CurrentCertificateFingerprint);
-			Assert.AreEqual(7, probes);
+			Assert.AreEqual(10, probes);
 
 			File.WriteAllBytes(journalPath, originalJournal);
 			File.SetUnixFileMode(journalPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);

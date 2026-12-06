@@ -81,6 +81,7 @@ namespace FuseCP.Server
 					response.PreviousCertificateFingerprint = status.PreviousCertificateFingerprint;
 					response.CanRollback = status.CanRollback;
 					response.ActivationOperationId = status.ActivationOperationId;
+					response.RetainedJournalVersion = status.RetainedJournalVersion;
 					return response;
 				default:
 					throw new InvalidDataException("The Server certificate activation operation is not supported.");

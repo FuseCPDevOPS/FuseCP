@@ -243,7 +243,8 @@ namespace FuseCP.Server
 				CurrentCertificateFingerprint = current,
 				PreviousCertificateFingerprint = retainedActivationIsActive ? journal.PreviousFingerprint : null,
 				CanRollback = canRollback,
-				ActivationOperationId = journal?.ActivationOperationId ?? Guid.Empty
+				ActivationOperationId = journal?.ActivationOperationId ?? Guid.Empty,
+				RetainedJournalVersion = journal?.Version ?? 0
 			};
 		}
 

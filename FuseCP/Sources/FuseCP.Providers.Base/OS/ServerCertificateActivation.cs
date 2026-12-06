@@ -50,6 +50,8 @@ namespace FuseCP.Providers.OS
 		public string PreviousCertificateFingerprint { get; set; }
 		public bool CanRollback { get; set; }
 		public Guid ActivationOperationId { get; set; }
+		[field: OptionalField]
+		public int? RetainedJournalVersion { get; set; }
 	}
 
 	[Serializable]
@@ -174,6 +176,7 @@ namespace FuseCP.Providers.OS
 		public string PreviousCertificateFingerprint { get; set; }
 		public bool CanRollback { get; set; }
 		public Guid ActivationOperationId { get; set; }
+		public int? RetainedJournalVersion { get; set; }
 		public string Error { get; set; }
 		public string AcknowledgedOperation { get; set; }
 		public Guid AcknowledgedOperationId { get; set; }
@@ -429,7 +432,8 @@ namespace FuseCP.Providers.OS
 				CurrentCertificateFingerprint = response.CertificateFingerprint,
 				PreviousCertificateFingerprint = response.PreviousCertificateFingerprint,
 				CanRollback = response.CanRollback,
-				ActivationOperationId = response.ActivationOperationId
+				ActivationOperationId = response.ActivationOperationId,
+				RetainedJournalVersion = response.RetainedJournalVersion
 			};
 		}
 
