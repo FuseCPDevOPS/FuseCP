@@ -1100,6 +1100,10 @@ namespace FuseCP.EnterpriseServer
 
 			try
 			{
+				using DataProvider database = Database.Context;
+				using var configuration = ServerCertificateOperationStore.BeginConfigurationWrite(database, serverId);
+				server = GetServerByIdInternal(serverId)
+					?? throw new InvalidOperationException($"Server with ID {serverId} was not found.");
 				string newSharedSecret = Cryptor.CreateCryptoKey(32);
 
 				var proxy = new ServiceProvider();
@@ -1110,13 +1114,14 @@ namespace FuseCP.EnterpriseServer
 				server.PasswordIsSHA256 = true;
 
 				var serverUrl = CryptoUtils.EncryptServerUrl(server.ServerUrl);
-				Database.UpdateServer(server.ServerId, server.ServerName, serverUrl,
+				database.UpdateServer(configuration, server.ServerId, server.ServerName, serverUrl,
 					CryptoUtils.EncryptServerPassword(server.Password), server.Comments, server.InstantDomainAlias,
 					server.PrimaryGroupId, server.ADEnabled, server.ADRootDomain, server.ADUsername, CryptoUtils.Encrypt(server.ADPassword),
 					server.ADAuthenticationType, server.ADParentDomain, server.ADParentDomainController,
 					server.OSPlatform, server.IsCore, server.PasswordIsSHA256,
 					server.CertificateFingerprint);
 
+				configuration.Commit();
 				ServiceProviderProxy.ClearServerAuthenticationCache(serverId);
 				return authenticationInfo;
 			}

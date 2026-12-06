@@ -7,7 +7,11 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
 - Linux enrollment, renewal and public recovery remain disabled. The staged
   paths require writer coordination, service-setting identity, downgrade and
   snapshot/restore safeguards, and a usable recovery entry point.
-- The latest isolated Enterprise regression run passed 257 cases. The installed
+- Managed Server and service configuration writers now acquire the same
+  coordination row as certificate work. This protects the updated application
+  paths, not direct database writers or older binaries, and does not yet
+  establish durable original service-setting identity.
+- The latest isolated Enterprise regression run passed 275 cases. The installed
   Linux activator and systemd integration, complete enrollment and scheduled
   renewal have not been tested. MySQL/MariaDB migration compatibility remains
   unverified. Do not enable the Linux gate based on component tests alone.
@@ -1591,6 +1595,53 @@ the CA or live fingerprint security.
   Settings are compared in memory, not added to operation records. This is a
   point-in-time check only: it does not prevent concurrent writers or establish
   the original settings after a restart. Those safeguards remain necessary.
+
+## Managed configuration writer coordination (2026-12-07)
+
+- Server updates/deletion, service addition/updates/deletion, provider
+  reassignment through service updates, and service-property writes now acquire
+  a `Configuration:Writing` operation row in a serializable transaction.
+  The write and removal of that temporary row commit together. Disposal without
+  commit rolls back both. A pending certificate operation, including an unknown
+  kind, rejects the writer; certificate acquisition cannot pass a writer's
+  uncommitted row. Commit verifies the original owner and transaction.
+- The SQL Server stored-procedure branches use the SQL transaction belonging to
+  that same EF coordination context, rather than opening an independent
+  connection. Existing EF/procedure selection remains unchanged.
+  Authentication hardening acquires writer ownership before changing the remote
+  shared secret and saves the local settings under that ownership. This is not
+  a new recovery protocol for a lost authentication-hardening response.
+- This restriction applies to the updated writers even while the Linux
+  lifecycle gate is disabled. Apply the existing certificate-operation schema
+  migrations before deploying these binaries. No schema, entity,
+  configuration, DbContext wiring, migration or generated install SQL changed
+  in this batch. The SQL operations added at runtime are a transactional
+  `INSERT` and owner-guarded `DELETE` in `ServerCertificateOperations`;
+  configuration updates/deletes remain in their existing EF/procedure paths.
+  No plaintext settings or secret-derived digest was added to operation records.
+- Isolated validation, from the source-linked `recovery-evidence-tests`
+  directory after copying changed production sources into the sibling
+  `ef-isolated` tree:
+  - `dotnet test .\RecoveryEvidence.Tests.csproj --no-restore --filter
+    'FullyQualifiedName~Configuration|FullyQualifiedName~ServiceLifecycleWriters'
+    -v minimal`: passed 25 cases; the isolated build emitted no warnings.
+    Cases include blocked writers, independent Server ownership, successful
+    configuration and service lifecycle writes, malformed-input rollback,
+    stale commit ownership, transaction disposal, and competing certificate
+    acquisition.
+  - `dotnet test .\RecoveryEvidence.Tests.csproj --no-build --no-restore
+    -v minimal`: passed 275 cases.
+- These results cover disposable SQLite databases and simulated Server peers,
+  not SQL Server procedure execution, PostgreSQL or MySQL/MariaDB transaction
+  behavior. No shared Windows service, runtime path or database was changed;
+  Enterprise/Server test assembly initialization and cleanup were not run.
+- Remaining work: durable original target/service-setting identity, coverage
+  and enforcement for direct EF/SQL and provider-definition writers, old-binary
+  and downgrade safeguards, validated snapshot/restore recovery, and the
+  administrator recovery entry point. Linux enrollment, renewal and public
+  recovery remain disabled. The installed Ubuntu activator/systemd and complete
+  enrollment/recovery/renewal were not tested in this batch; component results
+  are not authorization to enable the gates.
 
 ## Linux snapshot and downgrade precautions
 

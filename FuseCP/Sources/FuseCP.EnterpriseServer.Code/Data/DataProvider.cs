@@ -3670,6 +3670,22 @@ namespace FuseCP.EnterpriseServer
 			 OSPlatform osPlatform, bool? isCore, bool PasswordIsSHA256,
 			 string certificateFingerprint = null)
 		{
+			using var configuration = ServerCertificateOperationStore.BeginConfigurationWrite(this, serverId);
+			UpdateServer(configuration, serverId, serverName, serverUrl, password, comments, instantDomainAlias,
+				primaryGroupId, adEnabled, adRootDomain, adUsername, adPassword, adAuthenticationType,
+				adParentDomain, adParentDomainController, osPlatform, isCore, PasswordIsSHA256, certificateFingerprint);
+			configuration.Commit();
+		}
+
+		internal void UpdateServer(ServerCertificateOperationStore.ConfigurationWrite configuration,
+			 int serverId, string serverName, string serverUrl,
+			 string password, string comments, string instantDomainAlias,
+			 int primaryGroupId, bool adEnabled, string adRootDomain, string adUsername, string adPassword,
+			 string adAuthenticationType, string adParentDomain, string adParentDomainController,
+			 OSPlatform osPlatform, bool? isCore, bool PasswordIsSHA256, string certificateFingerprint)
+		{
+			ArgumentNullException.ThrowIfNull(configuration);
+			configuration.EnsureTarget(this, serverId);
 			if (UseEntityFramework)
 			{
 				var server = Servers.FirstOrDefault(s => s.ServerId == serverId);
@@ -3697,7 +3713,7 @@ namespace FuseCP.EnterpriseServer
 			}
 			else
 			{
-				SqlHelper.ExecuteNonQuery(NativeConnectionString, CommandType.StoredProcedure,
+				SqlHelper.ExecuteNonQuery(configuration.SqlServerTransaction, CommandType.StoredProcedure,
 					 ObjectQualifier + "UpdateServer",
 					 /// <summary>TODO</summary>
 					 new SqlParameter("@ServerID", serverId),
@@ -3743,6 +3759,7 @@ namespace FuseCP.EnterpriseServer
 
 		public int DeleteServer(int serverId)
 		{
+			using var configuration = ServerCertificateOperationStore.BeginConfigurationWrite(this, serverId);
 			if (UseEntityFramework)
 			{
 				// check related services
@@ -3754,7 +3771,6 @@ namespace FuseCP.EnterpriseServer
 				// check related hosting plans
 				if (HostingPlans.Any(p => p.ServerId == serverId)) return -3;
 
-				using (var transaction = Database.BeginTransaction())
 				{
 					// delete IP addresses
 					IpAddresses.Where(ip => ip.ServerId == serverId).ExecuteDelete();
@@ -3768,7 +3784,7 @@ namespace FuseCP.EnterpriseServer
 					// delete virtual services if any
 					VirtualServices.Where(vs => vs.ServerId == serverId).ExecuteDelete();
 
-					transaction.Commit();
+					configuration.Commit();
 				}
 				return 0;
 			}
@@ -3777,12 +3793,13 @@ namespace FuseCP.EnterpriseServer
 				SqlParameter prmResult = new SqlParameter("@Result", SqlDbType.Int);
 				prmResult.Direction = ParameterDirection.Output;
 
-				SqlHelper.ExecuteNonQuery(NativeConnectionString, CommandType.StoredProcedure,
+				SqlHelper.ExecuteNonQuery(configuration.SqlServerTransaction, CommandType.StoredProcedure,
 					 ObjectQualifier + "DeleteServer",
 					 prmResult,
 					 /// <summary>TODO</summary>
 					 new SqlParameter("@ServerID", serverId));
 
+				configuration.Commit();
 				return Convert.ToInt32(prmResult.Value);
 			}
 		}
@@ -6799,11 +6816,11 @@ namespace FuseCP.EnterpriseServer
 		public int AddService(int serverId, int providerId, string serviceName, int serviceQuotaValue,
 			 int clusterId, string comments)
 		{
+			using var configuration = ServerCertificateOperationStore.BeginConfigurationWrite(this, serverId);
 			if (UseEntityFramework)
 			{
 				int serviceId = 0;
 
-				using (var transaction = Database.BeginTransaction())
 				{
 					var service = new Data.Entities.Service()
 					{
@@ -6861,7 +6878,7 @@ namespace FuseCP.EnterpriseServer
 					GlobalDnsRecords.AddRange(dnsRecords);
 					SaveChanges();
 
-					transaction.Commit();
+					configuration.Commit();
 				}
 				/// <summary>TODO</summary>
 				return serviceId;
@@ -6871,7 +6888,7 @@ namespace FuseCP.EnterpriseServer
 				SqlParameter prmServiceId = new SqlParameter("@ServiceID", SqlDbType.Int);
 				prmServiceId.Direction = ParameterDirection.Output;
 
-				SqlHelper.ExecuteNonQuery(NativeConnectionString, CommandType.StoredProcedure,
+				SqlHelper.ExecuteNonQuery(configuration.SqlServerTransaction, CommandType.StoredProcedure,
 					ObjectQualifier + "AddService",
 					prmServiceId,
 					/// <summary>TODO</summary>
@@ -6887,6 +6904,7 @@ namespace FuseCP.EnterpriseServer
 					/// <summary>TODO</summary>
 					new SqlParameter("@comments", comments));
 
+				configuration.Commit();
 				UpdateServerPackageServices(serverId);
 
 				return Convert.ToInt32(prmServiceId.Value);
@@ -6897,6 +6915,7 @@ namespace FuseCP.EnterpriseServer
 		public void UpdateServiceFully(int serviceId, int providerId, string serviceName, int serviceQuotaValue,
 			 int clusterId, string comments)
 		{
+			using var configuration = ServerCertificateOperationStore.BeginServiceConfigurationWrite(this, serviceId);
 			if (UseEntityFramework)
 			{
 				var service = Services
@@ -6915,7 +6934,7 @@ namespace FuseCP.EnterpriseServer
 			}
 			else
 			{
-				SqlHelper.ExecuteNonQuery(NativeConnectionString, CommandType.StoredProcedure,
+				SqlHelper.ExecuteNonQuery(configuration.SqlServerTransaction, CommandType.StoredProcedure,
 					ObjectQualifier + "UpdateServiceFully",
 					/// <summary>TODO</summary>
 					new SqlParameter("@ProviderID", providerId),
@@ -6930,12 +6949,14 @@ namespace FuseCP.EnterpriseServer
 					/// <summary>TODO</summary>
 					new SqlParameter("@Comments", comments));
 			}
+			configuration.Commit();
 		}
 		/// <summary>Auto-generated member.</summary>
 
 		public void UpdateService(int serviceId, string serviceName, int serviceQuotaValue,
 			 int clusterId, string comments)
 		{
+			using var configuration = ServerCertificateOperationStore.BeginServiceConfigurationWrite(this, serviceId);
 			if (UseEntityFramework)
 			{
 				var service = Services
@@ -6953,7 +6974,7 @@ namespace FuseCP.EnterpriseServer
 			}
 			else
 			{
-				SqlHelper.ExecuteNonQuery(NativeConnectionString, CommandType.StoredProcedure,
+				SqlHelper.ExecuteNonQuery(configuration.SqlServerTransaction, CommandType.StoredProcedure,
 					ObjectQualifier + "UpdateService",
 					/// <summary>TODO</summary>
 					new SqlParameter("@ServiceName", serviceName),
@@ -6966,24 +6987,25 @@ namespace FuseCP.EnterpriseServer
 					/// <summary>TODO</summary>
 					new SqlParameter("@Comments", comments));
 			}
+			configuration.Commit();
 		}
 		/// <summary>Auto-generated member.</summary>
 
 		public int DeleteService(int serviceId)
 		{
+			using var configuration = ServerCertificateOperationStore.BeginServiceConfigurationWrite(this, serviceId);
 			if (UseEntityFramework)
 			{
 				// check related service items
 				if (ServiceItems.Any(s => s.ServiceId == serviceId)) return -1;
 				if (VirtualServices.Any(s => s.ServiceId == serviceId)) return -2;
 
-				using (var transaction = Database.BeginTransaction())
 				{
 					GlobalDnsRecords.Where(r => r.ServiceId == serviceId).ExecuteDelete();
 					Services.Where(s => s.ServiceId == serviceId).ExecuteDelete();
 					PackageServices.Where(s => s.ServiceId == serviceId).ExecuteDelete();
 
-					transaction.Commit();
+					configuration.Commit();
 					return 0;
 				}
 			}
@@ -6992,12 +7014,13 @@ namespace FuseCP.EnterpriseServer
 				SqlParameter prmResult = new SqlParameter("@Result", SqlDbType.Int);
 				prmResult.Direction = ParameterDirection.Output;
 
-				SqlHelper.ExecuteNonQuery(NativeConnectionString, CommandType.StoredProcedure,
+				SqlHelper.ExecuteNonQuery(configuration.SqlServerTransaction, CommandType.StoredProcedure,
 					ObjectQualifier + "DeleteService",
 					prmResult,
 					/// <summary>TODO</summary>
 					new SqlParameter("@ServiceID", serviceId));
 
+				configuration.Commit();
 				return Convert.ToInt32(prmResult.Value);
 			}
 		}
@@ -7028,6 +7051,7 @@ namespace FuseCP.EnterpriseServer
 
 		public void UpdateServiceProperties(int serviceId, string xml)
 		{
+			using var configuration = ServerCertificateOperationStore.BeginServiceConfigurationWrite(this, serviceId);
 			{ // always use EF since StoredProcedure is very slow
 				var properties = XElement.Parse(xml)
 					.Elements()
@@ -7050,6 +7074,7 @@ namespace FuseCP.EnterpriseServer
 
 				SaveChanges();
 			}
+			configuration.Commit();
 		}
 		/// <summary>Auto-generated member.</summary>
 

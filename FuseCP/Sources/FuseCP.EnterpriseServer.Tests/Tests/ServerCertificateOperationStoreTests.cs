@@ -36,6 +36,273 @@ namespace FuseCP.Tests
 	public class ServerCertificateOperationStoreTests
 	{
 		[TestMethod]
+		[DataRow("update-server")]
+		[DataRow("delete-server")]
+		[DataRow("add-service")]
+		[DataRow("update-service")]
+		[DataRow("replace-provider")]
+		[DataRow("delete-service")]
+		[DataRow("service-properties")]
+		public void ConfigurationWritersRejectPendingCertificateOperation(string writer)
+		{
+			string path = NewDatabasePath();
+			try
+			{
+				int serviceId = InitializeConfigurationDatabase(path);
+				Guid owner = Guid.NewGuid();
+				using (DataContext setup = Open(path))
+				{
+					setup.Set<ServerCertificateOperation>().Add(new ServerCertificateOperation
+					{
+						ServerId = 9, OperationId = owner, Kind = "Identified:Activation", StartedUtc = DateTime.UtcNow
+					});
+					setup.SaveChanges();
+				}
+				using var provider = OpenProvider(path);
+				Assert.ThrowsExactly<InvalidOperationException>(() => ApplyConfigurationWrite(provider, serviceId, writer));
+				using DataContext verify = Open(path);
+				Assert.AreEqual(owner, verify.Set<ServerCertificateOperation>().AsNoTracking().Single().OperationId);
+				Assert.AreEqual("Test server", verify.Set<ServerEntity>().AsNoTracking().Single().ServerName);
+				Assert.AreEqual("Test service", verify.Set<Service>().AsNoTracking().Single().ServiceName);
+				Assert.AreEqual(0, verify.Set<ServiceProperty>().Count());
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DataRow("Identified:Preflight")]
+		[DataRow("Identified:Enabling")]
+		[DataRow("Identified:PreRecover")]
+		[DataRow("Identified:Rollback")]
+		[DataRow("Activation")]
+		[DataRow("Unknown")]
+		public void ConfigurationGuardFailsClosedForEveryPendingOwner(string kind)
+		{
+			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
+			database.Database.OpenConnection();
+			database.Database.EnsureCreated();
+			database.Set<ServerCertificateOperation>().Add(new ServerCertificateOperation
+			{
+				ServerId = 9, OperationId = Guid.NewGuid(), Kind = kind, StartedUtc = DateTime.UtcNow
+			});
+			database.SaveChanges();
+			database.Context.ChangeTracker.Clear();
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				ServerCertificateOperationStore.BeginConfigurationWrite(database, 9));
+			using var unrelated = ServerCertificateOperationStore.BeginConfigurationWrite(database, 10);
+			unrelated.Commit();
+			Assert.AreEqual(kind, database.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+		}
+
+		[TestMethod]
+		public void ConfigurationWritesCommitAndFailuresDoNotLeaveCoordinationRecords()
+		{
+			string path = NewDatabasePath();
+			try
+			{
+				int serviceId = InitializeConfigurationDatabase(path);
+				using (var provider = OpenProvider(path))
+					ApplyConfigurationWrite(provider, serviceId, "update-server");
+				using (var provider = OpenProvider(path))
+					ApplyConfigurationWrite(provider, serviceId, "update-service");
+				using (var provider = OpenProvider(path))
+					ApplyConfigurationWrite(provider, serviceId, "service-properties");
+				using (var provider = OpenProvider(path))
+					Assert.ThrowsExactly<System.Xml.XmlException>(() => provider.UpdateServiceProperties(serviceId, "<"));
+				using DataContext verify = Open(path);
+				Assert.AreEqual("Changed server", verify.Set<ServerEntity>().AsNoTracking().Single().ServerName);
+				Assert.AreEqual("Changed service", verify.Set<Service>().AsNoTracking().Single().ServiceName);
+				Assert.AreEqual("test", verify.Set<ServiceProperty>().AsNoTracking().Single().PropertyValue);
+				Assert.AreEqual(0, verify.Set<ServerCertificateOperation>().Count());
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public async Task ConfigurationWriteSerializesCompetingCertificateAcquisition()
+		{
+			string path = NewDatabasePath();
+			using var attempted = new ManualResetEventSlim();
+			Task<bool> acquisition = null;
+			try
+			{
+				InitializeConfigurationDatabase(path);
+				using (DataContext writer = Open(path))
+				using (var configuration = ServerCertificateOperationStore.BeginConfigurationWrite(writer, 9))
+				{
+					writer.Set<ServerEntity>().Where(server => server.ServerId == 9)
+						.ExecuteUpdate(set => set.SetProperty(server => server.ServerName, "Committed writer"));
+					acquisition = Task.Run(() =>
+					{
+						using DataContext contender = Open(path);
+						attempted.Set();
+						return ServerCertificateOperationStore.TryBegin(contender, 9, Guid.NewGuid(),
+							ServerCertificateOperationKind.Activation);
+					});
+					Assert.IsTrue(attempted.Wait(TimeSpan.FromSeconds(30)));
+					Assert.IsFalse(acquisition.Wait(TimeSpan.FromMilliseconds(300)));
+					configuration.Commit();
+				}
+				Assert.IsTrue(await acquisition);
+				using DataContext verify = Open(path);
+				Assert.AreEqual("Committed writer", verify.Set<ServerEntity>().AsNoTracking().Single().ServerName);
+				Assert.AreEqual("Activation", verify.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+			}
+			finally
+			{
+				if (acquisition != null)
+					await acquisition;
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void AbortedConfigurationWriteRollsBackMutationAndOwnership()
+		{
+			string path = NewDatabasePath();
+			try
+			{
+				InitializeConfigurationDatabase(path);
+				using (DataContext writer = Open(path))
+				using (ServerCertificateOperationStore.BeginConfigurationWrite(writer, 9))
+				{
+					writer.Set<ServerEntity>().Where(server => server.ServerId == 9)
+						.ExecuteUpdate(set => set.SetProperty(server => server.ServerName, "Uncommitted writer"));
+					Assert.ThrowsExactly<InvalidOperationException>(() =>
+						ServerCertificateOperationStore.Complete(writer, 9,
+							writer.Set<ServerCertificateOperation>().AsNoTracking().Single().OperationId));
+				}
+				using DataContext verify = Open(path);
+				Assert.AreEqual("Test server", verify.Set<ServerEntity>().AsNoTracking().Single().ServerName);
+				Assert.AreEqual(0, verify.Set<ServerCertificateOperation>().Count());
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void ServiceLifecycleWritersPreserveSuccessfulChangesWithoutPendingOperations()
+		{
+			string path = NewDatabasePath();
+			try
+			{
+				int serviceId = InitializeConfigurationDatabase(path);
+				using (var provider = OpenProvider(path))
+				{
+					provider.UpdateServiceFully(serviceId, 1, "Updated service", 3, 0, "Updated comments");
+					Assert.AreEqual(3, provider.Set<Service>().AsNoTracking().Single().ServiceQuotaValue);
+				}
+				int addedId;
+				using (var provider = OpenProvider(path))
+					addedId = provider.AddService(9, 1, "Added service", 0, 0, null);
+				using (var provider = OpenProvider(path))
+				{
+					Assert.AreEqual(0, provider.DeleteService(addedId));
+					Assert.AreEqual(0, provider.DeleteService(serviceId));
+					Assert.AreEqual(0, provider.DeleteServer(9));
+				}
+				using DataContext verify = Open(path);
+				Assert.AreEqual(0, verify.Set<ServerEntity>().Count());
+				Assert.AreEqual(0, verify.Set<Service>().Count());
+				Assert.AreEqual(0, verify.Set<ServerCertificateOperation>().Count());
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void ConfigurationCommitRequiresItsOriginalCoordinationOwner()
+		{
+			string path = NewDatabasePath();
+			try
+			{
+				InitializeConfigurationDatabase(path);
+				using (DataContext writer = Open(path))
+				using (var configuration = ServerCertificateOperationStore.BeginConfigurationWrite(writer, 9))
+				{
+					Guid replacement = Guid.NewGuid();
+					writer.Set<ServerCertificateOperation>()
+						.ExecuteUpdate(set => set.SetProperty(operation => operation.OperationId, replacement));
+					writer.Set<ServerEntity>().Where(server => server.ServerId == 9)
+						.ExecuteUpdate(set => set.SetProperty(server => server.ServerName, "Uncommitted writer"));
+					Assert.ThrowsExactly<InvalidOperationException>(() => configuration.Commit());
+				}
+				using DataContext verify = Open(path);
+				Assert.AreEqual("Test server", verify.Set<ServerEntity>().AsNoTracking().Single().ServerName);
+				Assert.AreEqual(0, verify.Set<ServerCertificateOperation>().Count());
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		private static int InitializeConfigurationDatabase(string path)
+		{
+			using DataContext database = Open(path);
+			database.Database.EnsureCreated();
+			InsertServer(database);
+			database.Set<ResourceGroup>().Add(new ResourceGroup { GroupId = 1, GroupName = "OS", GroupOrder = 1 });
+			database.Set<Provider>().Add(new Provider
+			{
+				ProviderId = 1, GroupId = 1, ProviderName = "test-os", DisplayName = "Test OS",
+				ProviderType = "test-os-provider"
+			});
+			var service = new Service
+			{
+				ServerId = 9, ProviderId = 1,
+				ServiceName = "Test service"
+			};
+			database.Set<Service>().Add(service);
+			database.SaveChanges();
+			return service.ServiceId;
+		}
+
+		private static DataProvider OpenProvider(string path) =>
+			new DataProvider($"DbType=Sqlite;Data Source={path};Pooling=False") { UseEntityFramework = true };
+
+		private static void ApplyConfigurationWrite(DataProvider provider, int serviceId, string writer)
+		{
+			switch (writer)
+			{
+				case "update-server":
+					provider.UpdateServer(9, "Changed server", "https://server.example.test", "test-value", null, null,
+						0, false, null, null, null, null, null, null, OSPlatform.Windows, null, false, new string('A', 64));
+					break;
+				case "delete-server":
+					provider.DeleteServer(9);
+					break;
+				case "add-service":
+					provider.AddService(9, 1, "Added service", 0, 0, null);
+					break;
+				case "update-service":
+					provider.UpdateService(serviceId, "Changed service", 1, 0, null);
+					break;
+				case "replace-provider":
+					provider.UpdateServiceFully(serviceId, 1, "Changed service", 1, 0, null);
+					break;
+				case "delete-service":
+					provider.DeleteService(serviceId);
+					break;
+				case "service-properties":
+					provider.UpdateServiceProperties(serviceId, "<properties><property name=\"Test\" value=\"test\" /></properties>");
+					break;
+				default:
+					throw new ArgumentOutOfRangeException(nameof(writer));
+			}
+		}
+
+		[TestMethod]
 		public async Task CompetingOperationsHaveOneWinnerAndOtherServersRemainIndependent()
 		{
 			string path = NewDatabasePath();

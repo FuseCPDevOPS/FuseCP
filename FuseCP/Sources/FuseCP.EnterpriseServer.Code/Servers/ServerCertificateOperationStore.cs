@@ -22,6 +22,7 @@ using FuseCP.Web.Clients;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MySqlConnector;
 using Npgsql;
 using DataContext = FuseCP.EnterpriseServer.Data.DbContext;
@@ -86,6 +87,97 @@ namespace FuseCP.EnterpriseServer
 	public static class ServerCertificateOperationStore
 	{
 		private const string ActivationPreflight = "Activation:Preflight";
+		private const string ConfigurationWriting = "Configuration:Writing";
+
+		public static ConfigurationWrite BeginConfigurationWrite(DataContext database, int serverId)
+		{
+			ArgumentNullException.ThrowIfNull(database);
+			if (serverId <= 0)
+				throw new ArgumentOutOfRangeException(nameof(serverId));
+			RequireCleanContext(database);
+			return BeginConfigurationWrite(database, serverId, null);
+		}
+
+		public static ConfigurationWrite BeginServiceConfigurationWrite(DataContext database, int serviceId)
+		{
+			ArgumentNullException.ThrowIfNull(database);
+			if (serviceId <= 0)
+				throw new ArgumentOutOfRangeException(nameof(serviceId));
+			RequireCleanContext(database);
+			return BeginConfigurationWrite(database, null, serviceId);
+		}
+
+		private static ConfigurationWrite BeginConfigurationWrite(DataContext database, int? serverId, int? serviceId)
+		{
+			// Insert and remove the coordination row in the writer transaction: certificate acquisition must wait for commit or rollback.
+			var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			try
+			{
+				int targetServer = serverId ?? database.Set<Service>().AsNoTracking()
+					.Where(service => service.ServiceId == serviceId.Value)
+					.Select(service => (int?)service.ServerId).SingleOrDefault()
+					?? throw new InvalidOperationException("The service no longer exists.");
+				Guid owner = Guid.NewGuid();
+				if (!TryBegin(database, targetServer, owner, ConfigurationWriting, allowTransaction: true))
+					throw new InvalidOperationException(
+						"A Server certificate operation is in progress or requires recovery. Resolve it before changing the Server or its services.");
+				return new ConfigurationWrite(database, transaction, targetServer, owner);
+			}
+			catch (Exception exception) when (!(exception is OutOfMemoryException) &&
+				!(exception is StackOverflowException) && !(exception is AccessViolationException))
+			{
+				transaction.Dispose();
+				throw;
+			}
+		}
+
+		public sealed class ConfigurationWrite : IDisposable
+		{
+			private readonly DataContext database;
+			private readonly IDbContextTransaction transaction;
+			private readonly int serverId;
+			private readonly Guid owner;
+			private bool committed;
+
+			internal ConfigurationWrite(DataContext database, IDbContextTransaction transaction, int serverId, Guid owner)
+			{
+				this.database = database;
+				this.transaction = transaction;
+				this.serverId = serverId;
+				this.owner = owner;
+			}
+
+			internal SqlTransaction SqlServerTransaction =>
+				transaction.GetDbTransaction() is SqlTransaction sqlTransaction
+					? sqlTransaction
+					: throw new InvalidOperationException("A SQL Server transaction is required for configuration stored procedures.");
+
+			internal void EnsureTarget(DataContext targetDatabase, int targetServerId)
+			{
+				if (committed || !ReferenceEquals(database, targetDatabase) || serverId != targetServerId ||
+					!ReferenceEquals(database.Database.CurrentTransaction, transaction))
+					throw new InvalidOperationException("The configuration write does not own this Server and database transaction.");
+			}
+
+			public void Commit()
+			{
+				if (committed)
+					throw new InvalidOperationException("The configuration write has already committed.");
+				if (!ReferenceEquals(database.Database.CurrentTransaction, transaction))
+					throw new InvalidOperationException("The configuration write transaction is no longer active.");
+				RequireCleanContext(database, allowTransaction: true);
+				int deleted = database.Set<ServerCertificateOperation>()
+					.Where(operation => operation.ServerId == serverId && operation.OperationId == owner &&
+						operation.Kind == ConfigurationWriting)
+					.ExecuteDelete();
+				if (deleted != 1)
+					throw new InvalidOperationException("The configuration write no longer owns its Server coordination record.");
+				transaction.Commit();
+				committed = true;
+			}
+
+			public void Dispose() => transaction.Dispose();
+		}
 
 		// The caller must commit this record before making any external request.
 		public static bool TryBegin(DataContext database, int serverId, Guid operationId, ServerCertificateOperationKind kind)
@@ -98,11 +190,11 @@ namespace FuseCP.EnterpriseServer
 		public static bool TryBeginActivationPreflight(DataContext database, int serverId, Guid operationId) =>
 			TryBegin(database, serverId, operationId, ActivationPreflight);
 
-		private static bool TryBegin(DataContext database, int serverId, Guid operationId, string kind)
+		private static bool TryBegin(DataContext database, int serverId, Guid operationId, string kind, bool allowTransaction = false)
 		{
 			ArgumentNullException.ThrowIfNull(database);
 			ValidateIdentity(serverId, operationId);
-			RequireCleanContext(database);
+			RequireCleanContext(database, allowTransaction);
 
 			var operation = new ServerCertificateOperation
 			{
@@ -354,9 +446,9 @@ namespace FuseCP.EnterpriseServer
 				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
 		}
 
-		internal static void RequireCleanContext(DataContext database)
+		internal static void RequireCleanContext(DataContext database, bool allowTransaction = false)
 		{
-			if (database.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null ||
+			if ((!allowTransaction && database.Database.CurrentTransaction != null) || System.Transactions.Transaction.Current != null ||
 				database.Context.ChangeTracker.HasChanges())
 				throw new InvalidOperationException("Certificate coordination requires a clean context without an existing transaction.");
 		}
