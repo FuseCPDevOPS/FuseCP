@@ -376,3 +376,83 @@ jobs:
         if ($configuration.Count -ne 0) {
           throw "Linux Server publish contains local configuration: $($configuration.Name -join ', ')."
         }
+        sudo bash ./FuseCP.Installer/Sources/LinuxServer/test-service-security.sh (Join-Path $publish 'FuseCP.Server')
+        if ($LASTEXITCODE -ne 0) { throw "Linux Server file security checks failed." }
+
+    - name: Test Linux package service lifecycle
+      shell: bash
+      run: |
+        bash FuseCP.Installer/Sources/LinuxServer/test-package-service.sh "$RUNNER_TEMP/fusecp-package-lifecycle"
+
+    - name: Test Linux Server setup
+      shell: bash
+      run: |
+        set -eu
+        project=FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/FuseCP.UniversalInstaller.Tests.csproj
+        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests'
+        dotnet test "$project" --configuration Release --filter "$filter"
+        sudo env DOTNET_CLI_TELEMETRY_OPTOUT=1 "$(command -v dotnet)" vstest \
+          "$GITHUB_WORKSPACE/FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/bin/Release/net10.0/FuseCP.UniversalInstaller.Tests.dll" \
+          "--TestCaseFilter:$filter" \
+          '--logger:trx;LogFileName=linux-setup.trx' "--ResultsDirectory:$RUNNER_TEMP/fusecp-linux-setup"
+        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and counters.get("executed") == "9" and counters.get("passed") == "9", "All Linux setup and certificate tests must execute and pass"' \
+          "$RUNNER_TEMP/fusecp-linux-setup/linux-setup.trx"
+
+  LinuxPackageBuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v5
+      with:
+        submodules: recursive
+
+    - name: Install .NET 10 SDK
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Install package build tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends rpm zstd
+
+    - name: Verify native package version ordering
+      run: |
+        python3 FuseCP.Installer/Sources/LinuxServer/test-package-versions.py
+        bash FuseCP.Installer/Sources/LinuxServer/test-package-version-builds.sh "$RUNNER_TEMP/fusecp-package-version-tests"
+
+    - name: Build and inspect experimental packages
+      shell: bash
+      run: |
+        set -euo pipefail
+        server="$RUNNER_TEMP/fusecp-package-server"
+        installer="$RUNNER_TEMP/fusecp-package-installer"
+        packages="$RUNNER_TEMP/fusecp-packages"
+        mkdir "$packages"
+        dotnet publish FuseCP/Sources/FuseCP.Server/FuseCP.Server.csproj \
+          --configuration Release --runtime linux-x64 --self-contained true --output "$server"
+        dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
+          --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
+          -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
+        sudo bash FuseCP.Installer/Sources/LinuxServer/test-live-certificate.sh "$server/FuseCP.Server"
+        bash FuseCP.Installer/Sources/LinuxServer/build-packages.sh \
+          2.0.0-beta.1 "$server" "$installer" "$RUNNER_TEMP/fusecp-package-build" "$packages"
+        deb="$packages/fusecp-server_2.0.0-beta.1_amd64.deb"
+        rpm="$packages/fusecp-server_2.0.0-beta.1_x86_64.rpm"
+        expected="$(bash FuseCP.Installer/Sources/LinuxServer/package-version.sh 2.0.0-beta.1)"
+        test "$(dpkg-deb --field "$deb" Version)" = "$expected"
+        test "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$rpm")" = "$expected-1"
+        dpkg-deb --contents "$deb" > "$RUNNER_TEMP/fusecp-deb-contents"
+        rpm -qpl "$rpm" > "$RUNNER_TEMP/fusecp-rpm-contents"
+        for contents in "$RUNNER_TEMP/fusecp-deb-contents" "$RUNNER_TEMP/fusecp-rpm-contents"; do
+          grep -q 'usr/bin/fusecp-server-setup' "$contents"
+          grep -q 'usr/lib/systemd/system/fusecp-server.service' "$contents"
+          if grep -q 'etc/fusecp/server' "$contents"; then
+            echo 'Package unexpectedly contains Server configuration.' >&2
+            exit 1
+          fi
+        done

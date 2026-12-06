@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -ne 1 ] || [ -e "$1" ]; then
+    echo "Provide a new test fixture path." >&2
+    exit 2
+fi
+
+fixture=$1
+source_dir=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$fixture/server" "$fixture/installer" "$fixture/packages"
+for file in FuseCP.Server FuseCP.Server.dll libcoreclr.so libhostfxr.so Mono.Unix.dll libMono.Unix.so; do
+    : > "$fixture/server/$file"
+done
+for provider in OS.Unix Web.Apache FTP.VsFtp DNS.Bind DNS.PowerDNS Database.MySQL Database.MariaDB Statistics.AWStats; do
+    : > "$fixture/server/FuseCP.Providers.$provider.dll"
+done
+for file in FuseCP.Installer FuseCP.Installer.dll libcoreclr.so libhostfxr.so; do
+    : > "$fixture/installer/$file"
+done
+
+for case_name in hyphen boundary long; do
+    case "$case_name" in
+        hyphen) version=2.0.0-beta-1.10 ;;
+        boundary) version="2.0.0-$(printf 'a%.0s' {1..194})" ;;
+        long) version="2.0.0-$(printf 'a%.0s' {1..195})" ;;
+    esac
+    filename_version=$version
+    if [ "$case_name" = long ]; then
+        filename_version=$(printf '%s' "$version" | sha256sum)
+        filename_version=${filename_version%% *}
+    fi
+    bash "$source_dir/build-packages.sh" "$version" "$fixture/server" "$fixture/installer" \
+        "$fixture/build-$case_name" "$fixture/packages"
+    deb="$fixture/packages/fusecp-server_${filename_version}_amd64.deb"
+    rpm="$fixture/packages/fusecp-server_${filename_version}_x86_64.rpm"
+    expected=$(bash "$source_dir/package-version.sh" "$version")
+    test "$(dpkg-deb --field "$deb" Version)" = "$expected"
+    test "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$rpm")" = "$expected-1"
+done
+
+echo "Verified native package metadata and prerelease filename boundaries."

@@ -31,6 +31,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\..\FuseCP\Sources\VersionInfo.cs" Link="VersionInfo.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerServiceConfiguration.cs" Link="LinuxServerServiceConfiguration.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\EULA.rtf" />

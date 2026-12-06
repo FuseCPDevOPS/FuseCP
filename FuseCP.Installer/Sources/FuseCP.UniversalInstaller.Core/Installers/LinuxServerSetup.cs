@@ -1,0 +1,256 @@
+// Copyright (C) 2026 FuseCP
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using Newtonsoft.Json;
+using FuseCP.Server;
+
+namespace FuseCP.UniversalInstaller;
+
+public enum LinuxServerCertificateMode
+{
+	SelfSigned,
+	Existing,
+	Http
+}
+
+public sealed class LinuxServerSetupOptions
+{
+	public string Host { get; set; }
+	public int Port { get; set; } = 9003;
+	public string ServerPassword { get; set; }
+	public LinuxServerCertificateMode CertificateMode { get; set; }
+	public byte[] CertificateBytes { get; set; }
+	public string CertificatePassword { get; set; }
+	public bool AllowInsecureHttp { get; set; }
+}
+
+public static class LinuxServerSetup
+{
+	private const string ConfigurationDirectory = "/etc/fusecp/server";
+	private const string ServerExecutable = "/usr/lib/fusecp/server/FuseCP.Server";
+	private const int MinimumPasswordLength = 16;
+
+	public static void RunInteractive()
+	{
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("Linux Server setup requires Linux.");
+		LinuxServerFileSecurity.RequireRoot();
+		if (Console.IsInputRedirected)
+			throw new InvalidOperationException("Linux Server setup requires an interactive terminal; do not pass passwords on the command line.");
+		if (!File.Exists(ServerExecutable))
+			throw new FileNotFoundException("Install the Linux Server package before running setup.", ServerExecutable);
+
+		Console.WriteLine("FuseCP Server runs as root. Restrict its network access to trusted Enterprise hosts.");
+		Console.WriteLine("The listener binds all network interfaces; configure your firewall separately.");
+		var options = new LinuxServerSetupOptions
+		{
+			Host = ReadRequired("Server DNS name or IP address used by Enterprise: "),
+			Port = ReadPort(),
+			ServerPassword = ReadConfirmedPassword()
+		};
+
+		Console.WriteLine("Transport: [1] self-signed HTTPS (default), [2] existing PFX, [3] unencrypted HTTP");
+		switch (ReadLine("Choice: ").Trim())
+		{
+			case "":
+			case "1":
+				options.CertificateMode = LinuxServerCertificateMode.SelfSigned;
+				break;
+			case "2":
+				options.CertificateMode = LinuxServerCertificateMode.Existing;
+				options.CertificateBytes = File.ReadAllBytes(ReadRequired("PFX file path: "));
+				options.CertificatePassword = ReadSecret("PFX password: ");
+				break;
+			case "3":
+				Console.WriteLine("WARNING: HTTP exposes credentials and privileged Server operations to the network.");
+				if (ReadLine("Type HTTP to acknowledge this risk: ") != "HTTP")
+					throw new InvalidOperationException("Unencrypted HTTP was not explicitly confirmed.");
+				options.CertificateMode = LinuxServerCertificateMode.Http;
+				options.AllowInsecureHttp = true;
+				break;
+			default:
+				throw new InvalidOperationException("Unknown transport choice; no configuration was written.");
+		}
+
+		if (!string.Equals(ReadLine("Create a new Server configuration? [y/N]: ").Trim(), "y", StringComparison.OrdinalIgnoreCase))
+		{
+			Console.WriteLine("Setup cancelled; no configuration was written.");
+			return;
+		}
+
+		string fingerprint = Provision(ConfigurationDirectory, options);
+		Console.WriteLine($"Configuration created in {ConfigurationDirectory}.");
+		if (fingerprint != null)
+		{
+			Console.WriteLine($"Server certificate SHA-256 fingerprint: {fingerprint}");
+			Console.WriteLine("Verify the fingerprint through a trusted channel when configuring Enterprise.");
+			if (options.CertificateMode == LinuxServerCertificateMode.SelfSigned)
+				Console.WriteLine($"Transfer {ConfigurationDirectory}/server.crt through a trusted channel and configure Enterprise to trust it.");
+		}
+		Console.WriteLine("Review the configuration and firewall, then run: systemctl daemon-reload");
+		Console.WriteLine("To enable and start the Server: systemctl enable --now fusecp-server");
+	}
+
+	public static string Provision(string directory, LinuxServerSetupOptions options)
+	{
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("Linux Server setup requires Linux.");
+		ArgumentNullException.ThrowIfNull(options);
+		LinuxServerFileSecurity.RequireRoot();
+		if (string.IsNullOrWhiteSpace(options.Host) || Uri.CheckHostName(options.Host) == UriHostNameType.Unknown)
+			throw new InvalidOperationException("A valid Server DNS name or IP address is required.");
+		if (options.Port < 1 || options.Port > 65535)
+			throw new InvalidOperationException("The Server port must be between 1 and 65535.");
+		if (string.IsNullOrWhiteSpace(options.ServerPassword) || options.ServerPassword.Length < MinimumPasswordLength)
+			throw new InvalidOperationException($"The Server password must contain at least {MinimumPasswordLength} characters.");
+		if (!Enum.IsDefined(options.CertificateMode))
+			throw new InvalidOperationException("Unknown Server transport choice.");
+		if (options.CertificateMode == LinuxServerCertificateMode.Http && !options.AllowInsecureHttp)
+			throw new InvalidOperationException("Unencrypted HTTP requires explicit confirmation.");
+
+		byte[] certificateBytes = null;
+		byte[] publicCertificate = null;
+		string certificatePassword = null;
+		string fingerprint = null;
+		if (options.CertificateMode != LinuxServerCertificateMode.Http)
+		{
+			byte[] existingCertificate = options.CertificateBytes == null ? null : (byte[])options.CertificateBytes.Clone();
+			using X509Certificate2 certificate = options.CertificateMode == LinuxServerCertificateMode.SelfSigned
+				? WindowsInstaller.CreateSelfSignedCertificate(options.Host)
+				: LoadExistingCertificate(existingCertificate, options.CertificatePassword);
+			LinuxServerServiceConfiguration.ValidateCertificate(certificate, options.Host);
+			fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+			publicCertificate = Encoding.ASCII.GetBytes(certificate.ExportCertificatePem());
+			if (options.CertificateMode == LinuxServerCertificateMode.SelfSigned)
+			{
+				certificatePassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+				certificateBytes = certificate.Export(X509ContentType.Pkcs12, certificatePassword);
+			}
+			else
+			{
+				certificatePassword = options.CertificatePassword;
+				certificateBytes = existingCertificate;
+			}
+		}
+
+		string scheme = options.CertificateMode == LinuxServerCertificateMode.Http ? "http" : "https";
+		string url = new UriBuilder(scheme, options.Host, options.Port).Uri.AbsoluteUri;
+		var settings = new
+		{
+			applicationUrls = url,
+			Server = new { Password = CryptoUtils.ComputeSHAServerPassword(options.ServerPassword) },
+			LinuxServer = new { AllowInsecureHttp = options.CertificateMode == LinuxServerCertificateMode.Http },
+			ServerCertificate = certificateBytes == null ? null : new
+			{
+				File = Path.Combine(directory, "server.pfx"),
+				Password = certificatePassword
+			}
+		};
+
+		try
+		{
+			LinuxServerFileSecurity.CreateConfigurationDirectory(directory);
+			if (certificateBytes != null)
+			{
+				WritePrivateFile(Path.Combine(directory, "server.pfx"), certificateBytes);
+				WritePrivateFile(Path.Combine(directory, "server.crt"), publicCertificate);
+			}
+			WritePrivateFile(Path.Combine(directory, "appsettings.hardened.json"), Encoding.UTF8.GetBytes("{}\n"));
+			WritePrivateFile(Path.Combine(directory, "appsettings.json"),
+				Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(settings, Formatting.Indented)));
+			LinuxServerFileSecurity.ValidateConfigurationDirectory(directory);
+		}
+		catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+		{
+			throw new InvalidOperationException($"Setup did not complete. Existing or incomplete configuration at '{directory}' was retained; inspect it before retrying.", ex);
+		}
+		return fingerprint;
+	}
+
+	private static X509Certificate2 LoadExistingCertificate(byte[] certificateBytes, string password)
+	{
+		if (certificateBytes == null || certificateBytes.Length == 0 || string.IsNullOrEmpty(password))
+			throw new InvalidOperationException("An existing PFX and its nonempty password are required.");
+		try
+		{
+			return X509CertificateLoader.LoadPkcs12(certificateBytes, password);
+		}
+		catch (CryptographicException ex)
+		{
+			throw new InvalidOperationException("Unable to load the existing PFX and private key.", ex);
+		}
+	}
+
+	private static void WritePrivateFile(string path, byte[] contents)
+	{
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("Linux Server setup requires Linux.");
+		using var file = new FileStream(path, new FileStreamOptions
+		{
+			Mode = FileMode.CreateNew,
+			Access = FileAccess.Write,
+			Share = FileShare.None,
+			UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
+		});
+		file.Write(contents);
+		File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+	}
+
+	private static string ReadLine(string prompt)
+	{
+		Console.Write(prompt);
+		return Console.ReadLine() ?? throw new EndOfStreamException("Setup input ended.");
+	}
+
+	private static string ReadRequired(string prompt)
+	{
+		string value = ReadLine(prompt).Trim();
+		return string.IsNullOrEmpty(value) ? throw new InvalidOperationException("A value is required.") : value;
+	}
+
+	private static int ReadPort()
+	{
+		string value = ReadLine("Server TCP port [9003]: ").Trim();
+		if (value.Length == 0) return 9003;
+		if (!int.TryParse(value, out int port) || port < 1 || port > 65535)
+			throw new InvalidOperationException("The Server port must be between 1 and 65535.");
+		return port;
+	}
+
+	private static string ReadConfirmedPassword()
+	{
+		string password = ReadSecret($"Server password (at least {MinimumPasswordLength} characters): ");
+		string confirmation = ReadSecret("Confirm Server password: ");
+		if (!string.Equals(password, confirmation, StringComparison.Ordinal))
+			throw new InvalidOperationException("The Server passwords do not match.");
+		return password;
+	}
+
+	private static string ReadSecret(string prompt)
+	{
+		Console.Write(prompt);
+		var value = new StringBuilder();
+		while (true)
+		{
+			ConsoleKeyInfo key = Console.ReadKey(intercept: true);
+			if (key.Key == ConsoleKey.Enter) break;
+			if (key.Key == ConsoleKey.Backspace)
+			{
+				if (value.Length > 0) value.Length--;
+			}
+			else if (!char.IsControl(key.KeyChar))
+				value.Append(key.KeyChar);
+		}
+		Console.WriteLine();
+		return value.ToString();
+	}
+}

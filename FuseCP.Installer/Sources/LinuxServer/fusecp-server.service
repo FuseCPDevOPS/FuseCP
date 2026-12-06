@@ -1,0 +1,23 @@
+[Unit]
+Description=FuseCP Server
+After=network-online.target
+Wants=network-online.target
+AssertPathExists=/etc/fusecp/server/appsettings.json
+AssertPathExists=/etc/fusecp/server/appsettings.hardened.json
+
+[Service]
+Type=notify
+User=root
+Group=root
+UMask=0077
+LimitCORE=0
+WorkingDirectory=/etc/fusecp/server
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_ENVIRONMENT=Production
+Environment=ASPNETCORE_WEBROOT=/usr/lib/fusecp/server/wwwroot
+ExecStart=/usr/lib/fusecp/server/FuseCP.Server --fusecp-linux-service
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

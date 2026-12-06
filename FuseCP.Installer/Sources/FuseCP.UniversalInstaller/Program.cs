@@ -104,6 +104,13 @@ public class Program
 	{
 		try
 		{
+			if (args.Any(arg => arg.Equals("-linux-server-setup", StringComparison.OrdinalIgnoreCase)))
+			{
+				if (args.Length != 1)
+					throw new ArgumentException("Linux Server setup does not accept additional arguments.");
+				LinuxServerSetup.RunInteractive();
+				return;
+			}
 			ShowWaitCursor();
 			Loader = AssemblyLoader.Init();
 			ImportDlls();

@@ -283,6 +283,9 @@ namespace FuseCP.Web.Services
 							// if (Certificate == null) return;
 							Certificate = GetCertificate();
 							listenOptions.ServerCertificate = Certificate;
+							var selector = Server.CertificateSelector;
+							if (selector != null)
+								listenOptions.ServerCertificateSelector = (_, _) => selector();
 
 						});
 
@@ -298,6 +301,9 @@ namespace FuseCP.Web.Services
 						{
 							Certificate = GetCertificate();
 							listenOptions.ServerCertificate = Certificate;
+							var selector = Server.CertificateSelector;
+							if (selector != null)
+								listenOptions.ServerCertificateSelector = (_, _) => selector();
 
 						});
 

@@ -46,6 +46,7 @@ public class Configuration
 
 	public const bool AllowInsecureHttp = PolicyAttribute.AllowInsecureHttp;
 
+	public static string ApplicationUrls = null;
 	public static int? HttpPort = null;
 	public static int? HttpsPort = null;
 	public static ulong? HttpFile = null;
@@ -112,6 +113,7 @@ public class Configuration
 		urls = urls ?? Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ??
 			Environment.GetEnvironmentVariable("DOTNET_URLS") ??
 			configuration["applicationUrls"];
+		ApplicationUrls = urls;
 		if (urls != null)
 		{
 			Console.WriteLine($"Listening on URLs: {urls}");

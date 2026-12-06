@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+exec /usr/lib/fusecp/installer/FuseCP.Installer -linux-server-setup

@@ -19,7 +19,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Runtime.Versioning;
 using System.Runtime.Loader;
+using Microsoft.Extensions.Configuration;
 
 namespace FuseCP.Server
 {
@@ -30,6 +32,65 @@ namespace FuseCP.Server
 
 		public static void Main(string[] args)
 		{
+			const string linuxServiceArgument = "--fusecp-linux-service";
+			if (args.Any(argument => string.Equals(argument, linuxServiceArgument, StringComparison.Ordinal)))
+			{
+				if (!System.OperatingSystem.IsLinux())
+					throw new PlatformNotSupportedException("The Linux Server service can only run on Linux.");
+
+				try
+				{
+					LinuxServerFileSecurity.ValidateConfigurationDirectory(Directory.GetCurrentDirectory());
+				}
+				catch (Exception ex) when (ex is InvalidOperationException || ex is IOException || ex is UnauthorizedAccessException)
+				{
+					Console.Error.WriteLine($"Linux Server configuration error: {ex.Message}");
+					Environment.ExitCode = 1;
+					return;
+				}
+
+				ServerAuthenticationSettingsManager.HardenedConfigPathOverride =
+					Path.Combine(Directory.GetCurrentDirectory(), "appsettings.hardened.json");
+				FuseCP.Web.Services.Server.ConfigureBuilder += builder =>
+				{
+					try
+					{
+						if (FuseCP.Web.Services.Configuration.HttpsPort.HasValue)
+						{
+							if (!string.IsNullOrWhiteSpace(FuseCP.Web.Services.Configuration.CertificateFile))
+								LinuxServerFileSecurity.ValidatePrivateFile(FuseCP.Web.Services.Configuration.CertificateFile);
+							if (!string.IsNullOrWhiteSpace(FuseCP.Web.Services.Configuration.KeyFile))
+								LinuxServerFileSecurity.ValidatePrivateFile(FuseCP.Web.Services.Configuration.KeyFile);
+						}
+
+						LinuxServerServiceConfiguration.Validate(
+							FuseCP.Web.Services.Configuration.Password,
+							FuseCP.Web.Services.Configuration.HttpPort,
+							FuseCP.Web.Services.Configuration.HttpsPort,
+							FuseCP.Web.Services.Configuration.NetTcpPort.HasValue ||
+							FuseCP.Web.Services.Configuration.HttpFile.HasValue ||
+							FuseCP.Web.Services.Configuration.HttpsFile.HasValue ||
+							FuseCP.Web.Services.Configuration.NetTcpFile.HasValue,
+							builder.Configuration.GetValue<bool>("LinuxServer:AllowInsecureHttp"),
+							FuseCP.Web.Services.Configuration.CertificateFile,
+							FuseCP.Web.Services.Configuration.CertificatePassword,
+							FuseCP.Web.Services.Configuration.KeyFile,
+							FuseCP.Web.Services.Configuration.ApplicationUrls);
+						if (builder.Configuration.GetValue<bool>("LinuxServer:LiveCertificateReload"))
+						{
+							if (!System.OperatingSystem.IsLinux())
+								throw new PlatformNotSupportedException("Live certificate reload requires Linux.");
+							ConfigureLiveCertificate();
+						}
+					}
+					catch (Exception ex) when (ex is InvalidOperationException || ex is IOException || ex is UnauthorizedAccessException)
+					{
+						throw new LinuxServerConfigurationException(ex.Message, ex);
+					}
+				};
+				args = args.Where(argument => !string.Equals(argument, linuxServiceArgument, StringComparison.Ordinal)).ToArray();
+			}
+
 			if (args.Any(argument =>
 				string.Equals(argument, "--server-certificate-activation-service", StringComparison.OrdinalIgnoreCase)))
 			{
@@ -43,7 +104,37 @@ namespace FuseCP.Server
 			//if (!Debugger.IsAttached) Debugger.Launch();
 			ConfigureProviderAssemblyResolver();
 			PasswordValidator.Init();
-			FuseCP.Web.Services.StartupCore.Init(args);
+			try
+			{
+				FuseCP.Web.Services.StartupCore.Init(args);
+			}
+			catch (LinuxServerConfigurationException ex)
+			{
+				Console.Error.WriteLine($"Linux Server configuration error: {ex.Message}");
+				Environment.ExitCode = 1;
+			}
+		}
+
+		private sealed class LinuxServerConfigurationException : Exception
+		{
+			public LinuxServerConfigurationException(string message, Exception innerException) : base(message, innerException) { }
+		}
+
+		[SupportedOSPlatform("linux")]
+		private static void ConfigureLiveCertificate()
+		{
+			if (!FuseCP.Web.Services.Configuration.HttpsPort.HasValue)
+				throw new InvalidOperationException("Live certificate reload requires HTTPS.");
+			string password = FuseCP.Web.Services.Configuration.CertificatePassword;
+			if (!string.IsNullOrEmpty(FuseCP.Web.Services.Configuration.KeyFile))
+				password = File.ReadAllText(FuseCP.Web.Services.Configuration.KeyFile);
+			var liveCertificate = new LinuxServerLiveCertificate(
+				FuseCP.Web.Services.Configuration.CertificateFile, password);
+			try { liveCertificate.GetCertificate(); }
+			catch { liveCertificate.Dispose(); throw; }
+			FuseCP.Web.Services.Server.CertificateSelector = liveCertificate.GetCertificate;
+			FuseCP.Web.Services.Server.ConfigureApp += app =>
+				app.Lifetime.ApplicationStopped.Register(liveCertificate.Dispose);
 		}
 
 		private static void ConfigureProviderAssemblyResolver()

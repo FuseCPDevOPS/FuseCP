@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography.X509Certificates;
 using FuseCP.Providers.OS;
 
 using CoreWCF;
@@ -144,6 +145,7 @@ namespace FuseCP.Web.Services
 		public static Action<WebApplication> ConfigureApp = null;
 		public static Action ConfigurationComplete = null;
 		public static Action<WebApplicationBuilder> ConfigureBuilder = null;
+		public static Func<X509Certificate2> CertificateSelector = null;
 
 		public static readonly Dictionary<string, object> Cache = new Dictionary<string, object>();
 	}

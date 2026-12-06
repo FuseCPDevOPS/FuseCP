@@ -12,4 +12,13 @@
     <ProjectReference Include="..\FuseCP.UniversalInstaller.Runtime\FuseCP.UniversalInstaller.Runtime.csproj" />
     <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.Console\FuseCP.UniversalInstaller.UI.Console.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerCertificateKeys.cs" Link="LinuxServerCertificateKeys.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\ServerCertificateActivationValidation.cs" Link="ServerCertificateActivationValidation.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerCertificateActivation.cs" Link="LinuxServerCertificateActivation.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerLiveCertificate.cs" Link="LinuxServerLiveCertificate.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerCertificateOperationFence.cs" Link="LinuxServerCertificateOperationFence.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerCertificateTransaction.cs" Link="LinuxServerCertificateTransaction.cs" />
+  </ItemGroup>
 </Project>

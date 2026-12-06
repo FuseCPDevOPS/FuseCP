@@ -15,7 +15,6 @@
 
 using System;
 using System.IO;
-using System.Linq;
 using FuseCP.Providers;
 using FuseCP.Server.Code;
 using Newtonsoft.Json;
@@ -25,7 +24,7 @@ namespace FuseCP.Server
 {
 	public class ServerAuthenticationSettingsManager
 	{
-		private const string HardenedConfigFileName = "appsettings.hardened.json";
+		internal static string HardenedConfigPathOverride { get; set; }
 
 		public ServerAuthenticationInfo HardenServerAuthentication(string sharedSecret)
 		{
@@ -83,18 +82,8 @@ namespace FuseCP.Server
 				AutoDiscoveryHelper.GetServerFilePath(),
 				Directory.GetCurrentDirectory(),
 				AppContext.BaseDirectory
-			}
-			.Where(d => !string.IsNullOrWhiteSpace(d))
-			.Select(Path.GetFullPath)
-			.Distinct(StringComparer.OrdinalIgnoreCase)
-			.ToArray();
-
-			// Pick the first directory that already has the file, or the first candidate if none do.
-			string dir = candidateDirs.FirstOrDefault(d =>
-				File.Exists(Path.Join(d, HardenedConfigFileName)))
-				?? candidateDirs[0];
-
-			return Path.Join(dir, HardenedConfigFileName);
+			};
+			return ServerAuthenticationSettingsPath.Resolve(HardenedConfigPathOverride, candidateDirs);
 		}
 	}
 }

@@ -45,7 +45,45 @@ existing providers can perform privileged host operations. A compromised Server
 could therefore take full control of the host. Restrict network access to trusted
 Enterprise hosts and use authenticated, encrypted connections; these measures do
 not eliminate the risk. Linux Portal must run under an unprivileged account.
-Neither package nor its service setup is implemented or validated yet.
+An experimental, uninstalled Server systemd unit and startup guard exist for
+development only. In service mode, the configuration directory and its
+`appsettings*.json` files must be root-owned and inaccessible to other users;
+certificate and password files must also be root-owned and private. Symlinks,
+hard-linked files, and group- or world-writable ancestors are rejected. The
+experimental console command `FuseCP.Installer -linux-server-setup` requires an
+interactive root terminal and an already-installed Server payload. It creates a
+new `/etc/fusecp/server` configuration, never overwrites an existing one, and
+offers self-signed HTTPS, an existing PFX, or explicitly confirmed HTTP. For a
+self-signed certificate, transfer `server.crt` securely to Enterprise and
+verify the displayed SHA-256 fingerprint. A failed setup may leave a private
+partial configuration for an administrator to inspect; it does not start or
+enable the service. Package and binary ownership are not yet validated. The
+Server listener binds all interfaces even when a hostname is specified; enforce
+access limits with a firewall. Prototype Debian and RPM packages leave Server
+stopped after first installation and restart it on upgrade only if it was
+running. Package removal preserves configuration. These packages are not ready
+for distribution: third-party notices still need review, and real systemd
+upgrades, dependency resolution, Fedora SELinux, and
+the target distributions have not been validated.
+Package metadata encodes prerelease identifiers to preserve SemVer ordering in
+both package managers. Artifact filenames use the release version, except that
+versions longer than 200 characters use its SHA-256 digest instead.
+Linux CA signing and managed Server certificate activation are not implemented;
+the existing CA signer and activator are Windows-only. A Linux Server key-storage
+and certificate-validation prototype, identified operation fence, and
+certificate transaction with journal and rollback are not connected to
+enrollment or the installer. The transaction still needs an activator service,
+integration, and crash-recovery validation. Administrators must not replace the
+configured PFX or coordination files concurrently with certificate operations.
+The key prototype stores Server
+keys as unencrypted PKCS#8 files protected by
+root-only filesystem permissions; it must not be used for CA keys. The experimental
+`LinuxServer:LiveCertificateReload` setting is disabled by default. When enabled
+for HTTPS, replace the configured PFX atomically using the existing password;
+new TLS connections load the replacement without restarting Server. Invalid or
+unsafe replacements cause new handshakes to fail rather than silently retaining
+the old certificate. Managed enrollment still requires an activator with verified
+activation and rollback.
 
 Fresh SQL Server database installation verifies that the bundled baseline
 records a contiguous prefix of the current EF migration chain, then applies the
