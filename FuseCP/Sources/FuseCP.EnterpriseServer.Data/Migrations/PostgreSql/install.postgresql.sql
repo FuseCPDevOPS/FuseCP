@@ -10351,5 +10351,20 @@ BEGIN
     VALUES ('20261204171100_AddPortalNotifications', '9.0.9');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206171849_AddServerCertificateIssuedFingerprint') THEN
+    ALTER TABLE public."ServerCertificateOperations" ADD "TargetIssuedFingerprint" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206171849_AddServerCertificateIssuedFingerprint') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261206171849_AddServerCertificateIssuedFingerprint', '9.0.9');
+    END IF;
+END $EF$;
 COMMIT;
 

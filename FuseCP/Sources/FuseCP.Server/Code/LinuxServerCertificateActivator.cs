@@ -68,7 +68,8 @@ namespace FuseCP.Server
 					return activation;
 				case "rollback-identified":
 					ServerCertificateRollbackResult restored =
-						transaction.Rollback(request.HelperIdentity, request.OperationId, request.ExpectedCertificateFingerprint);
+						transaction.Rollback(request.HelperIdentity, request.OperationId, request.ExpectedCertificateFingerprint,
+							request.ExpectedPreviousCertificateFingerprint, request.RestoreActiveCertificate);
 					ServerCertificateActivationPipeResponse rollback = Acknowledge(operation, request.OperationId, request.HelperIdentity);
 					rollback.CertificateFingerprint = restored.ReplacedCertificateFingerprint;
 					rollback.PreviousCertificateFingerprint = restored.RestoredCertificateFingerprint;
@@ -79,6 +80,7 @@ namespace FuseCP.Server
 					response.CertificateFingerprint = status.CurrentCertificateFingerprint;
 					response.PreviousCertificateFingerprint = status.PreviousCertificateFingerprint;
 					response.CanRollback = status.CanRollback;
+					response.ActivationOperationId = status.ActivationOperationId;
 					return response;
 				default:
 					throw new InvalidDataException("The Server certificate activation operation is not supported.");

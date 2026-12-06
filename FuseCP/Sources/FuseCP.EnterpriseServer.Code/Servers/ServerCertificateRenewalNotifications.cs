@@ -48,12 +48,17 @@ namespace FuseCP.EnterpriseServer
 				$"Server certificate renewal failed for Server ID {server}. Check the scheduled task log.", 2);
 		}
 
-		internal static void ClearResolved(DataContext database, DateTime deadline)
+		internal static void ClearResolved(DataContext database, DateTime deadline) =>
+			ClearResolvedCore(database, deadline, ServerCertificateEnrollmentStore.LinuxLifecycleEnabled);
+
+		internal static void ClearResolvedCore(DataContext database, DateTime deadline, bool includeLinux)
 		{
 			var revoked = database.Set<ServerCertificateEnrollment>().Where(item => item.RevokedUtc != null);
 			int[] resolvedIds = (from server in database.Set<Data.Entities.Server>()
 				join enrollment in database.Set<ServerCertificateEnrollment>() on server.ServerId equals enrollment.ServerId
-				where !server.VirtualServer && server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Windows &&
+				where !server.VirtualServer &&
+					(server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Windows ||
+						(includeLinux && server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Linux)) &&
 					server.CertificateFingerprint != null &&
 					server.CertificateFingerprint.ToUpper() == enrollment.CertificateThumbprint.ToUpper() &&
 					enrollment.NotAfterUtc > deadline &&

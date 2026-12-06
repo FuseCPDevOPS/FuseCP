@@ -1,6 +1,16 @@
 # Enterprise CA and Server enrollment progress
 
-Status snapshot: 2026-12-04. This is not a production-readiness assessment.
+Status snapshot: 2026-12-06. This is not a production-readiness assessment.
+
+## Current handoff
+
+- Linux enrollment, renewal and public recovery remain disabled. The staged
+  paths require writer coordination, service-setting identity, downgrade and
+  snapshot/restore safeguards, and a usable recovery entry point.
+- The latest isolated Enterprise regression run passed 190 cases. The installed
+  Linux activator and systemd integration, complete enrollment and scheduled
+  renewal have not been tested. MySQL/MariaDB migration compatibility remains
+  unverified. Do not enable the Linux gate based on component tests alone.
 
 ## P-384 default and upgrade order
 
@@ -1349,3 +1359,195 @@ the CA or live fingerprint security.
   socket. The isolated harness build used existing dependency binaries and
   reported a System.Security.Permissions version-conflict warning. This does
   not validate deployed systemd services or end-to-end enrollment and recovery.
+- The Linux activation journal now records the helper identity and activation
+  operation ID before replacing the PFX. Identified status reports the recorded
+  operation ID, including when a later recovery operation reads it. Version 1
+  journals remain readable but report no operation identity; they are not proof
+  of an identified activation. Version 2 journals reject a missing operation ID
+  or a different helper identity. Older helpers cannot read version 2 journals;
+  helper downgrade and snapshot restore still require an explicit safe procedure.
+- A source-linked isolated harness on Ubuntu 24.04 WSL exercised a simulated
+  interruption and an abrupt subprocess exit after PFX replacement, journal
+  reopening, identified status dispatch, malformed identity, legacy journal
+  handling, fencing and rollback.
+  The build emitted four platform-analysis warnings in the harness. This was
+  not a process-kill, systemd, socket transport, SOAP, deployed VM, enrollment
+  or renewal test.
+- Linux issuance, activation and renewal remain disabled. The journal identity
+  is only a component prerequisite, not authorization for recovery. Enterprise
+  still needs a coordinated identified lifecycle with durable new-pin and
+  target evidence, owner-guarded pin updates, verified recovery connections
+  when the live pin differs, writer and downgrade safeguards, safe rollback,
+  renewal integration, and end-to-end validation. No shared service was
+  restarted or deployed for this check.
+- The Linux helper now checks, under the same cross-process lock as certificate
+  mutation, that a retained activation's operation is fenced before a rollback
+  or a subsequent activation. The new operation must have a different,
+  unfenced ID. A version 1 journal lacks the necessary identity and therefore
+  cannot authorize either operation and does not report coordinated rollback
+  availability; its recovery still needs an explicit operator procedure.
+  Automatic rollback inside the original activation remains serialized as part
+  of that operation.
+- An isolated Ubuntu 24.04 WSL harness passed four source-linked installer test
+  methods, including identified activator socket requests, a TLS/WSDL listener,
+  rejection of unfenced rollback, fencing and rollback. A separate harness
+  scenario exercised a subsequent activation after fencing and an abrupt child
+  process exit. The listener simulates live certificate reload; it is not the
+  deployed Server. The harness build reported ten platform-analysis warnings.
+  Real systemd, SOAP, Enterprise coordination, enrollment and renewal have not
+  been tested by these checks.
+- Generic operation completion now accepts only the existing legacy operation
+  kinds and legacy activation preflight; it cannot clear identified operation
+  records without their future coordinated completion protocol. An isolated
+  SQLite harness checked identified and unknown records, legacy completion and
+  stale-owner rejection. Older Enterprise binaries still lack this guard, so a
+  deployment/downgrade safeguard remains necessary before enabling Linux.
+- A tracked-source copy of the EF data projects built outside the checkout with
+  packages restored from the local cache. No migrations, install scripts, or
+  database changes were made. Durable issued-certificate and target evidence,
+  including safe treatment of service properties and competing writers,
+  remains to be designed and implemented before remote activation is enabled.
+- An isolated prototype added an issued-certificate fingerprint to the
+  operation model and generated migrations and install scripts for all four
+  database providers without connecting to shared databases. The MySQL
+  prototype used a fixed design-time MySQL 8.0.36 version instead of server
+  autodetection, but regenerated hundreds of unrelated SQL changes. A
+  separate MariaDB 10.11 design-time script matched the existing script apart
+  from the prototype migration. Neither script was tested against MySQL or
+  MariaDB, so provider compatibility still needs validation. SQLite migrations,
+  including the prototype, applied to a disposable database; an older migration
+  emitted a non-transactional PRAGMA warning. This was a tooling feasibility
+  check only: no prototype schema or generated artifacts were added to the
+  repository, and the complete durable evidence and recovery protocol still
+  need to be implemented and validated.
+- The staged identified activation transition now records the intended issued
+  fingerprint in the existing operation row before remote activation. It
+  checks the operation owner and helper, the enrollment key, validity, hostname,
+  certificate bytes and revocation before committing. This is still a private
+  staged transition, not an enabled Linux activation or recovery entry point.
+  Four provider migrations and matching install scripts add the nullable field;
+  no shared database was updated. MySQL scripts were generated using the
+  isolated MariaDB 10.11 design-time configuration and require real
+  MySQL/MariaDB compatibility validation.
+- The isolated Enterprise build succeeded without warnings. A source-linked
+  test assembly with its own test-only setup passed 32 focused tests covering
+  ownership, invalid or revoked enrollment, rollback of database failures,
+  concurrent preflight transitions, legacy completion and SQLite migrations.
+  This does not test Enterprise or Server assembly initialization, a deployed
+  helper, recovery after a lost response, or full enrollment/renewal.
+- A private staged Linux recovery connection can now authenticate using only
+  the old or intended certificate pins stored with the identified operation.
+  It rechecks the registered Server, service and operation evidence before
+  requests and during TLS revocation validation, fences the recorded helper
+  operation, and checks that issued-certificate status identifies the original
+  operation and retained rollback fingerprint. The public recovery entry point
+  remains unavailable: point-in-time checks do not protect all competing writers
+  or downgrades.
+- For the verified issued-certificate case, a private staged completion now
+  requires a separate connection pinned only to the issued certificate, then
+  locks the operation, rechecks its target and revocation status, updates the
+  Enterprise pin and deletes the operation in one serializable transaction.
+  The public recovery entry point remains blocked.
+- A source-linked isolated suite passed 62 checks, including loopback TLS/SOAP
+  against old and new pins, unknown and revoked peers, an operation change
+  during TLS setup, changed ownership, incorrect status evidence, atomic pin
+  completion and failure rollback, and SQLite migration and preflight
+  regressions. These are not deployed Server, systemd, actual lost-response
+  recovery, enrollment, or renewal tests.
+- A private staged previous-certificate completion now uses a connection
+  pinned only to the recorded previous certificate. After fencing the original
+  operation, it asks the Linux helper to settle an aborted activation under
+  that same fenced identity. The helper confirms the active PFX and live
+  endpoint, and removes only a matching identified journal. A missing journal
+  is an idempotent no-op; an older or unrelated retained journal remains
+  blocked. Enterprise verifies the acknowledgement and settled status before
+  completing its owner-guarded database transaction. A lost response can be
+  retried while ownership remains intact. This is staged code, not an enabled
+  recovery entry point, and it does not resolve competing writers, downgrade or
+  snapshot safeguards, or rollback when the issued certificate remains active.
+- The isolated Enterprise recovery tests passed 34 focused cases, including
+  previous-only TLS pinning, settlement acknowledgement and status checks,
+  stale ownership, and pin completion. The source-linked Linux helper test
+  harness compiled with ten platform-analysis warnings, but its new settlement
+  tests have not run: the WSL startup attempt did not complete and was
+  cancelled. The Unix provider, deployed helper, systemd, actual lost-response
+  recovery, enrollment and renewal have not been validated by these checks.
+- On the authorized disposable Ubuntu 26.04 VM, the self-contained
+  source-linked helper harness passed its interrupted-activation scenarios and
+  four installer test methods, including previous-certificate settlement,
+  journal identity, fencing, rollback, repeated settlement over a private Unix
+  socket and simulated live TLS/WSDL checks. It ran in private mount and
+  network namespaces with temporary test certificates; the installed Server
+  remained running and was
+  not modified. Expected rejection cases logged errors. This was not a test of
+  the installed activator, systemd integration, Enterprise enrollment or
+  renewal. The temporary VM test directory was removed.
+- A separate SQLite database was initialized for a disposable Enterprise test
+  instance, including the issued-fingerprint migration. It has no Server,
+  enrollment or certificate-operation records. No shared database was changed.
+  The Enterprise host built in a separate worktree without warnings after
+  restoring missing provider assets from the local cache. The instance is not
+  configured or running; Linux enrollment remains disabled while the
+  identified activation lifecycle and its safeguards are unfinished.
+- A private staged activation sequence now prepares and binds the helper,
+  enables identified coordination, records the validated enrollment and
+  issued pin before the activation request, and confirms completion through
+  a separate issued-pin-only connection. A lost or invalid response leaves
+  the durable operation blocked; it is not automatically released on timeout.
+  Eight isolated loopback TLS/SOAP scenarios passed, including lost responses,
+  revoked enrollment, stale ownership, invalid acknowledgements and status,
+  and a database failure. The full isolated recovery and operation suite passed
+  168 cases. The peer was simulated: no real helper activation, systemd,
+  enrollment or renewal was exercised. The public recovery entry point,
+  Linux enrollment and renewal remain disabled pending the remaining competing
+  writer, downgrade, restore, rollback and end-to-end safeguards.
+- A private recovery sequence now inspects the fenced operation and chooses
+  issued-only completion or previous-only settlement, rechecking through a
+  separate single-pin connection before committing. Five isolated loopback
+  cases covered both outcomes, incorrect status, changed ownership and a lost
+  settlement reply. The Server peer was simulated; public recovery remains
+  unavailable.
+- Helper mode enablement now has a durable `Identified:Enabling` state before
+  the request is sent. A lost or invalid enable acknowledgement cannot be
+  cleared by the preflight release method, and a later start failure preserves
+  that state. The private staged activation can retry enablement using the same
+  operation after rechecking the target and helper identity; changed ownership
+  or helper identity blocks the retry. This pre-activation recovery is not
+  exposed publicly. The updated isolated recovery and operation suite passed
+  177 cases; no deployed services or shared database were changed.
+- A private staged rollback now fences the original operation and atomically
+  claims it as `Identified:Rollback` before requesting any certificate change.
+  Issued-pin completion cannot commit after that claim. The Linux helper can
+  explicitly restore the previous certificate only for the matching fenced
+  operation and journal; a repeated request is safe after the old certificate
+  is live. Enterprise then verifies the previous-only connection and settles
+  the journal before updating the pin and clearing ownership. A lost rollback
+  reply leaves the rollback claim for retry. This is not a public rollback or
+  recovery entry point, and competing configuration writers, mixed-version
+  deployments and snapshot restoration remain unresolved.
+- The isolated Enterprise suite passed 184 cases, including rollback claim
+  failure, stale ownership, revocation, completion versus rollback and a
+  simulated lost rollback reply. Isolated Unix and Windows 2016 OS provider
+  builds passed without warnings. On the authorized disposable Ubuntu VM, the
+  source-linked helper harness passed interrupted activation and four installer
+  test methods, including fenced rollback, failure restoration, retry, delayed
+  requests against a later activation, and private Unix socket transport.
+  The harness used temporary certificates and private mount and network
+  namespaces; it did not deploy or test the installed helper or systemd.
+  Expected rejection cases logged errors. Its build emitted ten existing
+  platform-analysis warnings; the temporary VM files were removed.
+- Linux issuance and activation are now routed in source to the registered OS
+  service and identified activation sequence, with request authentication and
+  the registered HTTPS pin required. The renewal and alert-reconciliation
+  queries share the same Linux lifecycle gate. That gate is hard-disabled:
+  current issuance, activation, renewal and status behavior remains
+  Windows-only, and public recovery remains unavailable. Windows continues to
+  use its existing activation path.
+- The isolated source-linked recovery, operation, gate, renewal-selection and
+  alert tests passed 190 cases. They include simulated Linux selection and
+  reconciliation, and confirm the controller rejects Linux while gated. They
+  do not exercise an enabled controller-to-helper lifecycle or a real
+  scheduled renewal. Competing writers and durable service-setting identity,
+  mixed-version/downgrade and snapshot/restore safeguards, usable recovery,
+  deployed systemd integration and end-to-end testing remain prerequisites
+  before enabling Linux.

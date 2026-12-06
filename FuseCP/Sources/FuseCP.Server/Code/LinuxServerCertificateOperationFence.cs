@@ -83,6 +83,41 @@ namespace FuseCP.Server
 			});
 		}
 
+		internal T ExecuteAfterFencedActivationForHelper<T>(Guid identity, Guid operationId, Func<Action<Guid>, T> operation)
+		{
+			ArgumentNullException.ThrowIfNull(operation);
+			return ExecuteForHelper(identity, operationId, () => operation(
+				activationOperationId => RequireFencedActivation(activationOperationId, operationId)));
+		}
+
+		internal T ExecuteRollbackForHelper<T>(Guid identity, Guid operationId, Func<bool, Action<Guid>, T> operation)
+		{
+			ValidateIdentity(identity);
+			ValidateOperationId(operationId);
+			ArgumentNullException.ThrowIfNull(operation);
+			return WithLock(() =>
+			{
+				VerifyEnabledIdentity(identity);
+				string path = FencePath(operationId);
+				bool fenced = Exists(path);
+				if (fenced)
+					ReadMarker(path);
+				return operation(fenced, activationOperationId => RequireFencedActivation(activationOperationId, operationId));
+			});
+		}
+
+		private void RequireFencedActivation(Guid activationOperationId, Guid operationId)
+		{
+			if (activationOperationId == Guid.Empty)
+				throw new InvalidOperationException("The retained activation has no operation identity; coordinated certificate changes are unavailable.");
+			if (activationOperationId == operationId)
+				throw new InvalidOperationException("A subsequent certificate change requires a different operation identifier.");
+			string path = FencePath(activationOperationId);
+			if (!Exists(path))
+				throw new InvalidOperationException("The retained activation must be fenced before another certificate change.");
+			ReadMarker(path);
+		}
+
 		internal T ReadForHelper<T>(Guid identity, Func<T> read)
 		{
 			ValidateIdentity(identity);

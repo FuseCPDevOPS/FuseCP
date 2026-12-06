@@ -10205,6 +10205,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
                     b.Property<Guid?>("TargetHelperIdentity")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("TargetIssuedFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<int?>("TargetProviderId")
                         .HasColumnType("int");
 

@@ -188,6 +188,8 @@ namespace FuseCP.Providers.OS
         public ServerCertificateRollbackResult RollbackIdentifiedServerCertificate(ServerCertificateIdentifiedCoordinationRequest request)
         {
             ArgumentNullException.ThrowIfNull(request);
+            if (request.RestoreActiveCertificate)
+                throw new NotSupportedException("Fenced active certificate recovery is available only for Linux Servers.");
             return ServerCertificateActivationClient.RollbackIdentified(
                 request.HelperIdentity, request.OperationId, request.ServerUrl, request.ExpectedCertificateFingerprint);
         }

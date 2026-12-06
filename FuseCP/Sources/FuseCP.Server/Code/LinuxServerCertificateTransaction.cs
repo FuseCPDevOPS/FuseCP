@@ -57,24 +57,44 @@ namespace FuseCP.Server
 		}
 
 		internal ServerCertificateActivationResult Activate(Guid identity, Guid operationId, ServerCertificateActivationRequest request) =>
-			fence.ExecuteForHelper(identity, operationId, () => ActivateCore(request));
+			fence.ExecuteAfterFencedActivationForHelper(identity, operationId,
+				requireFencedActivation => ActivateCore(identity, operationId, request, requireFencedActivation));
 
-		internal ServerCertificateRollbackResult Rollback(Guid identity, Guid operationId, string expectedFingerprint) =>
-			fence.ExecuteForHelper(identity, operationId, () => RollbackCore(expectedFingerprint));
+		internal ServerCertificateRollbackResult Rollback(
+			Guid identity, Guid operationId, string expectedFingerprint, string expectedPreviousFingerprint = null,
+			bool restoreActiveCertificate = false) =>
+			fence.ExecuteRollbackForHelper(identity, operationId, (fenced, requireFencedActivation) =>
+			{
+				if (restoreActiveCertificate && expectedPreviousFingerprint == null)
+					throw new InvalidOperationException("The previous certificate fingerprint is required for fenced rollback.");
+				if (expectedPreviousFingerprint != null)
+				{
+					if (!fenced)
+						throw new InvalidOperationException("The aborted activation must be fenced before it can be settled.");
+					return SettleAbortedActivation(identity, operationId, expectedFingerprint, expectedPreviousFingerprint,
+						restoreActiveCertificate);
+				}
+				if (fenced)
+					throw new InvalidOperationException("A fenced operation cannot roll back a certificate.");
+				return RollbackCore(identity, expectedFingerprint, requireFencedActivation);
+			});
 
 		internal ServerCertificateActivationStatus GetStatus(Guid identity) =>
-			fence.ReadForHelper(identity, GetStatusCore);
+			fence.ReadForHelper(identity, () => GetStatusCore(identity));
 
-		private ServerCertificateActivationResult ActivateCore(ServerCertificateActivationRequest request)
+		private ServerCertificateActivationResult ActivateCore(
+			Guid identity, Guid operationId, ServerCertificateActivationRequest request, Action<Guid> requireFencedActivation)
 		{
 			byte[] currentBytes = ReadPrivate(certificatePath, MaximumPfxBytes);
 			try
 			{
 				using X509Certificate2 current = LoadPfx(currentBytes);
 				string currentFingerprint = GetSha256Fingerprint(current);
-				Journal previous = ReadJournal();
+				Journal previous = ReadJournal(identity);
 				if (previous != null && previous.NewFingerprint != currentFingerprint)
 					throw new InvalidOperationException("The active certificate does not match the retained activation; recover it before issuing another certificate.");
+				if (previous != null)
+					requireFencedActivation(previous.ActivationOperationId);
 
 				using X509Certificate2 next = LinuxServerCertificateActivation.Prepare(directory, serverUrl, request, current);
 				string nextFingerprint = GetSha256Fingerprint(next);
@@ -87,7 +107,9 @@ namespace FuseCP.Server
 						throw new InvalidDataException("The issued Server PFX exceeds the permitted size.");
 					var journal = new Journal
 					{
-						Version = 1,
+						Version = 2,
+						HelperIdentity = identity,
+						ActivationOperationId = operationId,
 						ServerUrl = serverUrl.AbsoluteUri,
 						CertificateFile = Path.GetFileName(certificatePath),
 						PreviousFingerprint = currentFingerprint,
@@ -126,18 +148,49 @@ namespace FuseCP.Server
 			finally { CryptographicOperations.ZeroMemory(currentBytes); }
 		}
 
-		private ServerCertificateRollbackResult RollbackCore(string expectedFingerprint)
+		private ServerCertificateRollbackResult RollbackCore(
+			Guid identity, string expectedFingerprint, Action<Guid> requireFencedActivation)
 		{
 			string expected = NormalizeSha256(expectedFingerprint);
-			Journal journal = ReadJournal() ?? throw new InvalidOperationException("There is no retained Server certificate activation.");
+			Journal journal = ReadJournal(identity) ?? throw new InvalidOperationException("There is no retained Server certificate activation.");
 			if (journal.NewFingerprint != expected)
 				throw new CryptographicException("The requested rollback fingerprint does not match the retained activation.");
+			requireFencedActivation(journal.ActivationOperationId);
 			RestorePrevious(journal);
 			DeleteJournal();
 			return new ServerCertificateRollbackResult
 			{
 				RestoredCertificateFingerprint = journal.PreviousFingerprint,
 				ReplacedCertificateFingerprint = journal.NewFingerprint
+			};
+		}
+
+		private ServerCertificateRollbackResult SettleAbortedActivation(
+			Guid identity, Guid operationId, string expectedFingerprint, string expectedPreviousFingerprint,
+			bool restoreActiveCertificate)
+		{
+			string expected = NormalizeSha256(expectedFingerprint);
+			string previous = NormalizeSha256(expectedPreviousFingerprint);
+			if (expected == previous)
+				throw new InvalidOperationException("The issued and previous certificate fingerprints must differ.");
+			string active = ReadActiveFingerprint();
+			Journal journal = ReadJournal(identity);
+			if (journal != null &&
+				(journal.ActivationOperationId != operationId || journal.PreviousFingerprint != previous ||
+				 journal.NewFingerprint != expected))
+				throw new InvalidOperationException("The retained activation does not match the fenced certificate operation.");
+			if (active == expected && restoreActiveCertificate && journal != null)
+				RestorePrevious(journal);
+			else if (active == previous)
+				probe(previous, false);
+			else
+				throw new InvalidOperationException("The previous Server certificate is not active or cannot be restored.");
+			if (journal != null)
+				DeleteJournal();
+			return new ServerCertificateRollbackResult
+			{
+				RestoredCertificateFingerprint = previous,
+				ReplacedCertificateFingerprint = expected
 			};
 		}
 
@@ -176,19 +229,21 @@ namespace FuseCP.Server
 			}
 		}
 
-		private ServerCertificateActivationStatus GetStatusCore()
+		private ServerCertificateActivationStatus GetStatusCore(Guid identity)
 		{
 			string current = ReadActiveFingerprint();
-			Journal journal = ReadJournal();
+			Journal journal = ReadJournal(identity);
 			if (journal != null && current != journal.PreviousFingerprint && current != journal.NewFingerprint)
 				throw new InvalidOperationException("The active certificate does not match the retained activation.");
-			bool canRollback = journal != null && current == journal.NewFingerprint;
-			probe(current, canRollback);
+			bool retainedActivationIsActive = journal != null && current == journal.NewFingerprint;
+			bool canRollback = retainedActivationIsActive && journal.ActivationOperationId != Guid.Empty;
+			probe(current, retainedActivationIsActive);
 			return new ServerCertificateActivationStatus
 			{
 				CurrentCertificateFingerprint = current,
-				PreviousCertificateFingerprint = canRollback ? journal.PreviousFingerprint : null,
-				CanRollback = canRollback
+				PreviousCertificateFingerprint = retainedActivationIsActive ? journal.PreviousFingerprint : null,
+				CanRollback = canRollback,
+				ActivationOperationId = journal?.ActivationOperationId ?? Guid.Empty
 			};
 		}
 
@@ -214,7 +269,7 @@ namespace FuseCP.Server
 			return certificate;
 		}
 
-		private Journal ReadJournal()
+		private Journal ReadJournal(Guid identity)
 		{
 			if (!Exists(journalPath))
 				return null;
@@ -224,7 +279,10 @@ namespace FuseCP.Server
 				Journal journal;
 				try { journal = JsonSerializer.Deserialize<Journal>(bytes); }
 				catch (JsonException ex) { throw new InvalidDataException("The Server certificate activation journal is invalid.", ex); }
-				if (journal == null || journal.Version != 1 || journal.ServerUrl != serverUrl.AbsoluteUri ||
+				if (journal == null || (journal.Version != 1 && journal.Version != 2) ||
+					(journal.Version == 1 && (journal.HelperIdentity != Guid.Empty || journal.ActivationOperationId != Guid.Empty)) ||
+					(journal.Version == 2 && (journal.HelperIdentity != identity || journal.ActivationOperationId == Guid.Empty)) ||
+					journal.ServerUrl != serverUrl.AbsoluteUri ||
 					journal.CertificateFile != Path.GetFileName(certificatePath) ||
 					journal.PreviousPfx == null || journal.PreviousPfx.Length == 0 || journal.PreviousPfx.Length > MaximumPfxBytes ||
 					journal.NewPfx == null || journal.NewPfx.Length == 0 || journal.NewPfx.Length > MaximumPfxBytes)
@@ -341,6 +399,8 @@ namespace FuseCP.Server
 		private sealed class Journal
 		{
 			public int Version { get; set; }
+			public Guid HelperIdentity { get; set; }
+			public Guid ActivationOperationId { get; set; }
 			public string ServerUrl { get; set; }
 			public string CertificateFile { get; set; }
 			public string PreviousFingerprint { get; set; }

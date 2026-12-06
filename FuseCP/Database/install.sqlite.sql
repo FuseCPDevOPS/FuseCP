@@ -9817,5 +9817,10 @@ CREATE TABLE "PortalNotifications" (
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261204171029_AddPortalNotifications', '9.0.9');
 
+ALTER TABLE "ServerCertificateOperations" ADD "TargetIssuedFingerprint" TEXT NULL;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261206171711_AddServerCertificateIssuedFingerprint', '9.0.9');
+
 COMMIT;
 

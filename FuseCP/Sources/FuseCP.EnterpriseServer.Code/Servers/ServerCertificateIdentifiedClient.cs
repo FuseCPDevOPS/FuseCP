@@ -92,9 +92,20 @@ namespace FuseCP.EnterpriseServer
 		}
 
 		public ServerCertificateRollbackResult Rollback(Guid helperIdentity, Guid operationId, string serverUrl, string expectedFingerprint)
+			=> Rollback(helperIdentity, operationId, serverUrl, expectedFingerprint, null);
+
+		public ServerCertificateRollbackResult Rollback(
+			Guid helperIdentity, Guid operationId, string serverUrl, string expectedFingerprint, string expectedPreviousFingerprint)
+			=> Rollback(helperIdentity, operationId, serverUrl, expectedFingerprint, expectedPreviousFingerprint, false);
+
+		public ServerCertificateRollbackResult Rollback(
+			Guid helperIdentity, Guid operationId, string serverUrl, string expectedFingerprint, string expectedPreviousFingerprint,
+			bool restoreActiveCertificate)
 		{
 			ServerCertificateIdentifiedCoordinationRequest request = CreateRequest(helperIdentity, operationId, serverUrl);
 			request.ExpectedCertificateFingerprint = expectedFingerprint;
+			request.ExpectedPreviousCertificateFingerprint = expectedPreviousFingerprint;
+			request.RestoreActiveCertificate = restoreActiveCertificate;
 			ServerCertificateIdentifiedRollbackResult result = rollback(request);
 			RequireAcknowledgement(result?.Acknowledgement, "rollback-identified", operationId, helperIdentity);
 			return result.Rollback ?? throw new InvalidDataException("The Server returned no identified rollback result.");

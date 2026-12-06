@@ -101,6 +101,62 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		[DataRow("Identified:Preflight")]
+		[DataRow("Identified:Binding")]
+		[DataRow("Identified:Starting")]
+		[DataRow("Identified:Activation")]
+		[DataRow("Unknown")]
+		public void GenericCompletionCannotDeleteIdentifiedOrUnknownOperations(string kind)
+		{
+			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
+			database.Database.OpenConnection();
+			database.Database.EnsureCreated();
+			Guid owner = Guid.NewGuid();
+			database.Set<ServerCertificateOperation>().Add(new ServerCertificateOperation
+			{
+				ServerId = 9,
+				OperationId = owner,
+				Kind = kind,
+				StartedUtc = DateTime.UtcNow
+			});
+			database.SaveChanges();
+
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				ServerCertificateOperationStore.Complete(database, 9, owner));
+			ServerCertificateOperation remaining = database.Set<ServerCertificateOperation>().AsNoTracking().Single();
+			Assert.AreEqual(owner, remaining.OperationId);
+			Assert.AreEqual(kind, remaining.Kind);
+		}
+
+		[TestMethod]
+		[DataRow("Issuance")]
+		[DataRow("Activation")]
+		[DataRow("Rollback")]
+		[DataRow("Revocation")]
+		[DataRow("Recovery")]
+		[DataRow("Activation:Preflight")]
+		public void GenericCompletionPreservesLegacyKinds(string kind)
+		{
+			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
+			database.Database.OpenConnection();
+			database.Database.EnsureCreated();
+			Guid owner = Guid.NewGuid();
+			database.Set<ServerCertificateOperation>().Add(new ServerCertificateOperation
+			{
+				ServerId = 9,
+				OperationId = owner,
+				Kind = kind,
+				StartedUtc = DateTime.UtcNow
+			});
+			database.SaveChanges();
+
+			Assert.ThrowsExactly<InvalidOperationException>(() =>
+				ServerCertificateOperationStore.Complete(database, 9, Guid.NewGuid()));
+			ServerCertificateOperationStore.Complete(database, 9, owner);
+			Assert.AreEqual(0, database.Set<ServerCertificateOperation>().Count());
+		}
+
+		[TestMethod]
 		public void PreflightReleaseRejectsStartedAndLegacyOperations()
 		{
 			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
@@ -796,10 +852,34 @@ namespace FuseCP.Tests
 			Assert.AreEqual("Activation", operation.Kind);
 			Assert.IsNull(operation.TargetServerUrl);
 			Assert.IsNull(operation.TargetServerFingerprint);
+			Assert.IsNull(operation.TargetIssuedFingerprint);
 			Assert.IsNull(operation.TargetServiceId);
 			Assert.IsNull(operation.TargetProviderId);
 			Assert.IsNull(operation.TargetProviderType);
 			Assert.IsNull(operation.TargetHelperIdentity);
+		}
+
+		[TestMethod]
+		public void SqliteIssuedFingerprintMigrationPreservesPendingOperation()
+		{
+			using var database = new SqliteDbContext("Data Source=:memory:", true);
+			database.Database.OpenConnection();
+			var migrator = database.GetService<IMigrator>();
+			migrator.Migrate("20261204171029_AddPortalNotifications");
+			Guid owner = Guid.NewGuid();
+			Guid helper = Guid.NewGuid();
+			database.Database.ExecuteSqlRaw(
+				"INSERT INTO \"ServerCertificateOperations\" " +
+				"(\"ServerID\", \"OperationId\", \"Kind\", \"StartedUtc\", \"TargetServerFingerprint\", \"TargetHelperIdentity\") " +
+				"VALUES (9, {0}, 'Identified:Preflight', '2026-01-01', {1}, {2})",
+				owner, new string('A', 64), helper);
+
+			migrator.Migrate();
+			ServerCertificateOperation operation = database.Set<ServerCertificateOperation>().Single();
+			Assert.AreEqual(owner, operation.OperationId);
+			Assert.AreEqual(helper, operation.TargetHelperIdentity);
+			Assert.AreEqual(new string('A', 64), operation.TargetServerFingerprint);
+			Assert.IsNull(operation.TargetIssuedFingerprint);
 		}
 
 		private static bool BeginAtBarrier(string path, Guid operationId, ServerCertificateOperationKind kind, Barrier barrier)

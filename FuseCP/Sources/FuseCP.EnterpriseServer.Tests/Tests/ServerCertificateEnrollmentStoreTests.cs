@@ -122,6 +122,47 @@ namespace FuseCP.Tests
 				"GetServersDueForRenewal", BindingFlags.Static | BindingFlags.NonPublic);
 			var selected = (int[])method.Invoke(null, new object[] { database, now.AddDays(30) });
 			CollectionAssert.AreEquivalent(new[] { 9 }, selected);
+			var staged = typeof(ServerCertificateEnrollmentStore).GetMethod(
+				"GetServersDueForRenewalCore", BindingFlags.Static | BindingFlags.NonPublic);
+			selected = (int[])staged.Invoke(null, new object[] { database, now.AddDays(30), true });
+			CollectionAssert.AreEquivalent(new[] { 9, 12 }, selected);
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		public void LinuxIssuanceAndActivationRemainBlockedAtController()
+		{
+			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
+			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-LinuxGate-{Guid.NewGuid():N}.sqlite");
+			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
+			try
+			{
+				using (var database = new DataProvider(connectionString))
+				{
+					database.Database.EnsureCreated();
+					database.Set<FuseCP.EnterpriseServer.Data.Entities.Server>().Add(new()
+					{
+						ServerId = 9, ServerName = "Linux", ServerUrl = "https://server.example.test",
+						OSPlatform = FuseCP.Providers.OS.OSPlatform.Linux, CertificateFingerprint = new string('A', 64)
+					});
+					database.SaveChanges();
+				}
+				new SecurityContext().SetThreadPrincipal(new UserInfo
+				{
+					UserId = 7, Role = UserRole.Administrator, Status = UserStatus.Active
+				});
+				using var root = new ControllerBase(new DataProvider(connectionString));
+				using var controller = new ServerController(root);
+				StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(
+					() => controller.IssueServerCertificate(9)).Message, "Windows Server");
+				StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(
+					() => controller.ActivateServerCertificate(9)).Message, "Windows Server");
+			}
+			finally
+			{
+				Thread.CurrentPrincipal = previousPrincipal;
+				File.Delete(path);
+			}
 		}
 
 		[TestMethod]
@@ -334,19 +375,27 @@ namespace FuseCP.Tests
 			DateTime now = DateTime.UtcNow;
 			database.Set<FuseCP.EnterpriseServer.Data.Entities.Server>().AddRange(
 				new() { ServerId = 9, ServerName = "Resolved", OSPlatform = FuseCP.Providers.OS.OSPlatform.Windows, CertificateFingerprint = new string('A', 64) },
-				new() { ServerId = 10, ServerName = "Unresolved", OSPlatform = FuseCP.Providers.OS.OSPlatform.Windows, CertificateFingerprint = new string('B', 64) });
+				new() { ServerId = 10, ServerName = "Unresolved", OSPlatform = FuseCP.Providers.OS.OSPlatform.Windows, CertificateFingerprint = new string('B', 64) },
+				new() { ServerId = 12, ServerName = "Linux", OSPlatform = FuseCP.Providers.OS.OSPlatform.Linux, CertificateFingerprint = new string('C', 64) });
 			var valid = CreateEnrollment(9, Guid.NewGuid(), "https://one.example.test", now, now.AddDays(90));
 			var expired = CreateEnrollment(10, Guid.NewGuid(), "https://two.example.test", now.AddDays(-40), now.AddDays(1));
 			expired.CertificateThumbprint = new string('B', 64);
-			database.Set<ServerCertificateEnrollment>().AddRange(valid, expired);
+			var linux = CreateEnrollment(12, Guid.NewGuid(), "https://linux.example.test", now, now.AddDays(90));
+			linux.CertificateThumbprint = new string('C', 64);
+			database.Set<ServerCertificateEnrollment>().AddRange(valid, expired, linux);
 			database.SaveChanges();
 			PortalNotificationStore.Set(database, "ServerCertificateRenewal:9", PortalNotificationAudience.Role, 1, "failed", "9", "Failed", 2);
 			PortalNotificationStore.Set(database, "ServerCertificateRenewal:10", PortalNotificationAudience.Role, 1, "failed", "10", "Failed", 2);
+			PortalNotificationStore.Set(database, "ServerCertificateRenewal:12", PortalNotificationAudience.Role, 1, "failed", "12", "Failed", 2);
 
 			Type helper = typeof(ServerController).Assembly.GetType(
 				"FuseCP.EnterpriseServer.ServerCertificateRenewalNotifications", true);
 			helper.GetMethod("ClearResolved", BindingFlags.Static | BindingFlags.NonPublic)
 				.Invoke(null, new object[] { database, now.AddDays(30) });
+			CollectionAssert.AreEquivalent(new[] { "ServerCertificateRenewal:10", "ServerCertificateRenewal:12" },
+				database.Set<PortalNotification>().AsNoTracking().Select(item => item.Id).ToArray());
+			helper.GetMethod("ClearResolvedCore", BindingFlags.Static | BindingFlags.NonPublic)
+				.Invoke(null, new object[] { database, now.AddDays(30), true });
 			CollectionAssert.AreEquivalent(new[] { "ServerCertificateRenewal:10" },
 				database.Set<PortalNotification>().AsNoTracking().Select(item => item.Id).ToArray());
 		}

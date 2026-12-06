@@ -19,6 +19,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using FuseCP.Server;
@@ -116,8 +117,9 @@ public class LinuxServerCertificateKeysTests
 					try
 					{
 						using TcpClient client = await listener.AcceptTcpClientAsync(cancellation.Token);
+						using X509Certificate2 activeCertificate = X509CertificateLoader.LoadPkcs12FromFile(path, password);
 						using var stream = new SslStream(client.GetStream(), leaveInnerStreamOpen: false);
-						await stream.AuthenticateAsServerAsync(certificate);
+						await stream.AuthenticateAsServerAsync(activeCertificate);
 						using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true);
 						string line;
 						do
@@ -166,6 +168,50 @@ public class LinuxServerCertificateKeysTests
 			ServerCertificateActivationPipeResponse status = SendActivatorRequest(socketPath, operation);
 			status.EnsureAcknowledgedHelper(operation.Operation, operation.OperationId, operation.HelperIdentity);
 			Assert.AreEqual(certificate.GetCertHashString(HashAlgorithmName.SHA256), status.CertificateFingerprint);
+			var issuedKey = LinuxServerCertificateKeys.Create(directory);
+			var csr = CertificateRequest.LoadSigningRequest(issuedKey.Request, HashAlgorithmName.SHA384);
+			using X509Certificate2 authority = ServerCertificateActivationValidationTests.CreateAuthority();
+			using X509Certificate2 issued = ServerCertificateActivationValidationTests.Issue(authority, csr, "localhost", true);
+			var activation = ServerCertificateActivationValidationTests.CreateRequest(authority, issued, new Uri(url));
+			activation.KeyId = issuedKey.KeyId;
+			activation.ExpectedPreviousCertificateFingerprint = status.CertificateFingerprint;
+			operation.Operation = "activate-identified";
+			operation.OperationId = Guid.NewGuid();
+			Guid activationOperationId = operation.OperationId;
+			operation.Activation = activation;
+			ServerCertificateActivationPipeResponse activated = SendActivatorRequest(socketPath, operation);
+			activated.EnsureAcknowledgedHelper(operation.Operation, operation.OperationId, operation.HelperIdentity);
+			Assert.AreEqual(activation.CertificateFingerprint, activated.CertificateFingerprint);
+			operation.Operation = "status-identified";
+			operation.OperationId = Guid.NewGuid();
+			status = SendActivatorRequest(socketPath, operation);
+			status.EnsureAcknowledgedHelper(operation.Operation, operation.OperationId, operation.HelperIdentity);
+			Assert.AreEqual(activationOperationId, status.ActivationOperationId);
+			Assert.IsTrue(status.CanRollback);
+			operation.Operation = "rollback-identified";
+			operation.ExpectedCertificateFingerprint = activation.CertificateFingerprint;
+			Assert.IsFalse(string.IsNullOrEmpty(SendActivatorRequest(socketPath, operation).Error));
+			operation.Operation = "fence-identified";
+			operation.OperationId = activationOperationId;
+			SendActivatorRequest(socketPath, operation).EnsureAcknowledgedHelper(
+				operation.Operation, operation.OperationId, operation.HelperIdentity);
+			operation.Operation = "rollback-identified";
+			operation.ExpectedPreviousCertificateFingerprint = activation.ExpectedPreviousCertificateFingerprint;
+			Assert.IsFalse(string.IsNullOrEmpty(SendActivatorRequest(socketPath, operation).Error));
+			operation.RestoreActiveCertificate = true;
+			ServerCertificateActivationPipeResponse restored = SendActivatorRequest(socketPath, operation);
+			restored.EnsureAcknowledgedHelper(operation.Operation, operation.OperationId, operation.HelperIdentity);
+			Assert.AreEqual(activation.ExpectedPreviousCertificateFingerprint, restored.PreviousCertificateFingerprint);
+			for (int retry = 0; retry < 2; retry++)
+			{
+				ServerCertificateActivationPipeResponse settled = SendActivatorRequest(socketPath, operation);
+				settled.EnsureAcknowledgedHelper(operation.Operation, operation.OperationId, operation.HelperIdentity);
+				Assert.AreEqual(activation.CertificateFingerprint, settled.CertificateFingerprint);
+				Assert.AreEqual(activation.ExpectedPreviousCertificateFingerprint, settled.PreviousCertificateFingerprint);
+			}
+			operation.ExpectedPreviousCertificateFingerprint = null;
+			operation.RestoreActiveCertificate = false;
+			operation.Operation = "status-identified";
 			Volatile.Write(ref failStatus, 1);
 			StringAssert.Contains(SendActivatorRequest(socketPath, operation).Error, "HTTPS endpoint");
 			Volatile.Write(ref failStatus, 0);
@@ -446,13 +492,24 @@ public class LinuxServerCertificateKeysTests
 			Assert.ThrowsExactly<InvalidOperationException>(() => activator.HandleRequest(request));
 			request.OperationId = Guid.NewGuid();
 			ServerCertificateActivationPipeResponse activated = activator.HandleRequest(request);
+			Guid activationOperationId = request.OperationId;
 			activated.EnsureAcknowledgedHelper(request.Operation, request.OperationId, request.HelperIdentity);
 			Assert.AreEqual(request.Activation.CertificateFingerprint, activated.CertificateFingerprint);
 			request.Operation = "status-identified";
-			Assert.IsTrue(activator.HandleRequest(request).CanRollback);
+			request.OperationId = Guid.NewGuid();
+			ServerCertificateActivationPipeResponse status = activator.HandleRequest(request);
+			status.EnsureAcknowledgedHelper(request.Operation, request.OperationId, request.HelperIdentity);
+			Assert.IsTrue(status.CanRollback);
+			Assert.AreEqual(activationOperationId, status.ActivationOperationId);
 			request.Operation = "rollback-identified";
 			request.OperationId = Guid.NewGuid();
 			request.ExpectedCertificateFingerprint = activated.CertificateFingerprint;
+			Assert.ThrowsExactly<InvalidOperationException>(() => activator.HandleRequest(request));
+			request.Operation = "fence-identified";
+			request.OperationId = activationOperationId;
+			activator.HandleRequest(request).EnsureAcknowledgedHelper(request.Operation, request.OperationId, request.HelperIdentity);
+			request.Operation = "rollback-identified";
+			request.OperationId = Guid.NewGuid();
 			ServerCertificateActivationPipeResponse rolledBack = activator.HandleRequest(request);
 			rolledBack.EnsureAcknowledgedHelper(request.Operation, request.OperationId, request.HelperIdentity);
 			Assert.AreEqual(request.Activation.ExpectedPreviousCertificateFingerprint, rolledBack.PreviousCertificateFingerprint);
@@ -539,7 +596,8 @@ public class LinuxServerCertificateKeysTests
 			Guid identity = fence.PrepareIdentity();
 			fence.EnableWithIdentity(identity);
 			var transaction = new LinuxServerCertificateTransaction(directory, path, password, url);
-			transaction.Activate(identity, Guid.NewGuid(), request);
+			Guid activationOperationId = Guid.NewGuid();
+			transaction.Activate(identity, activationOperationId, request);
 			Assert.IsTrue(transaction.GetStatus(identity).CanRollback);
 			Volatile.Write(ref servePrevious, 1);
 			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.GetStatus(identity));
@@ -547,6 +605,7 @@ public class LinuxServerCertificateKeysTests
 			Volatile.Write(ref failIssued, 1);
 			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.GetStatus(identity));
 			Volatile.Write(ref failIssued, 0);
+			fence.FenceForHelper(identity, activationOperationId);
 			transaction.Rollback(identity, Guid.NewGuid(), issuedFingerprint);
 
 			Volatile.Write(ref failIssued, 1);
@@ -606,15 +665,76 @@ public class LinuxServerCertificateKeysTests
 			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Activate(identity, blocked, request));
 			Assert.IsFalse(File.Exists(journalPath));
 
-			var result = transaction.Activate(identity, Guid.NewGuid(), request);
+			Guid activationOperationId = Guid.NewGuid();
+			var result = transaction.Activate(identity, activationOperationId, request);
 			Assert.AreEqual(issuedFingerprint, result.CertificateFingerprint);
 			Assert.AreEqual(request.ExpectedPreviousCertificateFingerprint, result.PreviousCertificateFingerprint);
 			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(journalPath));
 			Assert.IsTrue(transaction.GetStatus(identity).CanRollback);
+			Assert.AreEqual(activationOperationId, transaction.GetStatus(identity).ActivationOperationId);
+			using X509Certificate2 nextIssued = ServerCertificateActivationValidationTests.Issue(authority, csr, "server.example.test", true);
+			var nextRequest = ServerCertificateActivationValidationTests.CreateRequest(authority, nextIssued, url);
+			nextRequest.KeyId = key.KeyId;
+			nextRequest.ExpectedPreviousCertificateFingerprint = issuedFingerprint;
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Activate(identity, Guid.NewGuid(), nextRequest));
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Activate(identity, activationOperationId, nextRequest));
+			byte[] originalJournal = File.ReadAllBytes(journalPath);
+			JsonNode journal = JsonNode.Parse(originalJournal);
+			journal["ActivationOperationId"] = Guid.Empty;
+			File.WriteAllText(journalPath, journal.ToJsonString());
+			Assert.ThrowsExactly<InvalidDataException>(() => transaction.GetStatus(identity));
+			journal["ActivationOperationId"] = activationOperationId;
+			journal["HelperIdentity"] = Guid.NewGuid();
+			File.WriteAllText(journalPath, journal.ToJsonString());
+			Assert.ThrowsExactly<InvalidDataException>(() => transaction.GetStatus(identity));
+			journal["Version"] = 1;
+			journal.AsObject().Remove("HelperIdentity");
+			journal.AsObject().Remove("ActivationOperationId");
+			File.WriteAllText(journalPath, journal.ToJsonString());
+			Assert.AreEqual(Guid.Empty, transaction.GetStatus(identity).ActivationOperationId);
+			Assert.IsFalse(transaction.GetStatus(identity).CanRollback);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(identity, Guid.NewGuid(), issuedFingerprint));
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Activate(identity, Guid.NewGuid(), nextRequest));
+			File.WriteAllBytes(journalPath, originalJournal);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(identity, activationOperationId, issuedFingerprint));
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(identity, Guid.NewGuid(), issuedFingerprint));
+			fence.FenceForHelper(identity, activationOperationId);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(identity, activationOperationId, issuedFingerprint));
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, activationOperationId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint));
 			transaction.Rollback(identity, Guid.NewGuid(), issuedFingerprint);
 			Assert.IsFalse(File.Exists(journalPath));
 			Assert.AreEqual(request.ExpectedPreviousCertificateFingerprint, transaction.GetStatus(identity).CurrentCertificateFingerprint);
-			Assert.AreEqual(4, probes);
+			Assert.AreEqual(7, probes);
+
+			File.WriteAllBytes(journalPath, originalJournal);
+			File.SetUnixFileMode(journalPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, Guid.NewGuid(), issuedFingerprint, request.ExpectedPreviousCertificateFingerprint));
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, blocked, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint));
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, activationOperationId, new string('0', 64), request.ExpectedPreviousCertificateFingerprint));
+			var failedSettle = new LinuxServerCertificateTransaction(directory, path, password, url,
+				(_, _) => throw new IOException("Simulated previous-certificate probe failure."));
+			Assert.ThrowsExactly<IOException>(() => failedSettle.Rollback(
+				identity, activationOperationId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint));
+			Assert.IsTrue(File.Exists(journalPath));
+			var settled = transaction.Rollback(identity, activationOperationId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint);
+			Assert.AreEqual(request.ExpectedPreviousCertificateFingerprint, settled.RestoredCertificateFingerprint);
+			Assert.IsFalse(File.Exists(journalPath));
+			transaction.Rollback(identity, activationOperationId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint);
+			Assert.AreEqual(Guid.Empty, transaction.GetStatus(identity).ActivationOperationId);
+
+			journal = JsonNode.Parse(originalJournal);
+			journal["Version"] = 1;
+			journal.AsObject().Remove("HelperIdentity");
+			journal.AsObject().Remove("ActivationOperationId");
+			File.WriteAllText(journalPath, journal.ToJsonString());
+			File.SetUnixFileMode(journalPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, activationOperationId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint));
+			File.Delete(journalPath);
 
 			var failing = new LinuxServerCertificateTransaction(directory, path, password, url, (fingerprint, _) =>
 			{
@@ -625,7 +745,9 @@ public class LinuxServerCertificateKeysTests
 			Assert.IsFalse(File.Exists(journalPath));
 			Assert.AreEqual(request.ExpectedPreviousCertificateFingerprint, transaction.GetStatus(identity).CurrentCertificateFingerprint);
 
-			transaction.Activate(identity, Guid.NewGuid(), request);
+			Guid rollbackActivationId = Guid.NewGuid();
+			transaction.Activate(identity, rollbackActivationId, request);
+			fence.FenceForHelper(identity, rollbackActivationId);
 			var failingRollback = new LinuxServerCertificateTransaction(directory, path, password, url, (fingerprint, _) =>
 			{
 				if (fingerprint == request.ExpectedPreviousCertificateFingerprint)
@@ -635,16 +757,55 @@ public class LinuxServerCertificateKeysTests
 			Assert.IsTrue(transaction.GetStatus(identity).CanRollback);
 			transaction.Rollback(identity, Guid.NewGuid(), issuedFingerprint);
 
+			Guid fencedRollbackId = Guid.NewGuid();
+			transaction.Activate(identity, fencedRollbackId, request);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, fencedRollbackId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint, true));
+			fence.FenceForHelper(identity, fencedRollbackId);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, fencedRollbackId, issuedFingerprint, null, true));
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, fencedRollbackId, new string('0', 64), request.ExpectedPreviousCertificateFingerprint, true));
+			byte[] activeJournal = File.ReadAllBytes(journalPath);
+			File.Delete(journalPath);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, fencedRollbackId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint, true));
+			File.WriteAllBytes(journalPath, activeJournal);
+			File.SetUnixFileMode(journalPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+			Assert.ThrowsExactly<InvalidOperationException>(() => failingRollback.Rollback(
+				identity, fencedRollbackId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint, true));
+			Assert.IsTrue(transaction.GetStatus(identity).CanRollback);
+			var fencedRollback = transaction.Rollback(
+				identity, fencedRollbackId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint, true);
+			Assert.AreEqual(request.ExpectedPreviousCertificateFingerprint, fencedRollback.RestoredCertificateFingerprint);
+			Assert.AreEqual(issuedFingerprint, fencedRollback.ReplacedCertificateFingerprint);
+			Assert.IsFalse(File.Exists(journalPath));
+			transaction.Rollback(identity, fencedRollbackId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint, true);
+			Assert.AreEqual(request.ExpectedPreviousCertificateFingerprint, transaction.GetStatus(identity).CurrentCertificateFingerprint);
+
+			Guid laterActivationId = Guid.NewGuid();
+			transaction.Activate(identity, laterActivationId, request);
+			fence.FenceForHelper(identity, laterActivationId);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Rollback(
+				identity, fencedRollbackId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint, true));
+			Assert.IsTrue(transaction.GetStatus(identity).CanRollback);
+			transaction.Rollback(identity, laterActivationId, issuedFingerprint, request.ExpectedPreviousCertificateFingerprint, true);
+
 			var interrupted = new LinuxServerCertificateTransaction(directory, path, password, url,
 				(_, _) => throw new OutOfMemoryException("Simulated interruption after replacement."));
-			Assert.ThrowsExactly<OutOfMemoryException>(() => interrupted.Activate(identity, Guid.NewGuid(), request));
+			Guid interruptedOperationId = Guid.NewGuid();
+			Assert.ThrowsExactly<OutOfMemoryException>(() => interrupted.Activate(identity, interruptedOperationId, request));
 			var reopened = new LinuxServerCertificateTransaction(directory, path, password, url, (_, _) => { });
 			Assert.IsTrue(reopened.GetStatus(identity).CanRollback);
+			Assert.AreEqual(interruptedOperationId, reopened.GetStatus(identity).ActivationOperationId);
+			fence.FenceForHelper(identity, interruptedOperationId);
 			Assert.ThrowsExactly<CryptographicException>(() => reopened.Rollback(identity, Guid.NewGuid(), new string('0', 64)));
 			reopened.Rollback(identity, Guid.NewGuid(), issuedFingerprint);
 			Assert.AreEqual(request.ExpectedPreviousCertificateFingerprint, reopened.GetStatus(identity).CurrentCertificateFingerprint);
 
-			transaction.Activate(identity, Guid.NewGuid(), request);
+			Guid changedBindingActivationId = Guid.NewGuid();
+			transaction.Activate(identity, changedBindingActivationId, request);
+			fence.FenceForHelper(identity, changedBindingActivationId);
 			using ECDsa otherKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
 			var otherRequest = new CertificateRequest("CN=other", otherKey, HashAlgorithmName.SHA384);
 			using X509Certificate2 other = otherRequest.CreateSelfSigned(
@@ -659,6 +820,13 @@ public class LinuxServerCertificateKeysTests
 			Assert.IsTrue(transaction.GetStatus(identity).CanRollback);
 			File.WriteAllText(journalPath, "{}");
 			Assert.ThrowsExactly<InvalidDataException>(() => transaction.GetStatus(identity));
+			File.WriteAllBytes(journalPath, originalJournal);
+			Guid nextOperationId = Guid.NewGuid();
+			transaction.Activate(identity, nextOperationId, nextRequest);
+			Assert.AreEqual(nextOperationId, transaction.GetStatus(identity).ActivationOperationId);
+			fence.FenceForHelper(identity, nextOperationId);
+			transaction.Rollback(identity, Guid.NewGuid(), nextRequest.CertificateFingerprint);
+			Assert.AreEqual(issuedFingerprint, transaction.GetStatus(identity).CurrentCertificateFingerprint);
 		}
 		finally
 		{

@@ -78233,6 +78233,23 @@ BEGIN
     VALUES (N'20261204171100_AddPortalNotifications', N'9.0.9');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206171825_AddServerCertificateIssuedFingerprint'
+)
+BEGIN
+    ALTER TABLE [ServerCertificateOperations] ADD [TargetIssuedFingerprint] nvarchar(64) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206171825_AddServerCertificateIssuedFingerprint'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261206171825_AddServerCertificateIssuedFingerprint', N'9.0.9');
+END;
+
 COMMIT;
 GO
 

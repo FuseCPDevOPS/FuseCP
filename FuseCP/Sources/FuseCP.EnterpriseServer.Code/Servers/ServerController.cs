@@ -699,7 +699,8 @@ namespace FuseCP.EnterpriseServer
 			if (server == null)
 				throw new InvalidOperationException($"Server with ID {serverId} was not found.");
 			if (server.VirtualServer ||
-				server.OSPlatform != OSPlatform.Windows ||
+				(server.OSPlatform != OSPlatform.Windows &&
+					!(ServerCertificateEnrollmentStore.LinuxLifecycleEnabled && server.OSPlatform == OSPlatform.Linux)) ||
 				string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
 				!Uri.TryCreate(server.ServerUrl, UriKind.Absolute, out Uri serverUrl) ||
 				!string.Equals(serverUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
@@ -709,9 +710,25 @@ namespace FuseCP.EnterpriseServer
 			List<ServiceInfo> osServices = GetServicesByServerIdGroupName(serverId, ResourceGroups.Os);
 			if (osServices == null || osServices.Count == 0)
 				throw new InvalidOperationException("The Server has no registered operating-system service.");
+			if (server.OSPlatform == OSPlatform.Linux && osServices.Count != 1)
+				throw new InvalidOperationException("Managed Linux certificate issuance requires exactly one registered operating-system service.");
 
 			var operatingSystem = new OS.OperatingSystem();
-			ServiceProviderProxy.Init(operatingSystem, osServices[0].ServiceId);
+			if (server.OSPlatform == OSPlatform.Linux)
+			{
+				string pin = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint);
+				if (!string.IsNullOrEmpty(serverUrl.UserInfo) || pin == null)
+					throw new InvalidOperationException("Managed Linux certificate issuance requires the registered pinned HTTPS target.");
+				var settings = new ServerProxyConfigurator();
+				ServiceProviderProxy.Init(operatingSystem, settings, osServices[0].ServiceId);
+				if (!settings.UseServerRequestAuthentication || string.IsNullOrWhiteSpace(settings.ServerPassword) ||
+					!string.Equals(settings.ServerUrl, server.ServerUrl, StringComparison.Ordinal) ||
+					!string.Equals(FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(settings.ServerCertificateFingerprint),
+						pin, StringComparison.Ordinal))
+					throw new InvalidOperationException("Managed Linux certificate issuance requires the registered pinned HTTPS target and Server request authentication.");
+			}
+			else
+				ServiceProviderProxy.Init(operatingSystem, osServices[0].ServiceId);
 			string[] addresses = ServerCertificateAddresses.Normalize(operatingSystem.GetServerCertificateAddresses());
 
 			using DataProvider database = Database.Context;
@@ -823,7 +840,8 @@ namespace FuseCP.EnterpriseServer
 			if (server == null)
 				throw new InvalidOperationException($"Server with ID {serverId} was not found.");
 			if (server.VirtualServer ||
-				server.OSPlatform != OSPlatform.Windows ||
+				(server.OSPlatform != OSPlatform.Windows &&
+					!(ServerCertificateEnrollmentStore.LinuxLifecycleEnabled && server.OSPlatform == OSPlatform.Linux)) ||
 				string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
 				!Uri.TryCreate(server.ServerUrl, UriKind.Absolute, out Uri serverUrl) ||
 				!string.Equals(serverUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
@@ -851,6 +869,15 @@ namespace FuseCP.EnterpriseServer
 				throw new InvalidOperationException("The Server has no registered operating-system service.");
 
 			var operatingSystem = new OS.OperatingSystem();
+			if (server.OSPlatform == OSPlatform.Linux)
+			{
+				if (osServices.Count != 1)
+					throw new InvalidOperationException("Managed Linux certificate activation requires exactly one registered operating-system service.");
+				var settings = new ServerProxyConfigurator();
+				ServiceProviderProxy.Init(operatingSystem, settings, osServices[0].ServiceId);
+				return ServerCertificateRecoveryConnection.ActivateLinux(
+					() => Database.Context, serverId, settings, enrollment.KeyId, enrollment.CertificateFingerprint);
+			}
 			ServiceProviderProxy.Init(
 				operatingSystem,
 				osServices[0].ServiceId,

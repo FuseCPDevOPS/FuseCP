@@ -10187,6 +10187,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
                     b.Property<Guid?>("TargetHelperIdentity")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("TargetIssuedFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<int?>("TargetProviderId")
                         .HasColumnType("int");
 

@@ -18,6 +18,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.IO.Pipes;
 using System.Net.Sockets;
+using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -48,6 +49,7 @@ namespace FuseCP.Providers.OS
 		public string CurrentCertificateFingerprint { get; set; }
 		public string PreviousCertificateFingerprint { get; set; }
 		public bool CanRollback { get; set; }
+		public Guid ActivationOperationId { get; set; }
 	}
 
 	[Serializable]
@@ -79,6 +81,9 @@ namespace FuseCP.Providers.OS
 		public Guid OperationId { get; set; }
 		public string ServerUrl { get; set; }
 		public string ExpectedCertificateFingerprint { get; set; }
+		public string ExpectedPreviousCertificateFingerprint { get; set; }
+		[field: OptionalField]
+		public bool RestoreActiveCertificate { get; set; }
 	}
 
 	[Serializable]
@@ -158,6 +163,8 @@ namespace FuseCP.Providers.OS
 		public Guid HelperIdentity { get; set; }
 		public string ServerUrl { get; set; }
 		public string ExpectedCertificateFingerprint { get; set; }
+		public string ExpectedPreviousCertificateFingerprint { get; set; }
+		public bool RestoreActiveCertificate { get; set; }
 		public ServerCertificateActivationRequest Activation { get; set; }
 	}
 
@@ -166,6 +173,7 @@ namespace FuseCP.Providers.OS
 		public string CertificateFingerprint { get; set; }
 		public string PreviousCertificateFingerprint { get; set; }
 		public bool CanRollback { get; set; }
+		public Guid ActivationOperationId { get; set; }
 		public string Error { get; set; }
 		public string AcknowledgedOperation { get; set; }
 		public Guid AcknowledgedOperationId { get; set; }
@@ -359,6 +367,18 @@ namespace FuseCP.Providers.OS
 
 		public static ServerCertificateRollbackResult RollbackIdentified(
 			Guid helperIdentity, Guid operationId, string serverUrl, string expectedCertificateFingerprint)
+			=> RollbackIdentified(helperIdentity, operationId, serverUrl, expectedCertificateFingerprint, null);
+
+		public static ServerCertificateRollbackResult RollbackIdentified(
+			Guid helperIdentity, Guid operationId, string serverUrl,
+			string expectedCertificateFingerprint, string expectedPreviousCertificateFingerprint)
+			=> RollbackIdentified(helperIdentity, operationId, serverUrl,
+				expectedCertificateFingerprint, expectedPreviousCertificateFingerprint, false);
+
+		public static ServerCertificateRollbackResult RollbackIdentified(
+			Guid helperIdentity, Guid operationId, string serverUrl,
+			string expectedCertificateFingerprint, string expectedPreviousCertificateFingerprint,
+			bool restoreActiveCertificate)
 		{
 			ValidateIdentifiedOperation(helperIdentity, operationId);
 			ServerCertificateActivationPipeResponse response = Send(new ServerCertificateActivationPipeRequest
@@ -367,7 +387,9 @@ namespace FuseCP.Providers.OS
 				HelperIdentity = helperIdentity,
 				OperationId = operationId,
 				ServerUrl = serverUrl,
-				ExpectedCertificateFingerprint = expectedCertificateFingerprint
+				ExpectedCertificateFingerprint = expectedCertificateFingerprint,
+				ExpectedPreviousCertificateFingerprint = expectedPreviousCertificateFingerprint,
+				RestoreActiveCertificate = restoreActiveCertificate
 			});
 			response.EnsureAcknowledgedHelper("rollback-identified", operationId, helperIdentity);
 			return new ServerCertificateRollbackResult
@@ -406,7 +428,8 @@ namespace FuseCP.Providers.OS
 			{
 				CurrentCertificateFingerprint = response.CertificateFingerprint,
 				PreviousCertificateFingerprint = response.PreviousCertificateFingerprint,
-				CanRollback = response.CanRollback
+				CanRollback = response.CanRollback,
+				ActivationOperationId = response.ActivationOperationId
 			};
 		}
 

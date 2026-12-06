@@ -41,6 +41,9 @@ namespace FuseCP.EnterpriseServer.Data.Entities
 		[StringLength(64)]
 		public string TargetServerFingerprint { get; set; }
 
+		[StringLength(64)]
+		public string TargetIssuedFingerprint { get; set; }
+
 		public int? TargetServiceId { get; set; }
 
 		public int? TargetProviderId { get; set; }

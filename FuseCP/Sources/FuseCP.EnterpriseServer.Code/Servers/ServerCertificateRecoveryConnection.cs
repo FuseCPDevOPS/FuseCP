@@ -19,6 +19,8 @@ using System.Collections.Specialized;
 using System.Data;
 using System.DirectoryServices;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using FuseCP.Providers;
 using FuseCP.Providers.OS;
 using FuseCP.Server.Client;
@@ -32,6 +34,7 @@ using ProviderEntity = FuseCP.EnterpriseServer.Data.Entities.Provider;
 using ResourceGroupEntity = FuseCP.EnterpriseServer.Data.Entities.ResourceGroup;
 using ServicePropertyEntity = FuseCP.EnterpriseServer.Data.Entities.ServiceProperty;
 using ServerCertificateOperationEntity = FuseCP.EnterpriseServer.Data.Entities.ServerCertificateOperation;
+using ServerCertificateEnrollmentEntity = FuseCP.EnterpriseServer.Data.Entities.ServerCertificateEnrollment;
 
 namespace FuseCP.EnterpriseServer
 {
@@ -39,19 +42,28 @@ namespace FuseCP.EnterpriseServer
 	{
 		private const string IdentifiedPreflight = "Identified:Preflight";
 		private const string IdentifiedBinding = "Identified:Binding";
+		private const string IdentifiedEnabling = "Identified:Enabling";
 		private const string IdentifiedStarting = "Identified:Starting";
 		private const string IdentifiedActivation = "Identified:Activation";
+		private const string IdentifiedRollback = "Identified:Rollback";
+		private const string IdentifiedCompleting = "Identified:Completing";
 		private readonly ServerCertificatePinSnapshot snapshot;
 		private readonly RegisteredOsService registeredOsService;
 		private readonly RemoteOperatingSystem operatingSystem;
 		private readonly ServerCertificateCoordinatedClient coordinatedClient;
 		private readonly ServerCertificateIdentifiedClient identifiedClient;
+		private readonly IdentifiedRecoveryEvidence identifiedRecovery;
+		private readonly string identifiedRecoveryKind;
+		private readonly RecoveryPinSelection recoveryPins;
+		private enum RecoveryPinSelection { Both, Issued, Previous }
 		internal Func<DataContext> OpenDatabase { get; }
 		internal ServerCertificatePinSnapshot Snapshot => snapshot;
 
 		private ServerCertificateRecoveryConnection(
 			Func<DataContext> openDatabase, ServerCertificatePinSnapshot snapshot,
-			RegisteredOsService registeredOsService, RemoteOperatingSystem operatingSystem)
+			RegisteredOsService registeredOsService, RemoteOperatingSystem operatingSystem,
+			IdentifiedRecoveryEvidence identifiedRecovery, RecoveryPinSelection recoveryPins,
+			string identifiedRecoveryKind)
 		{
 			OpenDatabase = openDatabase;
 			this.snapshot = snapshot;
@@ -59,12 +71,52 @@ namespace FuseCP.EnterpriseServer
 			this.operatingSystem = operatingSystem;
 			coordinatedClient = new ServerCertificateCoordinatedClient(operatingSystem);
 			identifiedClient = new ServerCertificateIdentifiedClient(operatingSystem);
+			this.identifiedRecovery = identifiedRecovery;
+			this.recoveryPins = recoveryPins;
+			this.identifiedRecoveryKind = identifiedRecoveryKind;
 		}
 
 		public static ServerCertificateRecoveryConnection Open(
 			Func<DataContext> openDatabase,
 			int serverId,
-			ServerProxyConfigurator registeredService)
+			ServerProxyConfigurator registeredService) =>
+			OpenCore(openDatabase, serverId, registeredService, null, RecoveryPinSelection.Both);
+
+		// Staged only: recovery must fence the original helper operation before changing the pin.
+		private static ServerCertificateRecoveryConnection OpenIdentifiedRecovery(
+			Func<DataContext> openDatabase, int serverId,
+			ServerProxyConfigurator registeredService, Guid operationId)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			return OpenCore(openDatabase, serverId, registeredService, operationId, RecoveryPinSelection.Both);
+		}
+
+		private static ServerCertificateRecoveryConnection OpenIdentifiedCompletion(
+			Func<DataContext> openDatabase, int serverId,
+			ServerProxyConfigurator registeredService, Guid operationId)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			return OpenCore(openDatabase, serverId, registeredService, operationId, RecoveryPinSelection.Issued);
+		}
+
+		private static ServerCertificateRecoveryConnection OpenIdentifiedPreviousCompletion(
+			Func<DataContext> openDatabase, int serverId,
+			ServerProxyConfigurator registeredService, Guid operationId)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			return OpenCore(openDatabase, serverId, registeredService, operationId, RecoveryPinSelection.Previous);
+		}
+
+		private static ServerCertificateRecoveryConnection OpenCore(
+			Func<DataContext> openDatabase,
+			int serverId,
+			ServerProxyConfigurator registeredService,
+			Guid? recoveryOperationId,
+			RecoveryPinSelection recoveryPins,
+			string recoveryKind = IdentifiedActivation)
 		{
 			ArgumentNullException.ThrowIfNull(openDatabase);
 			ArgumentNullException.ThrowIfNull(registeredService);
@@ -74,6 +126,7 @@ namespace FuseCP.EnterpriseServer
 			ServerCertificatePinSnapshot snapshot;
 			RegisteredOsService osService;
 			RemoteServerSettings serverSettings;
+			IdentifiedRecoveryEvidence recovery = null;
 			using (DataContext database = openDatabase())
 			{
 				snapshot = ServerCertificateOperationStore.ReadPinSnapshot(database, serverId);
@@ -83,6 +136,8 @@ namespace FuseCP.EnterpriseServer
 					!string.Equals(snapshot.CertificateFingerprint, server.CertificateFingerprint, StringComparison.Ordinal))
 					throw new InvalidOperationException("The Server connection changed while preparing certificate recovery.");
 				serverSettings = CreateServerSettings(server);
+				if (recoveryOperationId.HasValue)
+					recovery = ReadIdentifiedRecoveryEvidence(database, snapshot, osService, recoveryOperationId.Value, recoveryKind);
 			}
 
 			if (snapshot.VirtualServer ||
@@ -117,17 +172,26 @@ namespace FuseCP.EnterpriseServer
 				PasswordIsSHA256 = suppliedPasswordIsSha256,
 				UseServerRequestAuthentication = true,
 				ServerCertificateFingerprint = pin,
+				ServerCertificateFingerprints = recovery == null
+					? Array.Empty<string>()
+					: recoveryPins == RecoveryPinSelection.Issued ? new[] { recovery.IssuedFingerprint }
+					: recoveryPins == RecoveryPinSelection.Previous ? new[] { recovery.PreviousFingerprint }
+					: new[] { recovery.PreviousFingerprint, recovery.IssuedFingerprint },
 				ProviderSettings = osService.CreateProviderSettings(),
 				ServerSettings = serverSettings,
 				Timeout = registeredService.Timeout,
 				IsCore = snapshot.IsCore
 			};
 			var client = new RemoteOperatingSystem();
+			var connection = new ServerCertificateRecoveryConnection(
+				openDatabase, snapshot, osService, client, recovery, recoveryPins, recoveryKind);
 			try
 			{
 				client.ServerCertificateRevocationCheck = fingerprint =>
 				{
 					using DataContext database = openDatabase();
+					if (recovery != null)
+						connection.EnsureIdentifiedRecoveryTarget(database);
 					return ServerCertificateEnrollmentStore.IsRevoked(database, fingerprint);
 				};
 				settings.Configure(client);
@@ -135,7 +199,7 @@ namespace FuseCP.EnterpriseServer
 					string.IsNullOrEmpty(client.Credentials.Password) ||
 					!string.IsNullOrEmpty(client.Credentials.UserName))
 					throw new InvalidOperationException("The recovery client could not be configured for authenticated HTTPS.");
-				return new ServerCertificateRecoveryConnection(openDatabase, snapshot, osService, client);
+				return connection;
 			}
 			catch (Exception exception) when (!(exception is OutOfMemoryException) &&
 				!(exception is StackOverflowException) && !(exception is AccessViolationException))
@@ -169,6 +233,303 @@ namespace FuseCP.EnterpriseServer
 			RegisteredOsService current = ReadRegisteredOsService(database, snapshot.ServerId);
 			if (!registeredOsService.Matches(current))
 				throw new InvalidOperationException("The registered OS service changed during certificate recovery.");
+		}
+
+		private static IdentifiedRecoveryEvidence ReadIdentifiedRecoveryEvidence(
+			DataContext database, ServerCertificatePinSnapshot snapshot, RegisteredOsService service,
+			Guid operationId, string expectedKind = IdentifiedActivation)
+		{
+			var operation = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
+				.SingleOrDefault(item => item.ServerId == snapshot.ServerId);
+			if (snapshot.VirtualServer || snapshot.OSPlatform != OSPlatform.Linux ||
+				operation == null || operation.OperationId != operationId || operation.Kind != expectedKind ||
+				!operation.TargetHelperIdentity.HasValue || operation.TargetHelperIdentity.Value == Guid.Empty ||
+				!string.Equals(operation.TargetServerUrl, snapshot.ServerUrl, StringComparison.Ordinal) ||
+				operation.TargetServiceId != service.ServiceId || operation.TargetProviderId != service.ProviderId ||
+				!string.Equals(operation.TargetProviderType, service.ProviderType, StringComparison.Ordinal))
+				throw new InvalidOperationException("The identified certificate operation does not match the registered Server and helper.");
+			string previous = ClientBase.NormalizeCertificateFingerprint(operation.TargetServerFingerprint);
+			string issued = ClientBase.NormalizeCertificateFingerprint(operation.TargetIssuedFingerprint);
+			string current = ClientBase.NormalizeCertificateFingerprint(snapshot.CertificateFingerprint);
+			if (previous == null || issued == null || string.Equals(previous, issued, StringComparison.Ordinal) ||
+				(!string.Equals(current, previous, StringComparison.Ordinal) &&
+				 !string.Equals(current, issued, StringComparison.Ordinal)))
+				throw new InvalidOperationException("The identified certificate operation has incomplete or inconsistent pin evidence.");
+			return new IdentifiedRecoveryEvidence(operationId, operation.TargetHelperIdentity.Value, previous, issued);
+		}
+
+		private void EnsureIdentifiedRecoveryTarget()
+		{
+			using DataContext database = OpenDatabase();
+			EnsureIdentifiedRecoveryTarget(database);
+		}
+
+		private void EnsureIdentifiedRecoveryTarget(DataContext database)
+		{
+			if (identifiedRecovery == null)
+				throw new InvalidOperationException("This connection was not prepared for identified certificate recovery.");
+			EnsureCurrentTarget(database);
+			if (ReadIdentifiedRecoveryEvidence(database, snapshot, registeredOsService,
+				identifiedRecovery.OperationId, identifiedRecoveryKind) != identifiedRecovery)
+				throw new InvalidOperationException("The identified certificate operation changed during recovery.");
+		}
+
+		private void FenceIdentifiedRecovery()
+		{
+			EnsureIdentifiedRecoveryTarget();
+			identifiedClient.Fence(identifiedRecovery.HelperIdentity, identifiedRecovery.OperationId, snapshot.ServerUrl);
+		}
+
+		private ServerCertificateActivationStatus ReadIdentifiedRecoveryStatus()
+		{
+			EnsureIdentifiedRecoveryTarget();
+			return identifiedClient.ReadStatus(identifiedRecovery.HelperIdentity, identifiedRecovery.OperationId, snapshot.ServerUrl);
+		}
+
+		private ServerCertificateActivationStatus InspectIdentifiedRecovery()
+		{
+			FenceIdentifiedRecovery();
+			ServerCertificateActivationStatus status = ReadIdentifiedRecoveryStatus();
+			string current = ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint);
+			if (string.Equals(current, identifiedRecovery.PreviousFingerprint, StringComparison.Ordinal))
+				return status;
+			if (!string.Equals(current, identifiedRecovery.IssuedFingerprint, StringComparison.Ordinal) ||
+				status.ActivationOperationId != identifiedRecovery.OperationId || !status.CanRollback ||
+				!string.Equals(ClientBase.NormalizeCertificateFingerprint(status.PreviousCertificateFingerprint),
+					identifiedRecovery.PreviousFingerprint, StringComparison.Ordinal))
+				throw new InvalidOperationException("The Server certificate status does not prove the recorded activation and rollback point.");
+			return status;
+		}
+
+		private void CompleteIdentifiedRecovery()
+		{
+			if (identifiedRecoveryKind != IdentifiedActivation)
+				throw new InvalidOperationException("An identified rollback cannot complete with the issued certificate.");
+			if (recoveryPins != RecoveryPinSelection.Issued)
+				throw new InvalidOperationException("Identified completion requires a connection pinned only to the issued certificate.");
+			ServerCertificateActivationStatus status = InspectIdentifiedRecovery();
+			string currentPin = ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint);
+			if (!string.Equals(currentPin, identifiedRecovery.IssuedFingerprint, StringComparison.Ordinal))
+				throw new InvalidOperationException("The previous certificate is still active; the operation remains blocked for recovery.");
+			CommitIdentifiedRecovery(currentPin);
+		}
+
+		private void CompleteIdentifiedPreviousRecovery()
+		{
+			if (recoveryPins != RecoveryPinSelection.Previous)
+				throw new InvalidOperationException("Previous-certificate completion requires a connection pinned only to the previous certificate.");
+			ServerCertificateActivationStatus status = InspectIdentifiedRecovery();
+			if (!string.Equals(ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint),
+				identifiedRecovery.PreviousFingerprint, StringComparison.Ordinal))
+				throw new InvalidOperationException("The previous Server certificate is not active.");
+			EnsureIdentifiedRecoveryTarget();
+			ServerCertificateRollbackResult result = identifiedClient.Rollback(
+				identifiedRecovery.HelperIdentity, identifiedRecovery.OperationId, snapshot.ServerUrl,
+				identifiedRecovery.IssuedFingerprint, identifiedRecovery.PreviousFingerprint);
+			if (!string.Equals(ClientBase.NormalizeCertificateFingerprint(result.RestoredCertificateFingerprint),
+					identifiedRecovery.PreviousFingerprint, StringComparison.Ordinal) ||
+				!string.Equals(ClientBase.NormalizeCertificateFingerprint(result.ReplacedCertificateFingerprint),
+					identifiedRecovery.IssuedFingerprint, StringComparison.Ordinal))
+				throw new InvalidOperationException("The Server helper did not confirm the aborted activation.");
+			status = ReadIdentifiedRecoveryStatus();
+			if (!string.Equals(ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint),
+					identifiedRecovery.PreviousFingerprint, StringComparison.Ordinal) ||
+				status.ActivationOperationId != Guid.Empty || status.CanRollback ||
+				!string.IsNullOrEmpty(status.PreviousCertificateFingerprint))
+				throw new InvalidOperationException("The Server helper has not settled the aborted activation.");
+			CommitIdentifiedRecovery(identifiedRecovery.PreviousFingerprint);
+		}
+
+		private void CommitIdentifiedRecovery(string currentPin)
+		{
+			using DataContext database = OpenDatabase();
+			ServerCertificateOperationStore.RequireCleanContext(database);
+			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			int owned = database.Set<ServerCertificateOperationEntity>()
+				.Where(item => item.ServerId == snapshot.ServerId &&
+					item.OperationId == identifiedRecovery.OperationId && item.Kind == identifiedRecoveryKind)
+				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedCompleting));
+			if (owned != 1)
+				throw new InvalidOperationException("The identified certificate operation is no longer owned by this recovery.");
+			EnsureCurrentTarget(database);
+			if (ReadIdentifiedRecoveryEvidence(database, snapshot, registeredOsService,
+				identifiedRecovery.OperationId, IdentifiedCompleting) != identifiedRecovery)
+				throw new InvalidOperationException("The identified certificate operation changed during recovery.");
+			ServerCertificateEnrollmentStore.EnsureNotRevoked(database, currentPin);
+
+			var server = database.Set<ServerEntity>().Where(item => item.ServerId == snapshot.ServerId &&
+				item.CertificateFingerprint == snapshot.CertificateFingerprint);
+			int updated = server.ExecuteUpdate(set => set.SetProperty(item => item.CertificateFingerprint, currentPin));
+			if (updated != 1 && !string.Equals(snapshot.CertificateFingerprint, currentPin, StringComparison.Ordinal))
+				throw new InvalidOperationException("The Server certificate pin changed during recovery.");
+			ServerEntity after = database.Set<ServerEntity>().AsNoTracking()
+				.SingleOrDefault(item => item.ServerId == snapshot.ServerId);
+			if (!snapshot.Matches(after) ||
+				!string.Equals(after.CertificateFingerprint, currentPin, StringComparison.Ordinal) ||
+				!registeredOsService.Matches(ReadRegisteredOsService(database, snapshot.ServerId)))
+				throw new InvalidOperationException("The registered Server connection changed during recovery.");
+			int deleted = database.Set<ServerCertificateOperationEntity>()
+				.Where(item => item.ServerId == snapshot.ServerId &&
+					item.OperationId == identifiedRecovery.OperationId && item.Kind == IdentifiedCompleting)
+				.ExecuteDelete();
+			if (deleted != 1)
+				throw new InvalidOperationException("The identified certificate operation could not be completed.");
+			transaction.Commit();
+		}
+
+		private sealed record IdentifiedRecoveryEvidence(
+			Guid OperationId, Guid HelperIdentity, string PreviousFingerprint, string IssuedFingerprint);
+
+		private void ClaimIdentifiedRollback()
+		{
+			using DataContext database = OpenDatabase();
+			ServerCertificateOperationStore.RequireCleanContext(database);
+			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			int owned = database.Set<ServerCertificateOperationEntity>()
+				.Where(item => item.ServerId == snapshot.ServerId &&
+					item.OperationId == identifiedRecovery.OperationId && item.Kind == IdentifiedActivation)
+				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedRollback));
+			if (owned != 1)
+				throw new InvalidOperationException("The identified certificate operation cannot be claimed for rollback.");
+			EnsureCurrentTarget(database);
+			if (ReadIdentifiedRecoveryEvidence(database, snapshot, registeredOsService,
+				identifiedRecovery.OperationId, IdentifiedRollback) != identifiedRecovery)
+				throw new InvalidOperationException("The identified certificate operation changed before rollback.");
+			ServerCertificateEnrollmentStore.EnsureNotRevoked(database, identifiedRecovery.PreviousFingerprint);
+			transaction.Commit();
+		}
+
+		// Staged only: do not expose until competing writers and downgrade safeguards are complete.
+		private static void RunIdentifiedRollback(
+			Func<DataContext> openDatabase, int serverId,
+			ServerProxyConfigurator registeredService, Guid operationId)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			string kind;
+			using (DataContext database = openDatabase())
+				kind = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
+					.Where(item => item.ServerId == serverId && item.OperationId == operationId)
+					.Select(item => item.Kind).SingleOrDefault();
+			if (kind == IdentifiedActivation)
+			{
+				using var original = OpenIdentifiedRecovery(openDatabase, serverId, registeredService, operationId);
+				original.InspectIdentifiedRecovery();
+				original.ClaimIdentifiedRollback();
+			}
+			else if (kind != IdentifiedRollback)
+				throw new InvalidOperationException("The identified certificate operation cannot be recovered by rollback.");
+
+			using (var inspection = OpenCore(openDatabase, serverId, registeredService,
+				operationId, RecoveryPinSelection.Both, IdentifiedRollback))
+			{
+				ServerCertificateActivationStatus status = inspection.InspectIdentifiedRecovery();
+				if (string.Equals(ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint),
+					inspection.identifiedRecovery.IssuedFingerprint, StringComparison.Ordinal))
+				{
+					using var active = OpenCore(openDatabase, serverId, registeredService,
+						operationId, RecoveryPinSelection.Issued, IdentifiedRollback);
+					status = active.InspectIdentifiedRecovery();
+					if (!string.Equals(ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint),
+						active.identifiedRecovery.IssuedFingerprint, StringComparison.Ordinal))
+						throw new InvalidOperationException("The issued Server certificate is no longer active.");
+					using (DataContext database = openDatabase())
+					{
+						active.EnsureIdentifiedRecoveryTarget(database);
+						ServerCertificateEnrollmentStore.EnsureNotRevoked(database, active.identifiedRecovery.PreviousFingerprint);
+					}
+					ServerCertificateRollbackResult result = active.identifiedClient.Rollback(
+						active.identifiedRecovery.HelperIdentity, operationId, active.snapshot.ServerUrl,
+						active.identifiedRecovery.IssuedFingerprint, active.identifiedRecovery.PreviousFingerprint,
+						restoreActiveCertificate: true);
+					if (!string.Equals(ClientBase.NormalizeCertificateFingerprint(result.RestoredCertificateFingerprint),
+							active.identifiedRecovery.PreviousFingerprint, StringComparison.Ordinal) ||
+						!string.Equals(ClientBase.NormalizeCertificateFingerprint(result.ReplacedCertificateFingerprint),
+							active.identifiedRecovery.IssuedFingerprint, StringComparison.Ordinal))
+						throw new InvalidOperationException("The Server helper did not confirm the requested certificate rollback.");
+				}
+			}
+
+			using var completion = OpenCore(openDatabase, serverId, registeredService,
+				operationId, RecoveryPinSelection.Previous, IdentifiedRollback);
+			completion.CompleteIdentifiedPreviousRecovery();
+		}
+
+		// Staged only: writers and downgrade safeguards must be completed before exposing recovery.
+		private static void RunIdentifiedRecovery(
+			Func<DataContext> openDatabase, int serverId,
+			ServerProxyConfigurator registeredService, Guid operationId)
+		{
+			using var inspection = OpenIdentifiedRecovery(openDatabase, serverId, registeredService, operationId);
+			ServerCertificateActivationStatus status = inspection.InspectIdentifiedRecovery();
+			string current = ClientBase.NormalizeCertificateFingerprint(status.CurrentCertificateFingerprint);
+			if (string.Equals(current, inspection.identifiedRecovery.IssuedFingerprint, StringComparison.Ordinal))
+			{
+				using var completion = OpenIdentifiedCompletion(openDatabase, serverId, registeredService, operationId);
+				completion.CompleteIdentifiedRecovery();
+			}
+			else
+			{
+				using var completion = OpenIdentifiedPreviousCompletion(openDatabase, serverId, registeredService, operationId);
+				completion.CompleteIdentifiedPreviousRecovery();
+			}
+		}
+
+		// Staged only: competing writers and downgrade safeguards must be completed before enabling Linux.
+		internal static ServerCertificateActivationResult ActivateLinux(
+			Func<DataContext> openDatabase, int serverId, ServerProxyConfigurator registeredService,
+			Guid enrollmentKeyId, string issuedFingerprint)
+		{
+			if (!ServerCertificateEnrollmentStore.LinuxLifecycleEnabled)
+				throw new InvalidOperationException("Managed Linux Server certificate activation is not enabled.");
+			return RunIdentifiedActivation(openDatabase, serverId, registeredService,
+				Guid.NewGuid(), enrollmentKeyId, issuedFingerprint);
+		}
+
+		private static ServerCertificateActivationResult RunIdentifiedActivation(
+			Func<DataContext> openDatabase, int serverId, ServerProxyConfigurator registeredService,
+			Guid operationId, Guid enrollmentKeyId, string issuedFingerprint)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			using var connection = Open(openDatabase, serverId, registeredService);
+			if (connection.snapshot.OSPlatform != OSPlatform.Linux)
+				throw new InvalidOperationException("Identified Linux certificate activation requires a Linux Server.");
+
+			try
+			{
+				Guid helperIdentity = connection.PrepareOrResumeIdentifiedCoordination(operationId);
+				connection.identifiedClient.Enable(helperIdentity, operationId, connection.snapshot.ServerUrl);
+				ServerCertificateActivationRequest request = connection.StartIdentifiedActivation(
+					operationId, helperIdentity, enrollmentKeyId, issuedFingerprint);
+				ServerCertificateActivationResult result;
+				using (var activation = OpenIdentifiedPreviousCompletion(openDatabase, serverId, registeredService, operationId))
+				{
+					using (DataContext database = openDatabase())
+					{
+						activation.EnsureIdentifiedRecoveryTarget(database);
+						ServerCertificateEnrollmentStore.EnsureNotRevoked(database, request.CertificateFingerprint);
+					}
+					result = activation.identifiedClient.Activate(helperIdentity, operationId, request);
+				}
+				if (!string.Equals(ClientBase.NormalizeCertificateFingerprint(result.CertificateFingerprint),
+						ClientBase.NormalizeCertificateFingerprint(request.CertificateFingerprint), StringComparison.Ordinal) ||
+					!string.Equals(ClientBase.NormalizeCertificateFingerprint(result.PreviousCertificateFingerprint),
+						ClientBase.NormalizeCertificateFingerprint(request.ExpectedPreviousCertificateFingerprint), StringComparison.Ordinal))
+					throw new InvalidOperationException("The Server helper returned unexpected certificate fingerprints.");
+
+				using (var completion = OpenIdentifiedCompletion(openDatabase, serverId, registeredService, operationId))
+					completion.CompleteIdentifiedRecovery();
+				return result;
+			}
+			catch (Exception exception) when (!(exception is OutOfMemoryException) &&
+				!(exception is StackOverflowException) && !(exception is AccessViolationException))
+			{
+				throw new InvalidOperationException(
+					$"The Server certificate operation {operationId} was not confirmed. " +
+					"If its durable record exists, recover it safely before retrying; do not clear it based on a timeout.",
+					exception);
+			}
 		}
 
 		public Guid PrepareActivationIdentity(Guid operationId)
@@ -261,37 +622,141 @@ namespace FuseCP.EnterpriseServer
 			operation.TargetProviderId == registeredOsService.ProviderId &&
 			string.Equals(operation.TargetProviderType, registeredOsService.ProviderType, StringComparison.Ordinal);
 
-		// Staged only: the recorded identity is not yet sufficient to authorize remote mutation.
-		private void StartIdentifiedActivation(Guid operationId, Guid helperIdentity)
+		private Guid PrepareOrResumeIdentifiedCoordination(Guid operationId)
 		{
-			if (operationId == Guid.Empty)
-				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
-			if (helperIdentity == Guid.Empty)
-				throw new ArgumentException("A certificate helper identifier is required.", nameof(helperIdentity));
+			Guid? recordedHelper = null;
+			using (DataContext database = OpenDatabase())
+			{
+				EnsureCurrentTarget(database);
+				var operation = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
+					.SingleOrDefault(item => item.ServerId == snapshot.ServerId);
+				if (operation != null && operation.OperationId == operationId && operation.Kind == IdentifiedEnabling)
+				{
+					if (!MatchesRecordedTarget(operation) || !operation.TargetHelperIdentity.HasValue ||
+						operation.TargetHelperIdentity == Guid.Empty)
+						throw new InvalidOperationException("The recorded certificate enablement target or helper is invalid.");
+					recordedHelper = operation.TargetHelperIdentity;
+				}
+			}
+			if (!recordedHelper.HasValue)
+			{
+				Guid prepared = PrepareActivationIdentity(operationId);
+				MarkIdentifiedCoordinationEnabling(operationId, prepared);
+				return prepared;
+			}
 
+			Guid acknowledged = identifiedClient.Prepare(operationId, snapshot.ServerUrl);
+			if (acknowledged != recordedHelper.Value)
+				throw new InvalidOperationException("The prepared Server certificate helper does not match the recorded enablement.");
+			using (DataContext database = OpenDatabase())
+			{
+				EnsureCurrentTarget(database);
+				var operation = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
+					.SingleOrDefault(item => item.ServerId == snapshot.ServerId);
+				if (operation == null || operation.OperationId != operationId || operation.Kind != IdentifiedEnabling ||
+					operation.TargetHelperIdentity != recordedHelper || !MatchesRecordedTarget(operation))
+					throw new InvalidOperationException("The identified certificate enablement changed while preparing the helper.");
+			}
+			return acknowledged;
+		}
+
+		private void MarkIdentifiedCoordinationEnabling(Guid operationId, Guid helperIdentity)
+		{
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
 			int owned = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId &&
 					item.OperationId == operationId && item.Kind == IdentifiedPreflight)
-				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedStarting));
+				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedBinding));
 			if (owned != 1)
 				throw new InvalidOperationException("The identified certificate preflight is no longer owned by this operation.");
+			EnsureCurrentTarget(database);
+			var operation = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
+				.Single(item => item.ServerId == snapshot.ServerId);
+			if (helperIdentity == Guid.Empty || !MatchesRecordedTarget(operation) || operation.TargetHelperIdentity != helperIdentity)
+				throw new InvalidOperationException("The recorded certificate operation target or helper does not match.");
+			int marked = database.Set<ServerCertificateOperationEntity>()
+				.Where(item => item.ServerId == snapshot.ServerId &&
+					item.OperationId == operationId && item.Kind == IdentifiedBinding)
+				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedEnabling));
+			if (marked != 1)
+				throw new InvalidOperationException("The identified certificate coordination could not be marked for enablement.");
+			transaction.Commit();
+		}
+
+		// Staged only: the recorded identity is not yet sufficient to authorize remote mutation.
+		private ServerCertificateActivationRequest StartIdentifiedActivation(
+			Guid operationId, Guid helperIdentity, Guid enrollmentKeyId, string issuedFingerprint)
+		{
+			if (operationId == Guid.Empty)
+				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			if (helperIdentity == Guid.Empty)
+				throw new ArgumentException("A certificate helper identifier is required.", nameof(helperIdentity));
+			if (enrollmentKeyId == Guid.Empty)
+				throw new ArgumentException("A certificate enrollment key identifier is required.", nameof(enrollmentKeyId));
+			string issuedPin = ClientBase.NormalizeCertificateFingerprint(issuedFingerprint)
+				?? throw new ArgumentException("An issued certificate fingerprint is required.", nameof(issuedFingerprint));
+
+			using DataContext database = OpenDatabase();
+			ServerCertificateOperationStore.RequireCleanContext(database);
+			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			int owned = database.Set<ServerCertificateOperationEntity>()
+				.Where(item => item.ServerId == snapshot.ServerId &&
+					item.OperationId == operationId && item.Kind == IdentifiedEnabling)
+				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedStarting));
+			if (owned != 1)
+				throw new InvalidOperationException("The identified certificate enablement is no longer owned by this operation.");
 
 			EnsureCurrentTarget(database);
 			var operation = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
 				.Single(item => item.ServerId == snapshot.ServerId);
 			if (!MatchesRecordedTarget(operation) || operation.TargetHelperIdentity != helperIdentity)
 				throw new InvalidOperationException("The recorded certificate operation target or helper does not match.");
+			if (string.Equals(issuedPin, operation.TargetServerFingerprint, StringComparison.Ordinal))
+				throw new InvalidOperationException("The issued certificate is already pinned.");
+
+			ServerCertificateEnrollmentEntity enrollment = database.Set<ServerCertificateEnrollmentEntity>().AsNoTracking()
+				.SingleOrDefault(item => item.ServerId == snapshot.ServerId && item.KeyId == enrollmentKeyId);
+			DateTime now = DateTime.UtcNow;
+			if (enrollment == null || enrollment.Certificate == null ||
+				enrollment.AuthorityCertificate == null || enrollment.AuthorityCertificate.Length == 0 ||
+				string.IsNullOrWhiteSpace(enrollment.AuthorityThumbprint) ||
+				enrollment.NotBeforeUtc > now || enrollment.NotAfterUtc <= now ||
+				!Uri.TryCreate(enrollment.ServerUrl, UriKind.Absolute, out Uri issuedUrl) ||
+				!Uri.TryCreate(snapshot.ServerUrl, UriKind.Absolute, out Uri targetUrl) ||
+				!string.Equals(issuedUrl.Host, targetUrl.Host, StringComparison.OrdinalIgnoreCase) ||
+				!string.Equals(ClientBase.NormalizeCertificateFingerprint(enrollment.CertificateThumbprint), issuedPin, StringComparison.Ordinal))
+				throw new InvalidOperationException("The issued certificate does not match the recorded Server enrollment.");
+			using (X509Certificate2 certificate = X509CertificateLoader.LoadCertificate(enrollment.Certificate))
+			{
+				if (!string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256), issuedPin, StringComparison.Ordinal) ||
+					certificate.NotBefore.ToUniversalTime() > now || certificate.NotAfter.ToUniversalTime() <= now ||
+					!certificate.MatchesHostname(targetUrl.IdnHost.Trim('[', ']'), allowWildcards: false, allowCommonName: false))
+					throw new InvalidOperationException("The issued certificate does not match the recorded Server enrollment.");
+			}
+			ServerCertificateEnrollmentStore.EnsureNotRevoked(database, issuedPin);
 
 			int started = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId &&
 					item.OperationId == operationId && item.Kind == IdentifiedStarting)
-				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedActivation));
+				.ExecuteUpdate(set => set
+					.SetProperty(item => item.TargetIssuedFingerprint, issuedPin)
+					.SetProperty(item => item.Kind, IdentifiedActivation));
 			if (started != 1)
 				throw new InvalidOperationException("The identified certificate activation could not be started.");
+			var request = new ServerCertificateActivationRequest
+			{
+				KeyId = enrollment.KeyId,
+				ServerUrl = snapshot.ServerUrl,
+				Certificate = enrollment.Certificate,
+				AuthorityCertificate = enrollment.AuthorityCertificate,
+				AuthorityThumbprint = enrollment.AuthorityThumbprint,
+				CertificateFingerprint = issuedPin,
+				ExpectedPreviousCertificateFingerprint = operation.TargetServerFingerprint
+			};
 			transaction.Commit();
+			return request;
 		}
 
 		public void ReleaseActivationIdentityPreflight(Guid operationId)

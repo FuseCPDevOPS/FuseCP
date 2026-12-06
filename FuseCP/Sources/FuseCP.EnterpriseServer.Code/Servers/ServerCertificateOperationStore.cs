@@ -162,10 +162,16 @@ namespace FuseCP.EnterpriseServer
 				throw new InvalidOperationException("Certificate coordination requires a context without an existing transaction.");
 
 			int deleted = database.Set<ServerCertificateOperation>()
-				.Where(operation => operation.ServerId == serverId && operation.OperationId == operationId)
+				.Where(operation => operation.ServerId == serverId && operation.OperationId == operationId &&
+					(operation.Kind == nameof(ServerCertificateOperationKind.Issuance) ||
+					 operation.Kind == nameof(ServerCertificateOperationKind.Activation) ||
+					 operation.Kind == nameof(ServerCertificateOperationKind.Rollback) ||
+					 operation.Kind == nameof(ServerCertificateOperationKind.Revocation) ||
+					 operation.Kind == nameof(ServerCertificateOperationKind.Recovery) ||
+					 operation.Kind == ActivationPreflight))
 				.ExecuteDelete();
 			if (deleted != 1)
-				throw new InvalidOperationException("The certificate operation is no longer owned by this operation identifier.");
+				throw new InvalidOperationException("The certificate operation is no longer owned by this operation identifier or requires coordinated completion.");
 		}
 
 		public static ServerCertificatePinSnapshot ReadPinSnapshot(DataContext database, int serverId)

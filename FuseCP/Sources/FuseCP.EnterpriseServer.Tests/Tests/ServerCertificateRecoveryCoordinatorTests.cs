@@ -51,6 +51,20 @@ namespace FuseCP.Tests
 		private static readonly string Pin = new string('A', 64);
 
 		[TestMethod]
+		public void LinuxActivationGateFailsBeforeOpeningDatabase()
+		{
+			bool opened = false;
+			Func<DataContext> open = () => { opened = true; throw new InvalidOperationException("Unexpected database access."); };
+			MethodInfo activate = typeof(ServerCertificateRecoveryConnection).GetMethod(
+				"ActivateLinux", BindingFlags.Static | BindingFlags.NonPublic);
+			TargetInvocationException failure = Assert.ThrowsExactly<TargetInvocationException>(() =>
+				activate.Invoke(null, new object[] { open, 9, null, Guid.NewGuid(), Pin }));
+			Assert.IsInstanceOfType<InvalidOperationException>(failure.InnerException);
+			StringAssert.Contains(failure.InnerException.Message, "not enabled");
+			Assert.IsFalse(opened);
+		}
+
+		[TestMethod]
 		[DataRow(ServerCertificateOperationKind.Activation)]
 		[DataRow(ServerCertificateOperationKind.Rollback)]
 		[DataRow(ServerCertificateOperationKind.Recovery)]
@@ -625,7 +639,7 @@ namespace FuseCP.Tests
 			Guid helper = Guid.NewGuid();
 			try
 			{
-				SeedIdentifiedPreflight(path, helper);
+				var enrollment = SeedIdentifiedPreflight(path, helper);
 				using var connection = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
 				using (DataContext database = Open(path))
 				{
@@ -645,9 +659,67 @@ namespace FuseCP.Tests
 				}
 				Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(
 					connection, failure == "stale-owner" ? Guid.NewGuid() : owner,
-					failure == "wrong-helper" ? Guid.NewGuid() : helper));
+					failure == "wrong-helper" ? Guid.NewGuid() : helper, enrollment));
 				using DataContext verify = Open(path);
 				Assert.AreEqual("Identified:Preflight", verify.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DataRow("missing")]
+		[DataRow("different-fingerprint")]
+		[DataRow("already-pinned")]
+		[DataRow("wrong-host")]
+		[DataRow("expired")]
+		[DataRow("not-yet-valid")]
+		[DataRow("revoked")]
+		[DataRow("different-certificate")]
+		public void IdentifiedStartRejectsUnverifiedIssuedCertificate(string failure)
+		{
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			try
+			{
+				var enrollment = SeedIdentifiedPreflight(path, helper);
+				using var connection = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
+				using (DataContext database = Open(path))
+				{
+					if (failure == "missing")
+						enrollment.KeyId = Guid.NewGuid();
+					else if (failure == "different-fingerprint")
+						enrollment.Fingerprint = new string('B', 64);
+					else if (failure == "already-pinned")
+						enrollment.Fingerprint = Pin;
+					else if (failure == "wrong-host")
+						database.Set<ServerCertificateEnrollment>().ExecuteUpdate(set =>
+							set.SetProperty(item => item.ServerUrl, "https://other.example.test"));
+					else if (failure == "expired")
+						database.Set<ServerCertificateEnrollment>().ExecuteUpdate(set =>
+							set.SetProperty(item => item.NotAfterUtc, DateTime.UtcNow.AddMinutes(-1)));
+					else if (failure == "not-yet-valid")
+						database.Set<ServerCertificateEnrollment>().ExecuteUpdate(set =>
+							set.SetProperty(item => item.NotBeforeUtc, DateTime.UtcNow.AddMinutes(1)));
+					else if (failure == "revoked")
+						database.Set<ServerCertificateEnrollment>().ExecuteUpdate(set =>
+							set.SetProperty(item => item.RevokedUtc, DateTime.UtcNow));
+					else if (failure == "different-certificate")
+					{
+						using X509Certificate2 certificate = CreateTransportCertificate();
+						byte[] bytes = certificate.Export(X509ContentType.Cert);
+						database.Set<ServerCertificateEnrollment>().ExecuteUpdate(set =>
+							set.SetProperty(item => item.Certificate, bytes));
+					}
+				}
+				Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(connection, owner, helper, enrollment));
+				using DataContext verify = Open(path);
+				ServerCertificateOperation record = verify.Set<ServerCertificateOperation>().AsNoTracking().Single();
+				Assert.AreEqual("Identified:Enabling", record.Kind);
+				Assert.IsNull(record.TargetIssuedFingerprint);
+				Assert.AreEqual(Pin, verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
 			}
 			finally
 			{
@@ -664,17 +736,17 @@ namespace FuseCP.Tests
 			Guid helper = Guid.NewGuid();
 			try
 			{
-				SeedIdentifiedPreflight(path, helper);
+				var enrollment = SeedIdentifiedPreflight(path, helper);
 				using var connection = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
 				if (startFirst)
 				{
-					StartIdentifiedActivation(connection, owner, helper);
+					StartIdentifiedActivation(connection, owner, helper, enrollment);
 					Assert.ThrowsExactly<InvalidOperationException>(() => connection.ReleaseActivationIdentityPreflight(owner));
 				}
 				else
 				{
 					connection.ReleaseActivationIdentityPreflight(owner);
-					Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(connection, owner, helper));
+					Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(connection, owner, helper, enrollment));
 				}
 			}
 			finally
@@ -684,24 +756,25 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
-		public void IdentifiedStartDatabaseFailureRollsBackPreflight()
+		public void IdentifiedStartDatabaseFailurePreservesEnablement()
 		{
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
 			Guid helper = Guid.NewGuid();
 			try
 			{
-				SeedIdentifiedPreflight(path, helper);
+				var enrollment = SeedIdentifiedPreflight(path, helper);
 				using var connection = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
 				using (DataContext database = Open(path))
 					database.Database.ExecuteSqlRaw(
 						"CREATE TRIGGER \"FailIdentifiedStart\" BEFORE UPDATE ON \"ServerCertificateOperations\" " +
 						"WHEN NEW.\"Kind\" = 'Identified:Activation' " +
 						"BEGIN SELECT RAISE(ABORT, 'simulated start failure'); END;");
-				Assert.ThrowsExactly<Microsoft.Data.Sqlite.SqliteException>(() => StartIdentifiedActivation(connection, owner, helper));
+				Assert.ThrowsExactly<Microsoft.Data.Sqlite.SqliteException>(() => StartIdentifiedActivation(connection, owner, helper, enrollment));
 				using DataContext verify = Open(path);
 				ServerCertificateOperation record = verify.Set<ServerCertificateOperation>().AsNoTracking().Single();
-				Assert.AreEqual("Identified:Preflight", record.Kind);
+				Assert.AreEqual("Identified:Enabling", record.Kind);
 				Assert.AreEqual(helper, record.TargetHelperIdentity);
+				Assert.IsNull(record.TargetIssuedFingerprint);
 			}
 			finally
 			{
@@ -716,12 +789,12 @@ namespace FuseCP.Tests
 			Guid helper = Guid.NewGuid();
 			try
 			{
-				SeedIdentifiedPreflight(path, helper);
+				var enrollment = SeedIdentifiedPreflight(path, helper);
 				using var starter = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
 				using var releaser = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
 				using var barrier = new Barrier(2);
 				Task<bool> start = Task.Run(() => AttemptIdentifiedTransition(
-					barrier, () => StartIdentifiedActivation(starter, owner, helper)));
+					barrier, () => StartIdentifiedActivation(starter, owner, helper, enrollment)));
 				Task<bool> release = Task.Run(() => AttemptIdentifiedTransition(
 					barrier, () => releaser.ReleaseActivationIdentityPreflight(owner)));
 				bool[] outcomes = await Task.WhenAll(start, release);
@@ -733,12 +806,13 @@ namespace FuseCP.Tests
 					Assert.IsNotNull(record);
 					Assert.AreEqual("Identified:Activation", record.Kind);
 					Assert.AreEqual(helper, record.TargetHelperIdentity);
+					Assert.AreEqual(enrollment.Fingerprint, record.TargetIssuedFingerprint);
 					Assert.ThrowsExactly<InvalidOperationException>(() => releaser.ReleaseActivationIdentityPreflight(owner));
 				}
 				else
 				{
 					Assert.IsNull(record);
-					Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(starter, owner, helper));
+					Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(starter, owner, helper, enrollment));
 				}
 			}
 			finally
@@ -763,7 +837,7 @@ namespace FuseCP.Tests
 			}
 		}
 
-		private static void SeedIdentifiedPreflight(string path, Guid helper)
+		private static (Guid KeyId, string Fingerprint) SeedIdentifiedPreflight(string path, Guid helper)
 		{
 			using DataContext database = Open(path);
 			database.Set<ServerCertificateOperation>().ExecuteUpdate(set => set
@@ -774,17 +848,46 @@ namespace FuseCP.Tests
 				.SetProperty(item => item.TargetProviderId, 90001)
 				.SetProperty(item => item.TargetProviderType, "test-os-provider")
 				.SetProperty(item => item.TargetHelperIdentity, helper));
+			using var key = RSA.Create(2048);
+			var request = new CertificateRequest("CN=server.example.test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+			var names = new SubjectAlternativeNameBuilder();
+			names.AddDnsName("server.example.test");
+			request.CertificateExtensions.Add(names.Build());
+			using X509Certificate2 certificate = request.CreateSelfSigned(
+				DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddHours(1));
+			Guid keyId = Guid.NewGuid();
+			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+			database.Set<ServerCertificateEnrollment>().Add(new ServerCertificateEnrollment
+			{
+				ServerId = 9,
+				ServerName = "Test server",
+				ServerUrl = ServerUrl,
+				KeyId = keyId,
+				Certificate = certificate.Export(X509ContentType.Cert),
+				AuthorityCertificate = certificate.Export(X509ContentType.Cert),
+				CertificateThumbprint = fingerprint,
+				AuthorityThumbprint = fingerprint,
+				IssuedUtc = DateTime.UtcNow,
+				NotBeforeUtc = DateTime.UtcNow.AddMinutes(-5),
+				NotAfterUtc = DateTime.UtcNow.AddHours(1)
+			});
+			database.SaveChanges();
+			return (keyId, fingerprint);
 		}
 
 		private static void StartIdentifiedActivation(
-			ServerCertificateRecoveryConnection connection, Guid owner, Guid helper)
+			ServerCertificateRecoveryConnection connection, Guid owner, Guid helper, (Guid KeyId, string Fingerprint) enrollment)
 		{
+			MethodInfo mark = typeof(ServerCertificateRecoveryConnection).GetMethod(
+				"MarkIdentifiedCoordinationEnabling", BindingFlags.Instance | BindingFlags.NonPublic)
+				?? throw new InvalidOperationException("The staged identified enablement transition was not found.");
+			InvokeMethod(mark, connection, new object[] { owner, helper });
 			MethodInfo method = typeof(ServerCertificateRecoveryConnection).GetMethod(
 				"StartIdentifiedActivation", BindingFlags.Instance | BindingFlags.NonPublic)
 				?? throw new InvalidOperationException("The staged identified transition was not found.");
 			try
 			{
-				method.Invoke(connection, new object[] { owner, helper });
+				method.Invoke(connection, new object[] { owner, helper, enrollment.KeyId, enrollment.Fingerprint });
 			}
 			catch (TargetInvocationException exception) when (exception.InnerException != null)
 			{
@@ -1138,6 +1241,1060 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		[DataRow("success")]
+		[DataRow("bad-enable")]
+		[DataRow("lost-enable")]
+		[DataRow("retry-enable")]
+		[DataRow("retry-wrong-helper")]
+		[DataRow("retry-stale-owner")]
+		[DataRow("revoked-before-start")]
+		[DataRow("lost-activation")]
+		[DataRow("wrong-result")]
+		[DataRow("stale-owner")]
+		[DataRow("wrong-status")]
+		[DataRow("database-failure")]
+		public async Task IdentifiedActivationRecordsEvidenceBeforeRemoteMutation(string scenario)
+		{
+			using X509Certificate2 previous = CreateTransportCertificate();
+			using X509Certificate2 issued = CreateIpTransportCertificate();
+			string previousPin = previous.GetCertHashString(HashAlgorithmName.SHA256);
+			string issuedPin = issued.GetCertHashString(HashAlgorithmName.SHA256);
+			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			listener.Start();
+			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid oldOwner);
+			Guid operationId = Guid.NewGuid();
+			Guid replacementOwner = Guid.NewGuid();
+			Guid helper = Guid.NewGuid();
+			Guid keyId = Guid.NewGuid();
+			Task<string[]> server = null;
+			try
+			{
+				using (DataContext database = Open(path))
+				{
+					ServerCertificateOperationStore.Complete(database, 9, oldOwner);
+					database.Set<ServerEntity>().Where(item => item.ServerId == 9).ExecuteUpdate(set => set
+						.SetProperty(item => item.ServerUrl, url)
+						.SetProperty(item => item.OSPlatform, OSPlatform.Linux)
+						.SetProperty(item => item.CertificateFingerprint, previousPin));
+					database.Set<ServerCertificateEnrollment>().Add(new ServerCertificateEnrollment
+					{
+						ServerId = 9,
+						ServerName = "Test server",
+						ServerUrl = url,
+						KeyId = keyId,
+						Certificate = issued.Export(X509ContentType.Cert),
+						AuthorityCertificate = issued.Export(X509ContentType.Cert),
+						CertificateThumbprint = issuedPin,
+						AuthorityThumbprint = issuedPin,
+						IssuedUtc = DateTime.UtcNow,
+						NotBeforeUtc = DateTime.UtcNow.AddMinutes(-5),
+						NotAfterUtc = DateTime.UtcNow.AddHours(1)
+					});
+					database.SaveChanges();
+				}
+				bool retry = scenario.StartsWith("retry-", StringComparison.Ordinal);
+				int count = scenario == "retry-enable" ? 7 : retry ? 3 :
+					scenario == "bad-enable" || scenario == "lost-enable" || scenario == "revoked-before-start" ? 2 :
+					scenario == "lost-activation" || scenario == "wrong-result" || scenario == "stale-owner" ? 3 : 5;
+				server = Task.Run(async () =>
+				{
+					var requests = new string[count];
+					for (int index = 0; index < count; index++)
+					{
+						int step = retry && index >= 2 ? index - 2 : index;
+						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using var tls = new SslStream(socket.GetStream(), false);
+						await tls.AuthenticateAsServerAsync(step < 3 ? previous : issued, false, SslProtocols.Tls12, false);
+						requests[index] = await ReadRequest(tls);
+						using (DataContext database = Open(path))
+						{
+							ServerCertificateOperation operation = database.Set<ServerCertificateOperation>().AsNoTracking().Single();
+							Assert.AreEqual(operationId, operation.OperationId);
+							Assert.AreEqual(index == 0 ? "Identified:Preflight" :
+								step < 2 ? "Identified:Enabling" : "Identified:Activation", operation.Kind);
+							Assert.AreEqual(step < 2 ? null : issuedPin, operation.TargetIssuedFingerprint);
+							if (step == 1 && scenario == "revoked-before-start")
+								database.Set<ServerCertificateEnrollment>().ExecuteUpdate(set =>
+									set.SetProperty(item => item.RevokedUtc, DateTime.UtcNow));
+							if (step == 2 && scenario == "stale-owner")
+								database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
+									set.SetProperty(item => item.OperationId, replacementOwner));
+							if (index == 2 && scenario == "retry-stale-owner")
+								database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
+									set.SetProperty(item => item.OperationId, replacementOwner));
+							if (step == 4 && scenario == "database-failure")
+								database.Database.ExecuteSqlRaw(
+									"CREATE TRIGGER \"FailActivationPin\" BEFORE UPDATE OF \"CertificateFingerprint\" ON \"Servers\" " +
+									"BEGIN SELECT RAISE(ABORT, 'simulated pin failure'); END;");
+						}
+						var acknowledgement = new ServerCertificateIdentifiedAcknowledgement
+						{
+							Operation = step == 0 ? "prepare-helper-identity" : step == 1 ? "enable-coordination-identified" :
+								step == 2 ? "activate-identified" : step == 3 ? "fence-identified" : "status-identified",
+							OperationId = operationId,
+							HelperIdentity = step == 1 && scenario == "bad-enable" ||
+								index == 2 && scenario == "retry-wrong-helper" ? Guid.NewGuid() : helper
+						};
+						if (step == 0)
+							await WriteResponse(tls, "PrepareServerCertificateHelperIdentity", acknowledgement);
+						else if (step == 1 && (scenario == "lost-enable" || retry && index == 1))
+						{
+							if (scenario == "lost-enable")
+								break;
+						}
+						else if (step == 1)
+							await WriteResponse(tls, "EnableIdentifiedServerCertificateCoordination", acknowledgement);
+						else if (step == 2)
+						{
+							if (scenario == "lost-activation")
+								break;
+							await WriteResponse(tls, "ActivateIdentifiedServerCertificate", new ServerCertificateIdentifiedActivationResult
+							{
+								Acknowledgement = acknowledgement,
+								Activation = new ServerCertificateActivationResult
+								{
+									CertificateFingerprint = scenario == "wrong-result" ? Pin : issuedPin,
+									PreviousCertificateFingerprint = previousPin
+								}
+							});
+						}
+						else if (step == 3)
+							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+						else
+							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							{
+								Acknowledgement = acknowledgement,
+								Status = new ServerCertificateActivationStatus
+								{
+									CurrentCertificateFingerprint = issuedPin,
+									PreviousCertificateFingerprint = previousPin,
+									CanRollback = true,
+									ActivationOperationId = scenario == "wrong-status" ? Guid.NewGuid() : operationId
+								}
+							});
+					}
+					return requests;
+				});
+				var settings = RecoverySettings(url);
+				MethodInfo run = typeof(ServerCertificateRecoveryConnection).GetMethod(
+					"RunIdentifiedActivation", BindingFlags.Static | BindingFlags.NonPublic)
+					?? throw new InvalidOperationException("The staged identified activation sequence was not found.");
+				object[] args = { (Func<DataContext>)(() => Open(path)), 9, settings, operationId, keyId, issuedPin };
+				if (scenario == "success")
+				{
+					var result = (ServerCertificateActivationResult)InvokeMethod(run, null, args);
+					Assert.AreEqual(issuedPin, result.CertificateFingerprint);
+					Assert.AreEqual(previousPin, result.PreviousCertificateFingerprint);
+				}
+				else
+				{
+					InvalidOperationException failure = Assert.ThrowsExactly<InvalidOperationException>(() => InvokeMethod(run, null, args));
+					StringAssert.Contains(failure.Message, operationId.ToString());
+					if (retry)
+					{
+						using (DataContext pending = Open(path))
+							Assert.AreEqual("Identified:Enabling", pending.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+						if (scenario == "retry-enable")
+						{
+							var result = (ServerCertificateActivationResult)InvokeMethod(run, null, args);
+							Assert.AreEqual(issuedPin, result.CertificateFingerprint);
+						}
+						else
+							Assert.ThrowsExactly<InvalidOperationException>(() => InvokeMethod(run, null, args));
+					}
+				}
+				string[] received = await server.WaitAsync(TimeSpan.FromSeconds(15));
+				foreach (string message in received)
+				{
+					AssertRequestSignature(message, settings.ServerPassword);
+					StringAssert.Contains(message, operationId.ToString());
+				}
+				if (count >= 3 && (!retry || scenario == "retry-enable"))
+				{
+					string activationRequest = received[scenario == "retry-enable" ? 4 : 2];
+					StringAssert.Contains(Header(activationRequest, "SOAPAction"), "ActivateIdentifiedServerCertificate");
+					StringAssert.Contains(activationRequest, issuedPin);
+					StringAssert.Contains(activationRequest, previousPin);
+					StringAssert.Contains(activationRequest, keyId.ToString());
+				}
+				using DataContext verify = Open(path);
+				ServerCertificateOperation remaining = verify.Set<ServerCertificateOperation>().AsNoTracking().SingleOrDefault();
+				if (scenario == "success" || scenario == "retry-enable")
+					Assert.IsNull(remaining);
+				else
+				{
+					Assert.IsNotNull(remaining);
+					Assert.AreEqual(scenario == "stale-owner" || scenario == "retry-stale-owner" ? replacementOwner : operationId, remaining.OperationId);
+					bool stillEnabling = count == 2 || retry;
+					Assert.AreEqual(stillEnabling ? "Identified:Enabling" : "Identified:Activation", remaining.Kind);
+					Assert.AreEqual(stillEnabling ? null : issuedPin, remaining.TargetIssuedFingerprint);
+					using var connection = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, settings);
+					Assert.ThrowsExactly<InvalidOperationException>(() => connection.ReleaseActivationIdentityPreflight(operationId));
+				}
+				Assert.AreEqual(scenario == "success" || scenario == "retry-enable" ? issuedPin : previousPin,
+					verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
+			}
+			finally
+			{
+				listener.Stop();
+				if (server != null)
+				{
+					try { await server; }
+					catch (SocketException) { }
+				}
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DataRow("previous")]
+		[DataRow("issued")]
+		[DataRow("issued-current-pin")]
+		[DataRow("unknown")]
+		[DataRow("revoked")]
+		[DataRow("changed-in-handshake")]
+		[DataRow("wrong-operation")]
+		[DataRow("wrong-rollback")]
+		[DataRow("no-rollback")]
+		[DataRow("unknown-status")]
+		[DataRow("complete")]
+		[DataRow("complete-already-pinned")]
+		[DataRow("complete-stale-owner")]
+		[DataRow("complete-revoked")]
+		[DataRow("complete-pin-failure")]
+		[DataRow("complete-evidence-race")]
+		[DataRow("complete-bad-helper-ack")]
+		[DataRow("complete-previous")]
+		[DataRow("previous-only-issued")]
+		public async Task IdentifiedRecoveryUsesOnlyRecordedPinsAndAuthenticatedRequests(string peer)
+		{
+			using X509Certificate2 certificate = CreateTransportCertificate();
+			string livePin = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+			bool previousActive = peer == "previous" || peer == "complete-previous";
+			bool completing = peer.StartsWith("complete", StringComparison.Ordinal);
+			bool previousOnlyCompletion = peer == "previous-only-issued";
+			string previousPin = previousActive ? livePin : Pin;
+			string issuedPin = previousActive || peer == "unknown" ? new string('B', 64) : livePin;
+			string registeredPin = peer == "issued-current-pin" || peer == "complete-already-pinned" ? issuedPin : previousPin;
+			bool blocked = peer == "unknown" || peer == "revoked" ||
+				peer == "changed-in-handshake" || peer == "complete-previous" || previousOnlyCompletion;
+			bool badHelperAck = peer == "complete-bad-helper-ack";
+			bool invalidStatus = peer == "wrong-operation" || peer == "wrong-rollback" ||
+				peer == "no-rollback" || peer == "unknown-status";
+			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			listener.Start();
+			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			Task<string[]> server = null;
+			try
+			{
+				using (DataContext database = Open(path))
+				{
+					database.Set<ServerEntity>().Where(item => item.ServerId == 9).ExecuteUpdate(set => set
+						.SetProperty(item => item.ServerUrl, url)
+						.SetProperty(item => item.OSPlatform, OSPlatform.Linux)
+						.SetProperty(item => item.CertificateFingerprint, registeredPin));
+					database.Set<ServerCertificateOperation>().ExecuteUpdate(set => set
+						.SetProperty(item => item.Kind, "Identified:Activation")
+						.SetProperty(item => item.TargetServerUrl, url)
+						.SetProperty(item => item.TargetServerFingerprint, previousPin)
+						.SetProperty(item => item.TargetIssuedFingerprint, issuedPin)
+						.SetProperty(item => item.TargetServiceId, 90001)
+						.SetProperty(item => item.TargetProviderId, 90001)
+						.SetProperty(item => item.TargetProviderType, "test-os-provider")
+						.SetProperty(item => item.TargetHelperIdentity, helper));
+					if (peer == "revoked")
+					{
+						ServerCertificateEnrollment revoked = RevokedEnrollment();
+						revoked.CertificateThumbprint = livePin;
+						database.Set<ServerCertificateEnrollment>().Add(revoked);
+						database.SaveChanges();
+					}
+					if (peer == "complete-pin-failure")
+						database.Database.ExecuteSqlRaw(
+							"CREATE TRIGGER \"FailRecoveryPin\" BEFORE UPDATE OF \"CertificateFingerprint\" ON \"Servers\" " +
+							"BEGIN SELECT RAISE(ABORT, 'simulated pin failure'); END;");
+					if (peer == "complete-evidence-race")
+						database.Database.ExecuteSqlRaw(
+							"CREATE TRIGGER \"ChangeRecoveryTarget\" AFTER UPDATE OF \"Kind\" ON \"ServerCertificateOperations\" " +
+							"WHEN NEW.\"Kind\" = 'Identified:Completing' BEGIN " +
+							"UPDATE \"ServerCertificateOperations\" SET \"TargetProviderType\" = 'changed' WHERE \"ServerID\" = NEW.\"ServerID\"; END;");
+				}
+				server = Task.Run(async () =>
+				{
+					var requests = new string[blocked || badHelperAck ? 1 : 2];
+					for (int index = 0; index < requests.Length; index++)
+					{
+						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using var tls = new SslStream(socket.GetStream(), false);
+						try
+						{
+							if (peer == "changed-in-handshake")
+							{
+								using DataContext database = Open(path);
+								database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
+									set.SetProperty(item => item.TargetIssuedFingerprint, new string('C', 64)));
+							}
+							await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
+							if (blocked)
+							{
+								int count = await tls.ReadAsync(new byte[4096].AsMemory()).AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+								requests[index] = count.ToString();
+								break;
+							}
+							requests[index] = await ReadRequest(tls);
+							var acknowledgement = new ServerCertificateIdentifiedAcknowledgement
+							{
+								Operation = index == 0 ? "fence-identified" : "status-identified",
+								OperationId = owner,
+								HelperIdentity = badHelperAck ? Guid.NewGuid() : helper
+							};
+							if (index == 0)
+								await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+							else
+							{
+								if (peer == "complete-stale-owner" || peer == "complete-revoked")
+								{
+									using DataContext database = Open(path);
+									if (peer == "complete-stale-owner")
+									{
+										Guid replacement = Guid.NewGuid();
+										database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
+											set.SetProperty(item => item.OperationId, replacement));
+									}
+									else
+									{
+										ServerCertificateEnrollment revoked = RevokedEnrollment();
+										revoked.CertificateThumbprint = livePin;
+										database.Set<ServerCertificateEnrollment>().Add(revoked);
+										database.SaveChanges();
+									}
+								}
+								await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+								{
+									Acknowledgement = acknowledgement,
+									Status = new ServerCertificateActivationStatus
+									{
+										CurrentCertificateFingerprint = peer == "unknown-status" ? new string('C', 64) : livePin,
+										PreviousCertificateFingerprint = peer == "wrong-rollback" ? new string('C', 64) : previousPin,
+										CanRollback = peer != "no-rollback",
+										ActivationOperationId = peer == "wrong-operation" ? Guid.NewGuid() : owner
+									}
+								});
+							}
+						}
+						catch (AuthenticationException) when (blocked) { requests[index] = "0"; }
+						catch (IOException) when (blocked) { requests[index] = "0"; }
+					}
+					return requests;
+				});
+				var settings = RecoverySettings(url);
+				using (var connection = previousOnlyCompletion
+					? OpenIdentifiedPreviousRecovery(path, settings, owner)
+					: OpenIdentifiedRecovery(path, settings, owner, completing))
+				{
+					if (blocked)
+						Assert.Throws<System.ServiceModel.CommunicationException>(() => InvokeIdentifiedRecovery(connection,
+							previousOnlyCompletion ? "CompleteIdentifiedPreviousRecovery" :
+							completing ? "CompleteIdentifiedRecovery" : "InspectIdentifiedRecovery"));
+					else if (invalidStatus)
+						Assert.ThrowsExactly<InvalidOperationException>(() => InvokeIdentifiedRecovery(connection, "InspectIdentifiedRecovery"));
+					else if (peer == "complete-pin-failure")
+						Assert.ThrowsExactly<Microsoft.Data.Sqlite.SqliteException>(() => InvokeIdentifiedRecovery(connection, "CompleteIdentifiedRecovery"));
+					else if (badHelperAck)
+						Assert.ThrowsExactly<InvalidDataException>(() => InvokeIdentifiedRecovery(connection, "CompleteIdentifiedRecovery"));
+					else if (peer == "complete-stale-owner" || peer == "complete-revoked" ||
+						peer == "complete-evidence-race")
+						Assert.ThrowsExactly<InvalidOperationException>(() => InvokeIdentifiedRecovery(connection, "CompleteIdentifiedRecovery"));
+					else if (completing)
+						InvokeIdentifiedRecovery(connection, "CompleteIdentifiedRecovery");
+					else
+					{
+						var status = (ServerCertificateActivationStatus)InvokeIdentifiedRecovery(connection, "InspectIdentifiedRecovery");
+						Assert.AreEqual(livePin, status.CurrentCertificateFingerprint);
+						Assert.AreEqual(owner, status.ActivationOperationId);
+					}
+				}
+				string[] received = await server.WaitAsync(TimeSpan.FromSeconds(15));
+				if (blocked)
+					Assert.AreEqual("0", received[0]);
+				else
+				{
+					foreach (string message in received)
+					{
+						AssertRequestSignature(message, settings.ServerPassword);
+						StringAssert.Contains(message, owner.ToString());
+						StringAssert.Contains(message, helper.ToString());
+					}
+					StringAssert.Contains(Header(received[0], "SOAPAction"), "FenceIdentifiedServerCertificateOperation");
+					if (received.Length > 1)
+						StringAssert.Contains(Header(received[1], "SOAPAction"), "GetIdentifiedServerCertificateStatus");
+				}
+				if (completing || previousOnlyCompletion)
+				{
+					using DataContext verify = Open(path);
+					bool completed = peer == "complete" || peer == "complete-already-pinned";
+					Assert.AreEqual(completed ? 0 : 1, verify.Set<ServerCertificateOperation>().Count());
+					Assert.AreEqual(completed ? livePin : registeredPin,
+						verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
+					if (!completed)
+					{
+						Assert.AreEqual("Identified:Activation", verify.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+						Assert.AreEqual("test-os-provider", verify.Set<ServerCertificateOperation>().AsNoTracking().Single().TargetProviderType);
+					}
+				}
+			}
+			finally
+			{
+				listener.Stop();
+				if (server != null && !server.IsCompleted)
+				{
+					try { await server; }
+					catch (SocketException) { }
+				}
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DataRow("issued")]
+		[DataRow("previous")]
+		[DataRow("wrong-status")]
+		[DataRow("lost-settlement")]
+		[DataRow("stale-owner")]
+		public async Task IdentifiedRecoverySelectsAndConfirmsLiveCertificate(string scenario)
+		{
+			using X509Certificate2 certificate = CreateTransportCertificate();
+			string livePin = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+			bool previousActive = scenario == "previous" || scenario == "lost-settlement";
+			string previous = previousActive ? livePin : Pin;
+			string issued = previousActive ? new string('B', 64) : livePin;
+			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			listener.Start();
+			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			Guid replacement = Guid.NewGuid();
+			Task<string[]> server = null;
+			try
+			{
+				using (DataContext database = Open(path))
+				{
+					database.Set<ServerEntity>().Where(item => item.ServerId == 9).ExecuteUpdate(set => set
+						.SetProperty(item => item.ServerUrl, url)
+						.SetProperty(item => item.OSPlatform, OSPlatform.Linux)
+						.SetProperty(item => item.CertificateFingerprint, previous));
+					database.Set<ServerCertificateOperation>().ExecuteUpdate(set => set
+						.SetProperty(item => item.Kind, "Identified:Activation")
+						.SetProperty(item => item.TargetServerUrl, url)
+						.SetProperty(item => item.TargetServerFingerprint, previous)
+						.SetProperty(item => item.TargetIssuedFingerprint, issued)
+						.SetProperty(item => item.TargetServiceId, 90001)
+						.SetProperty(item => item.TargetProviderId, 90001)
+						.SetProperty(item => item.TargetProviderType, "test-os-provider")
+						.SetProperty(item => item.TargetHelperIdentity, helper));
+				}
+				int count = scenario == "wrong-status" || scenario == "stale-owner" ? 2 :
+					scenario == "lost-settlement" ? 5 : previousActive ? 6 : 4;
+				server = Task.Run(async () =>
+				{
+					var requests = new string[count];
+					for (int index = 0; index < count; index++)
+					{
+						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using var tls = new SslStream(socket.GetStream(), false);
+						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
+						requests[index] = await ReadRequest(tls);
+						bool fence = index == 0 || index == 2;
+						bool settle = previousActive && index == 4;
+						var acknowledgement = new ServerCertificateIdentifiedAcknowledgement
+						{
+							Operation = fence ? "fence-identified" : settle ? "rollback-identified" : "status-identified",
+							OperationId = owner,
+							HelperIdentity = helper
+						};
+						if (fence)
+							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+						else if (settle)
+						{
+							if (scenario == "lost-settlement")
+								break;
+							await WriteResponse(tls, "RollbackIdentifiedServerCertificate", new ServerCertificateIdentifiedRollbackResult
+							{
+								Acknowledgement = acknowledgement,
+								Rollback = new ServerCertificateRollbackResult
+								{
+									RestoredCertificateFingerprint = previous,
+									ReplacedCertificateFingerprint = issued
+								}
+							});
+						}
+						else
+						{
+							if (index == 1 && scenario == "stale-owner")
+							{
+								using DataContext database = Open(path);
+								database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
+									set.SetProperty(item => item.OperationId, replacement));
+							}
+							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							{
+								Acknowledgement = acknowledgement,
+								Status = new ServerCertificateActivationStatus
+								{
+									CurrentCertificateFingerprint = livePin,
+									PreviousCertificateFingerprint = previousActive ? null : previous,
+									CanRollback = !previousActive,
+									ActivationOperationId = index == 5 ? Guid.Empty :
+										scenario == "wrong-status" ? Guid.NewGuid() : owner
+								}
+							});
+						}
+					}
+					return requests;
+				});
+				var settings = RecoverySettings(url);
+				MethodInfo run = typeof(ServerCertificateRecoveryConnection).GetMethod(
+					"RunIdentifiedRecovery", BindingFlags.Static | BindingFlags.NonPublic)
+					?? throw new InvalidOperationException("The staged identified recovery sequence was not found.");
+				object[] args = { (Func<DataContext>)(() => Open(path)), 9, settings, owner };
+				if (scenario == "issued" || scenario == "previous")
+					InvokeMethod(run, null, args);
+				else if (scenario == "lost-settlement")
+					Assert.Throws<System.ServiceModel.CommunicationException>(() => InvokeMethod(run, null, args));
+				else
+					Assert.ThrowsExactly<InvalidOperationException>(() => InvokeMethod(run, null, args));
+
+				string[] received = await server.WaitAsync(TimeSpan.FromSeconds(15));
+				foreach (string message in received)
+				{
+					AssertRequestSignature(message, settings.ServerPassword);
+					StringAssert.Contains(message, owner.ToString());
+					StringAssert.Contains(message, helper.ToString());
+				}
+				if (previousActive)
+				{
+					StringAssert.Contains(Header(received[4], "SOAPAction"), "RollbackIdentifiedServerCertificate");
+					StringAssert.Contains(received[4], previous);
+					StringAssert.Contains(received[4], issued);
+				}
+				using DataContext verify = Open(path);
+				ServerCertificateOperation remaining = verify.Set<ServerCertificateOperation>().AsNoTracking().SingleOrDefault();
+				if (scenario == "issued" || scenario == "previous")
+					Assert.IsNull(remaining);
+				else
+				{
+					Assert.IsNotNull(remaining);
+					Assert.AreEqual(scenario == "stale-owner" ? replacement : owner, remaining.OperationId);
+					Assert.AreEqual("Identified:Activation", remaining.Kind);
+				}
+				Assert.AreEqual(scenario == "issued" ? issued : previous,
+					verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
+			}
+			finally
+			{
+				listener.Stop();
+				if (server != null)
+				{
+					try { await server; }
+					catch (SocketException) { }
+				}
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public async Task IdentifiedRollbackClaimAndIssuedCompletionHaveExactlyOneWinner()
+		{
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			string issued = new string('B', 64);
+			Guid helper = Guid.NewGuid();
+			try
+			{
+				using (DataContext database = Open(path))
+				{
+					database.Set<ServerEntity>().Where(item => item.ServerId == 9).ExecuteUpdate(set =>
+						set.SetProperty(item => item.OSPlatform, OSPlatform.Linux));
+					database.Set<ServerCertificateOperation>().ExecuteUpdate(set => set
+						.SetProperty(item => item.Kind, "Identified:Activation")
+						.SetProperty(item => item.TargetServerUrl, ServerUrl)
+						.SetProperty(item => item.TargetServerFingerprint, Pin)
+						.SetProperty(item => item.TargetIssuedFingerprint, issued)
+						.SetProperty(item => item.TargetServiceId, 90001)
+						.SetProperty(item => item.TargetProviderId, 90001)
+						.SetProperty(item => item.TargetProviderType, "test-os-provider")
+						.SetProperty(item => item.TargetHelperIdentity, helper));
+				}
+				using var claimant = OpenIdentifiedRecovery(path, RecoverySettings(ServerUrl), owner);
+				using var completion = OpenIdentifiedRecovery(path, RecoverySettings(ServerUrl), owner, issuedOnly: true);
+				MethodInfo claim = typeof(ServerCertificateRecoveryConnection).GetMethod(
+					"ClaimIdentifiedRollback", BindingFlags.Instance | BindingFlags.NonPublic);
+				MethodInfo commit = typeof(ServerCertificateRecoveryConnection).GetMethod(
+					"CommitIdentifiedRecovery", BindingFlags.Instance | BindingFlags.NonPublic);
+				Assert.IsNotNull(claim);
+				Assert.IsNotNull(commit);
+				using var barrier = new Barrier(2);
+				bool TryTransition(Action action)
+				{
+					if (!barrier.SignalAndWait(TimeSpan.FromSeconds(30)))
+						throw new TimeoutException("The rollback and completion race did not start.");
+					try { action(); return true; }
+					catch (InvalidOperationException) { return false; }
+				}
+				Task<bool> claiming = Task.Run(() => TryTransition(() => InvokeMethod(claim, claimant, Array.Empty<object>())));
+				Task<bool> completing = Task.Run(() => TryTransition(() => InvokeMethod(commit, completion, new object[] { issued })));
+				bool[] outcomes = await Task.WhenAll(claiming, completing);
+				Assert.AreEqual(1, outcomes.Count(result => result));
+				using DataContext verify = Open(path);
+				ServerCertificateOperation record = verify.Set<ServerCertificateOperation>().AsNoTracking().SingleOrDefault();
+				if (outcomes[0])
+				{
+					Assert.IsNotNull(record);
+					Assert.AreEqual("Identified:Rollback", record.Kind);
+					Assert.AreEqual(Pin, verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
+				}
+				else
+				{
+					Assert.IsNull(record);
+					Assert.AreEqual(issued, verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
+				}
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void IdentifiedRollbackRequestAcceptsOlderMessagesWithoutRestoreFlag()
+		{
+			var request = new ServerCertificateIdentifiedCoordinationRequest
+			{
+				OperationId = Guid.NewGuid(),
+				HelperIdentity = Guid.NewGuid(),
+				ServerUrl = ServerUrl
+			};
+			var serializer = new DataContractSerializer(typeof(ServerCertificateIdentifiedCoordinationRequest));
+			using var stream = new MemoryStream();
+			serializer.WriteObject(stream, request);
+			stream.Position = 0;
+			var document = new XmlDocument();
+			document.Load(stream);
+			XmlElement restore = document.GetElementsByTagName("*").Cast<XmlElement>()
+				.Single(element => element.LocalName.Contains("RestoreActiveCertificate", StringComparison.Ordinal));
+			restore.ParentNode.RemoveChild(restore);
+			using var reader = new XmlNodeReader(document);
+			var decoded = (ServerCertificateIdentifiedCoordinationRequest)serializer.ReadObject(reader);
+			Assert.IsFalse(decoded.RestoreActiveCertificate);
+			Assert.AreEqual(request.OperationId, decoded.OperationId);
+			Assert.AreEqual(request.HelperIdentity, decoded.HelperIdentity);
+		}
+
+		[TestMethod]
+		[DataRow("success")]
+		[DataRow("lost-rollback")]
+		[DataRow("bad-rollback-ack")]
+		[DataRow("bad-rollback-result")]
+		[DataRow("stale-owner")]
+		[DataRow("claim-failure")]
+		[DataRow("revoked-previous")]
+		public async Task IdentifiedRollbackRetainsOwnershipUntilPreviousCertificateIsConfirmed(string scenario)
+		{
+			using X509Certificate2 previousCertificate = CreateTransportCertificate();
+			using X509Certificate2 issuedCertificate = CreateTransportCertificate();
+			string previous = previousCertificate.GetCertHashString(HashAlgorithmName.SHA256);
+			string issued = issuedCertificate.GetCertHashString(HashAlgorithmName.SHA256);
+			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			listener.Start();
+			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			Guid replacement = Guid.NewGuid();
+			Task<string[]> server = null;
+			try
+			{
+				using (DataContext database = Open(path))
+				{
+					database.Set<ServerEntity>().Where(item => item.ServerId == 9).ExecuteUpdate(set => set
+						.SetProperty(item => item.ServerUrl, url)
+						.SetProperty(item => item.OSPlatform, OSPlatform.Linux)
+						.SetProperty(item => item.CertificateFingerprint, previous));
+					database.Set<ServerCertificateOperation>().ExecuteUpdate(set => set
+						.SetProperty(item => item.Kind, "Identified:Activation")
+						.SetProperty(item => item.TargetServerUrl, url)
+						.SetProperty(item => item.TargetServerFingerprint, previous)
+						.SetProperty(item => item.TargetIssuedFingerprint, issued)
+						.SetProperty(item => item.TargetServiceId, 90001)
+						.SetProperty(item => item.TargetProviderId, 90001)
+						.SetProperty(item => item.TargetProviderType, "test-os-provider")
+						.SetProperty(item => item.TargetHelperIdentity, helper));
+					if (scenario == "claim-failure")
+						database.Database.ExecuteSqlRaw(
+							"CREATE TRIGGER \"FailRollbackClaim\" BEFORE UPDATE ON \"ServerCertificateOperations\" " +
+							"WHEN NEW.\"Kind\" = 'Identified:Rollback' " +
+							"BEGIN SELECT RAISE(ABORT, 'simulated claim failure'); END;");
+					if (scenario == "revoked-previous")
+					{
+						ServerCertificateEnrollment revoked = RevokedEnrollment();
+						revoked.CertificateThumbprint = previous;
+						database.Set<ServerCertificateEnrollment>().Add(revoked);
+						database.SaveChanges();
+					}
+				}
+				var settings = RecoverySettings(url);
+				using var staleCompletion = OpenIdentifiedRecovery(path, settings, owner, issuedOnly: true);
+				int count = scenario == "stale-owner" || scenario == "claim-failure" || scenario == "revoked-previous"
+					? 2 : scenario == "lost-rollback" ? 13 :
+					scenario == "bad-rollback-ack" || scenario == "bad-rollback-result" ? 7 : 11;
+				server = Task.Run(async () =>
+				{
+					var requests = new string[count];
+					for (int index = 0; index < count; index++)
+					{
+						bool retry = scenario == "lost-rollback" && index >= 7;
+						int step = retry ? index - 7 : index;
+						bool oldCertificate = retry || index >= 7;
+						bool fence = retry ? step == 0 || step == 2 : step == 0 || step == 2 || step == 4 || step == 7;
+						bool rollback = retry ? step == 4 : step == 6 || step == 9;
+						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using var tls = new SslStream(socket.GetStream(), false);
+						await tls.AuthenticateAsServerAsync(oldCertificate ? previousCertificate : issuedCertificate,
+							false, SslProtocols.Tls12, false);
+						requests[index] = await ReadRequest(tls);
+						using (DataContext database = Open(path))
+						{
+							ServerCertificateOperation record = database.Set<ServerCertificateOperation>().AsNoTracking().Single();
+							Assert.AreEqual(step < 2 && !retry ? "Identified:Activation" : "Identified:Rollback", record.Kind);
+							if (index == 1 && scenario == "stale-owner")
+								database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
+									set.SetProperty(item => item.OperationId, replacement));
+						}
+						if (index == 2 && scenario == "success")
+							Assert.ThrowsExactly<InvalidOperationException>(() =>
+								InvokeIdentifiedRecovery(staleCompletion, "CompleteIdentifiedRecovery"));
+						var acknowledgement = new ServerCertificateIdentifiedAcknowledgement
+						{
+							Operation = fence ? "fence-identified" : rollback ? "rollback-identified" : "status-identified",
+							OperationId = owner,
+							HelperIdentity = index == 6 && scenario == "bad-rollback-ack" ? Guid.NewGuid() : helper
+						};
+						if (fence)
+							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+						else if (rollback)
+						{
+							if (index == 6 && scenario == "lost-rollback")
+								continue;
+							await WriteResponse(tls, "RollbackIdentifiedServerCertificate", new ServerCertificateIdentifiedRollbackResult
+							{
+								Acknowledgement = acknowledgement,
+								Rollback = new ServerCertificateRollbackResult
+								{
+									RestoredCertificateFingerprint = previous,
+									ReplacedCertificateFingerprint = scenario == "bad-rollback-result" ? Pin : issued
+								}
+							});
+						}
+						else
+							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							{
+								Acknowledgement = acknowledgement,
+								Status = new ServerCertificateActivationStatus
+								{
+									CurrentCertificateFingerprint = oldCertificate ? previous : issued,
+									PreviousCertificateFingerprint = oldCertificate ? null : previous,
+									CanRollback = !oldCertificate,
+									ActivationOperationId = oldCertificate ? Guid.Empty : owner
+								}
+							});
+					}
+					return requests;
+				});
+				MethodInfo run = typeof(ServerCertificateRecoveryConnection).GetMethod(
+					"RunIdentifiedRollback", BindingFlags.Static | BindingFlags.NonPublic)
+					?? throw new InvalidOperationException("The staged identified rollback sequence was not found.");
+				object[] args = { (Func<DataContext>)(() => Open(path)), 9, settings, owner };
+				if (scenario == "success")
+					InvokeMethod(run, null, args);
+				else if (scenario == "lost-rollback")
+				{
+					Assert.Throws<System.ServiceModel.CommunicationException>(() => InvokeMethod(run, null, args));
+					using (DataContext pending = Open(path))
+					{
+						Assert.AreEqual("Identified:Rollback", pending.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+						Assert.AreEqual(previous, pending.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
+					}
+					InvokeMethod(run, null, args);
+				}
+				else if (scenario == "claim-failure")
+					Assert.ThrowsExactly<Microsoft.Data.Sqlite.SqliteException>(() => InvokeMethod(run, null, args));
+				else if (scenario == "bad-rollback-ack")
+					Assert.ThrowsExactly<InvalidDataException>(() => InvokeMethod(run, null, args));
+				else
+					Assert.ThrowsExactly<InvalidOperationException>(() => InvokeMethod(run, null, args));
+
+				string[] received = await server.WaitAsync(TimeSpan.FromSeconds(15));
+				foreach (string message in received)
+					AssertRequestSignature(message, settings.ServerPassword);
+				if (count > 2)
+				{
+					StringAssert.Contains(Header(received[6], "SOAPAction"), "RollbackIdentifiedServerCertificate");
+					var document = new XmlDocument();
+					document.LoadXml(received[6].Substring(received[6].IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4));
+					XmlElement restore = document.GetElementsByTagName("*").Cast<XmlElement>()
+						.Single(element => element.LocalName.Contains("RestoreActiveCertificate", StringComparison.Ordinal));
+					Assert.AreEqual("true", restore.InnerText);
+					StringAssert.Contains(received[6], previous);
+					StringAssert.Contains(received[6], issued);
+				}
+				using DataContext verify = Open(path);
+				ServerCertificateOperation remaining = verify.Set<ServerCertificateOperation>().AsNoTracking().SingleOrDefault();
+				if (scenario == "success" || scenario == "lost-rollback")
+					Assert.IsNull(remaining);
+				else
+				{
+					Assert.IsNotNull(remaining);
+					Assert.AreEqual(scenario == "stale-owner" ? replacement : owner, remaining.OperationId);
+					Assert.AreEqual(count == 2 ? "Identified:Activation" : "Identified:Rollback", remaining.Kind);
+				}
+				Assert.AreEqual(previous, verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
+			}
+			finally
+			{
+				listener.Stop();
+				if (server != null)
+				{
+					try { await server; }
+					catch (SocketException) { }
+				}
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DataRow("retained")]
+		[DataRow("no-journal")]
+		[DataRow("issued-pin")]
+		[DataRow("bad-ack")]
+		[DataRow("bad-result")]
+		[DataRow("unsettled")]
+		[DataRow("stale-owner")]
+		public async Task PreviousCertificateCompletionSettlesFencedOperation(string scenario)
+		{
+			using X509Certificate2 certificate = CreateTransportCertificate();
+			string previous = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+			string issued = new string('B', 64);
+			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			listener.Start();
+			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			Task<string[]> server = null;
+			try
+			{
+				using (DataContext database = Open(path))
+				{
+					database.Set<ServerEntity>().Where(item => item.ServerId == 9).ExecuteUpdate(set => set
+						.SetProperty(item => item.ServerUrl, url)
+						.SetProperty(item => item.OSPlatform, OSPlatform.Linux)
+						.SetProperty(item => item.CertificateFingerprint, scenario == "issued-pin" ? issued : previous));
+					database.Set<ServerCertificateOperation>().ExecuteUpdate(set => set
+						.SetProperty(item => item.Kind, "Identified:Activation")
+						.SetProperty(item => item.TargetServerUrl, url)
+						.SetProperty(item => item.TargetServerFingerprint, previous)
+						.SetProperty(item => item.TargetIssuedFingerprint, issued)
+						.SetProperty(item => item.TargetServiceId, 90001)
+						.SetProperty(item => item.TargetProviderId, 90001)
+						.SetProperty(item => item.TargetProviderType, "test-os-provider")
+						.SetProperty(item => item.TargetHelperIdentity, helper));
+				}
+				server = Task.Run(async () =>
+				{
+					var requests = new string[scenario == "bad-ack" || scenario == "bad-result" ? 3 : 4];
+					for (int index = 0; index < requests.Length; index++)
+					{
+						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using var tls = new SslStream(socket.GetStream(), false);
+						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
+						requests[index] = await ReadRequest(tls);
+						var acknowledgement = new ServerCertificateIdentifiedAcknowledgement
+						{
+							Operation = index == 0 ? "fence-identified" : index == 2 ? "rollback-identified" : "status-identified",
+							OperationId = owner,
+							HelperIdentity = index == 2 && scenario == "bad-ack" ? Guid.NewGuid() : helper
+						};
+						if (index == 0)
+							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+						else if (index == 2)
+							await WriteResponse(tls, "RollbackIdentifiedServerCertificate", new ServerCertificateIdentifiedRollbackResult
+							{
+								Acknowledgement = acknowledgement,
+								Rollback = new ServerCertificateRollbackResult
+								{
+									RestoredCertificateFingerprint = previous,
+									ReplacedCertificateFingerprint = scenario == "bad-result" ? Pin : issued
+								}
+							});
+						else
+						{
+							if (index == 3 && scenario == "stale-owner")
+							{
+								using DataContext database = Open(path);
+								Guid replacement = Guid.NewGuid();
+								database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
+									set.SetProperty(item => item.OperationId, replacement));
+							}
+							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							{
+								Acknowledgement = acknowledgement,
+								Status = new ServerCertificateActivationStatus
+								{
+									CurrentCertificateFingerprint = previous,
+									ActivationOperationId = index == 1 && scenario != "no-journal" || index == 3 && scenario == "unsettled"
+										? owner : Guid.Empty
+								}
+							});
+						}
+					}
+					return requests;
+				});
+				var settings = RecoverySettings(url);
+				using (var connection = OpenIdentifiedPreviousRecovery(path, settings, owner))
+				{
+					if (scenario == "bad-ack")
+						Assert.ThrowsExactly<InvalidDataException>(() => InvokeIdentifiedRecovery(connection, "CompleteIdentifiedPreviousRecovery"));
+					else if (scenario == "bad-result" || scenario == "unsettled" || scenario == "stale-owner")
+						Assert.ThrowsExactly<InvalidOperationException>(() => InvokeIdentifiedRecovery(connection, "CompleteIdentifiedPreviousRecovery"));
+					else
+						InvokeIdentifiedRecovery(connection, "CompleteIdentifiedPreviousRecovery");
+				}
+				string[] received = await server.WaitAsync(TimeSpan.FromSeconds(15));
+				foreach (string message in received)
+					AssertRequestSignature(message, settings.ServerPassword);
+				StringAssert.Contains(Header(received[2], "SOAPAction"), "RollbackIdentifiedServerCertificate");
+				StringAssert.Contains(received[2], previous);
+				StringAssert.Contains(received[2], issued);
+				using DataContext verify = Open(path);
+				bool success = scenario == "retained" || scenario == "no-journal" || scenario == "issued-pin";
+				Assert.AreEqual(success ? 0 : 1, verify.Set<ServerCertificateOperation>().Count());
+				Assert.AreEqual(success ? previous : scenario == "issued-pin" ? issued : previous,
+					verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
+			}
+			finally
+			{
+				listener.Stop();
+				if (server != null)
+				{
+					try { await server; }
+					catch (SocketException) { }
+				}
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DataRow("owner")]
+		[DataRow("helper")]
+		[DataRow("kind")]
+		[DataRow("service")]
+		[DataRow("issued")]
+		[DataRow("registered-pin")]
+		[DataRow("dual-completion")]
+		[DataRow("dual-previous-completion")]
+		public void IdentifiedRecoveryRejectsChangedOperationBeforeRemoteRequest(string changed)
+		{
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			Guid helper = Guid.NewGuid();
+			try
+			{
+				using (DataContext database = Open(path))
+				{
+					database.Set<ServerEntity>().Where(item => item.ServerId == 9)
+						.ExecuteUpdate(set => set.SetProperty(item => item.OSPlatform, OSPlatform.Linux));
+					database.Set<ServerCertificateOperation>().ExecuteUpdate(set => set
+						.SetProperty(item => item.Kind, "Identified:Activation")
+						.SetProperty(item => item.TargetServerUrl, ServerUrl)
+						.SetProperty(item => item.TargetServerFingerprint, Pin)
+						.SetProperty(item => item.TargetIssuedFingerprint, new string('B', 64))
+						.SetProperty(item => item.TargetServiceId, 90001)
+						.SetProperty(item => item.TargetProviderId, 90001)
+						.SetProperty(item => item.TargetProviderType, "test-os-provider")
+						.SetProperty(item => item.TargetHelperIdentity, helper));
+				}
+				using var connection = OpenIdentifiedRecovery(path, RecoverySettings(ServerUrl), owner);
+				if (changed == "dual-completion")
+				{
+					Assert.ThrowsExactly<InvalidOperationException>(() => InvokeIdentifiedRecovery(connection, "CompleteIdentifiedRecovery"));
+					return;
+				}
+				if (changed == "dual-previous-completion")
+				{
+					Assert.ThrowsExactly<InvalidOperationException>(() => InvokeIdentifiedRecovery(connection, "CompleteIdentifiedPreviousRecovery"));
+					return;
+				}
+				using (DataContext database = Open(path))
+				{
+					var operations = database.Set<ServerCertificateOperation>();
+					Guid replacement = Guid.NewGuid();
+					if (changed == "owner")
+						operations.ExecuteUpdate(set => set.SetProperty(item => item.OperationId, replacement));
+					else if (changed == "helper")
+						operations.ExecuteUpdate(set => set.SetProperty(item => item.TargetHelperIdentity, replacement));
+					else if (changed == "kind")
+						operations.ExecuteUpdate(set => set.SetProperty(item => item.Kind, "Identified:Preflight"));
+					else if (changed == "service")
+						operations.ExecuteUpdate(set => set.SetProperty(item => item.TargetServiceId, 2));
+					else if (changed == "issued")
+						operations.ExecuteUpdate(set => set.SetProperty(item => item.TargetIssuedFingerprint, new string('C', 64)));
+					else
+						database.Set<ServerEntity>().ExecuteUpdate(set => set.SetProperty(item => item.CertificateFingerprint, new string('C', 64)));
+				}
+				Assert.ThrowsExactly<InvalidOperationException>(() => InvokeIdentifiedRecovery(connection, "FenceIdentifiedRecovery"));
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		private static ServerCertificateRecoveryConnection OpenIdentifiedRecovery(
+			string path, ServerProxyConfigurator settings, Guid owner, bool issuedOnly = false)
+		{
+			MethodInfo method = typeof(ServerCertificateRecoveryConnection).GetMethod(
+				issuedOnly ? "OpenIdentifiedCompletion" : "OpenIdentifiedRecovery",
+				BindingFlags.Static | BindingFlags.NonPublic)
+				?? throw new InvalidOperationException("The staged identified recovery connection was not found.");
+			return (ServerCertificateRecoveryConnection)InvokeMethod(method, null, new object[] { (Func<DataContext>)(() => Open(path)), 9, settings, owner });
+		}
+
+		private static ServerCertificateRecoveryConnection OpenIdentifiedPreviousRecovery(
+			string path, ServerProxyConfigurator settings, Guid owner)
+		{
+			MethodInfo method = typeof(ServerCertificateRecoveryConnection).GetMethod(
+				"OpenIdentifiedPreviousCompletion", BindingFlags.Static | BindingFlags.NonPublic)
+				?? throw new InvalidOperationException("The staged previous-certificate recovery connection was not found.");
+			return (ServerCertificateRecoveryConnection)InvokeMethod(method, null, new object[] { (Func<DataContext>)(() => Open(path)), 9, settings, owner });
+		}
+
+		private static object InvokeIdentifiedRecovery(ServerCertificateRecoveryConnection connection, string name)
+		{
+			MethodInfo method = typeof(ServerCertificateRecoveryConnection).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
+				?? throw new InvalidOperationException("The staged identified recovery method was not found.");
+			return InvokeMethod(method, connection, Array.Empty<object>());
+		}
+
+		private static object InvokeMethod(MethodInfo method, object target, object[] arguments)
+		{
+			try { return method.Invoke(target, arguments); }
+			catch (TargetInvocationException exception) when (exception.InnerException != null)
+			{
+				ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
+				throw;
+			}
+		}
+
+		[TestMethod]
 		public async Task RecoveryConnectionPinsAndAuthenticatesFenceAndStatus()
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
@@ -1470,6 +2627,19 @@ namespace FuseCP.Tests
 		{
 			using var key = RSA.Create(2048);
 			var request = new CertificateRequest("CN=127.0.0.1", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+			using X509Certificate2 generated = request.CreateSelfSigned(
+				DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddHours(1));
+			return X509CertificateLoader.LoadPkcs12(
+				generated.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.UserKeySet);
+		}
+
+		private static X509Certificate2 CreateIpTransportCertificate()
+		{
+			using var key = RSA.Create(2048);
+			var request = new CertificateRequest("CN=127.0.0.1", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+			var names = new SubjectAlternativeNameBuilder();
+			names.AddIpAddress(System.Net.IPAddress.Loopback);
+			request.CertificateExtensions.Add(names.Build());
 			using X509Certificate2 generated = request.CreateSelfSigned(
 				DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddHours(1));
 			return X509CertificateLoader.LoadPkcs12(

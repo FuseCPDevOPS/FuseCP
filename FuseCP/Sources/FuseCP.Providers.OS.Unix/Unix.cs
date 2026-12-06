@@ -77,7 +77,8 @@ public class Unix : HostingServiceProviderBase, IUnixOperatingSystem, IServerCer
 		ArgumentNullException.ThrowIfNull(request);
 		EnsureLinuxServerCertificates();
 		return ServerCertificateActivationClient.RollbackIdentified(request.HelperIdentity, request.OperationId,
-			request.ServerUrl, request.ExpectedCertificateFingerprint);
+			request.ServerUrl, request.ExpectedCertificateFingerprint, request.ExpectedPreviousCertificateFingerprint,
+			request.RestoreActiveCertificate);
 	}
 
 	public void FenceIdentifiedServerCertificateOperation(ServerCertificateIdentifiedCoordinationRequest request)

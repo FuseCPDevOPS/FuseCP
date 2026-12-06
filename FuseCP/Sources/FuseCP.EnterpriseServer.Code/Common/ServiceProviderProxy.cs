@@ -54,7 +54,18 @@ namespace FuseCP.EnterpriseServer
 			StringDictionary additionalSettings = null,
 			IEnumerable<string> additionalServerCertificateFingerprints = null)
 		{
-			ServerProxyConfigurator cnfg = new ServerProxyConfigurator();
+			return Init(proxy, new ServerProxyConfigurator(), serviceId,
+				additionalSettings, additionalServerCertificateFingerprints);
+		}
+
+		internal FuseCP.Web.Clients.ClientBase Init(
+			FuseCP.Web.Clients.ClientBase proxy,
+			ServerProxyConfigurator cnfg,
+			int serviceId,
+			StringDictionary additionalSettings = null,
+			IEnumerable<string> additionalServerCertificateFingerprints = null)
+		{
+			ArgumentNullException.ThrowIfNull(cnfg);
 
 			// get service
 			ServiceInfo service = ServerController.GetServiceInfo(serviceId);

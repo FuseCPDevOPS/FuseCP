@@ -10092,6 +10092,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.Sqlite
                     b.Property<Guid?>("TargetHelperIdentity")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("TargetIssuedFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("TargetProviderId")
                         .HasColumnType("INTEGER");
 

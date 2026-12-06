@@ -10188,6 +10188,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
                     b.Property<Guid?>("TargetHelperIdentity")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("TargetIssuedFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int?>("TargetProviderId")
                         .HasColumnType("integer");
 
