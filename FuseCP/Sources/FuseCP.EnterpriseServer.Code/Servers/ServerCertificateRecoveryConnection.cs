@@ -85,12 +85,13 @@ namespace FuseCP.EnterpriseServer
 				serverSettings = CreateServerSettings(server);
 			}
 
-			if (snapshot.VirtualServer || snapshot.OSPlatform != OSPlatform.Windows ||
+			if (snapshot.VirtualServer ||
+				(snapshot.OSPlatform != OSPlatform.Windows && snapshot.OSPlatform != OSPlatform.Linux) ||
 				!Uri.TryCreate(snapshot.ServerUrl, UriKind.Absolute, out Uri uri) ||
 				!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
 				!string.IsNullOrEmpty(uri.UserInfo) ||
 				!string.Equals(snapshot.ServerUrl, registeredService.ServerUrl, StringComparison.Ordinal))
-				throw new InvalidOperationException("Recovery requires the registered Windows Server's pinned HTTPS URL.");
+				throw new InvalidOperationException("Recovery requires a registered Windows or Linux Server's pinned HTTPS URL.");
 			if (!useServerRequestAuthentication || string.IsNullOrWhiteSpace(suppliedSecret))
 				throw new InvalidOperationException("Recovery requires Server request authentication with a configured shared secret.");
 			if (suppliedPasswordIsSha256 != snapshot.PasswordIsSHA256 ||
@@ -146,6 +147,8 @@ namespace FuseCP.EnterpriseServer
 
 		public void Fence(Guid operationId)
 		{
+			if (snapshot.OSPlatform != OSPlatform.Windows)
+				throw new InvalidOperationException("Legacy certificate fencing is unavailable for Linux Servers.");
 			EnsureCurrentTarget();
 			coordinatedClient.Fence(operationId, snapshot.ServerUrl);
 		}
@@ -309,6 +312,8 @@ namespace FuseCP.EnterpriseServer
 		{
 			if (operationId == Guid.Empty)
 				throw new ArgumentException("A certificate operation identifier is required.", nameof(operationId));
+			if (snapshot.OSPlatform != OSPlatform.Windows)
+				throw new InvalidOperationException("Legacy certificate status is unavailable for Linux Servers.");
 			EnsureCurrentTarget();
 			return operatingSystem.GetCoordinatedServerCertificateStatus(new ServerCertificateCoordinationRequest
 			{

@@ -794,7 +794,9 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
-		public async Task PreparedIdentityIsBoundToRecordedTargetAndCannotBeReplaced()
+		[DataRow(OSPlatform.Windows)]
+		[DataRow(OSPlatform.Linux)]
+		public async Task PreparedIdentityIsBoundToRecordedTargetAndCannotBeReplaced(OSPlatform platform)
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
@@ -812,7 +814,8 @@ namespace FuseCP.Tests
 					ServerCertificateOperationStore.Complete(database, 9, oldOwner);
 					database.Set<ServerEntity>().Where(item => item.ServerId == 9).ExecuteUpdate(set => set
 						.SetProperty(item => item.ServerUrl, url)
-						.SetProperty(item => item.CertificateFingerprint, fingerprint));
+						.SetProperty(item => item.CertificateFingerprint, fingerprint)
+						.SetProperty(item => item.OSPlatform, platform));
 				}
 				server = Task.Run(async () =>
 				{
@@ -886,11 +889,51 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
-		[DataRow("password")]
-		[DataRow("core")]
-		[DataRow("provider")]
-		[DataRow("database-error")]
-		public async Task PreparationFailureDoesNotBindHelperIdentity(string failure)
+		public void LinuxRecoveryConnectionRejectsUnsafeAndLegacyOperations()
+		{
+			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
+			try
+			{
+				using (DataContext database = Open(path))
+					database.Set<ServerEntity>().Where(item => item.ServerId == 9)
+						.ExecuteUpdate(set => set.SetProperty(item => item.OSPlatform, OSPlatform.Linux));
+
+				var invalid = RecoverySettings(ServerUrl);
+				invalid.ServerPassword = "different-test-secret";
+				Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateRecoveryConnection.Open(() => Open(path), 9, invalid));
+				invalid = RecoverySettings(ServerUrl);
+				invalid.ServerCertificateFingerprints = new[] { new string('B', 64) };
+				Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateRecoveryConnection.Open(() => Open(path), 9, invalid));
+				invalid = RecoverySettings(ServerUrl);
+				invalid.UseServerRequestAuthentication = false;
+				Assert.ThrowsExactly<InvalidOperationException>(() =>
+					ServerCertificateRecoveryConnection.Open(() => Open(path), 9, invalid));
+
+				using var connection = ServerCertificateRecoveryConnection.Open(() => Open(path), 9, RecoverySettings(ServerUrl));
+				Assert.ThrowsExactly<InvalidOperationException>(() => connection.Fence(owner));
+				Assert.ThrowsExactly<InvalidOperationException>(() => connection.ReadStatus(owner));
+				Assert.ThrowsExactly<InvalidOperationException>(() => ServerCertificateRecoveryCoordinator.Recover(connection));
+				using DataContext verify = Open(path);
+				Assert.AreEqual(owner, verify.Set<ServerCertificateOperation>().AsNoTracking().Single().OperationId);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		[DataRow("password", OSPlatform.Windows)]
+		[DataRow("core", OSPlatform.Windows)]
+		[DataRow("provider", OSPlatform.Windows)]
+		[DataRow("database-error", OSPlatform.Windows)]
+		[DataRow("password", OSPlatform.Linux)]
+		[DataRow("core", OSPlatform.Linux)]
+		[DataRow("provider", OSPlatform.Linux)]
+		[DataRow("database-error", OSPlatform.Linux)]
+		public async Task PreparationFailureDoesNotBindHelperIdentity(string failure, OSPlatform platform)
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
@@ -907,7 +950,8 @@ namespace FuseCP.Tests
 					ServerCertificateOperationStore.Complete(database, 9, oldOwner);
 					database.Set<ServerEntity>().Where(item => item.ServerId == 9).ExecuteUpdate(set => set
 						.SetProperty(item => item.ServerUrl, url)
-						.SetProperty(item => item.CertificateFingerprint, fingerprint));
+						.SetProperty(item => item.CertificateFingerprint, fingerprint)
+						.SetProperty(item => item.OSPlatform, platform));
 				}
 				server = Task.Run(async () =>
 				{

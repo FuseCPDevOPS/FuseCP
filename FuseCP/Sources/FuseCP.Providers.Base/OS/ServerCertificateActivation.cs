@@ -17,6 +17,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -424,10 +425,12 @@ namespace FuseCP.Providers.OS
 
 		private static ServerCertificateActivationPipeResponse Send(ServerCertificateActivationPipeRequest request)
 		{
-			if (!OperatingSystem.IsWindows())
-				throw new PlatformNotSupportedException("Server certificate activation is available only on Windows.");
-
 			byte[] message = JsonSerializer.SerializeToUtf8Bytes(request);
+			if (OperatingSystem.IsLinux())
+				return SendLinux(request, message);
+			if (!OperatingSystem.IsWindows())
+				throw new PlatformNotSupportedException("Server certificate activation is available only on Windows and Linux.");
+
 			using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.None);
 			pipe.Connect(ConnectionTimeoutMilliseconds);
 			WriteMessage(pipe, message);
@@ -436,6 +439,34 @@ namespace FuseCP.Providers.OS
 			if (!string.IsNullOrEmpty(response.Error))
 				throw new CryptographicException(response.Error);
 
+			return response;
+		}
+
+		[System.Runtime.Versioning.SupportedOSPlatform("linux")]
+		private static ServerCertificateActivationPipeResponse SendLinux(ServerCertificateActivationPipeRequest request, byte[] message)
+		{
+			if (request.Operation != "prepare-helper-identity" &&
+				request.Operation != "enable-coordination-identified" &&
+				request.Operation != "activate-identified" &&
+				request.Operation != "rollback-identified" &&
+				request.Operation != "fence-identified" &&
+				request.Operation != "status-identified")
+				throw new NotSupportedException("Linux Server certificate activation requires identified coordination.");
+
+			using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+			socket.ConnectAsync(new UnixDomainSocketEndPoint(LinuxServerCertificateActivationSocket.Path), System.Threading.CancellationToken.None)
+				.AsTask().WaitAsync(TimeSpan.FromMilliseconds(ConnectionTimeoutMilliseconds)).GetAwaiter().GetResult();
+			LinuxServerCertificateActivationSocket.RequireRootPeer(socket);
+			using var stream = new NetworkStream(socket, ownsSocket: false)
+			{
+				ReadTimeout = 90000,
+				WriteTimeout = ConnectionTimeoutMilliseconds
+			};
+			WriteMessage(stream, message);
+			ServerCertificateActivationPipeResponse response = JsonSerializer.Deserialize<ServerCertificateActivationPipeResponse>(ReadMessage(stream))
+				?? throw new InvalidDataException("The Server certificate activation helper returned an empty response.");
+			if (!string.IsNullOrEmpty(response.Error))
+				throw new CryptographicException(response.Error);
 			return response;
 		}
 

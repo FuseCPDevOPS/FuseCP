@@ -1,0 +1,24 @@
+[Unit]
+Description=FuseCP Server certificate signer
+
+[Service]
+Type=exec
+User=fusecp-certificate-signer
+Group=fusecp-certificate-enterprise
+RuntimeDirectory=fusecp-certificate-signer
+RuntimeDirectoryMode=0750
+EnvironmentFile=/etc/fusecp/certificate-signer.conf
+ExecStart=/usr/lib/fusecp/enterprise/FuseCP.EnterpriseServer --linux-certificate-signer-service --enterprise-uid ${FUSECP_ENTERPRISE_UID}
+LoadCredential=ca-certificate:/etc/fusecp/certificate-authority/authority.crt
+LoadCredential=ca-private-key:/etc/fusecp/certificate-authority/authority.pk8
+LoadCredentialEncrypted=ca-password:/etc/fusecp/certificate-authority/password.cred
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX
+Restart=on-failure
+RestartSec=5s

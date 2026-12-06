@@ -1,0 +1,24 @@
+[Unit]
+Description=FuseCP Server certificate activator (experimental, test-only)
+After=network-online.target
+Wants=network-online.target
+AssertPathExists=/etc/fusecp/server/appsettings.json
+AssertPathExists=/etc/fusecp/server/appsettings.hardened.json
+
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0077
+LimitCORE=0
+WorkingDirectory=/etc/fusecp/server
+RuntimeDirectory=fusecp-server-activator
+RuntimeDirectoryMode=0700
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_ENVIRONMENT=Production
+ExecStart=/usr/lib/fusecp/server/FuseCP.Server --linux-server-certificate-activation-service
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/etc/fusecp/server /run/fusecp-server-activator
+Restart=on-failure
+RestartSec=5s

@@ -33,6 +33,12 @@ namespace FuseCP.Server
 			ValidatePath(path, isDirectory: false, privateEntry: true);
 		}
 
+		internal static void ValidatePrivateDirectory(string path)
+		{
+			RequireRoot();
+			ValidatePath(path, isDirectory: true, privateEntry: true);
+		}
+
 		internal static bool Exists(string path)
 		{
 			if (Syscall.lstat(path, out _) == 0)

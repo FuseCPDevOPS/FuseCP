@@ -37,6 +37,16 @@ for case_name in hyphen boundary long; do
     expected=$(bash "$source_dir/package-version.sh" "$version")
     test "$(dpkg-deb --field "$deb" Version)" = "$expected"
     test "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$rpm")" = "$expected-1"
+    for path in usr/lib/systemd/system/fusecp-server.service \
+        usr/lib/systemd/system/fusecp-server-certificate-activator.service \
+        usr/lib/fusecp/server/FuseCP.Server usr/lib/fusecp/installer/FuseCP.Installer; do
+        dpkg-deb --contents "$deb" | grep -F "./$path" >/dev/null
+        rpm -qpl "$rpm" | grep -Fx "/$path" >/dev/null
+    done
+    dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rw-r--r-- .* ./usr/lib/systemd/system/fusecp-server-certificate-activator.service$'
+    dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rwxr-xr-x .* ./usr/lib/fusecp/server/FuseCP.Server$'
+    rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rw-r--r-- /usr/lib/systemd/system/fusecp-server-certificate-activator.service' >/dev/null
+    rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rwxr-xr-x /usr/lib/fusecp/server/FuseCP.Server' >/dev/null
 done
 
 echo "Verified native package metadata and prerelease filename boundaries."

@@ -23,6 +23,14 @@ namespace FuseCP.EnterpriseServer
 		public static void Main(string[] args)
 		{
 			if (args.Length > 0 &&
+				string.Equals(args[0], "--linux-certificate-signer-service", System.StringComparison.OrdinalIgnoreCase))
+			{
+				if (!System.OperatingSystem.IsLinux())
+					throw new System.PlatformNotSupportedException("The Linux certificate signer service can only run on Linux.");
+				LinuxServerCertificateSigner.RunAsService(args[1..]);
+				return;
+			}
+			if (args.Length > 0 &&
 				string.Equals(args[0], "--certificate-signer-service", System.StringComparison.OrdinalIgnoreCase))
 			{
 				if (!System.OperatingSystem.IsWindows())

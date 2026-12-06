@@ -6,26 +6,325 @@
 // (at your option) any later version.
 
 using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Runtime.Versioning;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using FuseCP.Server;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.Extensions.Hosting;
 using Mono.Unix.Native;
+using ServerCertificateActivationPipeRequest = FuseCP.Providers.OS.ServerCertificateActivationPipeRequest;
+using ServerCertificateActivationPipeResponse = FuseCP.Providers.OS.ServerCertificateActivationPipeResponse;
 
 namespace FuseCP.UniversalInstaller.Tests;
 
 [TestClass]
 public class LinuxServerCertificateKeysTests
 {
+	[TestMethod]
+	public async Task ActivatorStartupFailureIsReturnedToServiceManager()
+	{
+		if (!System.OperatingSystem.IsLinux() || Syscall.geteuid() != 0)
+		{
+			Assert.Inconclusive("Linux root is required for activator startup tests.");
+			return;
+		}
+		await VerifyActivatorStartupFailure();
+	}
+
+	[SupportedOSPlatform("linux")]
+	private static async Task VerifyActivatorStartupFailure()
+	{
+		string root = CreateFixture();
+		try
+		{
+			string directory = Path.Combine(root, "etc", "server");
+			File.WriteAllText(Path.Combine(directory, "appsettings.json"), "{}");
+			File.WriteAllText(Path.Combine(directory, "appsettings.hardened.json"),
+				"{\"LinuxServer\":{\"LiveCertificateReload\":false}}");
+			using IHost host = LinuxServerCertificateActivatorService.BuildHost(directory);
+			Task run = Task.Run(() => LinuxServerCertificateActivatorService.RunHost(host));
+			if (await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(15))) != run)
+			{
+				await host.StopAsync();
+				Assert.Fail("The failed activator did not stop.");
+			}
+			InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => run);
+			StringAssert.Contains(error.Message, "requires live certificate reload");
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[TestMethod]
+	public async Task HostsIdentifiedOperationsOnPrivateUnixSocket()
+	{
+		if (!System.OperatingSystem.IsLinux() || Syscall.geteuid() != 0)
+		{
+			Assert.Inconclusive("Linux root is required for activator socket tests.");
+			return;
+		}
+		await VerifyActivatorSocketHost();
+	}
+
+	[SupportedOSPlatform("linux")]
+	private static async Task VerifyActivatorSocketHost()
+	{
+		string root = CreateFixture();
+		string directory = Path.Combine(root, "etc", "server");
+		string path = Path.Combine(directory, "server.pfx");
+		string socketPath = Path.Combine(directory, "activator.sock");
+		const string password = "test-pfx-password";
+		using var cancellation = new CancellationTokenSource();
+		var listener = new TcpListener(IPAddress.Loopback, 0);
+		Task server = null;
+		int failStatus = 0;
+		IHost host = null;
+		try
+		{
+			using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+			var request = new CertificateRequest("CN=server.example.test", key, HashAlgorithmName.SHA384);
+			using X509Certificate2 certificate = request.CreateSelfSigned(
+				DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(1));
+			using (var file = new FileStream(path, new FileStreamOptions
+			{
+				Mode = FileMode.CreateNew,
+				Access = FileAccess.Write,
+				UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
+			}))
+				file.Write(certificate.Export(X509ContentType.Pkcs12, password));
+			listener.Start();
+			string url = $"https://localhost:{((IPEndPoint)listener.LocalEndpoint).Port}/";
+			server = Task.Run(async () =>
+			{
+				while (!cancellation.IsCancellationRequested)
+				{
+					try
+					{
+						using TcpClient client = await listener.AcceptTcpClientAsync(cancellation.Token);
+						using var stream = new SslStream(client.GetStream(), leaveInnerStreamOpen: false);
+						await stream.AuthenticateAsServerAsync(certificate);
+						using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true);
+						string line;
+						do
+						{
+							line = await reader.ReadLineAsync(cancellation.Token)
+								?? throw new EndOfStreamException("The TLS probe ended before its HTTP headers.");
+						} while (line.Length != 0);
+						string body = Volatile.Read(ref failStatus) != 0 ? "invalid" : "<definitions/>";
+						byte[] response = Encoding.ASCII.GetBytes(
+							$"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}");
+						await stream.WriteAsync(response, cancellation.Token);
+					}
+					catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { break; }
+					catch (SocketException) when (cancellation.IsCancellationRequested) { break; }
+					catch (ObjectDisposedException) when (cancellation.IsCancellationRequested) { break; }
+				}
+			});
+			File.WriteAllText(Path.Combine(directory, "appsettings.json"), JsonSerializer.Serialize(new
+			{
+				applicationUrls = url,
+				LinuxServer = new { LiveCertificateReload = true },
+				ServerCertificate = new { File = path, Password = password }
+			}));
+			File.WriteAllText(Path.Combine(directory, "appsettings.hardened.json"), "{}");
+			host = LinuxServerCertificateActivatorService.BuildHost(directory, socketPath);
+			await host.StartAsync();
+			for (int attempt = 0; attempt < 100 &&
+				(!LinuxServerFileSecurity.Exists(socketPath) ||
+				 File.GetUnixFileMode(socketPath) != (UnixFileMode.UserRead | UnixFileMode.UserWrite)); attempt++)
+				await Task.Delay(50);
+			Assert.IsTrue(LinuxServerFileSecurity.Exists(socketPath), "The activator socket did not become ready.");
+			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(socketPath));
+			var operation = new ServerCertificateActivationPipeRequest
+			{
+				Operation = "prepare-helper-identity",
+				OperationId = Guid.NewGuid(),
+				ServerUrl = url
+			};
+			ServerCertificateActivationPipeResponse prepared = SendActivatorRequest(socketPath, operation);
+			prepared.EnsureAcknowledgedHelper(operation.Operation, operation.OperationId, prepared.HelperIdentity);
+			operation.HelperIdentity = prepared.HelperIdentity;
+			operation.Operation = "enable-coordination-identified";
+			SendActivatorRequest(socketPath, operation).EnsureAcknowledgedHelper(
+				operation.Operation, operation.OperationId, operation.HelperIdentity);
+			operation.Operation = "status-identified";
+			ServerCertificateActivationPipeResponse status = SendActivatorRequest(socketPath, operation);
+			status.EnsureAcknowledgedHelper(operation.Operation, operation.OperationId, operation.HelperIdentity);
+			Assert.AreEqual(certificate.GetCertHashString(HashAlgorithmName.SHA256), status.CertificateFingerprint);
+			Volatile.Write(ref failStatus, 1);
+			StringAssert.Contains(SendActivatorRequest(socketPath, operation).Error, "HTTPS endpoint");
+			Volatile.Write(ref failStatus, 0);
+			operation.HelperIdentity = Guid.NewGuid();
+			Assert.IsFalse(string.IsNullOrEmpty(SendActivatorRequest(socketPath, operation).Error));
+			await host.StopAsync();
+			Assert.IsFalse(LinuxServerFileSecurity.Exists(socketPath));
+			host.Dispose();
+			host = null;
+		}
+		finally
+		{
+			if (host != null)
+			{
+				await host.StopAsync();
+				host.Dispose();
+			}
+			cancellation.Cancel();
+			listener.Stop();
+			if (server != null)
+				await server;
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[SupportedOSPlatform("linux")]
+	private static ServerCertificateActivationPipeResponse SendActivatorRequest(
+		string path, ServerCertificateActivationPipeRequest request)
+	{
+		Socket socket = null;
+		for (int attempt = 0; attempt < 100; attempt++)
+		{
+			socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+			try
+			{
+				socket.Connect(new UnixDomainSocketEndPoint(path));
+				break;
+			}
+			catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionRefused && attempt < 99)
+			{
+				socket.Dispose();
+				Thread.Sleep(50);
+			}
+			catch (SocketException)
+			{
+				socket.Dispose();
+				throw;
+			}
+		}
+		using (socket)
+		{
+			FuseCP.Providers.OS.LinuxServerCertificateActivationSocket.RequireRootPeer(socket);
+			using var stream = new NetworkStream(socket, ownsSocket: false) { ReadTimeout = 10000, WriteTimeout = 10000 };
+			byte[] message = JsonSerializer.SerializeToUtf8Bytes(request);
+			Span<byte> header = stackalloc byte[4];
+			BinaryPrimitives.WriteInt32LittleEndian(header, message.Length);
+			stream.Write(header);
+			stream.Write(message);
+			stream.ReadExactly(header);
+			int length = BinaryPrimitives.ReadInt32LittleEndian(header);
+			if (length <= 0 || length > 128 * 1024)
+				throw new InvalidDataException("The activator returned an invalid response length.");
+			message = new byte[length];
+			stream.ReadExactly(message);
+			return JsonSerializer.Deserialize<ServerCertificateActivationPipeResponse>(message)
+				?? throw new InvalidDataException("The activator returned an empty response.");
+		}
+	}
+
+	[TestMethod]
+	public void AuthenticatesLinuxActivatorSocketPeers()
+	{
+		if (!System.OperatingSystem.IsLinux() || Syscall.geteuid() != 0)
+		{
+			Assert.Inconclusive("Linux root is required for activator socket tests.");
+			return;
+		}
+		VerifyActivatorSocketPeers();
+	}
+
+	[SupportedOSPlatform("linux")]
+	private static void VerifyActivatorSocketPeers()
+	{
+		string root = CreateFixture();
+		try
+		{
+			string path = Path.Combine(root, "etc", "server", "test.sock");
+			using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+			listener.Bind(new UnixDomainSocketEndPoint(path));
+			listener.Listen(1);
+			using var client = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+			client.Connect(new UnixDomainSocketEndPoint(path));
+			using Socket server = listener.Accept();
+			FuseCP.Providers.OS.LinuxServerCertificateActivationSocket.RequireRootPeer(client);
+			FuseCP.Providers.OS.LinuxServerCertificateActivationSocket.RequireRootPeer(server);
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[TestMethod]
+	public void DiscoversEligibleLinuxAddresses()
+	{
+		if (!System.OperatingSystem.IsLinux())
+		{
+			Assert.Inconclusive("Linux is required for address discovery.");
+			return;
+		}
+		string[] addresses = LinuxServerCertificateAddresses.Discover();
+		CollectionAssert.AreEqual(addresses, FuseCP.Providers.OS.ServerCertificateAddresses.Normalize(addresses));
+	}
+
+	[TestMethod]
+	public void FiltersLinuxAddressFlagsAndRejectsMalformedMessages()
+	{
+		if (!System.OperatingSystem.IsLinux())
+		{
+			Assert.Inconclusive("Linux is required for address discovery.");
+			return;
+		}
+		var interfaces = new HashSet<uint> { 2 };
+		var addresses = new List<string>();
+		LinuxServerCertificateAddresses.ParseDatagram(AddressMessage("192.0.2.1", 2, 0), interfaces, addresses);
+		LinuxServerCertificateAddresses.ParseDatagram(AddressMessage("2001:db8::1", 2, 0), interfaces, addresses);
+		LinuxServerCertificateAddresses.ParseDatagram(AddressMessage("2001:db8::2", 2, 1), interfaces, addresses);
+		LinuxServerCertificateAddresses.ParseDatagram(AddressMessage("2001:db8::3", 2, 0x800), interfaces, addresses);
+		LinuxServerCertificateAddresses.ParseDatagram(AddressMessage("192.0.2.2", 2, 0x40), interfaces, addresses);
+		LinuxServerCertificateAddresses.ParseDatagram(AddressMessage("192.0.2.3", 2, 0x20), interfaces, addresses);
+		LinuxServerCertificateAddresses.ParseDatagram(AddressMessage("192.0.2.4", 3, 0), interfaces, addresses);
+		CollectionAssert.AreEqual(new[] { "192.0.2.1", "2001:db8::1" }, addresses);
+		byte[] malformed = AddressMessage("192.0.2.1", 2, 0);
+		malformed[24] = 3;
+		Assert.ThrowsExactly<InvalidDataException>(() =>
+			LinuxServerCertificateAddresses.ParseDatagram(malformed, interfaces, addresses));
+	}
+
+	private static byte[] AddressMessage(string value, uint interfaceIndex, uint flags)
+	{
+		IPAddress address = IPAddress.Parse(value);
+		byte[] rawAddress = address.GetAddressBytes();
+		int length = 16 + 8 + 4 + rawAddress.Length + 8;
+		byte[] message = new byte[length];
+		BitConverter.GetBytes(length).CopyTo(message, 0);
+		BitConverter.GetBytes((ushort)20).CopyTo(message, 4);
+		BitConverter.GetBytes(1u).CopyTo(message, 8);
+		message[16] = address.AddressFamily == AddressFamily.InterNetwork ? (byte)2 : (byte)10;
+		BitConverter.GetBytes(interfaceIndex).CopyTo(message, 20);
+		BitConverter.GetBytes((ushort)(4 + rawAddress.Length)).CopyTo(message, 24);
+		BitConverter.GetBytes((ushort)1).CopyTo(message, 26);
+		rawAddress.CopyTo(message, 28);
+		int flagsOffset = 28 + rawAddress.Length;
+		BitConverter.GetBytes((ushort)8).CopyTo(message, flagsOffset);
+		BitConverter.GetBytes((ushort)8).CopyTo(message, flagsOffset + 2);
+		BitConverter.GetBytes(flags).CopyTo(message, flagsOffset + 4);
+		return message;
+	}
+
 	[TestMethod]
 	public void CreatesPrivateP384KeyMatchingCsr()
 	{
@@ -81,6 +380,91 @@ public class LinuxServerCertificateKeysTests
 		VerifyLiveCertificateProbe();
 	}
 
+	[TestMethod]
+	public void DispatchesOnlyIdentifiedCertificateOperations()
+	{
+		if (!System.OperatingSystem.IsLinux() || Syscall.geteuid() != 0)
+		{
+			Assert.Inconclusive("Linux root is required for Server certificate activation tests.");
+			return;
+		}
+		VerifyActivatorDispatch();
+	}
+
+	[SupportedOSPlatform("linux")]
+	private static void VerifyActivatorDispatch()
+	{
+		string root = CreateFixture();
+		string directory = Path.Combine(root, "etc", "server");
+		string path = Path.Combine(directory, "server.pfx");
+		const string password = "test-pfx-password";
+		try
+		{
+			using ECDsa oldKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+			var oldRequest = new CertificateRequest("CN=old", oldKey, HashAlgorithmName.SHA384);
+			using X509Certificate2 oldCertificate = oldRequest.CreateSelfSigned(
+				DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(1));
+			using (var file = new FileStream(path, new FileStreamOptions
+			{
+				Mode = FileMode.CreateNew,
+				Access = FileAccess.Write,
+				UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
+			}))
+				file.Write(oldCertificate.Export(X509ContentType.Pkcs12, password));
+			var url = new Uri("https://server.example.test:9003/");
+			var activator = new LinuxServerCertificateActivator(directory, path, password, url, (_, _) => { });
+			var request = new ServerCertificateActivationPipeRequest
+			{
+				Operation = "prepare-helper-identity",
+				OperationId = Guid.NewGuid(),
+				ServerUrl = url.AbsoluteUri
+			};
+			request.ServerUrl = "https://other.example.test:9003/";
+			Assert.ThrowsExactly<InvalidDataException>(() => activator.HandleRequest(request));
+			request.ServerUrl = url.AbsoluteUri;
+			ServerCertificateActivationPipeResponse prepared = activator.HandleRequest(request);
+			prepared.EnsureAcknowledgedHelper(request.Operation, request.OperationId, prepared.HelperIdentity);
+			request.HelperIdentity = Guid.NewGuid();
+			request.Operation = "enable-coordination-identified";
+			Assert.ThrowsExactly<InvalidOperationException>(() => activator.HandleRequest(request));
+			request.HelperIdentity = prepared.HelperIdentity;
+			activator.HandleRequest(request).EnsureAcknowledgedHelper(request.Operation, request.OperationId, request.HelperIdentity);
+			request.Operation = "activate";
+			Assert.ThrowsExactly<InvalidDataException>(() => activator.HandleRequest(request));
+
+			var key = LinuxServerCertificateKeys.Create(directory);
+			var csr = CertificateRequest.LoadSigningRequest(key.Request, HashAlgorithmName.SHA384);
+			using X509Certificate2 authority = ServerCertificateActivationValidationTests.CreateAuthority();
+			using X509Certificate2 issued = ServerCertificateActivationValidationTests.Issue(authority, csr, "server.example.test", true);
+			request.Activation = ServerCertificateActivationValidationTests.CreateRequest(authority, issued, url);
+			request.Activation.KeyId = key.KeyId;
+			request.Activation.ExpectedPreviousCertificateFingerprint = oldCertificate.GetCertHashString(HashAlgorithmName.SHA256);
+			request.Operation = "fence-identified";
+			request.OperationId = Guid.NewGuid();
+			activator.HandleRequest(request).EnsureAcknowledgedHelper(request.Operation, request.OperationId, request.HelperIdentity);
+			request.Operation = "activate-identified";
+			Assert.ThrowsExactly<InvalidOperationException>(() => activator.HandleRequest(request));
+			request.OperationId = Guid.NewGuid();
+			ServerCertificateActivationPipeResponse activated = activator.HandleRequest(request);
+			activated.EnsureAcknowledgedHelper(request.Operation, request.OperationId, request.HelperIdentity);
+			Assert.AreEqual(request.Activation.CertificateFingerprint, activated.CertificateFingerprint);
+			request.Operation = "status-identified";
+			Assert.IsTrue(activator.HandleRequest(request).CanRollback);
+			request.Operation = "rollback-identified";
+			request.OperationId = Guid.NewGuid();
+			request.ExpectedCertificateFingerprint = activated.CertificateFingerprint;
+			ServerCertificateActivationPipeResponse rolledBack = activator.HandleRequest(request);
+			rolledBack.EnsureAcknowledgedHelper(request.Operation, request.OperationId, request.HelperIdentity);
+			Assert.AreEqual(request.Activation.ExpectedPreviousCertificateFingerprint, rolledBack.PreviousCertificateFingerprint);
+			request.Operation = "status-identified";
+			Assert.IsFalse(activator.HandleRequest(request).CanRollback);
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
 	[SupportedOSPlatform("linux")]
 	private static void VerifyLiveCertificateProbe()
 	{
@@ -92,6 +476,7 @@ public class LinuxServerCertificateKeysTests
 		var listener = new TcpListener(IPAddress.Loopback, 0);
 		Task server = null;
 		int failIssued = 0;
+		int servePrevious = 0;
 		try
 		{
 			using ECDsa oldKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
@@ -124,7 +509,9 @@ public class LinuxServerCertificateKeysTests
 					try
 					{
 						using TcpClient client = await listener.AcceptTcpClientAsync(cancellation.Token);
-						using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12FromFile(path, password);
+						using X509Certificate2 certificate = Volatile.Read(ref servePrevious) != 0
+							? X509CertificateLoader.LoadPkcs12(oldCertificate.Export(X509ContentType.Pkcs12, password), password)
+							: X509CertificateLoader.LoadPkcs12FromFile(path, password);
 						using var stream = new SslStream(client.GetStream(), leaveInnerStreamOpen: false);
 						await stream.AuthenticateAsServerAsync(certificate);
 						using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true);
@@ -144,6 +531,8 @@ public class LinuxServerCertificateKeysTests
 					catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { break; }
 					catch (SocketException) when (cancellation.IsCancellationRequested) { break; }
 					catch (ObjectDisposedException) when (cancellation.IsCancellationRequested) { break; }
+					catch (IOException) when (Volatile.Read(ref servePrevious) != 0) { }
+					catch (AuthenticationException) when (Volatile.Read(ref servePrevious) != 0) { }
 				}
 			});
 			var fence = new LinuxServerCertificateOperationFence(directory);
@@ -152,6 +541,12 @@ public class LinuxServerCertificateKeysTests
 			var transaction = new LinuxServerCertificateTransaction(directory, path, password, url);
 			transaction.Activate(identity, Guid.NewGuid(), request);
 			Assert.IsTrue(transaction.GetStatus(identity).CanRollback);
+			Volatile.Write(ref servePrevious, 1);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.GetStatus(identity));
+			Volatile.Write(ref servePrevious, 0);
+			Volatile.Write(ref failIssued, 1);
+			Assert.ThrowsExactly<InvalidOperationException>(() => transaction.GetStatus(identity));
+			Volatile.Write(ref failIssued, 0);
 			transaction.Rollback(identity, Guid.NewGuid(), issuedFingerprint);
 
 			Volatile.Write(ref failIssued, 1);
@@ -219,7 +614,7 @@ public class LinuxServerCertificateKeysTests
 			transaction.Rollback(identity, Guid.NewGuid(), issuedFingerprint);
 			Assert.IsFalse(File.Exists(journalPath));
 			Assert.AreEqual(request.ExpectedPreviousCertificateFingerprint, transaction.GetStatus(identity).CurrentCertificateFingerprint);
-			Assert.AreEqual(2, probes);
+			Assert.AreEqual(4, probes);
 
 			var failing = new LinuxServerCertificateTransaction(directory, path, password, url, (fingerprint, _) =>
 			{
@@ -415,19 +810,26 @@ public class LinuxServerCertificateKeysTests
 
 			File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
 			Assert.ThrowsExactly<InvalidOperationException>(() => LinuxServerCertificateKeys.Open(directory, result.KeyId));
+			Assert.ThrowsExactly<InvalidOperationException>(() => LinuxServerCertificateKeys.Delete(directory, result.KeyId));
 			File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 			Assert.AreEqual(0, Syscall.link(path, path + ".hard"));
 			Assert.ThrowsExactly<InvalidOperationException>(() => LinuxServerCertificateKeys.Open(directory, result.KeyId));
+			Assert.ThrowsExactly<InvalidOperationException>(() => LinuxServerCertificateKeys.Delete(directory, result.KeyId));
 			File.Delete(path + ".hard");
 			File.Move(path, path + ".real");
 			File.CreateSymbolicLink(path, path + ".real");
 			Assert.ThrowsExactly<InvalidOperationException>(() => LinuxServerCertificateKeys.Open(directory, result.KeyId));
+			Assert.ThrowsExactly<InvalidOperationException>(() => LinuxServerCertificateKeys.Delete(directory, result.KeyId));
 			File.Delete(path);
 			File.Move(path + ".real", path);
 			using (var file = new FileStream(path, FileMode.Append, FileAccess.Write))
 				file.WriteByte(0);
 			Assert.ThrowsExactly<CryptographicException>(() => LinuxServerCertificateKeys.Open(directory, result.KeyId));
 			Assert.ThrowsExactly<ArgumentException>(() => LinuxServerCertificateKeys.Open(directory, Guid.Empty));
+			Assert.ThrowsExactly<ArgumentException>(() => LinuxServerCertificateKeys.Delete(directory, Guid.Empty));
+			LinuxServerCertificateKeys.Delete(directory, result.KeyId);
+			Assert.IsFalse(File.Exists(path));
+			Assert.ThrowsExactly<IOException>(() => LinuxServerCertificateKeys.Delete(directory, result.KeyId));
 		}
 		finally
 		{

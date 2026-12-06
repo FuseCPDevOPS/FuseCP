@@ -42,6 +42,7 @@ namespace FuseCP.Server
 					stream.Flush(flushToDisk: true);
 				}
 				LinuxServerFileSecurity.ValidatePrivateFile(path);
+				LinuxServerFileSecurity.FlushDirectory(directory);
 				return new ServerCertificateSigningRequest { KeyId = keyId, Request = csr };
 			}
 			catch (Exception ex) when (!(ex is OutOfMemoryException) &&
@@ -49,7 +50,11 @@ namespace FuseCP.Server
 			{
 				if (created)
 				{
-					try { File.Delete(path); }
+					try
+					{
+						File.Delete(path);
+						LinuxServerFileSecurity.FlushDirectory(directory);
+					}
 					catch (Exception cleanupException) when (!(cleanupException is OutOfMemoryException) &&
 						!(cleanupException is StackOverflowException) && !(cleanupException is AccessViolationException))
 					{
@@ -62,6 +67,15 @@ namespace FuseCP.Server
 			{
 				CryptographicOperations.ZeroMemory(privateKey);
 			}
+		}
+
+		internal static void Delete(string directory, Guid keyId)
+		{
+			LinuxServerFileSecurity.ValidateConfigurationDirectory(directory);
+			string path = GetPath(directory, keyId);
+			LinuxServerFileSecurity.ValidatePrivateFile(path);
+			File.Delete(path);
+			LinuxServerFileSecurity.FlushDirectory(directory);
 		}
 
 		internal static ECDsa Open(string directory, Guid keyId)

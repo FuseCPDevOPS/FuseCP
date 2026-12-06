@@ -11,11 +11,21 @@ mkdir -p "$fixture/systemd" "$fixture/run"
 export FUSECP_TEST_LOG="$fixture/log"
 export FUSECP_TEST_STATE=inactive
 export FUSECP_TEST_FAIL=
+export FUSECP_TEST_ACTIVATOR_STATE=
+export FUSECP_TEST_FAIL_SERVICE=
 cat > "$fixture/systemctl" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >> "$FUSECP_TEST_LOG"
-if [ "$1" = "$FUSECP_TEST_FAIL" ]; then exit 1; fi
-if [ "$1" = show ]; then printf '%s\n' "$FUSECP_TEST_STATE"; fi
+if [ "$1" = "$FUSECP_TEST_FAIL" ] && {
+    [ -z "$FUSECP_TEST_FAIL_SERVICE" ] || [ "$2" = "$FUSECP_TEST_FAIL_SERVICE" ];
+}; then exit 1; fi
+if [ "$1" = show ]; then
+    case "$*" in
+        *fusecp-server-certificate-activator.service)
+            printf '%s\n' "${FUSECP_TEST_ACTIVATOR_STATE:-$FUSECP_TEST_STATE}" ;;
+        *) printf '%s\n' "$FUSECP_TEST_STATE" ;;
+    esac
+fi
 EOF
 chmod 700 "$fixture/systemctl"
 . "$(dirname "$0")/package-service-functions.sh"
@@ -25,10 +35,14 @@ for state in active activating reloading; do
     export FUSECP_TEST_STATE=$state
     fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
     test -f "$fixture/run/fusecp-server-package-restart"
+    test -f "$fixture/run/fusecp-server-activator-package-restart"
     fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
     test ! -e "$fixture/run/fusecp-server-package-restart"
+    test ! -e "$fixture/run/fusecp-server-activator-package-restart"
     grep -q '^stop fusecp-server.service$' "$fixture/log"
     grep -q '^start fusecp-server.service$' "$fixture/log"
+    grep -q '^stop fusecp-server-certificate-activator.service$' "$fixture/log"
+    grep -q '^start fusecp-server-certificate-activator.service$' "$fixture/log"
 done
 
 for state in inactive failed deactivating; do
@@ -41,6 +55,10 @@ for state in inactive failed deactivating; do
         echo "A $state Server was unexpectedly started." >&2
         exit 1
     fi
+    if grep -q '^start fusecp-server-certificate-activator.service$' "$fixture/log"; then
+        echo "A $state activator was unexpectedly started." >&2
+        exit 1
+    fi
     if [ "$state" = deactivating ]; then
         grep -q '^stop fusecp-server.service$' "$fixture/log"
     fi
@@ -48,10 +66,55 @@ done
 
 : > "$fixture/log"
 fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" no
-if grep -q '^start fusecp-server.service$' "$fixture/log"; then
-    echo "A fresh install unexpectedly started Server." >&2
+if grep -q '^start fusecp-server' "$fixture/log"; then
+    echo "A fresh install unexpectedly started a FuseCP service." >&2
     exit 1
 fi
+
+export FUSECP_TEST_STATE=inactive FUSECP_TEST_ACTIVATOR_STATE=active
+: > "$fixture/log"
+fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
+test ! -e "$fixture/run/fusecp-server-package-restart"
+test -f "$fixture/run/fusecp-server-activator-package-restart"
+export FUSECP_TEST_FAIL=start FUSECP_TEST_FAIL_SERVICE=fusecp-server-certificate-activator.service
+if fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes; then
+    echo "A failed activator restart was ignored." >&2
+    exit 1
+fi
+test -f "$fixture/run/fusecp-server-activator-package-restart"
+export FUSECP_TEST_FAIL= FUSECP_TEST_FAIL_SERVICE=
+fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
+test ! -e "$fixture/run/fusecp-server-activator-package-restart"
+if grep -q '^start fusecp-server.service$' "$fixture/log"; then
+    echo "An inactive Server was unexpectedly started." >&2
+    exit 1
+fi
+export FUSECP_TEST_ACTIVATOR_STATE=
+
+export FUSECP_TEST_STATE=active
+export FUSECP_TEST_FAIL=stop FUSECP_TEST_FAIL_SERVICE=fusecp-server-certificate-activator.service
+if fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"; then
+    echo "A failed activator stop was ignored." >&2
+    exit 1
+fi
+test -f "$fixture/run/fusecp-server-package-restart"
+test -f "$fixture/run/fusecp-server-activator-package-restart"
+export FUSECP_TEST_FAIL= FUSECP_TEST_FAIL_SERVICE=
+fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
+test ! -e "$fixture/run/fusecp-server-package-restart"
+test ! -e "$fixture/run/fusecp-server-activator-package-restart"
+
+: > "$fixture/run/fusecp-server-activator-package-restart"
+: > "$fixture/log"
+if fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"; then
+    echo "An upgrade accepted a pending activator restart." >&2
+    exit 1
+fi
+if grep -q '^stop ' "$fixture/log"; then
+    echo "A pending activator restart stopped another service." >&2
+    exit 1
+fi
+rm "$fixture/run/fusecp-server-activator-package-restart"
 
 export FUSECP_TEST_FAIL=show
 if fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"; then
@@ -99,5 +162,6 @@ test ! -e "$fixture/run/fusecp-server-package-restart"
 : > "$fixture/log"
 fusecp_remove_service "$fixture/systemd" "$fixture/systemctl"
 grep -q '^stop fusecp-server.service$' "$fixture/log"
+grep -q '^stop fusecp-server-certificate-activator.service$' "$fixture/log"
 grep -q '^disable fusecp-server.service$' "$fixture/log"
 echo "Linux package service lifecycle checks passed."

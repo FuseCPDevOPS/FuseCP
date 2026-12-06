@@ -32,6 +32,15 @@ namespace FuseCP.Server
 
 		public static void Main(string[] args)
 		{
+			if (args.Any(argument =>
+				string.Equals(argument, "--linux-server-certificate-activation-service", StringComparison.Ordinal)))
+			{
+				if (!System.OperatingSystem.IsLinux())
+					throw new PlatformNotSupportedException("The Linux Server certificate activator requires Linux.");
+				LinuxServerCertificateActivatorService.Run();
+				return;
+			}
+
 			const string linuxServiceArgument = "--fusecp-linux-service";
 			if (args.Any(argument => string.Equals(argument, linuxServiceArgument, StringComparison.Ordinal)))
 			{

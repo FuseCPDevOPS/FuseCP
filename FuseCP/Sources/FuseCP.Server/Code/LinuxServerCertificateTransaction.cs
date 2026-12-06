@@ -183,6 +183,7 @@ namespace FuseCP.Server
 			if (journal != null && current != journal.PreviousFingerprint && current != journal.NewFingerprint)
 				throw new InvalidOperationException("The active certificate does not match the retained activation.");
 			bool canRollback = journal != null && current == journal.NewFingerprint;
+			probe(current, canRollback);
 			return new ServerCertificateActivationStatus
 			{
 				CurrentCertificateFingerprint = current,

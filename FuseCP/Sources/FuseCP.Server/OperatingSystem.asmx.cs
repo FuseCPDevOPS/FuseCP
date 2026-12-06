@@ -86,7 +86,9 @@ namespace FuseCP.Server
 			get
 			{
 				IHostingServiceProvider provider = base.Provider;
-				if (provider is IWindowsOperatingSystem && provider is IIdentifiedServerCertificateOperatingSystem identified)
+				if ((provider is IWindowsOperatingSystem ||
+					(System.OperatingSystem.IsLinux() && provider is IUnixOperatingSystem)) &&
+					provider is IIdentifiedServerCertificateOperatingSystem identified)
 					return identified;
 				throw new NotSupportedException("The configured operating-system provider does not support identified Server certificate operations.");
 			}
@@ -105,11 +107,15 @@ namespace FuseCP.Server
 		{
 			try
 			{
-				_ = WinProvider;
-				if (!System.OperatingSystem.IsWindows())
-					throw new PlatformNotSupportedException("Server certificate address discovery requires Windows.");
-
-				return ServerCertificateAddresses.Discover();
+				if (Provider is IWindowsOperatingSystem)
+				{
+					if (!System.OperatingSystem.IsWindows())
+						throw new PlatformNotSupportedException("Windows Server certificate address discovery requires Windows.");
+					return ServerCertificateAddresses.Discover();
+				}
+				if (System.OperatingSystem.IsLinux() && base.Provider is IUnixOperatingSystem)
+					return LinuxServerCertificateAddresses.Discover();
+				throw new NotSupportedException("The configured operating-system provider does not support Server certificate address discovery.");
 			}
 			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 			{
@@ -124,7 +130,13 @@ namespace FuseCP.Server
 			try
 			{
 				Log.WriteStart("'{0}' CreateServerCertificateSigningRequest", ProviderSettings.ProviderName);
-				var result = WinProvider.CreateServerCertificateSigningRequest();
+				ServerCertificateSigningRequest result;
+				if (Provider is IWindowsOperatingSystem windows)
+					result = windows.CreateServerCertificateSigningRequest();
+				else if (base.Provider is IUnixOperatingSystem && base.Provider is IServerCertificateKeyOperatingSystem keys)
+					result = keys.CreateServerCertificateSigningRequest();
+				else
+					throw new NotSupportedException("The configured operating-system provider does not support Server certificate key operations.");
 				Log.WriteEnd("'{0}' CreateServerCertificateSigningRequest", ProviderSettings.ProviderName);
 				return result;
 			}
@@ -141,7 +153,12 @@ namespace FuseCP.Server
 			try
 			{
 				Log.WriteStart("'{0}' DeleteServerCertificatePrivateKey", ProviderSettings.ProviderName);
-				WinProvider.DeleteServerCertificatePrivateKey(keyId);
+				if (Provider is IWindowsOperatingSystem windows)
+					windows.DeleteServerCertificatePrivateKey(keyId);
+				else if (base.Provider is IUnixOperatingSystem && base.Provider is IServerCertificateKeyOperatingSystem keys)
+					keys.DeleteServerCertificatePrivateKey(keyId);
+				else
+					throw new NotSupportedException("The configured operating-system provider does not support Server certificate key operations.");
 				Log.WriteEnd("'{0}' DeleteServerCertificatePrivateKey", ProviderSettings.ProviderName);
 			}
 			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))

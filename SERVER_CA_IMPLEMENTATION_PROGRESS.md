@@ -1247,3 +1247,105 @@ the CA or live fingerprint security.
   user chose to retain pin-based trust, so no trust-store change was made.
 - Automatic renewal, CA-root trust distribution, protected CA backup/recovery,
   installer integration, and clean-install validation remain outstanding.
+
+## Linux provider key operations (2026-12-06)
+
+- The Unix provider now implements CSR creation and private-key deletion through
+  the authenticated Server OS endpoint, using the root-protected Linux Server
+  configuration directory. Linux enrollment remains disabled.
+- An isolated Unix provider build and Server project build passed. An isolated
+  Ubuntu 24.04 WSL exercise passed against the actual provider, and seven
+  focused certificate test methods passed when invoked by a standalone harness.
+  This is not a SOAP, systemd, crash-recovery, or distribution-matrix test.
+- At that checkpoint, Linux address discovery, activator IPC, protected signing,
+  Enterprise coordination and end-to-end deployment validation were still
+  outstanding.
+
+## Linux discovery and activator prototype (2026-12-06)
+
+- Added Linux netlink address discovery and identified provider calls to an
+  experimental root-only Unix socket activator. Both socket peers are checked
+  with Linux peer credentials; legacy unfenced activation remains unsupported
+  on Linux. An uninstalled systemd unit is supplied for further development.
+- An isolated Ubuntu 24.04 WSL mount namespace exercised identified socket
+  status, identity mismatch, operation fencing, live TLS activation and
+  rollback, failed-WSDL automatic recovery, and rejection of an unprivileged
+  socket peer. A test TLS/WSDL listener stood in for a deployed Server.
+  Eleven focused test methods passed in a standalone harness. The isolated
+  Server and Unix provider builds and solution sync check passed.
+- `systemd-analyze verify` did not pass: the prototype Server executable was
+  not installed at the unit's configured path, and the Windows-mounted unit
+  had executable and world-writable mode bits in WSL. No service was installed
+  or started. Real systemd, crash recovery, authenticated SOAP, the complete CI
+  runner and a complete enrollment were not tested.
+- Linux signing, Enterprise coordination, enrollment, renewal, independent
+  bootstrap pin verification end to end, packaging, notices, and distribution
+  validation remain incomplete. Keep Linux enrollment disabled.
+- An experimental Linux CA key backend creates P-384 authorities and exports
+  their keys only as AES-256-encrypted PKCS#8. It rejects plaintext, weak or
+  malformed encryption, incorrect credentials, and mismatched keys; existing
+  supported P-256 and RSA CA keys can also be opened. Four focused tests passed
+  in the installer test project on Windows; the release-filtered installer
+  suite passed all 18 tests in Ubuntu 24.04 WSL with private `/root` and `/run`
+  mounts. This is not a credential provider, provisioning flow, signer service,
+  or backup procedure.
+- Enterprise issuance now explicitly rejects non-Windows Servers until the
+  complete Linux enrollment and recovery path is ready. This prevents the new
+  Unix CSR support from allowing an issued certificate that cannot be activated.
+  An isolated SQLite regression test verified the Linux rejection and that a
+  Windows Server still reaches the existing service check.
+
+## Linux signer service prototype (2026-12-06)
+
+- Added an uninstalled signer service and client using distinct non-root
+  identities and Unix peer credentials. The client verifies the signer UID
+  before sending a request and checks the configured CA, public key, SANs,
+  chain and expiry in the response. The signer accepts only the configured
+  Enterprise UID and uses the existing certificate issuer.
+- The unit loads the CA password using systemd encrypted credentials. The key
+  remains encrypted PKCS#8 on disk; the unlocked signing key exists only in
+  the dedicated signer process. Setup and installation are not yet implemented.
+- Separate signer and Enterprise processes in a private Ubuntu WSL mount
+  namespace successfully exercised issuance and rejection of incorrect signer
+  identity, CA fingerprint and unauthorized Enterprise peer. The credential
+  files were simulated in private memory-backed mounts; this was not a real
+  systemd credential or service installation test.
+- The isolated Server and Enterprise code builds passed, and the 21
+  release-filtered installer tests passed in Ubuntu WSL, including an actual
+  unprivileged peer and activator startup-failure propagation.
+- `systemd-analyze verify` could not pass because the prototype Enterprise
+  executable is not installed at the unit's configured path. WSL also reported
+  executable and world-writable mode bits on the Windows-mounted unit.
+- Activator background failures now propagate to the process exit status rather
+  than being reported as a successful service stop. Linux enrollment remains
+  disabled pending provisioning, Enterprise integration, real systemd and
+  end-to-end recovery validation.
+- Enterprise now selects the signer by its own operating system; Linux requires
+  an explicitly configured signer UID and CA thumbprint. Windows Server
+  issuance through a Linux Enterprise signer has not been tested end to end.
+- The Build workflow (`deploy-release.yaml`) has a manual Linux-only option to produce
+  explicitly experimental Debian and RPM Server artifacts with checksums.
+  These are Actions artifacts, not published release assets. The Linux setup
+  and certificate suite passed 22 tests in an isolated Ubuntu WSL namespace;
+  real systemd installation and managed Linux enrollment remain unvalidated.
+- The experimental Server packages include the activator unit. Fresh HTTPS
+  setup offers an opt-in to live reload but does not enable or start the unit.
+  Mocked package lifecycle checks and Debian/RPM content fixtures passed;
+  they did not install real packages or exercise real systemd upgrades.
+
+## Linux identified preflight (2026-12-06)
+
+- The authenticated, pinned recovery connection can now prepare and record a
+  Linux helper identity. Linux cannot use the legacy fencing or status calls;
+  recovery and enrollment remain disabled.
+- An isolated SQLite and loopback TLS harness exercised identity preparation,
+  authentication and pin rejection, changed targets, and database failures on
+  Windows and Linux. It does not exercise a deployed Server, systemd, activation,
+  renewal, or crash recovery. The isolated source build used existing dependency
+  binaries and reported two assembly-version conflict warnings.
+- Linux identified status now probes the live HTTPS certificate and WSDL before
+  reporting the disk binding. Four focused tests passed in a private Ubuntu WSL
+  mount, including stale TLS, invalid WSDL, and propagation through the Unix
+  socket. The isolated harness build used existing dependency binaries and
+  reported a System.Security.Permissions version-conflict warning. This does
+  not validate deployed systemd services or end-to-end enrollment and recovery.

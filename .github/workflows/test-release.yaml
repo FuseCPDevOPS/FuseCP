@@ -389,13 +389,13 @@ jobs:
       run: |
         set -eu
         project=FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/FuseCP.UniversalInstaller.Tests.csproj
-        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests'
+        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests'
         dotnet test "$project" --configuration Release --filter "$filter"
         sudo env DOTNET_CLI_TELEMETRY_OPTOUT=1 "$(command -v dotnet)" vstest \
           "$GITHUB_WORKSPACE/FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/bin/Release/net10.0/FuseCP.UniversalInstaller.Tests.dll" \
           "--TestCaseFilter:$filter" \
           '--logger:trx;LogFileName=linux-setup.trx' "--ResultsDirectory:$RUNNER_TEMP/fusecp-linux-setup"
-        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and counters.get("executed") == "9" and counters.get("passed") == "9", "All Linux setup and certificate tests must execute and pass"' \
+        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and counters.get("executed") == "22" and counters.get("passed") == "22", "All Linux setup and certificate tests must execute and pass"' \
           "$RUNNER_TEMP/fusecp-linux-setup/linux-setup.trx"
 
   LinuxPackageBuild:
@@ -451,6 +451,7 @@ jobs:
         for contents in "$RUNNER_TEMP/fusecp-deb-contents" "$RUNNER_TEMP/fusecp-rpm-contents"; do
           grep -q 'usr/bin/fusecp-server-setup' "$contents"
           grep -q 'usr/lib/systemd/system/fusecp-server.service' "$contents"
+          grep -q 'usr/lib/systemd/system/fusecp-server-certificate-activator.service' "$contents"
           if grep -q 'etc/fusecp/server' "$contents"; then
             echo 'Package unexpectedly contains Server configuration.' >&2
             exit 1

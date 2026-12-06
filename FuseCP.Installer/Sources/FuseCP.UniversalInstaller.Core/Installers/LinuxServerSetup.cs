@@ -31,6 +31,7 @@ public sealed class LinuxServerSetupOptions
 	public byte[] CertificateBytes { get; set; }
 	public string CertificatePassword { get; set; }
 	public bool AllowInsecureHttp { get; set; }
+	public bool EnableExperimentalCertificateActivator { get; set; }
 }
 
 public static class LinuxServerSetup
@@ -81,6 +82,14 @@ public static class LinuxServerSetup
 				throw new InvalidOperationException("Unknown transport choice; no configuration was written.");
 		}
 
+		if (options.CertificateMode != LinuxServerCertificateMode.Http)
+		{
+			Console.WriteLine("Experimental certificate activator: not production-ready; managed enrollment remains disabled.");
+			Console.WriteLine("This opts into live TLS certificate reload; it does not start or enable the activator.");
+			options.EnableExperimentalCertificateActivator = string.Equals(
+				ReadLine("Configure experimental live reload? [y/N]: ").Trim(), "y", StringComparison.OrdinalIgnoreCase);
+		}
+
 		if (!string.Equals(ReadLine("Create a new Server configuration? [y/N]: ").Trim(), "y", StringComparison.OrdinalIgnoreCase))
 		{
 			Console.WriteLine("Setup cancelled; no configuration was written.");
@@ -98,6 +107,8 @@ public static class LinuxServerSetup
 		}
 		Console.WriteLine("Review the configuration and firewall, then run: systemctl daemon-reload");
 		Console.WriteLine("To enable and start the Server: systemctl enable --now fusecp-server");
+		if (options.EnableExperimentalCertificateActivator)
+			Console.WriteLine("The experimental root-only activator must be reviewed and started separately; managed enrollment remains disabled.");
 	}
 
 	public static string Provision(string directory, LinuxServerSetupOptions options)
@@ -116,6 +127,8 @@ public static class LinuxServerSetup
 			throw new InvalidOperationException("Unknown Server transport choice.");
 		if (options.CertificateMode == LinuxServerCertificateMode.Http && !options.AllowInsecureHttp)
 			throw new InvalidOperationException("Unencrypted HTTP requires explicit confirmation.");
+		if (options.CertificateMode == LinuxServerCertificateMode.Http && options.EnableExperimentalCertificateActivator)
+			throw new InvalidOperationException("The experimental certificate activator requires HTTPS.");
 
 		byte[] certificateBytes = null;
 		byte[] publicCertificate = null;
@@ -148,7 +161,11 @@ public static class LinuxServerSetup
 		{
 			applicationUrls = url,
 			Server = new { Password = CryptoUtils.ComputeSHAServerPassword(options.ServerPassword) },
-			LinuxServer = new { AllowInsecureHttp = options.CertificateMode == LinuxServerCertificateMode.Http },
+			LinuxServer = new
+			{
+				AllowInsecureHttp = options.CertificateMode == LinuxServerCertificateMode.Http,
+				LiveCertificateReload = options.EnableExperimentalCertificateActivator
+			},
 			ServerCertificate = certificateBytes == null ? null : new
 			{
 				File = Path.Combine(directory, "server.pfx"),

@@ -37,16 +37,22 @@
 # refer to https://github.com/microsoft/github-actions-for-desktop-apps
 
 name: Build
-run-name: ${{ github.event.head_commit.message }} by @${{ github.actor }}
+run-name: ${{ github.event.head_commit.message || format('Build {0}', github.ref_name) }} by @${{ github.actor }}
 
 on:
+  workflow_dispatch:
+    inputs:
+      linux_test_only:
+        description: "Build only the experimental Linux Server test packages"
+        type: boolean
+        default: true
   push:
     branches: [ "release", "main" ]
   pull_request:
     branches: [ "release" ]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.linux_test_only && 'linux-test' || 'build' }}
   cancel-in-progress: true
 
 env:
@@ -55,6 +61,7 @@ env:
 jobs:
 
   build:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.linux_test_only == false }}
 
     strategy:
       matrix:
@@ -223,3 +230,85 @@ jobs:
     #  continue-on-error: true
     #  run: |
     #    dotnet test FuseCP.Tests.sln -v n --logger trx --configuration Release
+
+  LinuxServerExperimental:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v5
+      with:
+        submodules: recursive
+
+    - name: Install .NET 10 SDK
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Install package build tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends rpm zstd
+
+    - name: Test Linux setup and certificate components
+      shell: bash
+      run: |
+        set -euo pipefail
+        project=FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/FuseCP.UniversalInstaller.Tests.csproj
+        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests'
+        dotnet test "$project" --configuration Release --filter "$filter"
+        sudo env DOTNET_CLI_TELEMETRY_OPTOUT=1 "$(command -v dotnet)" vstest \
+          "$GITHUB_WORKSPACE/FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/bin/Release/net10.0/FuseCP.UniversalInstaller.Tests.dll" \
+          "--TestCaseFilter:$filter" \
+          '--logger:trx;LogFileName=linux-setup.trx' "--ResultsDirectory:$RUNNER_TEMP/fusecp-linux-setup"
+        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and counters.get("executed") == "22" and counters.get("passed") == "22", "All Linux setup and certificate tests must execute and pass"' \
+          "$RUNNER_TEMP/fusecp-linux-setup/linux-setup.trx"
+
+    - name: Build and verify experimental Linux Server packages
+      shell: bash
+      run: |
+        set -euo pipefail
+        server="$RUNNER_TEMP/fusecp-package-server"
+        installer="$RUNNER_TEMP/fusecp-package-installer"
+        packages="$RUNNER_TEMP/fusecp-experimental-linux"
+        version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+        mkdir "$packages"
+        dotnet publish FuseCP/Sources/FuseCP.Server/FuseCP.Server.csproj \
+          --configuration Release --runtime linux-x64 --self-contained true --output "$server"
+        dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
+          --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
+          -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
+        sudo bash FuseCP.Installer/Sources/LinuxServer/test-live-certificate.sh "$server/FuseCP.Server"
+        bash FuseCP.Installer/Sources/LinuxServer/build-packages.sh \
+          "$version" "$server" "$installer" "$RUNNER_TEMP/fusecp-package-build" "$packages"
+        deb="$packages/fusecp-server_${version}_amd64.deb"
+        rpm="$packages/fusecp-server_${version}_x86_64.rpm"
+        expected="$(bash FuseCP.Installer/Sources/LinuxServer/package-version.sh "$version")"
+        test "$(dpkg-deb --field "$deb" Version)" = "$expected"
+        test "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$rpm")" = "$expected-1"
+        dpkg-deb --contents "$deb" > "$RUNNER_TEMP/fusecp-deb-contents"
+        rpm -qpl "$rpm" > "$RUNNER_TEMP/fusecp-rpm-contents"
+        for contents in "$RUNNER_TEMP/fusecp-deb-contents" "$RUNNER_TEMP/fusecp-rpm-contents"; do
+          grep -q 'usr/bin/fusecp-server-setup' "$contents"
+          grep -q 'usr/lib/systemd/system/fusecp-server.service' "$contents"
+          grep -q 'usr/lib/systemd/system/fusecp-server-certificate-activator.service' "$contents"
+          if grep -q 'etc/fusecp/server' "$contents"; then
+            echo 'Package unexpectedly contains Server configuration.' >&2
+            exit 1
+          fi
+        done
+        printf '%s\n' \
+          'EXPERIMENTAL: For disposable testing only; not a production release.' \
+          'Managed Linux certificate enrollment is not yet enabled.' > "$packages/WARNING.txt"
+        (cd "$packages" && sha256sum ./*.deb ./*.rpm > SHA256SUMS)
+
+    - name: Upload experimental Linux Server packages
+      uses: actions/upload-artifact@v7
+      with:
+        name: experimental-linux-server-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/fusecp-experimental-linux/
+        if-no-files-found: error
+        retention-days: 7

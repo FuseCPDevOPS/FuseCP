@@ -21,6 +21,10 @@ done
 for directory in "$server" "$installer" "$output"; do
     [ -d "$directory" ] || { echo "Required directory is missing: $directory" >&2; exit 1; }
 done
+server=$(cd "$server" && pwd -P)
+installer=$(cd "$installer" && pwd -P)
+output=$(cd "$output" && pwd -P)
+work="$(cd "$(dirname "$work")" && pwd -P)/$(basename "$work")"
 for file in FuseCP.Server FuseCP.Server.dll libcoreclr.so libhostfxr.so Mono.Unix.dll libMono.Unix.so; do
     [ -f "$server/$file" ] || { echo "Server payload is missing $file." >&2; exit 1; }
 done
@@ -61,7 +65,7 @@ deb="$work/deb"
 top="$work/rpmbuild"
 mkdir -p "$payload/usr/lib/fusecp/server" "$payload/usr/lib/fusecp/installer" \
     "$payload/usr/lib/systemd/system" "$payload/usr/bin" "$deb/DEBIAN" \
-    "$top/BUILD" "$top/BUILDROOT" "$top/RPMS" "$top/SOURCES" "$top/SPECS" "$top/SRPMS"
+    "$top/BUILD" "$top/BUILDROOT" "$top/RPMS" "$top/SOURCES" "$top/SPECS" "$top/SRPMS" "$top/tmp"
 cp -a "$server/." "$payload/usr/lib/fusecp/server/"
 cp -a "$installer/." "$payload/usr/lib/fusecp/installer/"
 find "$payload" -type d -exec chmod 755 {} +
@@ -71,6 +75,7 @@ for executable in "$payload/usr/lib/fusecp/server/createdump" "$payload/usr/lib/
     if [ -f "$executable" ]; then chmod 755 "$executable"; fi
 done
 install -m 644 "$source_dir/fusecp-server.service" "$payload/usr/lib/systemd/system/fusecp-server.service"
+install -m 644 "$source_dir/fusecp-server-certificate-activator.service" "$payload/usr/lib/systemd/system/fusecp-server-certificate-activator.service"
 install -m 755 "$source_dir/fusecp-server-setup" "$payload/usr/bin/fusecp-server-setup"
 cp -a "$payload/." "$deb/"
 
@@ -138,6 +143,7 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 /usr/lib/fusecp/server
 /usr/lib/fusecp/installer
 /usr/lib/systemd/system/fusecp-server.service
+/usr/lib/systemd/system/fusecp-server-certificate-activator.service
 /usr/bin/fusecp-server-setup
 EOF
 for section in pre post preun postun; do
@@ -164,6 +170,7 @@ EOF
     esac
 done
 rpmbuild --define "_topdir $top" --define "_fusecp_payload $payload" \
+    --define "_tmppath $top/tmp" \
     --define "_build_name_fmt %{ARCH}/%{NAME}.%{ARCH}.rpm" \
     --define "_binary_payload w6.zstdio" --buildroot "$top/BUILDROOT/package" --target x86_64 -bb "$spec"
 rpm_built="$top/RPMS/x86_64/fusecp-server.x86_64.rpm"

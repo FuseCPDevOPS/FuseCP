@@ -14,7 +14,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
-using System.Buffers.Binary;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.Versioning;
@@ -29,6 +28,9 @@ using FuseCP.Providers.OS;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using SignRequest = FuseCP.EnterpriseServer.ServerCertificateSignRequest;
+using SignResponse = FuseCP.EnterpriseServer.ServerCertificateSignResponse;
+using static FuseCP.EnterpriseServer.ServerCertificateSignerProtocol;
 
 namespace FuseCP.EnterpriseServer
 {
@@ -36,7 +38,6 @@ namespace FuseCP.EnterpriseServer
 	{
 		public const string ServiceName = "FuseCP.CertificateSigner";
 		public const string PipeName = "FuseCP.ServerCertificateSigner";
-		private const int MaximumMessageBytes = 32 * 1024;
 		private const int ConnectionTimeoutMilliseconds = 5000;
 
 		public static ServerCertificateEnrollmentResult Issue(byte[] certificateSigningRequest, Uri serverUrl, string[] discoveredAddresses)
@@ -93,50 +94,6 @@ namespace FuseCP.EnterpriseServer
 			};
 		}
 
-		private static void ValidateResponse(
-			SignResponse response,
-			byte[] certificateSigningRequest,
-			Uri serverUrl,
-			string[] discoveredAddresses,
-			string expectedAuthorityThumbprint)
-		{
-			using X509Certificate2 authority = X509CertificateLoader.LoadCertificate(response.AuthorityCertificate);
-			if (!string.Equals(authority.Thumbprint, expectedAuthorityThumbprint, StringComparison.OrdinalIgnoreCase) ||
-				!string.Equals(response.AuthorityThumbprint, expectedAuthorityThumbprint, StringComparison.OrdinalIgnoreCase))
-				throw new CryptographicException("The certificate signer returned an unexpected CA certificate.");
-
-			using X509Certificate2 certificate = X509CertificateLoader.LoadCertificate(response.Certificate);
-			CertificateRequest signingRequest = CertificateRequest.LoadSigningRequest(
-				certificateSigningRequest,
-				HashAlgorithmName.SHA256,
-				CertificateRequestLoadOptions.Default,
-				RSASignaturePadding.Pkcs1);
-			if (!HasSamePublicKey(signingRequest.PublicKey, certificate.PublicKey) ||
-				!ServerCertificateIssuer.HasExpectedSubjectAlternativeNames(certificate, serverUrl, discoveredAddresses))
-				throw new CryptographicException("The certificate signer returned a certificate for a different key or subject alternative names.");
-
-			using var chain = new X509Chain();
-			chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-			chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-			chain.ChainPolicy.CustomTrustStore.Add(authority);
-			if (!chain.Build(certificate))
-				throw new CryptographicException("The certificate signer returned a certificate that does not chain to the configured CA.");
-
-			if (response.NotAfterUtc.ToUniversalTime() != certificate.NotAfter.ToUniversalTime())
-				throw new InvalidDataException("The certificate signer returned an inconsistent certificate expiry.");
-		}
-
-		private static bool HasSamePublicKey(PublicKey first, PublicKey second)
-		{
-			return string.Equals(first.Oid.Value, second.Oid.Value, StringComparison.Ordinal) &&
-				CryptographicOperations.FixedTimeEquals(
-					first.EncodedKeyValue.RawData,
-					second.EncodedKeyValue.RawData) &&
-				CryptographicOperations.FixedTimeEquals(
-					first.EncodedParameters.RawData,
-					second.EncodedParameters.RawData);
-		}
-
 		[SupportedOSPlatform("windows")]
 		public static void RunAsService(string[] args)
 		{
@@ -168,59 +125,6 @@ namespace FuseCP.EnterpriseServer
 			}
 
 			throw new ArgumentException($"The required '{name}' service argument is missing.");
-		}
-
-		private static void WriteMessage(Stream stream, byte[] message)
-		{
-			if (message.Length == 0 || message.Length > MaximumMessageBytes)
-				throw new InvalidDataException("The certificate signer message is outside the permitted size.");
-
-			Span<byte> header = stackalloc byte[sizeof(int)];
-			BinaryPrimitives.WriteInt32LittleEndian(header, message.Length);
-			stream.Write(header);
-			stream.Write(message);
-			stream.Flush();
-		}
-
-		private static byte[] ReadMessage(Stream stream)
-		{
-			Span<byte> header = stackalloc byte[sizeof(int)];
-			ReadExactly(stream, header);
-			int length = BinaryPrimitives.ReadInt32LittleEndian(header);
-			if (length <= 0 || length > MaximumMessageBytes)
-				throw new InvalidDataException("The certificate signer message is outside the permitted size.");
-
-			byte[] message = new byte[length];
-			ReadExactly(stream, message);
-			return message;
-		}
-
-		private static void ReadExactly(Stream stream, Span<byte> buffer)
-		{
-			while (!buffer.IsEmpty)
-			{
-				int bytesRead = stream.Read(buffer);
-				if (bytesRead == 0)
-					throw new EndOfStreamException("The certificate signer connection ended before the full message was received.");
-
-				buffer = buffer[bytesRead..];
-			}
-		}
-
-		private sealed class SignRequest
-		{
-			public string ServerUrl { get; set; }
-			public byte[] CertificateSigningRequest { get; set; }
-			public string[] DiscoveredAddresses { get; set; }
-		}
-
-		private sealed class SignResponse
-		{
-			public byte[] Certificate { get; set; }
-			public byte[] AuthorityCertificate { get; set; }
-			public string AuthorityThumbprint { get; set; }
-			public DateTime NotAfterUtc { get; set; }
-			public string Error { get; set; }
 		}
 
 		private sealed class WindowsServerCertificateSignerWorker : BackgroundService

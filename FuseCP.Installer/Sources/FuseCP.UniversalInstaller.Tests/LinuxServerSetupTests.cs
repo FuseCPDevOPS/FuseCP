@@ -8,7 +8,10 @@
 using System;
 using System.IO;
 using System.Security.Cryptography.X509Certificates;
+using System.Threading.Tasks;
+using FuseCP.Server;
 using FuseCP.UniversalInstaller;
+using Microsoft.Extensions.Hosting;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
 
@@ -35,6 +38,7 @@ public class LinuxServerSetupTests
 			var settings = JObject.Parse(settingsText);
 			Assert.AreEqual("https://server.example.test:9003/", (string)settings["applicationUrls"]);
 			Assert.AreEqual(CryptoUtils.ComputeSHAServerPassword(Password), (string)settings["Server"]["Password"]);
+			Assert.IsFalse((bool)settings["LinuxServer"]["LiveCertificateReload"]);
 			Assert.IsFalse(settingsText.Contains(Password));
 			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(directory));
 			foreach (string name in new[] { "appsettings.json", "appsettings.hardened.json", "server.pfx", "server.crt" })
@@ -78,6 +82,10 @@ public class LinuxServerSetupTests
 			Assert.ThrowsExactly<InvalidOperationException>(() => LinuxServerSetup.Provision(httpDirectory, http));
 			Assert.IsFalse(Directory.Exists(httpDirectory));
 			http.AllowInsecureHttp = true;
+			http.EnableExperimentalCertificateActivator = true;
+			Assert.ThrowsExactly<InvalidOperationException>(() => LinuxServerSetup.Provision(httpDirectory, http));
+			Assert.IsFalse(Directory.Exists(httpDirectory));
+			http.EnableExperimentalCertificateActivator = false;
 			Assert.IsNull(LinuxServerSetup.Provision(httpDirectory, http));
 			var settings = JObject.Parse(File.ReadAllText(Path.Combine(httpDirectory, "appsettings.json")));
 			Assert.AreEqual("http://server.example.test:9003/", (string)settings["applicationUrls"]);
@@ -86,6 +94,42 @@ public class LinuxServerSetupTests
 		}
 		finally
 		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[TestMethod]
+	public async Task ExperimentalSetupProducesUsableActivatorConfigurationWithoutOverwriting()
+	{
+		if (!OperatingSystem.IsLinux()) { Assert.Inconclusive("Linux-only provisioning test."); return; }
+		RequireLinuxRoot();
+		string root = CreateFixture();
+		string directory = Path.Combine(root, "etc", "server");
+		IHost host = null;
+		try
+		{
+			var options = Options(LinuxServerCertificateMode.SelfSigned);
+			options.EnableExperimentalCertificateActivator = true;
+			LinuxServerSetup.Provision(directory, options);
+			string settingsPath = Path.Combine(directory, "appsettings.json");
+			string settings = File.ReadAllText(settingsPath);
+			Assert.IsTrue((bool)JObject.Parse(settings)["LinuxServer"]["LiveCertificateReload"]);
+			string socket = Path.Combine(directory, "activator.sock");
+			host = LinuxServerCertificateActivatorService.BuildHost(directory, socket);
+			await host.StartAsync();
+			for (int attempt = 0; attempt < 100 && !LinuxServerFileSecurity.Exists(socket); attempt++)
+				await Task.Delay(50);
+			Assert.IsTrue(LinuxServerFileSecurity.Exists(socket), "Activator failed to create its socket.");
+			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(socket));
+			await host.StopAsync();
+			host.Dispose();
+			host = null;
+			Assert.ThrowsExactly<InvalidOperationException>(() => LinuxServerSetup.Provision(directory, options));
+			Assert.AreEqual(settings, File.ReadAllText(settingsPath));
+		}
+		finally
+		{
+			if (host != null) { await host.StopAsync(); host.Dispose(); }
 			Directory.Delete(root, recursive: true);
 		}
 	}

@@ -34,8 +34,71 @@ using System.Threading.Tasks;
 namespace FuseCP.Providers.OS;
 
 
-public class Unix : HostingServiceProviderBase, IUnixOperatingSystem
+public class Unix : HostingServiceProviderBase, IUnixOperatingSystem, IServerCertificateKeyOperatingSystem, IIdentifiedServerCertificateOperatingSystem
 {
+
+	public ServerCertificateSigningRequest CreateServerCertificateSigningRequest()
+	{
+		if (!System.OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("Unix Server certificate operations require Linux.");
+		return FuseCP.Server.LinuxServerCertificateKeys.Create(Directory.GetCurrentDirectory());
+	}
+
+	public void DeleteServerCertificatePrivateKey(Guid keyId)
+	{
+		if (!System.OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("Unix Server certificate operations require Linux.");
+		FuseCP.Server.LinuxServerCertificateKeys.Delete(Directory.GetCurrentDirectory(), keyId);
+	}
+
+	public Guid PrepareServerCertificateHelperIdentity(ServerCertificateCoordinationRequest request)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		EnsureLinuxServerCertificates();
+		return ServerCertificateActivationClient.PrepareHelperIdentity(request.OperationId, request.ServerUrl);
+	}
+
+	public void EnableIdentifiedServerCertificateCoordination(ServerCertificateIdentifiedCoordinationRequest request)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		EnsureLinuxServerCertificates();
+		ServerCertificateActivationClient.EnableIdentifiedCoordination(request.HelperIdentity, request.OperationId, request.ServerUrl);
+	}
+
+	public ServerCertificateActivationResult ActivateIdentifiedServerCertificate(ServerCertificateIdentifiedActivationRequest request)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		EnsureLinuxServerCertificates();
+		return ServerCertificateActivationClient.ActivateIdentified(request.HelperIdentity, request.OperationId, request.Activation);
+	}
+
+	public ServerCertificateRollbackResult RollbackIdentifiedServerCertificate(ServerCertificateIdentifiedCoordinationRequest request)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		EnsureLinuxServerCertificates();
+		return ServerCertificateActivationClient.RollbackIdentified(request.HelperIdentity, request.OperationId,
+			request.ServerUrl, request.ExpectedCertificateFingerprint);
+	}
+
+	public void FenceIdentifiedServerCertificateOperation(ServerCertificateIdentifiedCoordinationRequest request)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		EnsureLinuxServerCertificates();
+		ServerCertificateActivationClient.FenceIdentified(request.HelperIdentity, request.OperationId, request.ServerUrl);
+	}
+
+	public ServerCertificateActivationStatus GetIdentifiedServerCertificateStatus(ServerCertificateIdentifiedCoordinationRequest request)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		EnsureLinuxServerCertificates();
+		return ServerCertificateActivationClient.GetIdentifiedStatus(request.HelperIdentity, request.OperationId, request.ServerUrl);
+	}
+
+	private static void EnsureLinuxServerCertificates()
+	{
+		if (!System.OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("Unix Server certificate operations require Linux.");
+	}
 
 	#region Properties
 	protected virtual string UsersHome

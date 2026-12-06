@@ -672,11 +672,12 @@ namespace FuseCP.EnterpriseServer
 			if (server == null)
 				throw new InvalidOperationException($"Server with ID {serverId} was not found.");
 			if (server.VirtualServer ||
+				server.OSPlatform != OSPlatform.Windows ||
 				string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
 				!Uri.TryCreate(server.ServerUrl, UriKind.Absolute, out Uri serverUrl) ||
 				!string.Equals(serverUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
 				throw new InvalidOperationException(
-					"Certificate issuance requires a registered non-virtual Server with a pinned HTTPS URL.");
+					"Certificate issuance requires a registered non-virtual Windows Server with a pinned HTTPS URL.");
 
 			List<ServiceInfo> osServices = GetServicesByServerIdGroupName(serverId, ResourceGroups.Os);
 			if (osServices == null || osServices.Count == 0)
@@ -711,7 +712,7 @@ namespace FuseCP.EnterpriseServer
 				if (signingRequest.Request == null || signingRequest.Request.Length == 0)
 					throw new InvalidOperationException("The Server returned an invalid certificate signing request.");
 
-				ServerCertificateEnrollmentResult result = WindowsServerCertificateSigner.Issue(
+				ServerCertificateEnrollmentResult result = ServerCertificateSigner.Issue(
 					signingRequest.Request,
 					serverUrl,
 					addresses);

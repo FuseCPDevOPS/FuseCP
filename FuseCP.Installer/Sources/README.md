@@ -24,8 +24,8 @@ dotnet build FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FuseCP.Universal
 This portable build is not yet a tested Linux or macOS installation package.
 The Linux interface is console-only. To exclude the graphical installer
 dependency from a portable development build, add `-p:InstallerConsoleOnly=true`
-when building both the installer and setup assemblies. This does not yet create
-a Linux Server package or add Linux assets to the release workflow.
+when building both the installer and setup assemblies. This portable build does
+not itself create a Linux Server package or add published release assets.
 The Linux CI job publishes a framework-dependent `linux-x64` console installer
 and checks its startup. This only tests the installer payload, not Server
 installation, provider functionality, or any of the requested distributions.
@@ -65,16 +65,37 @@ running. Package removal preserves configuration. These packages are not ready
 for distribution: third-party notices still need review, and real systemd
 upgrades, dependency resolution, Fedora SELinux, and
 the target distributions have not been validated.
+The **Build** workflow (`deploy-release.yaml`) can also be run manually with
+`linux_test_only` selected to build experimental Debian and RPM Server packages
+as a separate Actions artifact. It includes SHA-256 checksums and a warning;
+these are not published release assets and are intended only for disposable
+test machines.
 Package metadata encodes prerelease identifiers to preserve SemVer ordering in
 both package managers. Artifact filenames use the release version, except that
 versions longer than 200 characters use its SHA-256 digest instead.
-Linux CA signing and managed Server certificate activation are not implemented;
-the existing CA signer and activator are Windows-only. A Linux Server key-storage
-and certificate-validation prototype, identified operation fence, and
-certificate transaction with journal and rollback are not connected to
-enrollment or the installer. The transaction still needs an activator service,
-integration, and crash-recovery validation. Administrators must not replace the
-configured PFX or coordination files concurrently with certificate operations.
+Managed Linux Server certificate enrollment remains disabled. Linux Enterprise
+can select the experimental signer for eligible Windows Servers only when
+`FUSECP_LINUX_CERTIFICATE_SIGNER_UID` and
+`FUSECP_LINUX_CERTIFICATE_AUTHORITY_THUMBPRINT` are explicitly configured;
+this path is not yet provisioned or validated end to end.
+An uninstalled signer service prototype uses a dedicated non-root signer
+identity, a separate Enterprise identity, and a restricted Unix socket. It
+expects an encrypted PKCS#8 CA key and a password delivered through systemd
+encrypted credentials; the installer does not yet create identities, provision
+the credentials, install the unit, or configure Enterprise to use it. The
+root-managed signer configuration must specify the Enterprise UID, and the
+Enterprise identity must be a member of the socket-access group. Real systemd
+credential delivery, deployment, and recovery are not yet validated.
+The experimental Linux OS provider supports CSR creation, private-key deletion,
+address discovery, and identified activation calls. The Server package includes
+an experimental activator unit that uses a root-only Unix socket and authenticates
+both peers as root. It is not started or enabled by the package or setup. Any
+root process has the same authority as Server; this does not protect against a
+compromised root process. Setup offers an optional HTTPS live-reload setting for
+testing; existing installations are not changed. The activator is not wired into
+enrollment. Real systemd, crash-recovery, and end-to-end validation are still
+required. Administrators must not replace the configured PFX or coordination
+files concurrently with certificate operations.
 The key prototype stores Server
 keys as unencrypted PKCS#8 files protected by
 root-only filesystem permissions; it must not be used for CA keys. The experimental
@@ -82,8 +103,8 @@ root-only filesystem permissions; it must not be used for CA keys. The experimen
 for HTTPS, replace the configured PFX atomically using the existing password;
 new TLS connections load the replacement without restarting Server. Invalid or
 unsafe replacements cause new handshakes to fail rather than silently retaining
-the old certificate. Managed enrollment still requires an activator with verified
-activation and rollback.
+the old certificate. Managed enrollment still requires a protected Linux CA signer
+and verified activation and rollback.
 
 Fresh SQL Server database installation verifies that the bundled baseline
 records a contiguous prefix of the current EF migration chain, then applies the
