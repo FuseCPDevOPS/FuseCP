@@ -73,7 +73,10 @@ test machines.
 Package metadata encodes prerelease identifiers to preserve SemVer ordering in
 both package managers. Artifact filenames use the release version, except that
 versions longer than 200 characters use its SHA-256 digest instead.
-Managed Linux Server certificate enrollment remains disabled. Linux Enterprise
+Managed Linux Server certificate enrollment and recovery remain disabled, and
+the renewal scheduler currently selects Windows Servers only. Self-signed HTTPS
+and certificate pin tests do not validate managed enrollment or renewal.
+Linux Enterprise
 can select the experimental signer for eligible Windows Servers only when
 `FUSECP_LINUX_CERTIFICATE_SIGNER_UID` and
 `FUSECP_LINUX_CERTIFICATE_AUTHORITY_THUMBPRINT` are explicitly configured;
@@ -253,6 +256,11 @@ Portal's add-server page. Enterprise Server is configured to pin that
 certificate. Focused local WCF HTTPS tests confirm that the matching
 certificate is accepted and the Server password is sent within TLS, while a
 mismatching pin is rejected before the peer receives application data.
+Server registration and updates verify the shared password using an
+authenticated, read-only Server request. If the Server's authentication
+capabilities cannot be determined, the operation fails rather than accepting
+unverified credentials. Compatibility with older Servers that lack capability
+discovery has not been validated.
 Private-CA enrollment and guarded IIS activation are implemented for pinned,
 non-virtual Windows Servers, and a local end-to-end activation has been
 verified. The CA root is not installed into Windows trust stores automatically,

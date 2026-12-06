@@ -31,6 +31,7 @@ using System.IO;
 using System.IO.Packaging;
 using System.Linq;
 using System.Net;
+using System.ServiceModel;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -219,7 +220,28 @@ namespace FuseCP.EnterpriseServer
 				test.ServerCertificateFingerprint = certificateFingerprint;
 				test.Url = CryptoUtils.DecryptServerUrl(serverUrl);
 				test.Touch();
+
+				if (string.IsNullOrEmpty(password))
+					return BusinessErrorCodes.ERROR_ADD_SERVER_WRONG_PASSWORD;
+
+				ServerAuthenticationInfo authentication = GetServerAuthenticationInfo(serverUrl, certificateFingerprint);
+				if (authentication == null ||
+					(!authentication.SupportsHmacAuthentication && !authentication.SupportsLegacyPasswordAuthentication))
+					throw new InvalidOperationException("The Server authentication capabilities could not be determined.");
+
+				using var provider = new OS.ServiceProvider();
+				ServiceProviderProxy.ServerInit(provider, serverUrl, password, authentication.PasswordIsSha256,
+					authentication.SupportsHmacAuthentication, certificateFingerprint);
+				var result = provider.GetServiceItemsDiskSpace(Array.Empty<SoapServiceProviderItem>());
+				if (result == null || result.Length != 0)
+					throw new InvalidDataException("The Server returned an invalid credential verification response.");
 				return 0;
+			}
+			catch (FaultException ex) when (ex.Message.Contains("Invalid server request authentication", StringComparison.OrdinalIgnoreCase) ||
+				ex.Message.Contains("Invalid server password", StringComparison.OrdinalIgnoreCase))
+			{
+				TaskManager.WriteWarning("Wrong server access credentials");
+				return BusinessErrorCodes.ERROR_ADD_SERVER_WRONG_PASSWORD;
 			}
 			catch (WebException ex)
 			{
@@ -602,35 +624,40 @@ namespace FuseCP.EnterpriseServer
 
 			TaskManager.StartTask("SERVER", "UPDATE", origServer.ServerName, server.ServerId);
 
-			// check server availability
-			if (!origServer.VirtualServer)
+			try
 			{
-				int availResult = CheckServerAvailable(server.ServerUrl, server.Password, server.CertificateFingerprint);
-				if (availResult < 0)
-					return availResult;
+				// check server availability
+				if (!origServer.VirtualServer)
+				{
+					int availResult = CheckServerAvailable(server.ServerUrl, server.Password, server.CertificateFingerprint);
+					if (availResult < 0)
+						return availResult;
 
-				OSPlatform osPlatform = OSPlatform.Unknown;
-				bool? isCore = null;
-				GetServerPlatform(server.ServerUrl, server.CertificateFingerprint, out osPlatform, out isCore);
-				server.OSPlatform = osPlatform;
-				server.IsCore = isCore;
+					OSPlatform osPlatform = OSPlatform.Unknown;
+					bool? isCore = null;
+					GetServerPlatform(server.ServerUrl, server.CertificateFingerprint, out osPlatform, out isCore);
+					server.OSPlatform = osPlatform;
+					server.IsCore = isCore;
 
-				bool passwordIsSHA256 = GetServerPasswordIsSHA256(server.ServerUrl, server.CertificateFingerprint) ?? true;
-				server.PasswordIsSHA256 = passwordIsSHA256;
+					bool passwordIsSHA256 = GetServerPasswordIsSHA256(server.ServerUrl, server.CertificateFingerprint) ?? true;
+					server.PasswordIsSHA256 = passwordIsSHA256;
+				}
+
+				var serverUrl = CryptoUtils.EncryptServerUrl(server.ServerUrl);
+
+				Database.UpdateServer(server.ServerId, server.ServerName, serverUrl,
+					CryptoUtils.EncryptServerPassword(server.Password), server.Comments, server.InstantDomainAlias,
+					server.PrimaryGroupId, server.ADEnabled, server.ADRootDomain, server.ADUsername, CryptoUtils.Encrypt(server.ADPassword),
+					server.ADAuthenticationType, server.ADParentDomain, server.ADParentDomainController,
+					server.OSPlatform, server.IsCore, server.PasswordIsSHA256,
+					server.CertificateFingerprint);
+
+				return 0;
 			}
-
-			var serverUrl = CryptoUtils.EncryptServerUrl(server.ServerUrl);
-
-			Database.UpdateServer(server.ServerId, server.ServerName, serverUrl,
-				CryptoUtils.EncryptServerPassword(server.Password), server.Comments, server.InstantDomainAlias,
-				server.PrimaryGroupId, server.ADEnabled, server.ADRootDomain, server.ADUsername, CryptoUtils.Encrypt(server.ADPassword),
-				server.ADAuthenticationType, server.ADParentDomain, server.ADParentDomainController,
-				server.OSPlatform, server.IsCore, server.PasswordIsSHA256,
-				server.CertificateFingerprint);
-
-			TaskManager.CompleteTask();
-
-			return 0;
+			finally
+			{
+				TaskManager.CompleteTask();
+			}
 		}
 
 		public int UpdateServerConnectionPassword(int serverId, string password)

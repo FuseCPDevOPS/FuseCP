@@ -244,9 +244,17 @@ namespace FuseCP.EnterpriseServer
 		public FuseCP.Web.Clients.ClientBase ServerInit(FuseCP.Web.Clients.ClientBase proxy,
 			 string serverUrl, string serverPassword, bool sha256Password, string certificateFingerprint = null)
 		{
+			return ServerInit(proxy, serverUrl, serverPassword, sha256Password, true, certificateFingerprint);
+		}
+
+		internal FuseCP.Web.Clients.ClientBase ServerInit(FuseCP.Web.Clients.ClientBase proxy,
+			 string serverUrl, string serverPassword, bool sha256Password, bool useServerRequestAuthentication,
+			 string certificateFingerprint)
+		{
 			return ServerInit(proxy, new ServerProxyConfigurator()
 			{
 				PasswordIsSHA256 = sha256Password,
+				UseServerRequestAuthentication = useServerRequestAuthentication,
 				ServerCertificateFingerprint = certificateFingerprint
 			}, serverUrl, serverPassword);
 		}
