@@ -20,23 +20,40 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   is pending, including writes from older application binaries after these
   migrations are applied. Cooperating DataProvider paths retain their existing
   EF/stored-procedure selection and transaction ownership.
-- The isolated operation/recovery suite passed 278 tests during SQL Server
-  validation. SQLite and SQL Server now have runtime writer-trigger coverage;
-  SQL Server checks used a per-user LocalDB fixture to verify direct SQL
-  guards, identity rotation/rollback, and the DataProvider EF and stored-
-  procedure `UpdateServer` paths. This used a hand-seeded pre-change schema
-  baseline, not a full fresh-database migration run. The empty-database EF
-  migration chain currently fails in the older `20251105062145_v2.0.0`
-  migration because its `AddServer` procedure references
-  `Servers.CertificateFingerprint` before that column is created.
-- MariaDB 12.2.2 passes the 30-migration MySQL EF fresh-install chain and the
-  generated idempotent install script through `DatabaseUtils.RunSqlScript`
-  twice. MySQL-server compatibility and populated-database upgrades remain
-  unvalidated.
-- PostgreSQL 18 applied the corrected provider-removal migrations on a fresh
-  scratch database. The full chain and generated installer stop at
-  `20260507082949_RemoveLegacyCommunicationsProviders`, which references
-  `"StorageSpaces"."ServiceID"` instead of the existing `"ServiceId"` column.
+- The source-linked isolated operation/recovery suite passed 277 tests.
+  Separate SQL Server DataProvider integration runs passed in both EF and
+  stored-procedure modes. SQL Server direct-writer guards, identity
+  rotation/rollback and `UpdateServer` coordination were verified on a
+  per-user LocalDB instance. A fresh 34-migration chain and the regenerated
+  idempotent install script are now validated; the installer passed twice
+  against a blank disposable database. See the SQL Server follow-up below.
+- MariaDB 12.2.2 was tested through `MySqlDbContext` on an isolated scratch
+  database. The two certificate identity/writer-guard migrations applied on a
+  manually seeded pre-target baseline, installing 16 triggers and five guard
+  procedures. Direct SQL tests blocked 16 representative writes across all
+  six guarded tables; identity rotation and the `Certificate:PinUpdate` and
+  `Configuration:Writing` exceptions passed. This does not validate the
+  DataProvider writer path or a full install.
+- MariaDB 12.2.2 now passes the complete 30-migration MySQL EF chain on a fresh
+  disposable database. The generated idempotent MySQL install script also
+  passes through `DatabaseUtils.RunSqlScript` twice, retaining all 30 history
+  rows and creating the expected brute-force tables. This validates fresh
+  MariaDB installation, not upgrades containing tenant `Services` rows that
+  reference removed providers.
+- Legacy MySQL/PostgreSQL migration fixes remove orphan ProviderID 55 defaults,
+  delete dependent `ServiceDefaultProperties` before removing providers, and
+  stop later migrations from recreating the brute-force tables already added
+  by `AddBruteForceProtection`. PostgreSQL 18 now passes its full 31-migration
+  chain and generated installer twice on a disposable database; the six
+  writer triggers and direct-SQL guard assertions also passed. MariaDB
+  12.2.2 passes its full 30-migration chain, generated installer twice, and
+  DataProvider writer checks through `MySqlDbContext`. Neither engine validates
+  compatibility with a separate MySQL Server installation.
+- Runtime writer enforcement has been exercised on SQLite, SQL Server
+  LocalDB, MariaDB 12.2.2, and PostgreSQL 18. Recovery behavior across all
+  providers, MySQL Server compatibility, and downgrade/snapshot recovery
+  safeguards remain outstanding. Keep Linux enrollment, renewal, and public
+  recovery disabled.
 - Earlier installed startup/socket smoke checks used the older experimental
   VM package. Current-code Server/helper replacement, live reload, journal
   reopening and fenced rollback/retry passed in isolated VM systemd instances.
@@ -49,17 +66,18 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
 1. Durable original Server/service-setting identity is implemented using a
    persisted random configuration identity and operation binding, without
    storing plaintext credentials or deriving an identifier from secrets.
-   Validate migration/recovery behavior on each supported database provider;
-   the isolated regression coverage currently exercises SQLite only.
+   Validate recovery behavior on each supported database provider; the
+   isolated recovery regression suite currently exercises SQLite only.
+   Fresh MariaDB migration application is now separately validated below.
 2. Database triggers now protect direct EF/SQL writes, provider definitions
    and older application binaries after migration, in addition to the
-   transaction-owning application writers. Cross-provider enforcement is not
-   complete until isolated runtime tests pass for all providers. SQL Server
-   DataProvider EF and stored-procedure writer paths now pass on LocalDB, but
-   the full fresh SQL Server chain remains blocked by the earlier
-   `20251105062145_v2.0.0` issue. MariaDB fresh EF/script paths now pass.
-   PostgreSQL's corrected provider-removal migrations pass, but its full chain
-   is blocked by the later `StorageSpaces.ServiceID`/`ServiceId` mismatch.
+   transaction-owning application writers. Runtime writer checks pass on
+   SQLite, SQL Server LocalDB, MariaDB 12.2.2 and PostgreSQL 18. SQL Server's
+   full fresh migration chain, generated installer and DataProvider EF/stored-
+   procedure paths now pass. MariaDB and PostgreSQL full chains and generated
+   installers also pass; MariaDB upgrade preservation with tenant services
+   referencing retired providers and separate MySQL Server compatibility
+   remain unvalidated.
 3. Implement mixed-version/downgrade protection and document and validate an
    administrator snapshot/clone recovery procedure using the existing
    Enterprise database and Server helper. Test stale/restored identities and
@@ -99,22 +117,22 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   certificate operation and rotate identity after configuration writes.
 - **Generated artifacts:** Updated the provider migration install scripts and
   their copies under `FuseCP/Database/` for SQLite, SQL Server, PostgreSQL and
-  MySQL. SQLite migration-chain/direct-SQL trigger tests pass. SQL Server
-  direct-writer guards and actual DataProvider EF/stored-procedure paths pass
-  on LocalDB using a seeded baseline; the full fresh-database EF migration
-  chain is blocked before these changes by the older `v2.0.0` issue above.
-  PostgreSQL 18 applied the corrected provider-removal migrations, but the full
-  chain is blocked by the later `StorageSpaces.ServiceID`/`ServiceId` mismatch.
-  The regenerated MySQL idempotent script now passes on MariaDB 12.2.2 through
-  `DatabaseUtils.RunSqlScript`; MySQL-server compatibility remains unverified.
+  MySQL. SQLite migration-chain/direct-SQL trigger tests pass. SQL Server's
+  fresh 34-migration chain and regenerated installer pass on disposable
+  LocalDB; the installer was applied twice and retained all 34 history rows,
+  the fingerprint column, six enabled writer triggers and five expected
+  procedures. PostgreSQL's complete 31-migration chain, installer and direct
+  guard checks pass on PostgreSQL 18. The 30-migration MySQL chain and
+  generated installer pass on MariaDB 12.2.2. These results do not establish
+  MySQL Server compatibility or MariaDB populated-upgrade preservation.
 
 ### Isolated SQL Server writer validation (2026-12-07)
 
-- Used only the per-user `MSSQLLocalDB` instance and a uniquely named
-  disposable database. No shared SQL Server database or Windows service was
-  changed. A full migration from an empty database failed before the
-  certificate migrations: `20251105062145_v2.0.0` attempted to create
-  `dbo.AddServer` while `Servers.CertificateFingerprint` did not yet exist.
+- Used only the per-user `MSSQLLocalDB` instance and uniquely named disposable
+  databases. No shared SQL Server database or Windows service was changed.
+  Earlier direct-writer tests used a hand-seeded pre-change baseline; the
+  subsequent full-chain, populated upgrade/downgrade and installer tests are
+  recorded in the SQL Server follow-up below.
 - To isolate the writer changes, created a minimal schema representing the
   pre-change state, seeded the earlier migration history, and applied the
   configuration-identity and writer-guard migrations through EF. Verified
@@ -133,11 +151,11 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   `Servers`, and a focused model-metadata regression test covers that setting.
 - The source-linked isolated suite command
   `dotnet test .\RecoveryEvidence.Tests.csproj --no-restore -v minimal`
-  passed 277 tests after removing the temporary LocalDB test source. During
-  validation that additional DataProvider integration test also passed,
-  bringing the combined run to 278. The suite does not validate the complete
-  historical migration chain, production database procedures beyond
-  `UpdateServer`, PostgreSQL, or MySQL/MariaDB.
+  passed 277 tests after removing the temporary LocalDB test source. The
+  separate DataProvider integration test passed in EF and stored-procedure
+  modes against the regenerated SQL Server installer database. The suite is
+  not a substitute for end-to-end Linux enrollment, scheduled renewal, or
+  snapshot/downgrade recovery tests.
 
 Continuation safety: Windows is shared. Use isolated source-linked tests and
 build outputs; do not run normal Enterprise/Server test assembly setup/cleanup,
@@ -1812,16 +1830,29 @@ the CA or live fingerprint security.
   - `pwsh -File FuseCP/Tools/check-sln-scope-sync.ps1`: passed; 68 scope
     projects, 68 in `FuseCP.sln`, none missing.
   - Disposable SQLite migration-chain application and direct SQL writer-guard
-    checks passed. SQL Server stored-procedure execution, PostgreSQL runtime
-    compatibility and MySQL/MariaDB runtime compatibility remain unverified.
-    The generated MySQL idempotent install script nests writer-guard procedure
-    and trigger DDL inside EF's `MigrationsScript()` conditional routine; this
-    remains an unresolved compatibility risk.
+    checks passed. SQL Server DataProvider EF and stored-procedure
+    `UpdateServer` paths passed on the disposable LocalDB baseline.
+  - Initial MariaDB 12.2.2 validation: applying the two target migrations with
+    `dotnet ef database update --context MySqlDbContext --framework net10.0`
+    passed on a manually seeded baseline. Direct SQL checks passed for 16
+    blocked writes across the six guarded tables, identity rotation and both
+    allowed operation exceptions. The initial fresh-database attempt failed in
+    legacy baseline migration `20251105040706_v2.0.0` while seeding
+    `ServiceDefaultProperties` without matching `Providers` rows; the
+    follow-up below records the fixes and successful fresh-chain validation.
+  - The initial attempt to apply the generated idempotent MySQL script failed with
+    MariaDB error 1303 because the script nests guard-procedure DDL inside
+    `MigrationsScript()`. The follow-up below records the executor fix and
+    successful fresh-install script rerun. The MariaDB DataProvider writer
+    path remains unverified. PostgreSQL runtime results are recorded in the
+    follow-up below.
 - This completes implementation work for durable original target identity,
   but does not complete multi-provider writer-enforcement validation or mixed
   version/downgrade recovery. Linux enrollment, renewal and public recovery
   remain disabled pending the remaining safeguards and end-to-end testing.
-  No shared Windows runtime, service or database was changed.
+  Only the authorized disposable MariaDB scratch databases were created and
+  dropped; no existing database data or service configuration was changed,
+  and the Windows MariaDB service was not restarted.
 
 ### MariaDB fresh-install migration follow-up (2026-12-07)
 
@@ -1847,32 +1878,76 @@ the CA or live fingerprint security.
   migrations. The generated idempotent script (655 EF migration wrappers)
   then ran twice through `DatabaseUtils.RunSqlScript`; both runs left 30
   migration-history rows, the expected two brute-force tables were present,
-  and no ProviderID 55 default rows remained. PostgreSQL runtime outcomes are
-  recorded in the validation section below.
-- **Remaining blockers:** SQL Server's full fresh migration chain still fails
-  earlier in `20251105062145_v2.0.0`. MariaDB upgrade databases with `Services`
-  referencing removed provider IDs were not tested; this change deliberately
-  does not delete or remap tenant service rows. The PostgreSQL legacy column
-  mismatch must be fixed before full-chain and install-script tests can pass.
-  MySQL-server compatibility and the broader provider writer-protection matrix
-  remain unverified. Keep Linux enrollment, renewal, and public recovery gates
-  closed.
+  and no ProviderID 55 default rows remained. PostgreSQL 18 successfully
+  applied the corrected provider-removal migrations through
+  `20260505094749_RemoveDeprecatedProvidersExchangeAndSql` on a fresh
+  disposable database (six history rows; both brute-force tables present).
+  Full EF migration and generated install-script runs both fail later at
+  `20260507082949_RemoveLegacyCommunicationsProviders`: its
+  `StorageSpaces` cleanup uses `"ServiceID"`, but PostgreSQL reports the
+  existing column as `"ServiceId"`. In that failed run the certificate
+  writer-guard migrations were not reached; the subsequent full-chain result
+  is recorded in the PostgreSQL follow-up below.
+- **Remaining database validation:** MariaDB populated-upgrade preservation
+  for tenant `Services` that reference retired providers has not yet been
+  tested. MariaDB runs through `MySqlDbContext`; a separate MySQL Server
+  installation has not been tested. Keep Linux enrollment, renewal, and
+  public recovery gates closed for the independent end-to-end and recovery
+  work listed above.
 
-### PostgreSQL 18 runtime migration validation (2026-12-07)
+### PostgreSQL full-chain validation (2026-12-07)
 
-- Used `postgresql-x64-18` and only fresh, uniquely named scratch databases.
-  The service was started for this test and remains running; all scratch
-  databases were removed afterward.
-- The isolated Data project built with 0 warnings and 0 errors. EF applied the
-  corrected provider-removal migrations through
-  `20260505094749_RemoveDeprecatedProvidersExchangeAndSql` successfully; the
-  target migrations were recorded and both brute-force tables were present.
-- The full PostgreSQL EF chain and generated idempotent install script both
-  fail later in `20260507082949_RemoveLegacyCommunicationsProviders`. Its
-  `StorageSpaces` cleanup uses `"ServiceID"`, while PostgreSQL reports the
-  existing column as `"ServiceId"`. The certificate writer-guard migrations
-  were not reached, and the installer script could not be tested for a
-  successful repeat.
+- Corrected the legacy cleanup to use the existing `"StorageSpaces"."ServiceId"`
+  column. The generated PostgreSQL install script was regenerated in both
+  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/PostgreSql/` and
+  `FuseCP/Database/`.
+- PostgreSQL 18 completed all 31 EF migrations on a disposable database. The
+  generated idempotent installer also applied twice, retaining all 31
+  migration-history rows and six writer-guard triggers.
+- Direct SQL checks passed for protected writes across all six guarded tables,
+  unauthorized certificate-pin changes, and the authorized pin-update and
+  configuration-writing exceptions. Isolated DataProvider writer checks also
+  passed. These database results do not validate restore/snapshot recovery or
+  end-to-end Linux certificate enrollment.
+
+### SQL Server full-chain and populated-upgrade validation (2026-12-07)
+
+- Corrected the historical SQL Server migration sequence so
+  `Servers.CertificateFingerprint` exists before the legacy `AddServer`
+  procedure is created. The later fingerprint migration now conditionally
+  adds or drops the column. The two provider-removal migrations preserve
+  provider/default rows when tenant `Services` still reference them; their
+  downgrade helper conditionally restores missing provider definitions using
+  valid `IF ... BEGIN ... END` T-SQL.
+- **EF impact:** No entities, model configuration, or new schema migrations
+  were added for these compatibility fixes. The existing SQL Server migration
+  sources were corrected, including the legacy `20251105062145_v2.0.0`
+  migration, both provider-removal migrations, and
+  `20261130225015_AddServerCertificateFingerprint`.
+- **SQL impact:** Existing provider definitions and defaults are deleted only
+  when no tenant service references the provider. Downgrade inserts missing
+  provider definitions without duplicating preserved rows. The fingerprint
+  column is added only when absent and dropped only when present. The
+  idempotent installer was regenerated at
+  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/SqlServer/install.sqlserver.sql`
+  and copied to `FuseCP/Database/install.sqlserver.sql`.
+- **Validation:** The isolated Data project built with 0 warnings and 0
+  errors. A fresh disposable LocalDB completed the full 34-migration EF
+  chain. A separate populated migration cycle preserved ProviderID 5, a
+  tenant service referencing it, and its default-property row through upgrade,
+  downgrade and re-upgrade. The regenerated idempotent installer applied
+  twice to a blank disposable LocalDB; checks found 34 migration-history
+  rows, the fingerprint column, six enabled writer triggers and five expected
+  procedures. The isolated DataProvider integration test passed in both EF
+  and stored-procedure modes against that installed schema. The source-linked
+  recovery suite passed 277 tests after removing the temporary DB integration
+  test source.
+- Validation used only uniquely named databases on the per-user LocalDB
+  instance. No shared SQL Server database or Windows service was changed.
+  SQL Server schema/migration validation does not complete the outstanding
+  Enterprise-to-Server recovery, snapshot/restore, or Linux enrollment and
+  renewal work.
+
 ## Linux snapshot and downgrade precautions
 
 These are isolation precautions, not a validated restore procedure or

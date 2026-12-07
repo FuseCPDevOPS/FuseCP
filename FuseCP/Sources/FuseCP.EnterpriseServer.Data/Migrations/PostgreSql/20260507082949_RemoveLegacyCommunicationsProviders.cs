@@ -16,7 +16,7 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
             migrationBuilder.Sql("DELETE FROM \"public\".\"PackageServices\" WHERE \"ServiceID\" IN (SELECT \"ServiceID\" FROM \"public\".\"Services\" WHERE \"ProviderID\" IN (205, 206, 250, 1401, 1402, 1403, 1404));");
             migrationBuilder.Sql("DELETE FROM \"public\".\"ServiceItems\" WHERE \"ServiceID\" IN (SELECT \"ServiceID\" FROM \"public\".\"Services\" WHERE \"ProviderID\" IN (205, 206, 250, 1401, 1402, 1403, 1404));");
             migrationBuilder.Sql("DELETE FROM \"public\".\"ServiceProperties\" WHERE \"ServiceID\" IN (SELECT \"ServiceID\" FROM \"public\".\"Services\" WHERE \"ProviderID\" IN (205, 206, 250, 1401, 1402, 1403, 1404));");
-            migrationBuilder.Sql("DELETE FROM \"public\".\"StorageSpaces\" WHERE \"ServiceID\" IN (SELECT \"ServiceID\" FROM \"public\".\"Services\" WHERE \"ProviderID\" IN (205, 206, 250, 1401, 1402, 1403, 1404));");
+            migrationBuilder.Sql("DELETE FROM \"public\".\"StorageSpaces\" WHERE \"ServiceId\" IN (SELECT \"ServiceID\" FROM \"public\".\"Services\" WHERE \"ProviderID\" IN (205, 206, 250, 1401, 1402, 1403, 1404));");
             migrationBuilder.Sql("DELETE FROM \"public\".\"VirtualServices\" WHERE \"ServiceID\" IN (SELECT \"ServiceID\" FROM \"public\".\"Services\" WHERE \"ProviderID\" IN (205, 206, 250, 1401, 1402, 1403, 1404));");
             migrationBuilder.Sql("DELETE FROM \"public\".\"Services\" WHERE \"ProviderID\" IN (205, 206, 250, 1401, 1402, 1403, 1404);");
             migrationBuilder.Sql("DELETE FROM \"public\".\"ServiceDefaultProperties\" WHERE \"ProviderID\" IN (205, 206, 250, 1401, 1402, 1403, 1404);");

@@ -2957,6 +2957,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
                 table: "TempIds",
                 columns: new[] { "Created", "Scope", "Level" });
 
+            migrationBuilder.Sql(
+                "IF COL_LENGTH(N'dbo.Servers', N'CertificateFingerprint') IS NULL " +
+                "ALTER TABLE [dbo].[Servers] ADD [CertificateFingerprint] nvarchar(255) NULL;");
+
             StoredProceduresUp(migrationBuilder);
         }
 
@@ -2964,6 +2968,10 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             StoredProceduresDown(migrationBuilder);
+
+            migrationBuilder.Sql(
+                "IF COL_LENGTH(N'dbo.Servers', N'CertificateFingerprint') IS NOT NULL " +
+                "ALTER TABLE [dbo].[Servers] DROP COLUMN [CertificateFingerprint];");
 
             migrationBuilder.DropTable(
                 name: "TempIds");

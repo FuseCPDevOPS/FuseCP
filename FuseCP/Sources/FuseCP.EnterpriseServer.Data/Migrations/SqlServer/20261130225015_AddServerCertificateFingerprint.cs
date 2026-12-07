@@ -10,20 +10,17 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "CertificateFingerprint",
-                table: "Servers",
-                type: "nvarchar(255)",
-                maxLength: 255,
-                nullable: true);
+            migrationBuilder.Sql(
+                "IF COL_LENGTH(N'dbo.Servers', N'CertificateFingerprint') IS NULL " +
+                "ALTER TABLE [dbo].[Servers] ADD [CertificateFingerprint] nvarchar(255) NULL;");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "CertificateFingerprint",
-                table: "Servers");
+            migrationBuilder.Sql(
+                "IF COL_LENGTH(N'dbo.Servers', N'CertificateFingerprint') IS NOT NULL " +
+                "ALTER TABLE [dbo].[Servers] DROP COLUMN [CertificateFingerprint];");
         }
     }
 }

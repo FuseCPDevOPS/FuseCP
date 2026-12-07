@@ -9428,7 +9428,7 @@ END $EF$;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260507082949_RemoveLegacyCommunicationsProviders') THEN
-    DELETE FROM "public"."StorageSpaces" WHERE "ServiceID" IN (SELECT "ServiceID" FROM "public"."Services" WHERE "ProviderID" IN (205, 206, 250, 1401, 1402, 1403, 1404));
+    DELETE FROM "public"."StorageSpaces" WHERE "ServiceId" IN (SELECT "ServiceID" FROM "public"."Services" WHERE "ProviderID" IN (205, 206, 250, 1401, 1402, 1403, 1404));
     END IF;
 END $EF$;
 
