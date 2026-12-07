@@ -20,14 +20,20 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   is pending, including writes from older application binaries after these
   migrations are applied. Cooperating DataProvider paths retain their existing
   EF/stored-procedure selection and transaction ownership.
-- The isolated operation/recovery suite passed 242 tests, including direct
-  SQLite SQL-writer checks and concurrency cases. SQLite is the only provider
-  with runtime writer-trigger validation so far. Actual SQL Server
-  stored-procedure execution, PostgreSQL runtime compatibility, and
-  MySQL/MariaDB compatibility remain unverified. The generated MySQL
-  idempotent install script places writer-guard procedure/trigger DDL inside
-  EF's `MigrationsScript()` conditional routine; treat this as an unresolved
-  compatibility risk, not evidence that the MySQL install path works.
+- The isolated operation/recovery suite passed 278 tests during SQL Server
+  validation. SQLite and SQL Server now have runtime writer-trigger coverage;
+  SQL Server checks used a per-user LocalDB fixture to verify direct SQL
+  guards, identity rotation/rollback, and the DataProvider EF and stored-
+  procedure `UpdateServer` paths. This used a hand-seeded pre-change schema
+  baseline, not a full fresh-database migration run. The empty-database EF
+  migration chain currently fails in the older `20251105062145_v2.0.0`
+  migration because its `AddServer` procedure references
+  `Servers.CertificateFingerprint` before that column is created. PostgreSQL
+  runtime compatibility and MySQL/MariaDB compatibility remain unverified.
+  The generated MySQL idempotent install script places writer-guard
+  procedure/trigger DDL inside EF's `MigrationsScript()` conditional routine;
+  treat this as an unresolved compatibility risk, not evidence that the MySQL
+  install path works.
 - Earlier installed startup/socket smoke checks used the older experimental
   VM package. Current-code Server/helper replacement, live reload, journal
   reopening and fenced rollback/retry passed in isolated VM systemd instances.
@@ -45,9 +51,11 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
 2. Database triggers now protect direct EF/SQL writes, provider definitions
    and older application binaries after migration, in addition to the
    transaction-owning application writers. Cross-provider enforcement is not
-   complete until isolated runtime tests pass for all providers. In particular,
-   execute the SQL Server stored-procedure path and resolve and validate the
-   MySQL/MariaDB idempotent install-script DDL issue described above.
+   complete until isolated runtime tests pass for all providers. SQL Server
+   DataProvider EF and stored-procedure writer paths now pass on LocalDB, but
+   the full fresh-database migration chain is blocked by the earlier
+   `20251105062145_v2.0.0` migration issue described above. Resolve and
+   validate the MySQL/MariaDB idempotent install-script DDL issue as well.
 3. Implement mixed-version/downgrade protection and document and validate an
    administrator snapshot/clone recovery procedure using the existing
    Enterprise database and Server helper. Test stale/restored identities and
@@ -87,10 +95,44 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   certificate operation and rotate identity after configuration writes.
 - **Generated artifacts:** Updated the provider migration install scripts and
   their copies under `FuseCP/Database/` for SQLite, SQL Server, PostgreSQL and
-  MySQL. SQLite direct-SQL trigger tests and migration-chain application pass.
-  SQL Server stored-procedure execution and PostgreSQL/MySQL runtime migration
-  validation have not been performed; MySQL's generated idempotent script
-  needs compatibility resolution before claiming provider coverage.
+  MySQL. SQLite migration-chain/direct-SQL trigger tests pass. SQL Server
+  direct-writer guards and actual DataProvider EF/stored-procedure paths pass
+  on LocalDB using a seeded baseline; the full fresh-database EF migration
+  chain is blocked before these changes by the older `v2.0.0` issue above.
+  PostgreSQL runtime migration validation remains untested. MySQL's generated
+  idempotent script needs compatibility resolution before claiming provider
+  coverage.
+
+### Isolated SQL Server writer validation (2026-12-07)
+
+- Used only the per-user `MSSQLLocalDB` instance and a uniquely named
+  disposable database. No shared SQL Server database or Windows service was
+  changed. A full migration from an empty database failed before the
+  certificate migrations: `20251105062145_v2.0.0` attempted to create
+  `dbo.AddServer` while `Servers.CertificateFingerprint` did not yet exist.
+- To isolate the writer changes, created a minimal schema representing the
+  pre-change state, seeded the earlier migration history, and applied the
+  configuration-identity and writer-guard migrations through EF. Verified
+  all six SQL Server triggers were enabled and the initial identity backfill
+  had no missing Server rows.
+- SQL assertions passed for identity rotation on Server, service,
+  service-property, provider, provider-default and provider-group changes;
+  active certificate operations blocked direct SQL writes and unauthorized
+  pin changes; the `PinUpdate` exception worked; transaction rollback reverted
+  identity rotation; and the production `UpdateServer` procedure respected
+  the guard.
+- The actual `DataProvider.UpdateServer` EF and stored-procedure branches
+  both passed through their configuration-write coordination transaction.
+  The first EF run exposed SQL Server's `OUTPUT`/trigger incompatibility.
+  `ServerConfiguration` now disables the SQL Server output clause for
+  `Servers`, and a focused model-metadata regression test covers that setting.
+- The source-linked isolated suite command
+  `dotnet test .\RecoveryEvidence.Tests.csproj --no-restore -v minimal`
+  passed 277 tests after removing the temporary LocalDB test source. During
+  validation that additional DataProvider integration test also passed,
+  bringing the combined run to 278. The suite does not validate the complete
+  historical migration chain, production database procedures beyond
+  `UpdateServer`, PostgreSQL, or MySQL/MariaDB.
 
 Continuation safety: Windows is shared. Use isolated source-linked tests and
 build outputs; do not run normal Enterprise/Server test assembly setup/cleanup,

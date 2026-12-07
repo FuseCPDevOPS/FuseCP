@@ -40,6 +40,9 @@ public partial class ServerConfiguration: EntityTypeConfiguration<Server>
 		}
 
 #if NetCore
+        if (IsSqlServer)
+            Core.ToTable(table => table.UseSqlOutputClause(false));
+
         Property(e => e.ADEnabled).HasDefaultValue(false);
 		Property(e => e.VirtualServer).HasDefaultValue(false);
         Property(e => e.ServerUrl).HasDefaultValue("");

@@ -40,6 +40,17 @@ namespace FuseCP.Tests
 		private static readonly object TestDatabaseInitializationLock = new();
 
 		[TestMethod]
+		public void SqlServerServerWritesDisableOutputClauseForDatabaseTriggers()
+		{
+			using var database = new SqlServerDbContext(
+				"Server=(localdb)\\MSSQLLocalDB;Initial Catalog=FuseCP-Test;Integrated Security=true;TrustServerCertificate=true");
+			var server = database.Model.FindEntityType(typeof(ServerEntity));
+
+			Assert.IsNotNull(server);
+			Assert.AreEqual(false, server.FindAnnotation("SqlServer:UseSqlOutputClause")?.Value);
+		}
+
+		[TestMethod]
 		[DataRow("update-server")]
 		[DataRow("delete-server")]
 		[DataRow("add-service")]
