@@ -429,6 +429,7 @@ namespace FuseCP.EnterpriseServer.Context
 			ApplyConfiguration(model, new PortalNotificationConfiguration());
 			ApplyConfiguration(model, new ServerConfiguration());
 			ApplyConfiguration(model, new ServerCertificateEnrollmentConfiguration());
+			ApplyConfiguration(model, new ServerCertificateConfigurationStateConfiguration());
 			ApplyConfiguration(model, new ServerCertificateOperationConfiguration());
 			ApplyConfiguration(model, new ServiceConfiguration());
 			ApplyConfiguration(model, new ServiceDefaultPropertyConfiguration());

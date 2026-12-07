@@ -52,5 +52,7 @@ namespace FuseCP.EnterpriseServer.Data.Entities
 		public string TargetProviderType { get; set; }
 
 		public Guid? TargetHelperIdentity { get; set; }
+
+		public Guid? TargetConfigurationIdentity { get; set; }
 	}
 }

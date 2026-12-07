@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -35,6 +36,9 @@ namespace FuseCP.Tests
 	[TestClass]
 	public class ServerCertificateOperationStoreTests
 	{
+		private static readonly HashSet<string> InitializedTestDatabases = new(StringComparer.OrdinalIgnoreCase);
+		private static readonly object TestDatabaseInitializationLock = new();
+
 		[TestMethod]
 		[DataRow("update-server")]
 		[DataRow("delete-server")]
@@ -84,6 +88,7 @@ namespace FuseCP.Tests
 			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
 			database.Database.OpenConnection();
 			database.Database.EnsureCreated();
+			EnsureConfigurationStates(database, 9, 10);
 			database.Set<ServerCertificateOperation>().Add(new ServerCertificateOperation
 			{
 				ServerId = 9, OperationId = Guid.NewGuid(), Kind = kind, StartedUtc = DateTime.UtcNow
@@ -95,6 +100,70 @@ namespace FuseCP.Tests
 			using var unrelated = ServerCertificateOperationStore.BeginConfigurationWrite(database, 10);
 			unrelated.Commit();
 			Assert.AreEqual(kind, database.Set<ServerCertificateOperation>().AsNoTracking().Single().Kind);
+		}
+
+		[TestMethod]
+		public void SqliteDatabaseTriggersTrackAndRejectDirectConfigurationWrites()
+		{
+			string path = NewDatabasePath();
+			try
+			{
+				int serviceId = InitializeConfigurationDatabase(path);
+				using DataContext database = Open(path);
+
+				Guid identity = ReadConfigurationIdentity(database);
+				database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"Servers\" SET \"ServerName\" = 'Direct server update' WHERE \"ServerID\" = 9");
+				identity = AssertConfigurationIdentityChanged(database, identity);
+
+				database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"Services\" SET \"ServiceName\" = 'Direct service update' WHERE \"ServiceID\" = {0}", serviceId);
+				identity = AssertConfigurationIdentityChanged(database, identity);
+
+				database.Context.Database.ExecuteSqlRaw(
+					"INSERT INTO \"ServiceProperties\" (\"ServiceID\", \"PropertyName\", \"PropertyValue\") " +
+					"VALUES ({0}, 'Direct', 'value')", serviceId);
+				identity = AssertConfigurationIdentityChanged(database, identity);
+
+				database.Context.Database.ExecuteSqlRaw(
+					"INSERT INTO \"ServiceDefaultProperties\" (\"ProviderID\", \"PropertyName\", \"PropertyValue\") " +
+					"VALUES (1, 'Direct', 'value')");
+				identity = AssertConfigurationIdentityChanged(database, identity);
+
+				database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"Providers\" SET \"DisplayName\" = 'Direct provider update' WHERE \"ProviderID\" = 1");
+				identity = AssertConfigurationIdentityChanged(database, identity);
+
+				database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"ResourceGroups\" SET \"GroupName\" = 'Direct group update' WHERE \"GroupID\" = 1");
+				identity = AssertConfigurationIdentityChanged(database, identity);
+
+				database.Set<ServerCertificateOperation>().Add(new ServerCertificateOperation
+				{
+					ServerId = 9,
+					OperationId = Guid.NewGuid(),
+					Kind = "Activation",
+					StartedUtc = DateTime.UtcNow
+				});
+				database.SaveChanges();
+
+				Assert.ThrowsExactly<SqliteException>(() => database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"Servers\" SET \"ServerName\" = 'Blocked' WHERE \"ServerID\" = 9"));
+				Assert.ThrowsExactly<SqliteException>(() => database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"Services\" SET \"ServiceName\" = 'Blocked' WHERE \"ServiceID\" = {0}", serviceId));
+				Assert.ThrowsExactly<SqliteException>(() => database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"ServiceProperties\" SET \"PropertyValue\" = 'Blocked' WHERE \"ServiceID\" = {0}", serviceId));
+				Assert.ThrowsExactly<SqliteException>(() => database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"ServiceDefaultProperties\" SET \"PropertyValue\" = 'Blocked' WHERE \"ProviderID\" = 1"));
+				Assert.ThrowsExactly<SqliteException>(() => database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"Providers\" SET \"DisplayName\" = 'Blocked' WHERE \"ProviderID\" = 1"));
+				Assert.ThrowsExactly<SqliteException>(() => database.Context.Database.ExecuteSqlRaw(
+					"UPDATE \"ResourceGroups\" SET \"GroupName\" = 'Blocked' WHERE \"GroupID\" = 1"));
+			}
+			finally
+			{
+				File.Delete(path);
+			}
 		}
 
 		[TestMethod]
@@ -271,6 +340,51 @@ namespace FuseCP.Tests
 		private static DataProvider OpenProvider(string path) =>
 			new DataProvider($"DbType=Sqlite;Data Source={path};Pooling=False") { UseEntityFramework = true };
 
+		private static void ApplySqliteWriterGuardMigration(DataContext database)
+		{
+			var assembly = typeof(DataContext).Assembly;
+			string resource = assembly.GetManifestResourceNames().Single(name =>
+				name.EndsWith("Migrations.WriterGuards.Sqlite.up.sql", StringComparison.Ordinal));
+			using Stream stream = assembly.GetManifestResourceStream(resource)
+				?? throw new InvalidOperationException($"Embedded SQLite writer-guard SQL '{resource}' is unavailable.");
+			using var reader = new StreamReader(stream);
+			foreach (string statement in reader.ReadToEnd()
+				.Split("-- FUSECP:STATEMENT", StringSplitOptions.RemoveEmptyEntries)
+				.Select(statement => statement.Trim())
+				.Where(statement => statement.Length > 0))
+				database.Context.Database.ExecuteSqlRaw(
+					statement.StartsWith("CREATE TRIGGER ", StringComparison.OrdinalIgnoreCase)
+						? statement.Replace("CREATE TRIGGER ", "CREATE TRIGGER IF NOT EXISTS ", StringComparison.OrdinalIgnoreCase)
+						: statement);
+		}
+
+		private static void EnsureConfigurationStates(DataContext database, params int[] serverIds)
+		{
+			foreach (int serverId in serverIds)
+			{
+				if (!database.Set<ServerCertificateConfigurationState>().Any(state => state.ServerId == serverId))
+					database.Set<ServerCertificateConfigurationState>().Add(new ServerCertificateConfigurationState
+					{
+						ServerId = serverId,
+						ConfigurationIdentity = Guid.NewGuid()
+					});
+			}
+			database.SaveChanges();
+		}
+
+		private static Guid AssertConfigurationIdentityChanged(DataContext database, Guid previous)
+		{
+			Guid current = ReadConfigurationIdentity(database);
+			Assert.AreNotEqual(previous, current);
+			return current;
+		}
+
+		private static Guid ReadConfigurationIdentity(DataContext database) =>
+			database.Set<ServerCertificateConfigurationState>().AsNoTracking()
+				.Where(state => state.ServerId == 9)
+				.Select(state => state.ConfigurationIdentity)
+				.Single();
+
 		private static void ApplyConfigurationWrite(DataProvider provider, int serviceId, string writer)
 		{
 			switch (writer)
@@ -321,6 +435,7 @@ namespace FuseCP.Tests
 
 				using DataContext verify = Open(path);
 				Assert.AreEqual(1, verify.Set<ServerCertificateOperation>().Count());
+				EnsureConfigurationStates(verify, 10);
 				Assert.IsTrue(ServerCertificateOperationStore.TryBegin(
 					verify, 10, Guid.NewGuid(), ServerCertificateOperationKind.Issuance));
 			}
@@ -378,6 +493,7 @@ namespace FuseCP.Tests
 			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
 			database.Database.OpenConnection();
 			database.Database.EnsureCreated();
+			EnsureConfigurationStates(database, 9);
 			Guid owner = Guid.NewGuid();
 			database.Set<ServerCertificateOperation>().Add(new ServerCertificateOperation
 			{
@@ -429,6 +545,7 @@ namespace FuseCP.Tests
 			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
 			database.Database.OpenConnection();
 			database.Database.EnsureCreated();
+			EnsureConfigurationStates(database, 9);
 			Guid owner = Guid.NewGuid();
 			Assert.IsTrue(ServerCertificateOperationStore.TryBeginActivationPreflight(database, 9, owner));
 			Assert.ThrowsExactly<InvalidOperationException>(() =>
@@ -504,6 +621,7 @@ namespace FuseCP.Tests
 			using var database = new DataContext("Data Source=:memory:", DbType.Sqlite);
 			database.Database.OpenConnection();
 			database.Database.EnsureCreated();
+			EnsureConfigurationStates(database, 9);
 			Guid operationId = Guid.NewGuid();
 			using (var transaction = database.Database.BeginTransaction())
 			{
@@ -879,7 +997,7 @@ namespace FuseCP.Tests
 					Assert.IsTrue(ServerCertificateOperationStore.TryBegin(setup, 9, owner, ServerCertificateOperationKind.Activation));
 					snapshot = ServerCertificateOperationStore.ReadPinSnapshot(setup, 9);
 					setup.Database.ExecuteSqlRaw(
-						"CREATE TRIGGER pause_pin_check BEFORE UPDATE OF \"CertificateFingerprint\" ON \"Servers\" " +
+						"CREATE TRIGGER pause_pin_check BEFORE UPDATE OF \"Kind\" ON \"ServerCertificateOperations\" " +
 						"BEGIN SELECT pause_pin_check(); END;");
 				}
 
@@ -902,6 +1020,12 @@ namespace FuseCP.Tests
 				update = Task.Run(() =>
 				{
 					using DataContext database = Open(path);
+					database.Database.OpenConnection();
+					var connection = (SqliteConnection)database.Database.GetDbConnection();
+					connection.CreateFunction("pause_pin_check", () => 0);
+					using var command = connection.CreateCommand();
+					command.CommandText = "SELECT pause_pin_check()";
+					Assert.AreEqual(0L, command.ExecuteScalar());
 					updating.Set();
 					Assert.ThrowsExactly<InvalidOperationException>(() =>
 						ServerCertificateOperationStore.UpdatePin(database, snapshot, owner,
@@ -998,7 +1122,7 @@ namespace FuseCP.Tests
 			database.Set<ServerEntity>().Where(server => server.ServerId == 9)
 				.ExecuteUpdate(set => set.SetProperty(server => server.CertificateFingerprint, new string('A', 64)));
 			database.Database.ExecuteSqlRaw(
-				"CREATE TRIGGER reject_handoff BEFORE UPDATE OF \"CertificateFingerprint\" ON \"Servers\" " +
+				"CREATE TRIGGER reject_handoff BEFORE UPDATE OF \"Kind\" ON \"ServerCertificateOperations\" " +
 				"BEGIN SELECT RAISE(ABORT, 'simulated database failure'); END;");
 			Assert.ThrowsExactly<SqliteException>(() =>
 				ServerCertificateOperationStore.HandoffToRecovery(database, snapshot, original,
@@ -1028,8 +1152,8 @@ namespace FuseCP.Tests
 					Assert.IsTrue(ServerCertificateOperationStore.TryBegin(setup, 9, original, ServerCertificateOperationKind.Activation));
 					snapshot = ServerCertificateOperationStore.ReadPinSnapshot(setup, 9);
 					setup.Database.ExecuteSqlRaw(
-						"CREATE TRIGGER pause_handoff BEFORE UPDATE OF \"CertificateFingerprint\" ON \"Servers\" " +
-						"BEGIN SELECT pause_handoff(); END;");
+						"CREATE TRIGGER pause_handoff BEFORE UPDATE OF \"Kind\" ON \"ServerCertificateOperations\" " +
+						"WHEN NEW.\"Kind\" = 'Activation:RecoveryLock' BEGIN SELECT pause_handoff(); END;");
 				}
 
 				handoff = Task.Run(() =>
@@ -1051,6 +1175,8 @@ namespace FuseCP.Tests
 				update = Task.Run(() =>
 				{
 					using DataContext database = Open(path);
+					database.Database.OpenConnection();
+					((SqliteConnection)database.Database.GetDbConnection()).CreateFunction("pause_handoff", () => 0);
 					updating.Set();
 					Assert.ThrowsExactly<InvalidOperationException>(() =>
 						ServerCertificateOperationStore.UpdatePin(database, snapshot, original,
@@ -1171,11 +1297,38 @@ namespace FuseCP.Tests
 				OSPlatform = OSPlatform.Windows,
 				CertificateFingerprint = new string('A', 64)
 			});
+			if (!database.Set<ServerCertificateConfigurationState>().Any(state => state.ServerId == 9))
+				database.Set<ServerCertificateConfigurationState>().Add(new ServerCertificateConfigurationState
+				{
+					ServerId = 9,
+					ConfigurationIdentity = Guid.NewGuid()
+				});
 			database.SaveChanges();
 			database.Context.ChangeTracker.Clear();
 		}
 
-		private static DataContext Open(string path) =>
-			new DataContext($"Data Source={path};Pooling=False", DbType.Sqlite);
+		private static DataContext Open(string path)
+		{
+			var database = new DataContext($"Data Source={path};Pooling=False", DbType.Sqlite);
+			lock (TestDatabaseInitializationLock)
+			{
+				if (!InitializedTestDatabases.Contains(path))
+				{
+					try
+					{
+						database.Database.EnsureCreated();
+						EnsureConfigurationStates(database, 9);
+						ApplySqliteWriterGuardMigration(database);
+						InitializedTestDatabases.Add(path);
+					}
+					finally
+					{
+						if (!InitializedTestDatabases.Contains(path))
+							database.Dispose();
+					}
+				}
+			}
+			return database;
+		}
 	}
 }

@@ -140,6 +140,8 @@ namespace FuseCP.EnterpriseServer
 					!string.Equals(snapshot.CertificateFingerprint, server.CertificateFingerprint, StringComparison.Ordinal))
 					throw new InvalidOperationException("The Server connection changed while preparing certificate recovery.");
 				serverSettings = CreateServerSettings(server);
+				if (ServerCertificateOperationStore.ReadConfigurationIdentity(database, serverId) != snapshot.ConfigurationIdentity)
+					throw new InvalidOperationException("The Server or service settings changed while preparing certificate recovery.");
 				if (recoveryOperationId.HasValue)
 					recovery = ReadIdentifiedRecoveryEvidence(database, snapshot, osService, recoveryOperationId.Value, recoveryKind);
 			}
@@ -229,15 +231,21 @@ namespace FuseCP.EnterpriseServer
 
 		private void EnsureCurrentTarget(DataContext database)
 		{
-			ServerEntity currentServer = database.Set<ServerEntity>().AsNoTracking()
-				.SingleOrDefault(server => server.ServerId == snapshot.ServerId);
-			if (!snapshot.Matches(currentServer) ||
-				!string.Equals(snapshot.CertificateFingerprint, currentServer.CertificateFingerprint, StringComparison.Ordinal) ||
-				!ServerSettingsMatch(serverSettings, CreateServerSettings(currentServer)))
-				throw new InvalidOperationException("The registered Server connection changed during certificate recovery.");
-			RegisteredOsService current = ReadRegisteredOsService(database, snapshot.ServerId);
-			if (!registeredOsService.Matches(current))
-				throw new InvalidOperationException("The registered OS service changed during certificate recovery.");
+			if (ServerCertificateOperationStore.ReadConfigurationIdentity(database, snapshot.ServerId) !=
+				snapshot.ConfigurationIdentity)
+				throw new InvalidOperationException("The registered Server or service settings changed during certificate recovery.");
+			ServerEntity server = database.Set<ServerEntity>().AsNoTracking()
+				.SingleOrDefault(item => item.ServerId == snapshot.ServerId);
+			if (!snapshot.Matches(server) ||
+				!string.Equals(server.CertificateFingerprint, snapshot.CertificateFingerprint, StringComparison.Ordinal))
+				throw new InvalidOperationException("The registered Server connection or certificate pin changed during certificate recovery.");
+		}
+
+		private void LockCurrentConfiguration(DataContext database)
+		{
+			if (ServerCertificateOperationStore.LockConfigurationIdentity(database, snapshot.ServerId) !=
+				snapshot.ConfigurationIdentity)
+				throw new InvalidOperationException("The registered Server or service settings changed during certificate recovery.");
 		}
 
 		private static IdentifiedRecoveryEvidence ReadIdentifiedRecoveryEvidence(
@@ -251,7 +259,8 @@ namespace FuseCP.EnterpriseServer
 				!operation.TargetHelperIdentity.HasValue || operation.TargetHelperIdentity.Value == Guid.Empty ||
 				!string.Equals(operation.TargetServerUrl, snapshot.ServerUrl, StringComparison.Ordinal) ||
 				operation.TargetServiceId != service.ServiceId || operation.TargetProviderId != service.ProviderId ||
-				!string.Equals(operation.TargetProviderType, service.ProviderType, StringComparison.Ordinal))
+				!string.Equals(operation.TargetProviderType, service.ProviderType, StringComparison.Ordinal) ||
+				operation.TargetConfigurationIdentity != snapshot.ConfigurationIdentity)
 				throw new InvalidOperationException("The identified certificate operation does not match the registered Server and helper.");
 			string previous = ClientBase.NormalizeCertificateFingerprint(operation.TargetServerFingerprint);
 			string issued = ClientBase.NormalizeCertificateFingerprint(operation.TargetIssuedFingerprint);
@@ -364,9 +373,11 @@ namespace FuseCP.EnterpriseServer
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			LockCurrentConfiguration(database);
 			int owned = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId &&
-					item.OperationId == identifiedRecovery.OperationId && item.Kind == identifiedRecoveryKind)
+					item.OperationId == identifiedRecovery.OperationId && item.Kind == identifiedRecoveryKind &&
+					item.TargetConfigurationIdentity == snapshot.ConfigurationIdentity)
 				.ExecuteUpdate(set => set.SetProperty(item => item.Kind, IdentifiedCompleting));
 			if (owned != 1)
 				throw new InvalidOperationException("The identified certificate operation is no longer owned by this recovery.");
@@ -383,10 +394,9 @@ namespace FuseCP.EnterpriseServer
 				throw new InvalidOperationException("The Server certificate pin changed during recovery.");
 			ServerEntity after = database.Set<ServerEntity>().AsNoTracking()
 				.SingleOrDefault(item => item.ServerId == snapshot.ServerId);
-			if (!snapshot.Matches(after) ||
-				!string.Equals(after.CertificateFingerprint, currentPin, StringComparison.Ordinal) ||
-				!ServerSettingsMatch(serverSettings, CreateServerSettings(after)) ||
-				!registeredOsService.Matches(ReadRegisteredOsService(database, snapshot.ServerId)))
+			if (!string.Equals(after.CertificateFingerprint, currentPin, StringComparison.Ordinal) ||
+				ServerCertificateOperationStore.ReadConfigurationIdentity(database, snapshot.ServerId) !=
+					snapshot.ConfigurationIdentity)
 				throw new InvalidOperationException("The registered Server connection changed during recovery.");
 			int deleted = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId &&
@@ -427,6 +437,8 @@ namespace FuseCP.EnterpriseServer
 					(kind != IdentifiedActivation && kind != IdentifiedRollback &&
 					 kind != IdentifiedPreflight && kind != IdentifiedEnabling && kind != IdentifiedPreRecover))
 					throw new InvalidOperationException("The pending Server certificate operation requires separate recovery; it remains blocked.");
+				if (operation.TargetConfigurationIdentity != snapshot.ConfigurationIdentity)
+					throw new InvalidOperationException("The original Server and service settings identity is unavailable or has changed; the operation remains blocked.");
 				if (kind == IdentifiedActivation || kind == IdentifiedRollback)
 					ReadIdentifiedRecoveryEvidence(database, snapshot, service, operationId, kind);
 				string secret = ServerController.DecryptServerSecretCompat(snapshot.Password, "Password", serverId);
@@ -483,6 +495,7 @@ namespace FuseCP.EnterpriseServer
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			LockCurrentConfiguration(database);
 			var operation = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
 				.SingleOrDefault(item => item.ServerId == snapshot.ServerId);
 			if (operation == null || operation.OperationId != operationId ||
@@ -520,6 +533,7 @@ namespace FuseCP.EnterpriseServer
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			LockCurrentConfiguration(database);
 			int owned = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId && item.OperationId == operationId &&
 					item.Kind == IdentifiedPreRecover &&
@@ -540,6 +554,7 @@ namespace FuseCP.EnterpriseServer
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			LockCurrentConfiguration(database);
 			int owned = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId && item.OperationId == operationId &&
 					item.Kind == IdentifiedPreRecover && item.TargetHelperIdentity == helper)
@@ -566,6 +581,7 @@ namespace FuseCP.EnterpriseServer
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			LockCurrentConfiguration(database);
 			int owned = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId &&
 					item.OperationId == identifiedRecovery.OperationId && item.Kind == IdentifiedActivation)
@@ -730,7 +746,7 @@ namespace FuseCP.EnterpriseServer
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
-			EnsureCurrentTarget(database);
+			LockCurrentConfiguration(database);
 			var operation = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
 				.SingleOrDefault(item => item.ServerId == snapshot.ServerId);
 			if (operation != null)
@@ -752,7 +768,8 @@ namespace FuseCP.EnterpriseServer
 					TargetServerFingerprint = ClientBase.NormalizeCertificateFingerprint(snapshot.CertificateFingerprint),
 					TargetServiceId = registeredOsService.ServiceId,
 					TargetProviderId = registeredOsService.ProviderId,
-					TargetProviderType = registeredOsService.ProviderType
+					TargetProviderType = registeredOsService.ProviderType,
+					TargetConfigurationIdentity = snapshot.ConfigurationIdentity
 				});
 				try
 				{
@@ -772,6 +789,7 @@ namespace FuseCP.EnterpriseServer
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			LockCurrentConfiguration(database);
 			int owned = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId &&
 					item.OperationId == operationId && item.Kind == IdentifiedPreflight)
@@ -796,6 +814,7 @@ namespace FuseCP.EnterpriseServer
 		}
 
 		private bool MatchesRecordedTarget(ServerCertificateOperationEntity operation) =>
+			operation.TargetConfigurationIdentity == snapshot.ConfigurationIdentity &&
 			string.Equals(operation.TargetServerUrl, snapshot.ServerUrl, StringComparison.Ordinal) &&
 			string.Equals(operation.TargetServerFingerprint,
 				ClientBase.NormalizeCertificateFingerprint(snapshot.CertificateFingerprint), StringComparison.Ordinal) &&
@@ -846,6 +865,7 @@ namespace FuseCP.EnterpriseServer
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			LockCurrentConfiguration(database);
 			int owned = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId &&
 					item.OperationId == operationId && item.Kind == IdentifiedPreflight)
@@ -882,6 +902,7 @@ namespace FuseCP.EnterpriseServer
 			using DataContext database = OpenDatabase();
 			ServerCertificateOperationStore.RequireCleanContext(database);
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			LockCurrentConfiguration(database);
 			int owned = database.Set<ServerCertificateOperationEntity>()
 				.Where(item => item.ServerId == snapshot.ServerId &&
 					item.OperationId == operationId && item.Kind == IdentifiedEnabling)

@@ -5,32 +5,49 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
 ## Current handoff
 
 - Linux enrollment, renewal and public recovery remain disabled. The staged
-  paths require writer coordination, service-setting identity, downgrade and
-  snapshot/restore safeguards, and a usable recovery entry point.
-- Managed Server and service configuration writers now acquire the same
-  coordination row as certificate work. This protects the updated application
-  paths, not direct database writers or older binaries, and does not yet
-  establish durable original service-setting identity.
-- The latest isolated Enterprise regression run passed 275 cases. Installed
-  startup/socket smoke checks passed on the older experimental VM package.
-  Current-code Server/helper replacement, live reload, journal reopening and
-  fenced rollback/retry also passed in separate isolated VM systemd instances.
-  The registered installation was not upgraded or mutated. Complete Enterprise
-  enrollment, recovery and scheduled renewal remain untested.
-  MySQL/MariaDB migration compatibility remains
-  unverified. Do not enable the Linux gate based on component tests alone.
+  paths still require downgrade and snapshot/restore safeguards, a usable
+  recovery entry point, and end-to-end Enterprise validation.
+- Durable configuration evidence is now persisted. A random per-Server
+  `ServerCertificateConfigurationStates.ConfigurationIdentity` is bound to
+  each new certificate operation through `TargetConfigurationIdentity`;
+  recovery also checks the registered Server fields, certificate pin, OS
+  service/provider identity, operation owner and authenticated helper identity.
+  The identity is independent of credentials and contains no secret-derived
+  value.
+- Database writer guards now cover Server, service, service-property,
+  provider, provider-default and provider-group changes. They rotate the
+  configuration identity and reject protected changes while certificate work
+  is pending, including writes from older application binaries after these
+  migrations are applied. Cooperating DataProvider paths retain their existing
+  EF/stored-procedure selection and transaction ownership.
+- The isolated operation/recovery suite passed 242 tests, including direct
+  SQLite SQL-writer checks and concurrency cases. SQLite is the only provider
+  with runtime writer-trigger validation so far. Actual SQL Server
+  stored-procedure execution, PostgreSQL runtime compatibility, and
+  MySQL/MariaDB compatibility remain unverified. The generated MySQL
+  idempotent install script places writer-guard procedure/trigger DDL inside
+  EF's `MigrationsScript()` conditional routine; treat this as an unresolved
+  compatibility risk, not evidence that the MySQL install path works.
+- Earlier installed startup/socket smoke checks used the older experimental
+  VM package. Current-code Server/helper replacement, live reload, journal
+  reopening and fenced rollback/retry passed in isolated VM systemd instances.
+  The registered installation was not upgraded or mutated. Complete
+  Enterprise enrollment and scheduled renewal remain untested. Do not enable
+  the Linux gate based on component tests alone.
 
 ### Remaining work and completion criteria
 
-1. Establish durable original Server/service-setting identity for recovery.
-   Bind the saved target, service/provider settings and helper identity to the
-   operation without persisting plaintext credentials or guessable
-   secret-derived values. In-memory comparisons alone are insufficient.
-2. Complete writer enforcement for direct EF/SQL paths, provider-definition
-   changes and older binaries, not just the cooperating application writers.
-   Validate concurrent certificate/configuration operations against isolated
-   databases, including actual SQL Server stored-procedure execution and
-   MySQL/MariaDB compatibility.
+1. Durable original Server/service-setting identity is implemented using a
+   persisted random configuration identity and operation binding, without
+   storing plaintext credentials or deriving an identifier from secrets.
+   Validate migration/recovery behavior on each supported database provider;
+   the isolated regression coverage currently exercises SQLite only.
+2. Database triggers now protect direct EF/SQL writes, provider definitions
+   and older application binaries after migration, in addition to the
+   transaction-owning application writers. Cross-provider enforcement is not
+   complete until isolated runtime tests pass for all providers. In particular,
+   execute the SQL Server stored-procedure path and resolve and validate the
+   MySQL/MariaDB idempotent install-script DDL issue described above.
 3. Implement mixed-version/downgrade protection and document and validate an
    administrator snapshot/clone recovery procedure using the existing
    Enterprise database and Server helper. Test stale/restored identities and
@@ -51,13 +68,37 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
    validation and received human review; these component results are not a
    release-readiness decision.
 
+### Configuration identity and writer-guard database changes
+
+- **EF impact:** Added `ServerCertificateConfigurationState` and its model
+  configuration, and added nullable `TargetConfigurationIdentity` to
+  `ServerCertificateOperation`. Generated provider migrations:
+  `20261207094322_AddServerCertificateConfigurationIdentity` (SQLite),
+  `20261207094350_AddServerCertificateConfigurationIdentity` (SQL Server),
+  `20261207094403_AddServerCertificateConfigurationIdentity` (MySQL), and
+  `20261207094415_AddServerCertificateConfigurationIdentity` (PostgreSQL).
+  Each provider also has
+  `20261207102500_ProtectServerCertificateConfigurationWriters`. The existing
+  SQLite and PostgreSQL model snapshots were regenerated; this tree has no
+  active SQL Server or MySQL model snapshot.
+- **SQL impact:** Adds the per-Server identity table and operation binding
+  column, backfills identities for registered Servers, and installs
+  provider-specific guards that reject protected writes during an active
+  certificate operation and rotate identity after configuration writes.
+- **Generated artifacts:** Updated the provider migration install scripts and
+  their copies under `FuseCP/Database/` for SQLite, SQL Server, PostgreSQL and
+  MySQL. SQLite direct-SQL trigger tests and migration-chain application pass.
+  SQL Server stored-procedure execution and PostgreSQL/MySQL runtime migration
+  validation have not been performed; MySQL's generated idempotent script
+  needs compatibility resolution before claiming provider coverage.
+
 Continuation safety: Windows is shared. Use isolated source-linked tests and
 build outputs; do not run normal Enterprise/Server test assembly setup/cleanup,
 write to checkout runtime paths, modify shared database data or restart shared
 Windows services. Service operations are authorized only on the disposable
 Ubuntu VM. Preserve unrelated local configuration, localization and submodule
-changes. No new schema change is included in this notes update; future schema
-changes must use generated migrations and install SQL for all four providers.
+changes. Keep generated migrations, snapshots and install SQL synchronized
+through repository tooling for all four providers.
 
 ## P-384 default and upgrade order
 
@@ -1685,6 +1726,55 @@ the CA or live fingerprint security.
   recovery remain disabled. The installed Ubuntu activator/systemd and complete
   enrollment/recovery/renewal were not tested in this batch; component results
   are not authorization to enable the gates.
+
+## Durable configuration identity and database writer guards (2026-12-07 continuation)
+
+- Added a durable random configuration identity for each registered Server.
+  New certificate operation records bind that identity with
+  `TargetConfigurationIdentity`; identified recovery validates it alongside
+  the original Server URL and pin, service/provider identity, operation owner
+  and authenticated helper identity. No credentials or secret-derived
+  identifiers are persisted. Recovery also rechecks current Server fields and
+  the certificate pin before remote work and completion.
+- Added provider-specific database guards for direct updates/deletes and
+  older application binaries. The guards cover `Servers`, `Services`,
+  `ServiceProperties`, `ServiceDefaultProperties`, `Providers` and
+  `ResourceGroups`; they reject protected writes while certificate work is
+  pending and rotate the per-Server identity for relevant configuration
+  changes. This complements, rather than replaces, the transaction-owning
+  DataProvider writers described above.
+- EF impact: added `ServerCertificateConfigurationState` and its
+  configuration, and nullable `TargetConfigurationIdentity` on
+  `ServerCertificateOperation`. Generated schema migrations are
+  `20261207094322_AddServerCertificateConfigurationIdentity` (SQLite),
+  `20261207094350_AddServerCertificateConfigurationIdentity` (SQL Server),
+  `20261207094403_AddServerCertificateConfigurationIdentity` (MySQL), and
+  `20261207094415_AddServerCertificateConfigurationIdentity` (PostgreSQL).
+  Each provider has `20261207102500_ProtectServerCertificateConfigurationWriters`.
+  Existing SQLite and PostgreSQL model snapshots were regenerated; there are
+  no active SQL Server or MySQL snapshots in this tree.
+- SQL impact: creates and backfills the per-Server identity table, adds the
+  operation-binding column, and installs the provider-specific writer
+  protections and identity rotations. Generated `install.*.sql` files were
+  updated under both the provider migration directories and `FuseCP/Database/`
+  for all four providers.
+- Validation from the isolated source-linked test project:
+  - `dotnet test .\RecoveryEvidence.Tests.csproj --no-restore --filter
+    "FullyQualifiedName~ServerCertificateOperationStoreTests|FullyQualifiedName~ServerCertificateRecoveryCoordinatorTests"
+    -v minimal`: passed 242 tests, 0 failed.
+  - `pwsh -File FuseCP/Tools/check-sln-scope-sync.ps1`: passed; 68 scope
+    projects, 68 in `FuseCP.sln`, none missing.
+  - Disposable SQLite migration-chain application and direct SQL writer-guard
+    checks passed. SQL Server stored-procedure execution, PostgreSQL runtime
+    compatibility and MySQL/MariaDB runtime compatibility remain unverified.
+    The generated MySQL idempotent install script nests writer-guard procedure
+    and trigger DDL inside EF's `MigrationsScript()` conditional routine; this
+    remains an unresolved compatibility risk.
+- This completes implementation work for durable original target identity,
+  but does not complete multi-provider writer-enforcement validation or mixed
+  version/downgrade recovery. Linux enrollment, renewal and public recovery
+  remain disabled pending the remaining safeguards and end-to-end testing.
+  No shared Windows runtime, service or database was changed.
 
 ## Linux snapshot and downgrade precautions
 

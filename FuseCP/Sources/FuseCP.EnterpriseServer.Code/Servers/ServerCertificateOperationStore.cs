@@ -41,7 +41,7 @@ namespace FuseCP.EnterpriseServer
 
 	public sealed class ServerCertificatePinSnapshot
 	{
-		internal ServerCertificatePinSnapshot(ServerEntity server)
+		internal ServerCertificatePinSnapshot(ServerEntity server, Guid configurationIdentity)
 		{
 			ServerId = server.ServerId;
 			ServerUrl = server.ServerUrl;
@@ -51,6 +51,7 @@ namespace FuseCP.EnterpriseServer
 			IsCore = server.IsCore;
 			PasswordIsSHA256 = server.PasswordIsSHA256;
 			CertificateFingerprint = server.CertificateFingerprint;
+			ConfigurationIdentity = configurationIdentity;
 		}
 
 		internal int ServerId { get; }
@@ -61,6 +62,7 @@ namespace FuseCP.EnterpriseServer
 		internal bool? IsCore { get; }
 		internal bool PasswordIsSHA256 { get; }
 		internal string CertificateFingerprint { get; }
+		internal Guid ConfigurationIdentity { get; }
 
 		internal bool Matches(ServerEntity server) =>
 			server != null &&
@@ -81,6 +83,7 @@ namespace FuseCP.EnterpriseServer
 			other.OSPlatform == OSPlatform &&
 			other.IsCore == IsCore &&
 			other.PasswordIsSHA256 == PasswordIsSHA256 &&
+			other.ConfigurationIdentity == ConfigurationIdentity &&
 			string.Equals(other.CertificateFingerprint, CertificateFingerprint, StringComparison.Ordinal);
 	}
 
@@ -196,24 +199,37 @@ namespace FuseCP.EnterpriseServer
 			ValidateIdentity(serverId, operationId);
 			RequireCleanContext(database, allowTransaction);
 
-			var operation = new ServerCertificateOperation
-			{
-				ServerId = serverId,
-				OperationId = operationId,
-				Kind = kind,
-				StartedUtc = DateTime.UtcNow
-			};
-			database.Set<ServerCertificateOperation>().Add(operation);
+			IDbContextTransaction ownedTransaction = allowTransaction
+				? null
+				: database.Database.BeginTransaction(IsolationLevel.Serializable);
 			try
 			{
-				database.SaveChanges();
+				Guid configurationIdentity = LockConfigurationIdentity(database, serverId);
+				var operation = new ServerCertificateOperation
+				{
+					ServerId = serverId,
+					OperationId = operationId,
+					Kind = kind,
+					StartedUtc = DateTime.UtcNow,
+					TargetConfigurationIdentity = configurationIdentity
+				};
+				database.Set<ServerCertificateOperation>().Add(operation);
+				try
+				{
+					database.SaveChanges();
+				}
+				catch (DbUpdateException exception) when (IsDuplicateKey(exception.InnerException))
+				{
+					database.Context.Entry(operation).State = EntityState.Detached;
+					return false;
+				}
 				database.Context.Entry(operation).State = EntityState.Detached;
+				ownedTransaction?.Commit();
 				return true;
 			}
-			catch (DbUpdateException exception) when (IsDuplicateKey(exception.InnerException))
+			finally
 			{
-				database.Context.Entry(operation).State = EntityState.Detached;
-				return false;
+				ownedTransaction?.Dispose();
 			}
 		}
 
@@ -272,11 +288,45 @@ namespace FuseCP.EnterpriseServer
 			if (serverId <= 0)
 				throw new ArgumentOutOfRangeException(nameof(serverId));
 			RequireCleanContext(database);
+			Guid configurationIdentity = ReadConfigurationIdentity(database, serverId);
 			ServerEntity server = database.Set<ServerEntity>().AsNoTracking().SingleOrDefault(item => item.ServerId == serverId)
 				?? throw new InvalidOperationException("The Server no longer exists.");
+			if (ReadConfigurationIdentity(database, serverId) != configurationIdentity)
+				throw new InvalidOperationException("The Server configuration changed while its certificate target was read.");
 			if (ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint) == null)
 				throw new InvalidOperationException("The Server does not have a certificate pin.");
-			return new ServerCertificatePinSnapshot(server);
+			return new ServerCertificatePinSnapshot(server, configurationIdentity);
+		}
+
+		internal static Guid ReadConfigurationIdentity(DataContext database, int serverId) =>
+			database.Set<ServerCertificateConfigurationState>().AsNoTracking()
+				.Where(state => state.ServerId == serverId)
+				.Select(state => (Guid?)state.ConfigurationIdentity)
+				.SingleOrDefault()
+				?? throw new InvalidOperationException(
+					"The Server configuration identity is unavailable. Apply the certificate writer-protection migration before continuing.");
+
+		internal static Guid LockConfigurationIdentity(DataContext database, int serverId)
+		{
+			if (database.Database.CurrentTransaction == null)
+				throw new InvalidOperationException("Server configuration identity locking requires an active transaction.");
+
+			string lockSql = database.Context.Database.ProviderName switch
+			{
+				"Microsoft.EntityFrameworkCore.SqlServer" =>
+					"UPDATE [ServerCertificateConfigurationStates] WITH (UPDLOCK, HOLDLOCK) " +
+					"SET [ConfigurationIdentity] = [ConfigurationIdentity] WHERE [ServerID] = {0}",
+				"Microsoft.EntityFrameworkCore.Sqlite" =>
+					"UPDATE \"ServerCertificateConfigurationStates\" SET \"ConfigurationIdentity\" = \"ConfigurationIdentity\" WHERE \"ServerID\" = {0}",
+				"Pomelo.EntityFrameworkCore.MySql" =>
+					"UPDATE `ServerCertificateConfigurationStates` SET `ConfigurationIdentity` = `ConfigurationIdentity` WHERE `ServerID` = {0}",
+				"Npgsql.EntityFrameworkCore.PostgreSQL" =>
+					"UPDATE \"ServerCertificateConfigurationStates\" SET \"ConfigurationIdentity\" = \"ConfigurationIdentity\" WHERE \"ServerID\" = {0}",
+				_ => throw new NotSupportedException(
+					$"Server configuration identity locking is not supported by database provider '{database.Context.Database.ProviderName}'.")
+			};
+			database.Context.Database.ExecuteSqlRaw(lockSql, serverId);
+			return ReadConfigurationIdentity(database, serverId);
 		}
 
 		public static void UpdatePin(
@@ -298,11 +348,14 @@ namespace FuseCP.EnterpriseServer
 			string originalKind = kind.ToString();
 			string updatingKind = originalKind + ":PinUpdate";
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			if (LockConfigurationIdentity(database, snapshot.ServerId) != snapshot.ConfigurationIdentity)
+				throw new InvalidOperationException("The Server configuration changed during the certificate operation.");
 
 			// A real row update holds ownership against concurrent completion until the pin transaction commits.
 			int owned = database.Set<ServerCertificateOperation>()
 				.Where(operation => operation.ServerId == snapshot.ServerId &&
-					operation.OperationId == operationId && operation.Kind == originalKind)
+					operation.OperationId == operationId && operation.Kind == originalKind &&
+					operation.TargetConfigurationIdentity == snapshot.ConfigurationIdentity)
 				.ExecuteUpdate(set => set.SetProperty(operation => operation.Kind, updatingKind));
 			if (owned != 1)
 				throw new InvalidOperationException("The certificate operation is no longer owned by this operation identifier.");
@@ -357,17 +410,16 @@ namespace FuseCP.EnterpriseServer
 			string originalKind = kind.ToString();
 			string completingKind = originalKind + ":Completing";
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			if (LockConfigurationIdentity(database, snapshot.ServerId) != snapshot.ConfigurationIdentity)
+				throw new InvalidOperationException("The Server configuration changed before certificate completion.");
 			int owned = database.Set<ServerCertificateOperation>()
 				.Where(operation => operation.ServerId == snapshot.ServerId &&
-					operation.OperationId == operationId && operation.Kind == originalKind)
+					operation.OperationId == operationId && operation.Kind == originalKind &&
+					operation.TargetConfigurationIdentity == snapshot.ConfigurationIdentity)
 				.ExecuteUpdate(set => set.SetProperty(operation => operation.Kind, completingKind));
 			if (owned != 1)
 				throw new InvalidOperationException("The certificate operation is no longer owned by this operation identifier.");
 
-			// Lock the Server row through completion, including on providers reporting only changed rows.
-			database.Set<ServerEntity>()
-				.Where(server => server.ServerId == snapshot.ServerId)
-				.ExecuteUpdate(set => set.SetProperty(server => server.CertificateFingerprint, server => server.CertificateFingerprint));
 			ServerEntity current = database.Set<ServerEntity>().AsNoTracking()
 				.SingleOrDefault(server => server.ServerId == snapshot.ServerId);
 			if (!snapshot.Matches(current) ||
@@ -406,16 +458,16 @@ namespace FuseCP.EnterpriseServer
 			string originalKindName = originalKind.ToString();
 			string handoffKind = originalKindName + ":RecoveryLock";
 			using var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
+			if (LockConfigurationIdentity(database, snapshot.ServerId) != snapshot.ConfigurationIdentity)
+				throw new InvalidOperationException("The Server configuration changed before recovery ownership was acquired.");
 			int owned = database.Set<ServerCertificateOperation>()
 				.Where(operation => operation.ServerId == snapshot.ServerId &&
-					operation.OperationId == originalOperationId && operation.Kind == originalKindName)
+					operation.OperationId == originalOperationId && operation.Kind == originalKindName &&
+					operation.TargetConfigurationIdentity == snapshot.ConfigurationIdentity)
 				.ExecuteUpdate(set => set.SetProperty(operation => operation.Kind, handoffKind));
 			if (owned != 1)
 				throw new InvalidOperationException("The certificate operation is no longer owned by this operation identifier.");
 
-			database.Set<ServerEntity>()
-				.Where(server => server.ServerId == snapshot.ServerId)
-				.ExecuteUpdate(set => set.SetProperty(server => server.CertificateFingerprint, server => server.CertificateFingerprint));
 			ServerEntity current = database.Set<ServerEntity>().AsNoTracking()
 				.SingleOrDefault(server => server.ServerId == snapshot.ServerId);
 			if (!snapshot.Matches(current) ||

@@ -10098,6 +10098,21 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
                     b.ToTable("Servers", "public");
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateConfigurationState", b =>
+                {
+                    b.Property<int>("ServerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("ServerID");
+
+                    b.Property<Guid>("ConfigurationIdentity")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ServerId")
+                        .HasName("PK_ServerCertificateConfigurationStates");
+
+                    b.ToTable("ServerCertificateConfigurationStates", "public");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateEnrollment", b =>
                 {
                     b.Property<int>("Id")
@@ -10184,6 +10199,9 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
 
                     b.Property<DateTime>("StartedUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("TargetConfigurationIdentity")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("TargetHelperIdentity")
                         .HasColumnType("uuid");

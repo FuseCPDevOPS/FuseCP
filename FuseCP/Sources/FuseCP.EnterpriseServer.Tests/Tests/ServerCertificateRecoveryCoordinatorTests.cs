@@ -540,6 +540,7 @@ namespace FuseCP.Tests
 						});
 						database.SaveChanges();
 					}
+					RotateConfigurationIdentity(database);
 				}
 				Assert.ThrowsExactly<InvalidOperationException>(() =>
 					ServerCertificateRecoveryConnection.Open(() => Open(path), 9, configuration));
@@ -594,6 +595,7 @@ namespace FuseCP.Tests
 						});
 						database.SaveChanges();
 					}
+					RotateConfigurationIdentity(database);
 				}
 				Assert.ThrowsExactly<InvalidOperationException>(() => connection.Fence(owner));
 				Assert.ThrowsExactly<InvalidOperationException>(() => connection.ReadStatus(owner));
@@ -637,6 +639,7 @@ namespace FuseCP.Tests
 						server.ExecuteUpdate(set => set.SetProperty(item => item.ADParentDomain, "changed.test"));
 					else
 						server.ExecuteUpdate(set => set.SetProperty(item => item.ADParentDomainController, "changed.test"));
+					RotateConfigurationIdentity(database);
 				}
 				Assert.ThrowsExactly<InvalidOperationException>(() => connection.Fence(owner));
 				Assert.ThrowsExactly<InvalidOperationException>(() => connection.ReadStatus(owner));
@@ -752,8 +755,11 @@ namespace FuseCP.Tests
 							.SetProperty(item => item.TargetServerUrl, (string)null)
 							.SetProperty(item => item.TargetHelperIdentity, (Guid?)null));
 					else if (failure == "current-service")
+					{
 						database.Set<Provider>().Where(item => item.ProviderId == 90001).ExecuteUpdate(set =>
 							set.SetProperty(item => item.ProviderType, "different-provider"));
+						RotateConfigurationIdentity(database);
+					}
 				}
 				Assert.ThrowsExactly<InvalidOperationException>(() => StartIdentifiedActivation(
 					connection, failure == "stale-owner" ? Guid.NewGuid() : owner,
@@ -1175,6 +1181,8 @@ namespace FuseCP.Tests
 							database.Database.ExecuteSqlRaw(
 								"CREATE TRIGGER \"FailIdentityBinding\" BEFORE UPDATE ON \"ServerCertificateOperations\" " +
 								"BEGIN SELECT RAISE(ABORT, 'simulated binding failure'); END;");
+						if (failure != "database-error")
+							RotateConfigurationIdentity(database);
 					}
 					await WriteResponse(tls, "PrepareServerCertificateHelperIdentity",
 						new ServerCertificateIdentifiedAcknowledgement
@@ -1427,8 +1435,11 @@ namespace FuseCP.Tests
 									"CREATE TRIGGER \"FailActivationPin\" BEFORE UPDATE OF \"CertificateFingerprint\" ON \"Servers\" " +
 									"BEGIN SELECT RAISE(ABORT, 'simulated pin failure'); END;");
 							if (step == 4 && scenario == "changed-ad-settings")
+							{
 								database.Set<ServerEntity>().Where(item => item.ServerId == 9).ExecuteUpdate(set =>
 									set.SetProperty(item => item.ADUsername, "changed-test-user"));
+								RotateConfigurationIdentity(database);
+							}
 						}
 						var acknowledgement = new ServerCertificateIdentifiedAcknowledgement
 						{
@@ -2842,7 +2853,7 @@ namespace FuseCP.Tests
 						Assert.IsInstanceOfType<System.ServiceModel.CommunicationException>(error.InnerException);
 					else
 						StringAssert.Contains(error.InnerException.Message,
-							failure == "mismatch" ? "do not match" : "Server connection changed");
+							failure == "mismatch" ? "do not match" : "connection or certificate pin changed");
 				}
 				string[] received = await server.WaitAsync(TimeSpan.FromSeconds(15));
 				foreach (string message in received)
@@ -2897,7 +2908,7 @@ namespace FuseCP.Tests
 					else
 						connection.Fence(owner);
 				});
-				StringAssert.Contains(failure.Message, "Server connection changed");
+				StringAssert.Contains(failure.Message, "connection or certificate pin changed");
 				using DataContext verify = Open(path);
 				Assert.AreEqual(owner, verify.Set<ServerCertificateOperation>().AsNoTracking().Single().OperationId);
 			}
@@ -3128,6 +3139,11 @@ namespace FuseCP.Tests
 					OSPlatform = OSPlatform.Windows,
 					CertificateFingerprint = Pin
 				});
+				database.Set<ServerCertificateConfigurationState>().Add(new ServerCertificateConfigurationState
+				{
+					ServerId = 9,
+					ConfigurationIdentity = Guid.NewGuid()
+				});
 				database.Set<Provider>().Add(new Provider
 				{
 					ProviderId = 90001,
@@ -3177,5 +3193,14 @@ namespace FuseCP.Tests
 
 		private static DataContext Open(string path) =>
 			new DataContext($"Data Source={path};Pooling=False", DbType.Sqlite);
+
+		private static void RotateConfigurationIdentity(DataContext database)
+		{
+			Guid identity = Guid.NewGuid();
+			int updated = database.Set<ServerCertificateConfigurationState>()
+				.Where(state => state.ServerId == 9)
+				.ExecuteUpdate(set => set.SetProperty(state => state.ConfigurationIdentity, identity));
+			Assert.AreEqual(1, updated);
+		}
 	}
 }

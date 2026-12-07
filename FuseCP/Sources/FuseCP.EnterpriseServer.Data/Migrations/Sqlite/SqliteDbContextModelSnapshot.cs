@@ -10004,6 +10004,21 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.Sqlite
                     b.ToTable("Servers");
                 });
 
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateConfigurationState", b =>
+                {
+                    b.Property<int>("ServerId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("ServerID");
+
+                    b.Property<Guid>("ConfigurationIdentity")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ServerId")
+                        .HasName("PK_ServerCertificateConfigurationStates");
+
+                    b.ToTable("ServerCertificateConfigurationStates");
+                });
+
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateEnrollment", b =>
                 {
                     b.Property<int>("Id")
@@ -10087,6 +10102,9 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.Sqlite
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("TargetConfigurationIdentity")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("TargetHelperIdentity")
