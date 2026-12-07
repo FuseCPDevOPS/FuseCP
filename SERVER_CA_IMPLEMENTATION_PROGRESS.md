@@ -28,12 +28,15 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   baseline, not a full fresh-database migration run. The empty-database EF
   migration chain currently fails in the older `20251105062145_v2.0.0`
   migration because its `AddServer` procedure references
-  `Servers.CertificateFingerprint` before that column is created. PostgreSQL
-  runtime compatibility and MySQL/MariaDB compatibility remain unverified.
-  The generated MySQL idempotent install script places writer-guard
-  procedure/trigger DDL inside EF's `MigrationsScript()` conditional routine;
-  treat this as an unresolved compatibility risk, not evidence that the MySQL
-  install path works.
+  `Servers.CertificateFingerprint` before that column is created.
+- MariaDB 12.2.2 passes the 30-migration MySQL EF fresh-install chain and the
+  generated idempotent install script through `DatabaseUtils.RunSqlScript`
+  twice. MySQL-server compatibility and populated-database upgrades remain
+  unvalidated.
+- PostgreSQL 18 applied the corrected provider-removal migrations on a fresh
+  scratch database. The full chain and generated installer stop at
+  `20260507082949_RemoveLegacyCommunicationsProviders`, which references
+  `"StorageSpaces"."ServiceID"` instead of the existing `"ServiceId"` column.
 - Earlier installed startup/socket smoke checks used the older experimental
   VM package. Current-code Server/helper replacement, live reload, journal
   reopening and fenced rollback/retry passed in isolated VM systemd instances.
@@ -53,9 +56,10 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
    transaction-owning application writers. Cross-provider enforcement is not
    complete until isolated runtime tests pass for all providers. SQL Server
    DataProvider EF and stored-procedure writer paths now pass on LocalDB, but
-   the full fresh-database migration chain is blocked by the earlier
-   `20251105062145_v2.0.0` migration issue described above. Resolve and
-   validate the MySQL/MariaDB idempotent install-script DDL issue as well.
+   the full fresh SQL Server chain remains blocked by the earlier
+   `20251105062145_v2.0.0` issue. MariaDB fresh EF/script paths now pass.
+   PostgreSQL's corrected provider-removal migrations pass, but its full chain
+   is blocked by the later `StorageSpaces.ServiceID`/`ServiceId` mismatch.
 3. Implement mixed-version/downgrade protection and document and validate an
    administrator snapshot/clone recovery procedure using the existing
    Enterprise database and Server helper. Test stale/restored identities and
@@ -99,9 +103,10 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   direct-writer guards and actual DataProvider EF/stored-procedure paths pass
   on LocalDB using a seeded baseline; the full fresh-database EF migration
   chain is blocked before these changes by the older `v2.0.0` issue above.
-  PostgreSQL runtime migration validation remains untested. MySQL's generated
-  idempotent script needs compatibility resolution before claiming provider
-  coverage.
+  PostgreSQL 18 applied the corrected provider-removal migrations, but the full
+  chain is blocked by the later `StorageSpaces.ServiceID`/`ServiceId` mismatch.
+  The regenerated MySQL idempotent script now passes on MariaDB 12.2.2 through
+  `DatabaseUtils.RunSqlScript`; MySQL-server compatibility remains unverified.
 
 ### Isolated SQL Server writer validation (2026-12-07)
 
@@ -1842,14 +1847,32 @@ the CA or live fingerprint security.
   migrations. The generated idempotent script (655 EF migration wrappers)
   then ran twice through `DatabaseUtils.RunSqlScript`; both runs left 30
   migration-history rows, the expected two brute-force tables were present,
-  and no ProviderID 55 default rows remained. PostgreSQL script generation
-  succeeded, but PostgreSQL runtime application was not tested.
+  and no ProviderID 55 default rows remained. PostgreSQL runtime outcomes are
+  recorded in the validation section below.
 - **Remaining blockers:** SQL Server's full fresh migration chain still fails
   earlier in `20251105062145_v2.0.0`. MariaDB upgrade databases with `Services`
   referencing removed provider IDs were not tested; this change deliberately
-  does not delete or remap tenant service rows. MySQL-server compatibility and
-  the broader provider writer-protection matrix remain unverified. Keep Linux
-  enrollment, renewal, and public recovery gates closed.
+  does not delete or remap tenant service rows. The PostgreSQL legacy column
+  mismatch must be fixed before full-chain and install-script tests can pass.
+  MySQL-server compatibility and the broader provider writer-protection matrix
+  remain unverified. Keep Linux enrollment, renewal, and public recovery gates
+  closed.
+
+### PostgreSQL 18 runtime migration validation (2026-12-07)
+
+- Used `postgresql-x64-18` and only fresh, uniquely named scratch databases.
+  The service was started for this test and remains running; all scratch
+  databases were removed afterward.
+- The isolated Data project built with 0 warnings and 0 errors. EF applied the
+  corrected provider-removal migrations through
+  `20260505094749_RemoveDeprecatedProvidersExchangeAndSql` successfully; the
+  target migrations were recorded and both brute-force tables were present.
+- The full PostgreSQL EF chain and generated idempotent install script both
+  fail later in `20260507082949_RemoveLegacyCommunicationsProviders`. Its
+  `StorageSpaces` cleanup uses `"ServiceID"`, while PostgreSQL reports the
+  existing column as `"ServiceId"`. The certificate writer-guard migrations
+  were not reached, and the installer script could not be tested for a
+  successful repeat.
 ## Linux snapshot and downgrade precautions
 
 These are isolation precautions, not a validated restore procedure or
