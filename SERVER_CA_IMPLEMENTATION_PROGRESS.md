@@ -11,9 +11,11 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   coordination row as certificate work. This protects the updated application
   paths, not direct database writers or older binaries, and does not yet
   establish durable original service-setting identity.
-- The latest isolated Enterprise regression run passed 275 cases. The installed
-  Linux activator and systemd integration, complete enrollment and scheduled
-  renewal have not been tested. MySQL/MariaDB migration compatibility remains
+- The latest isolated Enterprise regression run passed 275 cases. Limited
+  installed Linux activator/systemd startup and socket checks passed on the
+  older experimental VM package; installed certificate mutation, complete
+  enrollment, recovery and scheduled renewal remain untested.
+  MySQL/MariaDB migration compatibility remains
   unverified. Do not enable the Linux gate based on component tests alone.
 
 ## P-384 default and upgrade order
@@ -1665,3 +1667,53 @@ permission to enable managed Linux certificates.
    Enterprise instance, provider and helper before use. A tested rollback
    and restore procedure is still required; an older binary or snapshot is
    not a safe automatic fallback.
+
+## Installed Ubuntu activator/systemd smoke checks (2026-12-07)
+
+- Committed the managed configuration-writer batch locally as `cda74dbad`
+  (`Enterprise: coordinate Server configuration writers`). Nothing was pushed.
+  Testing used only the authorized disposable Ubuntu VM; no shared Windows
+  service, runtime binary or database was changed.
+- The installed package remains the older experimental build `99aced428`,
+  with dpkg version
+  `2.0.0~bifhgieifaabbbbbbbbbbbafihbbhgebedaabaca`.
+  No newer Server/helper binaries were deployed. `dpkg -V fusecp-server`
+  reported no changed package files. These results do not validate the latest
+  staged journal, fencing, rollback or Enterprise changes.
+- `systemd-analyze verify` accepted the installed Server and activator units,
+  with two unrelated systemd warnings about obsolete `CPUAccounting` options.
+  The Server was initially running and disabled at boot; the activator was
+  inactive. The previously independently verified self-signed certificate
+  fingerprint and IP SAN matched a fresh live TLS connection, which returned
+  HTTP 200 and a WSDL document at `/AutoDiscovery?wsdl`.
+- The installed activator rejected startup with live reload disabled, logging
+  the expected requirement and exiting nonzero (`ExecMainStatus=6`,
+  `Result=core-dump`). Its automatic restart was stopped promptly.
+  A temporary, root-private backup of the hardened configuration was retained
+  before changing the live-reload setting. Only the VM Server was restarted.
+- With live reload temporarily configured, the real installed activator
+  started under systemd and created a root-owned mode-600 socket in its
+  root-owned mode-700 runtime directory. A root client independently checked
+  the socket server's peer UID and received the expected rejection for a
+  random, unverified helper identity. A process with UID/GID 65534 and no
+  supplementary groups could not connect to the socket.
+- No helper preparation, coordination enablement, fencing, CSR issuance,
+  certificate activation, rollback, pin update or renewal request was sent.
+  In particular, accepting the live-reload setting does not prove actual
+  certificate replacement/reload. Fresh TLS/WSDL checks retained the initial
+  certificate throughout.
+- Cleanup restored the original hardened-configuration bytes and private
+  permissions, restarted only the VM Server with its original settings,
+  stopped the activator, and verified socket and temporary-backup removal.
+  The Server is running and still disabled at boot; the activator is inactive.
+  A final independent pinned TLS/WSDL check passed.
+- The smoke runner initially used the WebForms `.asmx` URL and received 404;
+  it was corrected to the installed CoreWCF endpoint before service changes.
+  An initial startup check also missed asynchronously published error evidence;
+  the final check waited for the actual nonzero process exit and bounded
+  journal publication. The corrected run passed all seven checks.
+- Linux lifecycle and public-recovery gates remain disabled. Durable setting
+  identity, remaining writer/version/restore safeguards and administrator
+  recovery still precede installed mutation and end-to-end testing. Manual
+  coverage and the last-tested date are recorded in
+  `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md`, check 2b.6.
