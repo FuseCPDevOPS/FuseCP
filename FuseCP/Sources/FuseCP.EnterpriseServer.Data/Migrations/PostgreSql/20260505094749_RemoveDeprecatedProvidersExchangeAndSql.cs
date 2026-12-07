@@ -12,6 +12,8 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"DELETE FROM ""public"".""ServiceDefaultProperties"" WHERE ""ProviderID"" IN (5, 16, 27, 32, 90, 202, 209, 1203, 1501);");
+
             migrationBuilder.DeleteData(
                 schema: "public",
                 table: "Providers",

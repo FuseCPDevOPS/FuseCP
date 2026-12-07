@@ -4156,8 +4156,6 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
                     { "MailboxDatabase", 32, "Hosted Exchange Database" },
                     { "RootOU", 32, "FCP Hosting" },
                     { "TempDomain", 32, "my-temp-domain.com" },
-                    { "RecordDefaultTTL", 55, "86400" },
-                    { "RecordMinimumTTL", 55, "3600" },
                     { "ExpireLimit", 56, "1209600" },
                     { "MinimumTTL", 56, "86400" },
                     { "NameServers", 56, "ns1.yourdomain.com;ns2.yourdomain.com" },

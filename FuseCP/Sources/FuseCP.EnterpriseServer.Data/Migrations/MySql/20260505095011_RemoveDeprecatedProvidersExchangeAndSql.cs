@@ -14,6 +14,8 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DELETE FROM `ServiceDefaultProperties` WHERE `ProviderID` IN (2, 3, 5, 9, 11, 14, 16, 27, 28, 29, 32, 60, 64, 65, 66, 90, 91, 92, 101, 102, 105, 106, 201, 202, 209, 300, 350, 351, 400, 1201, 1202, 1203, 1205, 1206, 1501, 1703, 1901);");
+
             migrationBuilder.DeleteData(
                 table: "Providers",
                 keyColumn: "ProviderID",
@@ -274,63 +276,11 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
                 keyColumn: "GroupID",
                 keyValue: 24);
 
-            migrationBuilder.CreateTable(
-                name: "BruteForceLogs",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn),
-                    IpAddress = table.Column<string>(type: "varchar(45)", maxLength: 45, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
-                    Username = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
-                    Layer = table.Column<string>(type: "varchar(20)", maxLength: 20, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
-                    AttemptTime = table.Column<DateTime>(type: "datetime(6)", nullable: false),
-                    Succeeded = table.Column<bool>(type: "tinyint(1)", nullable: false),
-                    UserAgent = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4")
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_BruteForceLog", x => x.Id);
-                })
-                .Annotation("MySql:CharSet", "utf8mb4");
-
-            migrationBuilder.CreateTable(
-                name: "IpSecurityPolicies",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn),
-                    IpRange = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
-                    IsWhitelist = table.Column<bool>(type: "tinyint(1)", nullable: false),
-                    CreatedDate = table.Column<DateTime>(type: "datetime(6)", nullable: false),
-                    ExpiresDate = table.Column<DateTime>(type: "datetime(6)", nullable: true),
-                    Reason = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
-                    IsActive = table.Column<bool>(type: "tinyint(1)", nullable: false),
-                    SeverityLevel = table.Column<int>(type: "int", nullable: false),
-                    CreatedBy = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4")
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_IpSecurityPolicy", x => x.Id);
-                })
-                .Annotation("MySql:CharSet", "utf8mb4");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "BruteForceLogs");
-
-            migrationBuilder.DropTable(
-                name: "IpSecurityPolicies");
-
             migrationBuilder.InsertData(
                 table: "Providers",
                 columns: new[] { "ProviderID", "DisableAutoDiscovery", "DisplayName", "EditorControl", "GroupID", "ProviderName", "ProviderType" },
@@ -383,15 +333,6 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.MySql
                 table: "ScheduleTaskParameters",
                 columns: new[] { "ParameterID", "TaskID", "DataTypeID", "DefaultValue", "ParameterOrder" },
                 values: new object[] { "CRM_REPORT", "SCHEDULE_TASK_HOSTED_SOLUTION_REPORT", "Boolean", "true", 6 });
-
-            migrationBuilder.InsertData(
-                table: "ServiceDefaultProperties",
-                columns: new[] { "PropertyName", "ProviderID", "PropertyValue" },
-                values: new object[,]
-                {
-                    { "RecordDefaultTTL", 55, "86400" },
-                    { "RecordMinimumTTL", 55, "3600" }
-                });
 
             migrationBuilder.InsertData(
                 table: "Providers",

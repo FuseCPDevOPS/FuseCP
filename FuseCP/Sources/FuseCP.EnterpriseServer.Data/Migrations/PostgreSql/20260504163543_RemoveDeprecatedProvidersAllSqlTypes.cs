@@ -14,6 +14,8 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"DELETE FROM ""public"".""ServiceDefaultProperties"" WHERE ""ProviderID"" IN (2, 3, 9, 11, 14, 28, 29, 60, 64, 65, 66, 91, 92, 101, 102, 105, 106, 201, 300, 350, 351, 400, 1201, 1202, 1205, 1206, 1703, 1901);");
+
             migrationBuilder.DeleteData(
                 schema: "public",
                 table: "Providers",
@@ -272,58 +274,11 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
                 keyColumn: "GroupID",
                 keyValue: 24);
 
-            migrationBuilder.CreateTable(
-                name: "BruteForceLogs",
-                schema: "public",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "integer", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    IpAddress = table.Column<string>(type: "character varying(45)", maxLength: 45, nullable: false),
-                    Username = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
-                    Layer = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    AttemptTime = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    Succeeded = table.Column<bool>(type: "boolean", nullable: false),
-                    UserAgent = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_BruteForceLog", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "IpSecurityPolicies",
-                schema: "public",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "integer", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    IpRange = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    IsWhitelist = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    ExpiresDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    Reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    SeverityLevel = table.Column<int>(type: "integer", nullable: false),
-                    CreatedBy = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_IpSecurityPolicy", x => x.Id);
-                });
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "BruteForceLogs",
-                schema: "public");
-
-            migrationBuilder.DropTable(
-                name: "IpSecurityPolicies",
-                schema: "public");
-
             migrationBuilder.InsertData(
                 schema: "public",
                 table: "Providers",
@@ -370,16 +325,6 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.PostgreSql
                 table: "ScheduleTaskParameters",
                 columns: new[] { "ParameterID", "TaskID", "DataTypeID", "DefaultValue", "ParameterOrder" },
                 values: new object[] { "CRM_REPORT", "SCHEDULE_TASK_HOSTED_SOLUTION_REPORT", "Boolean", "true", 6 });
-
-            migrationBuilder.InsertData(
-                schema: "public",
-                table: "ServiceDefaultProperties",
-                columns: new[] { "PropertyName", "ProviderID", "PropertyValue" },
-                values: new object[,]
-                {
-                    { "RecordDefaultTTL", 55, "86400" },
-                    { "RecordMinimumTTL", 55, "3600" }
-                });
 
             migrationBuilder.InsertData(
                 schema: "public",

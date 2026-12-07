@@ -1818,6 +1818,38 @@ the CA or live fingerprint security.
   remain disabled pending the remaining safeguards and end-to-end testing.
   No shared Windows runtime, service or database was changed.
 
+### MariaDB fresh-install migration follow-up (2026-12-07)
+
+- Fixed MySQL and PostgreSQL legacy baseline seeds that referenced missing
+  ProviderID 55 rows. The provider-removal migrations now delete dependent
+  `ServiceDefaultProperties` before deleting provider definitions. The MySQL
+  and PostgreSQL provider-removal migrations no longer recreate
+  `BruteForceLogs` or `IpSecurityPolicies`, which are already created by the
+  earlier `AddBruteForceProtection` migration. Removed the invalid MySQL
+  ProviderID 55 rollback reinsertion.
+- **EF impact:** No entities, model configuration, active snapshots, or new
+  migrations were added. Existing MySQL and PostgreSQL migration sources were
+  corrected; the MySQL script executor now handles EF's idempotent
+  `MigrationsScript()` wrappers without nesting stored-procedure DDL.
+- **SQL impact:** Existing provider-default rows for retired providers are
+  deleted before the corresponding `Providers` rows; no `Services` rows are
+  deleted or remapped. ProviderID 55 default rows are absent from the corrected
+  MySQL/PostgreSQL baseline seeds. The generated scripts were regenerated at
+  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/{MySql,PostgreSql}/`
+  and `FuseCP/Database/`.
+- **Validation:** The isolated Data project built with 0 warnings and 0
+  errors. A fresh MariaDB 12.2.2 database completed all 30 MySQL EF
+  migrations. The generated idempotent script (655 EF migration wrappers)
+  then ran twice through `DatabaseUtils.RunSqlScript`; both runs left 30
+  migration-history rows, the expected two brute-force tables were present,
+  and no ProviderID 55 default rows remained. PostgreSQL script generation
+  succeeded, but PostgreSQL runtime application was not tested.
+- **Remaining blockers:** SQL Server's full fresh migration chain still fails
+  earlier in `20251105062145_v2.0.0`. MariaDB upgrade databases with `Services`
+  referencing removed provider IDs were not tested; this change deliberately
+  does not delete or remap tenant service rows. MySQL-server compatibility and
+  the broader provider writer-protection matrix remain unverified. Keep Linux
+  enrollment, renewal, and public recovery gates closed.
 ## Linux snapshot and downgrade precautions
 
 These are isolation precautions, not a validated restore procedure or

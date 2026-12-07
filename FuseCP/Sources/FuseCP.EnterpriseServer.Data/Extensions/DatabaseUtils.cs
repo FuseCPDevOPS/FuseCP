@@ -45,6 +45,16 @@ namespace FuseCP.EnterpriseServer.Data
 	/// </summary>
 	public sealed class DatabaseUtils
 	{
+		private static readonly Regex EfMySqlIdempotentMigrationBlock = new Regex(
+			@"DROP\s+PROCEDURE\s+IF\s+EXISTS\s+`?MigrationsScript`?\s*;\s*DELIMITER\s+//\s*CREATE\s+PROCEDURE\s+`?MigrationsScript`?\s*\(\s*\)\s*BEGIN\s*IF\s+NOT\s+EXISTS\s*\(\s*SELECT\s+1\s+FROM\s+`?__EFMigrationsHistory`?\s+WHERE\s+`?MigrationId`?\s*=\s*'(?<migrationId>[^']+)'\s*\)\s*THEN(?<operation>.*?)\s*END\s+IF\s*;\s*END\s*//\s*DELIMITER\s*;\s*CALL\s+`?MigrationsScript`?\s*\(\s*\)\s*;\s*DROP\s+PROCEDURE\s+`?MigrationsScript`?\s*;",
+			RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
+		private static readonly Regex EfMySqlMigrationRoutine = new Regex(
+			@"CREATE\s+PROCEDURE\s+`?MigrationsScript`?\s*\(",
+			RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+		private static readonly Regex MySqlMigrationHistoryInsert = new Regex(
+			@"INSERT\s+INTO\s+`?__EFMigrationsHistory`?\s*\(",
+			RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
 		/// <summary>
 		/// Initializes a new instance of the class.
 		/// </summary>
@@ -1604,19 +1614,100 @@ LOG ON(
 		static void ProcessMySqlScript(System.Data.Common.DbConnection connection, string connectionString, Script script, int commandCount = 0,
 			Action<float> OnProgressChange = null, Func<string, string> ProcessInstallVariables = null)
 		{
-			// iterate through delimited command text
-			var command = new MySqlScript(connectionString);
-			command.Connection = (MySqlConnection)connection;
-			command.Delimiter = ";";
+			var sql = script.Reader.ReadToEnd();
+			if (ProcessInstallVariables != null) sql = ProcessInstallVariables(sql);
+
+			var migrationBlocks = EfMySqlIdempotentMigrationBlock.Matches(sql);
+			int routineCount = EfMySqlMigrationRoutine.Matches(sql).Count;
+			if (routineCount != migrationBlocks.Count)
+				throw new InvalidOperationException("The EF idempotent MySQL migration script contains an unsupported MigrationsScript() block.");
+
 			int i = 0;
 			float n = commandCount;
-			var sql = script.Reader.ReadToEnd();
-			command.Query = ProcessInstallVariables != null ? ProcessInstallVariables(sql) : sql;
-			command.StatementExecuted += (sender, args) =>
-				OnProgressChange?.Invoke((float)++i / n);
-			command.Error += (sender, args) =>
-				throw new Exception("Error executing SQL command: " + args.StatementText, args.Exception);
-			command.Execute();
+			void ReportProgress()
+			{
+				if (commandCount != 0) OnProgressChange?.Invoke((float)i / n);
+			}
+			void ExecuteFragment(string fragment, string delimiter, bool reportStatements)
+			{
+				if (string.IsNullOrWhiteSpace(fragment)) return;
+
+				var command = new MySqlScript(connectionString);
+				command.Connection = (MySqlConnection)connection;
+				command.Delimiter = delimiter;
+				command.Query = fragment;
+				if (reportStatements)
+				{
+					command.StatementExecuted += (sender, args) =>
+					{
+						i++;
+						ReportProgress();
+					};
+				}
+				command.Error += (sender, args) =>
+					throw new Exception("Error executing SQL command: " + args.StatementText, args.Exception);
+				command.Execute();
+			}
+
+			if (migrationBlocks.Count == 0)
+			{
+				ExecuteFragment(sql, ";", true);
+				return;
+			}
+
+			var appliedMigrationIds = new HashSet<string>(StringComparer.Ordinal);
+			bool historyLoaded = false;
+			int position = 0;
+			foreach (Match migrationBlock in migrationBlocks)
+			{
+				ExecuteFragment(sql.Substring(position, migrationBlock.Index - position), ";", true);
+
+				if (!historyLoaded)
+				{
+					appliedMigrationIds = ReadAppliedMySqlMigrationIds((MySqlConnection)connection);
+					historyLoaded = true;
+				}
+
+				string migrationId = migrationBlock.Groups["migrationId"].Value;
+				string operation = migrationBlock.Groups["operation"].Value;
+				if (!appliedMigrationIds.Contains(migrationId))
+				{
+					string delimiter = "FUSECP_EF_OPERATION_" + Guid.NewGuid().ToString("N");
+					ExecuteFragment(operation + Environment.NewLine + delimiter, delimiter, false);
+					if (MySqlMigrationHistoryInsert.IsMatch(operation))
+						appliedMigrationIds.Add(migrationId);
+				}
+
+				i += 4;
+				ReportProgress();
+				position = migrationBlock.Index + migrationBlock.Length;
+			}
+
+			ExecuteFragment(sql.Substring(position), ";", true);
+		}
+
+		private static HashSet<string> ReadAppliedMySqlMigrationIds(MySqlConnection connection)
+		{
+			using (var tableCommand = new MySqlCommand(
+				"SELECT EXISTS (SELECT 1 FROM `information_schema`.`tables` WHERE `table_schema` = DATABASE() AND `table_name` = '__EFMigrationsHistory')",
+				connection))
+			{
+				tableCommand.CommandTimeout = 600;
+				if (Convert.ToInt32(tableCommand.ExecuteScalar()) == 0)
+					return new HashSet<string>(StringComparer.Ordinal);
+			}
+
+			var migrationIds = new HashSet<string>(StringComparer.Ordinal);
+			using (var historyCommand = new MySqlCommand("SELECT `MigrationId` FROM `__EFMigrationsHistory`", connection))
+			{
+				historyCommand.CommandTimeout = 600;
+				using (var reader = historyCommand.ExecuteReader())
+				{
+					while (reader.Read()) migrationIds.Add(reader.GetString(0));
+				}
+			}
+
+			return migrationIds;
 		}
 
 		public static void SetServerAdminPassword(string connectionString, string database, string password)

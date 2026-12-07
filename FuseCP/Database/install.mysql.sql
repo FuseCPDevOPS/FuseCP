@@ -4189,8 +4189,6 @@ BEGIN
     ('MailboxDatabase', 32, 'Hosted Exchange Database'),
     ('RootOU', 32, 'FCP Hosting'),
     ('TempDomain', 32, 'my-temp-domain.com'),
-    ('RecordDefaultTTL', 55, '86400'),
-    ('RecordMinimumTTL', 55, '3600'),
     ('ExpireLimit', 56, '1209600'),
     ('MinimumTTL', 56, '86400'),
     ('NameServers', 56, 'ns1.yourdomain.com;ns2.yourdomain.com'),
@@ -4210,11 +4208,11 @@ BEGIN
     ('ServerIPAddress', 60, '127.0.0.1;127.0.0.1'),
     ('ServiceUrl', 60, 'http://localhost:9998/services/'),
     ('LogDeleteDays', 62, '0'),
-    ('LogFormat', 62, 'W3Cex');
+    ('LogFormat', 62, 'W3Cex'),
+    ('LogWildcard', 62, '*.log'),
+    ('Password', 62, '');
     INSERT INTO `ServiceDefaultProperties` (`PropertyName`, `ProviderID`, `PropertyValue`)
-    VALUES ('LogWildcard', 62, '*.log'),
-    ('Password', 62, ''),
-    ('ServerID', 62, '1'),
+    VALUES ('ServerID', 62, '1'),
     ('SmarterLogDeleteMonths', 62, '0'),
     ('SmarterLogsPath', 62, '%SYSTEMDRIVE%\\SmarterLogs'),
     ('SmarterUrl', 62, 'http://127.0.0.1:9999/services'),
@@ -4253,11 +4251,11 @@ BEGIN
     ('AspNet40x64Path', 101, '%WINDIR%\\Microsoft.NET\\Framework64\\v4.0.30319\\aspnet_isapi.dll'),
     ('AspNetBitnessMode', 101, '32'),
     ('CFFlashRemotingDirectory', 101, 'C:\\ColdFusion9\\runtime\\lib\\wsconfig\\1'),
-    ('CFScriptsDirectory', 101, 'C:\\Inetpub\\wwwroot\\CFIDE');
+    ('CFScriptsDirectory', 101, 'C:\\Inetpub\\wwwroot\\CFIDE'),
+    ('ClassicAspNet20Pool', 101, 'ASP.NET 2.0 (Classic)'),
+    ('ClassicAspNet40Pool', 101, 'ASP.NET 4.0 (Classic)');
     INSERT INTO `ServiceDefaultProperties` (`PropertyName`, `ProviderID`, `PropertyValue`)
-    VALUES ('ClassicAspNet20Pool', 101, 'ASP.NET 2.0 (Classic)'),
-    ('ClassicAspNet40Pool', 101, 'ASP.NET 4.0 (Classic)'),
-    ('ColdFusionPath', 101, 'C:\\ColdFusion9\\runtime\\lib\\wsconfig\\jrun_iis6.dll'),
+    VALUES ('ColdFusionPath', 101, 'C:\\ColdFusion9\\runtime\\lib\\wsconfig\\jrun_iis6.dll'),
     ('GalleryXmlFeedUrl', 101, ''),
     ('IntegratedAspNet20Pool', 101, 'ASP.NET 2.0 (Integrated)'),
     ('IntegratedAspNet40Pool', 101, 'ASP.NET 4.0 (Integrated)'),
@@ -4296,11 +4294,11 @@ BEGIN
     ('sslusesni', 105, 'True'),
     ('WebGroupName', 105, 'FCP_IUSRS'),
     ('WmSvc.CredentialsMode', 105, 'WINDOWS'),
-    ('WmSvc.Port', 105, '8172');
+    ('WmSvc.Port', 105, '8172'),
+    ('FtpGroupName', 106, 'FCPFtpUsers'),
+    ('SiteId', 106, 'Default FTP Site');
     INSERT INTO `ServiceDefaultProperties` (`PropertyName`, `ProviderID`, `PropertyValue`)
-    VALUES ('FtpGroupName', 106, 'FCPFtpUsers'),
-    ('SiteId', 106, 'Default FTP Site'),
-    ('sslusesni', 106, 'False'),
+    VALUES ('sslusesni', 106, 'False'),
     ('UsersHome', 111, '%SYSTEMDRIVE%\\HostingSpaces'),
     ('AspNet11Pool', 112, 'ASP.NET 1.1'),
     ('AspNet40Path', 112, '%WINDIR%\\Microsoft.NET\\Framework\\v4.0.30319\\aspnet_isapi.dll'),
@@ -4339,11 +4337,11 @@ BEGIN
     ('HostnamePattern', 300, 'vps[user_id].hosterdomain.com'),
     ('OsTemplatesPath', 300, 'C:\\Hyper-V\\Templates'),
     ('PrivateNetworkFormat', 300, '192.168.0.1/16'),
-    ('RootFolder', 300, 'C:\\Hyper-V\\VirtualMachines\\[VPS_HOSTNAME]');
+    ('RootFolder', 300, 'C:\\Hyper-V\\VirtualMachines\\[VPS_HOSTNAME]'),
+    ('StartAction', 300, 'start'),
+    ('StartupDelay', 300, '0');
     INSERT INTO `ServiceDefaultProperties` (`PropertyName`, `ProviderID`, `PropertyValue`)
-    VALUES ('StartAction', 300, 'start'),
-    ('StartupDelay', 300, '0'),
-    ('StopAction', 300, 'shutDown'),
+    VALUES ('StopAction', 300, 'shutDown'),
     ('VirtualDiskType', 300, 'dynamic'),
     ('ExternalAddress', 301, 'localhost'),
     ('InstallFolder', 301, '%PROGRAMFILES%\\MySQL\\MySQL Server 5.5'),
@@ -4382,11 +4380,11 @@ BEGIN
     ('sslmode', 308, 'True'),
     ('ExternalAddress', 320, 'localhost'),
     ('InstallFolder', 320, '%PROGRAMFILES%\\MySQL\\MySQL Server 9.0'),
-    ('InternalAddress', 320, 'localhost,3306');
+    ('InternalAddress', 320, 'localhost,3306'),
+    ('RootLogin', 320, 'root'),
+    ('RootPassword', 320, '');
     INSERT INTO `ServiceDefaultProperties` (`PropertyName`, `ProviderID`, `PropertyValue`)
-    VALUES ('RootLogin', 320, 'root'),
-    ('RootPassword', 320, ''),
-    ('sslmode', 320, 'True'),
+    VALUES ('sslmode', 320, 'True'),
     ('admode', 410, 'False'),
     ('expirelimit', 410, '1209600'),
     ('minimumttl', 410, '86400'),
@@ -4425,11 +4423,11 @@ BEGIN
     ('RootPassword', 1573, ''),
     ('ExternalAddress', 1574, 'localhost'),
     ('InstallFolder', 1574, '%PROGRAMFILES%\\MariaDB 10.7'),
-    ('InternalAddress', 1574, 'localhost');
+    ('InternalAddress', 1574, 'localhost'),
+    ('RootLogin', 1574, 'root'),
+    ('RootPassword', 1574, '');
     INSERT INTO `ServiceDefaultProperties` (`PropertyName`, `ProviderID`, `PropertyValue`)
-    VALUES ('RootLogin', 1574, 'root'),
-    ('RootPassword', 1574, ''),
-    ('ExternalAddress', 1575, 'localhost'),
+    VALUES ('ExternalAddress', 1575, 'localhost'),
     ('InstallFolder', 1575, '%PROGRAMFILES%\\MariaDB 10.8'),
     ('InternalAddress', 1575, 'localhost'),
     ('RootLogin', 1575, 'root'),
@@ -4468,11 +4466,11 @@ BEGIN
     ('InstallFolder', 1582, '%PROGRAMFILES%\\MariaDB 11.3'),
     ('InternalAddress', 1582, 'localhost'),
     ('RootLogin', 1582, 'root'),
-    ('RootPassword', 1582, '');
+    ('RootPassword', 1582, ''),
+    ('ExternalAddress', 1583, 'localhost'),
+    ('InstallFolder', 1583, '%PROGRAMFILES%\\MariaDB 11.4');
     INSERT INTO `ServiceDefaultProperties` (`PropertyName`, `ProviderID`, `PropertyValue`)
-    VALUES ('ExternalAddress', 1583, 'localhost'),
-    ('InstallFolder', 1583, '%PROGRAMFILES%\\MariaDB 11.4'),
-    ('InternalAddress', 1583, 'localhost'),
+    VALUES ('InternalAddress', 1583, 'localhost'),
     ('RootLogin', 1583, 'root'),
     ('RootPassword', 1583, ''),
     ('ExternalAddress', 1584, 'localhost'),
@@ -4511,11 +4509,11 @@ BEGIN
     ('nameservers', 1902, 'ns1.yourdomain.com;ns2.yourdomain.com'),
     ('RecordDefaultTTL', 1902, '86400'),
     ('RecordMinimumTTL', 1902, '3600'),
-    ('refreshinterval', 1902, '3600');
+    ('refreshinterval', 1902, '3600'),
+    ('responsibleperson', 1902, 'hostmaster.[DOMAIN_NAME]'),
+    ('retrydelay', 1902, '600');
     INSERT INTO `ServiceDefaultProperties` (`PropertyName`, `ProviderID`, `PropertyValue`)
-    VALUES ('responsibleperson', 1902, 'hostmaster.[DOMAIN_NAME]'),
-    ('retrydelay', 1902, '600'),
-    ('AdminLogin', 1903, 'Admin'),
+    VALUES ('AdminLogin', 1903, 'Admin'),
     ('ExpireLimit', 1903, '1209600'),
     ('NameServers', 1903, 'ns1.yourdomain.com;ns2.yourdomain.com'),
     ('RecordDefaultTTL', 1903, '86400'),
@@ -6216,6 +6214,20 @@ CREATE PROCEDURE MigrationsScript()
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
+    DELETE FROM `ServiceDefaultProperties` WHERE `ProviderID` IN (2, 3, 9, 11, 14, 28, 29, 60, 64, 65, 66, 91, 92, 101, 102, 105, 106, 201, 300, 350, 351, 400, 1201, 1202, 1205, 1206, 1703, 1901);
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
+
     DELETE FROM `Providers`
     WHERE `ProviderID` = 2
     RETURNING 1;
@@ -6904,56 +6916,22 @@ CREATE PROCEDURE MigrationsScript()
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
-    CREATE TABLE `BruteForceLogs` (
-        `Id` int NOT NULL AUTO_INCREMENT,
-        `IpAddress` varchar(45) CHARACTER SET utf8mb4 NOT NULL,
-        `Username` varchar(255) CHARACTER SET utf8mb4 NULL,
-        `Layer` varchar(20) CHARACTER SET utf8mb4 NOT NULL,
-        `AttemptTime` datetime(6) NOT NULL,
-        `Succeeded` tinyint(1) NOT NULL,
-        `UserAgent` varchar(500) CHARACTER SET utf8mb4 NULL,
-        CONSTRAINT `PK_BruteForceLog` PRIMARY KEY (`Id`)
-    ) CHARACTER SET=utf8mb4;
-
-    END IF;
-END //
-DELIMITER ;
-CALL MigrationsScript();
-DROP PROCEDURE MigrationsScript;
-
-DROP PROCEDURE IF EXISTS MigrationsScript;
-DELIMITER //
-CREATE PROCEDURE MigrationsScript()
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
-
-    CREATE TABLE `IpSecurityPolicies` (
-        `Id` int NOT NULL AUTO_INCREMENT,
-        `IpRange` varchar(50) CHARACTER SET utf8mb4 NOT NULL,
-        `IsWhitelist` tinyint(1) NOT NULL,
-        `CreatedDate` datetime(6) NOT NULL,
-        `ExpiresDate` datetime(6) NULL,
-        `Reason` varchar(500) CHARACTER SET utf8mb4 NULL,
-        `IsActive` tinyint(1) NOT NULL,
-        `SeverityLevel` int NOT NULL,
-        `CreatedBy` varchar(255) CHARACTER SET utf8mb4 NULL,
-        CONSTRAINT `PK_IpSecurityPolicy` PRIMARY KEY (`Id`)
-    ) CHARACTER SET=utf8mb4;
-
-    END IF;
-END //
-DELIMITER ;
-CALL MigrationsScript();
-DROP PROCEDURE MigrationsScript;
-
-DROP PROCEDURE IF EXISTS MigrationsScript;
-DELIMITER //
-CREATE PROCEDURE MigrationsScript()
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
-
     INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
     VALUES ('20260504163828_RemoveDeprecatedProvidersAllSqlTypes', '9.0.9');
+
+    END IF;
+END //
+DELIMITER ;
+CALL MigrationsScript();
+DROP PROCEDURE MigrationsScript;
+
+DROP PROCEDURE IF EXISTS MigrationsScript;
+DELIMITER //
+CREATE PROCEDURE MigrationsScript()
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
+
+    DELETE FROM `ServiceDefaultProperties` WHERE `ProviderID` IN (2, 3, 5, 9, 11, 14, 16, 27, 28, 29, 32, 60, 64, 65, 66, 90, 91, 92, 101, 102, 105, 106, 201, 202, 209, 300, 350, 351, 400, 1201, 1202, 1203, 1205, 1206, 1501, 1703, 1901);
 
     END IF;
 END //
@@ -7786,54 +7764,6 @@ BEGIN
     DELETE FROM `ResourceGroups`
     WHERE `GroupID` = 24
     RETURNING 1;
-
-    END IF;
-END //
-DELIMITER ;
-CALL MigrationsScript();
-DROP PROCEDURE MigrationsScript;
-
-DROP PROCEDURE IF EXISTS MigrationsScript;
-DELIMITER //
-CREATE PROCEDURE MigrationsScript()
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
-
-    CREATE TABLE `BruteForceLogs` (
-        `Id` int NOT NULL AUTO_INCREMENT,
-        `IpAddress` varchar(45) CHARACTER SET utf8mb4 NOT NULL,
-        `Username` varchar(255) CHARACTER SET utf8mb4 NULL,
-        `Layer` varchar(20) CHARACTER SET utf8mb4 NOT NULL,
-        `AttemptTime` datetime(6) NOT NULL,
-        `Succeeded` tinyint(1) NOT NULL,
-        `UserAgent` varchar(500) CHARACTER SET utf8mb4 NULL,
-        CONSTRAINT `PK_BruteForceLog` PRIMARY KEY (`Id`)
-    ) CHARACTER SET=utf8mb4;
-
-    END IF;
-END //
-DELIMITER ;
-CALL MigrationsScript();
-DROP PROCEDURE MigrationsScript;
-
-DROP PROCEDURE IF EXISTS MigrationsScript;
-DELIMITER //
-CREATE PROCEDURE MigrationsScript()
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
-
-    CREATE TABLE `IpSecurityPolicies` (
-        `Id` int NOT NULL AUTO_INCREMENT,
-        `IpRange` varchar(50) CHARACTER SET utf8mb4 NOT NULL,
-        `IsWhitelist` tinyint(1) NOT NULL,
-        `CreatedDate` datetime(6) NOT NULL,
-        `ExpiresDate` datetime(6) NULL,
-        `Reason` varchar(500) CHARACTER SET utf8mb4 NULL,
-        `IsActive` tinyint(1) NOT NULL,
-        `SeverityLevel` int NOT NULL,
-        `CreatedBy` varchar(255) CHARACTER SET utf8mb4 NULL,
-        CONSTRAINT `PK_IpSecurityPolicy` PRIMARY KEY (`Id`)
-    ) CHARACTER SET=utf8mb4;
 
     END IF;
 END //
