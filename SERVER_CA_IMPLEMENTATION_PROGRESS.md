@@ -11,12 +11,53 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   coordination row as certificate work. This protects the updated application
   paths, not direct database writers or older binaries, and does not yet
   establish durable original service-setting identity.
-- The latest isolated Enterprise regression run passed 275 cases. Limited
-  installed Linux activator/systemd startup and socket checks passed on the
-  older experimental VM package; installed certificate mutation, complete
+- The latest isolated Enterprise regression run passed 275 cases. Installed
+  startup/socket smoke checks passed on the older experimental VM package.
+  Current-code Server/helper replacement, live reload, journal reopening and
+  fenced rollback/retry also passed in separate isolated VM systemd instances.
+  The registered installation was not upgraded or mutated. Complete Enterprise
   enrollment, recovery and scheduled renewal remain untested.
   MySQL/MariaDB migration compatibility remains
   unverified. Do not enable the Linux gate based on component tests alone.
+
+### Remaining work and completion criteria
+
+1. Establish durable original Server/service-setting identity for recovery.
+   Bind the saved target, service/provider settings and helper identity to the
+   operation without persisting plaintext credentials or guessable
+   secret-derived values. In-memory comparisons alone are insufficient.
+2. Complete writer enforcement for direct EF/SQL paths, provider-definition
+   changes and older binaries, not just the cooperating application writers.
+   Validate concurrent certificate/configuration operations against isolated
+   databases, including actual SQL Server stored-procedure execution and
+   MySQL/MariaDB compatibility.
+3. Implement mixed-version/downgrade protection and document and validate an
+   administrator snapshot/clone recovery procedure using the existing
+   Enterprise database and Server helper. Test stale/restored identities and
+   abrupt interruption during certificate replacement and rollback; discarded
+   replies and orderly helper restarts do not cover those failure modes.
+4. Provide an administrator-only recovery entry point after the identity and
+   coordination safeguards are complete. Verify original-operation ownership,
+   authenticated helper identity, safe rollback/retry and owner-guarded pin
+   completion before exposing public recovery.
+5. Validate protected CA signer provisioning and the complete Enterprise
+   controller-to-Server path on the authorized disposable VM: enrollment,
+   interrupted-operation recovery, certificate/pin completion and actual
+   scheduled renewal with live reload. Repeat against the installed current
+   package; the isolated systemd checks did not upgrade the registered package.
+6. Record exact results and outstanding failures here and in
+   `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md`. Keep Linux enrollment/renewal
+   and public recovery disabled until the full path and safeguards have passed
+   validation and received human review; these component results are not a
+   release-readiness decision.
+
+Continuation safety: Windows is shared. Use isolated source-linked tests and
+build outputs; do not run normal Enterprise/Server test assembly setup/cleanup,
+write to checkout runtime paths, modify shared database data or restart shared
+Windows services. Service operations are authorized only on the disposable
+Ubuntu VM. Preserve unrelated local configuration, localization and submodule
+changes. No new schema change is included in this notes update; future schema
+changes must use generated migrations and install SQL for all four providers.
 
 ## P-384 default and upgrade order
 
@@ -1717,3 +1758,56 @@ permission to enable managed Linux certificates.
   recovery still precede installed mutation and end-to-end testing. Manual
   coverage and the last-tested date are recorded in
   `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md`, check 2b.6.
+
+## Current-code real Server/helper lifecycle checks (2026-12-07)
+
+- Published the current Server/helper sources outside the shared checkout,
+  using the existing isolated worktree and copying the five Server/provider
+  source files changed between its `3572a9ffe` baseline and `d78f8cc7b`.
+  `dotnet publish` for `linux-x64`, self-contained, passed without warnings.
+  The first no-restore attempt lacked Linux RID assets; restore was limited to
+  the local NuGet cache with explicit `RuntimeIdentifier=linux-x64` and
+  `RuntimeIdentifiers=linux-x64`, then publish succeeded.
+- A separate Linux-only driver used the real activation IPC client and the
+  production Server CSR/key helper. Its publish passed with four existing
+  nullable-context warnings in the source-linked file-security helper.
+  The driver generated a temporary CA signing key in memory only, and issued
+  two P-384 test leaf certificates. This was not the Enterprise issuer or
+  protected signer service, and the CA private key was not persisted.
+- Transferred only the configuration-free payload and driver through pinned
+  SSH and verified the archive SHA-256 before extraction. Test configuration,
+  Server PFX/private keys and coordination state stayed root-private on the
+  disposable VM. No shared Windows service, runtime path or database changed.
+- Started separate temporary real Server and activator systemd units, with
+  private mount namespaces binding their own configuration and socket paths.
+  Their common private network namespace differed from the host namespace;
+  test port 19003 was not listening on the host. These were real production
+  Server/helper processes, not a simulated TLS listener, but they were not an
+  upgrade of the registered installed package.
+- The final driver/orchestration run passed 11 checks:
+  temporary TLS setup; systemd/namespace isolation; helper preparation and
+  enabled identified status; actual PFX replacement and live TLS/WSDL reload
+  after discarding the activation reply; helper restart with unchanged identity
+  and reopened version-2 journal; rejection of unfenced active rollback;
+  fenced active rollback with a discarded reply and idempotent retry; rejection
+  of a delayed original activation; a second independent replacement and
+  verified restoration; unchanged registered Server PID/TLS pin; and cleanup.
+  Server PID checks confirmed both replacement cycles and rollback used live
+  reload rather than restarting the test Server.
+- The initial driver stopped on the expected unfenced-rollback rejection
+  because it expected `InvalidOperationException`, while the actual IPC client
+  wraps helper errors in `CryptographicException`. Correcting that test
+  expectation allowed the complete rerun to pass. No production code was
+  changed to obtain the passing result.
+- Cleanup stopped and removed both temporary units and deleted only their
+  dedicated staging directory, payload and private test certificate state.
+  The registered Server retained PID 41582, its independently verified initial
+  TLS fingerprint and running state; its activator remained inactive.
+  `dpkg -V fusecp-server` reported no changed installed package files.
+- These checks validate the real Server/helper path, not Enterprise durable
+  target identity, owner-guarded pin completion, administrator recovery,
+  controller enrollment, protected CA signer provisioning or scheduled renewal.
+  Replies were deliberately discarded; no abrupt kill during PFX replacement,
+  VM snapshot restore, downgrade or database-provider race was tested.
+  The hard-disabled gates remain unchanged. Manual coverage is recorded in
+  `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md`, check 2b.7.
