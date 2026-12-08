@@ -1,0 +1,212 @@
+// Copyright (C) 2026 FuseCP
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using FuseCP.EnterpriseServer;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Mono.Unix.Native;
+
+namespace FuseCP.UniversalInstaller.Tests;
+
+[TestClass]
+public class LinuxServerCertificateSignerSetupTests
+{
+	[TestMethod]
+	public void ProvisionsProtectedSignerWithoutStartingOrRestartingServices()
+	{
+		if (!OperatingSystem.IsLinux() || Syscall.geteuid() != 0)
+		{
+			Assert.Inconclusive("Linux root is required for isolated signer provisioning tests.");
+			return;
+		}
+		VerifyProvisioning();
+	}
+
+	[SupportedOSPlatform("linux")]
+	private static void VerifyProvisioning()
+	{
+		string root = CreateFixture();
+		string fuseCp = Path.Combine(root, "etc", "fusecp");
+		string systemd = Path.Combine(root, "etc", "systemd", "system");
+		string processUnit = "fusecp-portal.service";
+		string processUnitFile = Path.Combine(systemd, processUnit);
+		string signerUnit = Path.Combine(root, "usr", "lib", "systemd", "system", "fusecp-certificate-signer.service");
+		Directory.CreateDirectory(systemd, UnixFileMode.UserRead | UnixFileMode.UserWrite |
+			UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+			UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+		Directory.CreateDirectory(Path.GetDirectoryName(signerUnit));
+		File.WriteAllText(processUnitFile, "[Service]\nUser=fusecp-portal\n");
+		File.WriteAllText(signerUnit, "[Service]\n");
+		File.SetUnixFileMode(processUnitFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+		File.SetUnixFileMode(signerUnit, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+		var paths = new LinuxServerCertificateSignerSetupPaths(fuseCp, systemd, signerUnit);
+		var commands = new FakeCommandRunner(processUnitFile);
+		byte[] password = RandomNumberGenerator.GetBytes(32);
+		byte[] verificationPassword = (byte[])password.Clone();
+		try
+		{
+			string thumbprint = LinuxServerCertificateSignerSetup.Provision(
+				processUnit, password, paths, commands);
+			string authorityDirectory = Path.Combine(fuseCp, "certificate-authority");
+			byte[] certificateBytes = File.ReadAllBytes(Path.Combine(authorityDirectory, "authority.crt"));
+			byte[] encryptedKey = File.ReadAllBytes(Path.Combine(authorityDirectory, "authority.pk8"));
+			using X509Certificate2 authority = LinuxServerCertificateAuthority.Open(
+				certificateBytes, encryptedKey, verificationPassword);
+			Assert.AreEqual(authority.Thumbprint, thumbprint);
+			Assert.AreEqual($"FUSECP_ENTERPRISE_UID=1001{Environment.NewLine}",
+				File.ReadAllText(Path.Combine(fuseCp, "certificate-signer.conf")));
+
+			string dropIn = Path.Combine(systemd, processUnit + ".d", "50-fusecp-certificate-signer.conf");
+			string settings = File.ReadAllText(dropIn);
+			StringAssert.Contains(settings, "SupplementaryGroups=fusecp-certificate-enterprise");
+			StringAssert.Contains(settings, $"FUSECP_LINUX_CERTIFICATE_SIGNER_UID=1002");
+			StringAssert.Contains(settings, $"FUSECP_LINUX_CERTIFICATE_AUTHORITY_THUMBPRINT={thumbprint}");
+
+			foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+			{
+				Assert.IsFalse(ContainsBytes(File.ReadAllBytes(file), verificationPassword),
+					$"Plaintext CA passphrase was written to {file}");
+			}
+			foreach (string file in new[]
+			{
+				Path.Combine(authorityDirectory, "authority.crt"),
+				Path.Combine(authorityDirectory, "authority.pk8"),
+				Path.Combine(authorityDirectory, "password.cred"),
+				Path.Combine(fuseCp, "certificate-signer.conf")
+			})
+				Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file),
+					$"Unexpected private-file permissions for {file}");
+			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite |
+				UnixFileMode.GroupRead | UnixFileMode.OtherRead, File.GetUnixFileMode(dropIn));
+			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
+				File.GetUnixFileMode(Path.Combine(fuseCp, "certificate-authority")));
+			Assert.IsFalse(commands.Calls.Any(call => call[0] == "systemctl" &&
+				(call.Contains("start") || call.Contains("enable") || call.Contains("restart"))));
+			CollectionAssert.Contains(commands.Calls.Select(call => call[0] + " " + string.Join(" ", call.Skip(1))).ToArray(),
+				"systemctl daemon-reload");
+		}
+		finally
+		{
+			CryptographicOperations.ZeroMemory(password);
+			CryptographicOperations.ZeroMemory(verificationPassword);
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[TestMethod]
+	public void RefusesExistingPartialStateBeforeCreatingIdentities()
+	{
+		if (!OperatingSystem.IsLinux() || Syscall.geteuid() != 0)
+		{
+			Assert.Inconclusive("Linux root is required for isolated signer provisioning tests.");
+			return;
+		}
+		VerifyExistingPartialStateIsRejected();
+	}
+
+	[SupportedOSPlatform("linux")]
+	private static void VerifyExistingPartialStateIsRejected()
+	{
+		string root = CreateFixture();
+		string fuseCp = Path.Combine(root, "etc", "fusecp");
+		string systemd = Path.Combine(root, "etc", "systemd", "system");
+		string enterpriseUnit = "fusecp-enterprise.service";
+		string enterpriseUnitFile = Path.Combine(systemd, enterpriseUnit);
+		string signerUnit = Path.Combine(root, "usr", "lib", "systemd", "system", "fusecp-certificate-signer.service");
+		Directory.CreateDirectory(systemd);
+		Directory.CreateDirectory(Path.GetDirectoryName(signerUnit));
+		Directory.CreateDirectory(Path.Combine(fuseCp, "certificate-authority"));
+		File.WriteAllText(enterpriseUnitFile, "[Service]\nUser=fusecp-enterprise\n");
+		File.WriteAllText(signerUnit, "[Service]\n");
+		var paths = new LinuxServerCertificateSignerSetupPaths(fuseCp, systemd, signerUnit);
+		var commands = new FakeCommandRunner(enterpriseUnitFile);
+		byte[] password = RandomNumberGenerator.GetBytes(32);
+		try
+		{
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.Provision(enterpriseUnit, password, paths, commands));
+			Assert.IsFalse(commands.Calls.Any(call => call[0] == "groupadd" || call[0] == "useradd"));
+			Assert.IsFalse(File.Exists(Path.Combine(fuseCp, "certificate-signer.conf")));
+		}
+		finally
+		{
+			CryptographicOperations.ZeroMemory(password);
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	private static string CreateFixture()
+	{
+		string root = Path.Combine(Path.GetTempPath(), $"fusecp-signer-setup-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		return root;
+	}
+
+	private static bool ContainsBytes(byte[] source, byte[] value)
+	{
+		if (value.Length == 0 || source.Length < value.Length)
+			return false;
+		for (int start = 0; start <= source.Length - value.Length; start++)
+		{
+			if (source.AsSpan(start, value.Length).SequenceEqual(value))
+				return true;
+		}
+		return false;
+	}
+
+	private sealed class FakeCommandRunner : ILinuxServerCertificateSignerSetupCommandRunner
+	{
+		private readonly string _enterpriseUnitFile;
+		private readonly LinuxServerCertificateSignerSetupCommandRunner _systemCommands = new();
+		private byte[] _passwordCredential;
+
+		internal FakeCommandRunner(string enterpriseUnitFile) => _enterpriseUnitFile = enterpriseUnitFile;
+
+		internal List<string[]> Calls { get; } = new();
+
+		public LinuxServerCertificateSignerSetupCommandResult Run(
+			string executable, byte[] standardInput, params string[] arguments)
+		{
+			Calls.Add(new[] { executable }.Concat(arguments).ToArray());
+			if (executable == "stat")
+				return _systemCommands.Run(executable, standardInput, arguments);
+			if (executable == "systemd-creds" && arguments.Length == 1 && arguments[0] == "--version")
+				return Success("systemd 255");
+			if (executable == "systemd-creds" && arguments.Contains("encrypt"))
+			{
+				_passwordCredential = (byte[])standardInput.Clone();
+				File.WriteAllBytes(arguments[^1], RandomNumberGenerator.GetBytes(48));
+				return Success();
+			}
+			if (executable == "systemd-creds" && arguments.Contains("decrypt"))
+				return new LinuxServerCertificateSignerSetupCommandResult(
+					0, (byte[])_passwordCredential.Clone(), string.Empty);
+			if (executable == "systemctl" && arguments.Contains("--property=LoadState"))
+				return Success("loaded");
+			if (executable == "systemctl" && arguments.Contains("--property=FragmentPath"))
+				return Success(_enterpriseUnitFile);
+			if (executable == "systemctl" && arguments.Contains("--property=User"))
+				return Success("fusecp-enterprise");
+			if (executable == "id" && arguments.Contains("fusecp-enterprise"))
+				return Success("1001");
+			if (executable == "id" && arguments.Contains("fusecp-certificate-signer"))
+				return Success("1002");
+			if (executable == "getent")
+				return new LinuxServerCertificateSignerSetupCommandResult(2, Array.Empty<byte>(), string.Empty);
+			return Success();
+		}
+
+		private static LinuxServerCertificateSignerSetupCommandResult Success(string output = "") =>
+			new(0, System.Text.Encoding.UTF8.GetBytes(output), string.Empty);
+	}
+}

@@ -18,9 +18,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using FuseCP.Providers.OS;
+
+[assembly: InternalsVisibleTo("FuseCP.UniversalInstaller.Tests")]
 
 namespace FuseCP.UniversalInstaller
 {
@@ -151,7 +154,7 @@ namespace FuseCP.UniversalInstaller
 
 		public PercentField() : base()
 		{
-			BackgroundColor = ConsoleColor.DarkGray;
+			BackgroundColor = OperatingSystem.IsWindows() ? ConsoleColor.DarkGray : ConsoleColor.DarkBlue;
 		}
 
 		float _value = 0;
@@ -228,8 +231,8 @@ namespace FuseCP.UniversalInstaller
 	{
 		public TextField() : base()
 		{
-			BackgroundColor = ConsoleColor.DarkGray;
-			ForegroundColor = ConsoleColor.Black;
+			BackgroundColor = OperatingSystem.IsWindows() ? ConsoleColor.DarkGray : ConsoleColor.DarkBlue;
+			ForegroundColor = OperatingSystem.IsWindows() ? ConsoleColor.Black : ConsoleColor.Gray;
 		}
 		public override bool CanFocus => true;
 		public override bool Editable => true;
@@ -353,7 +356,7 @@ namespace FuseCP.UniversalInstaller
 			char[] spacesRight = Enumerable.Repeat(' ', addRight).ToArray();
 			Text = $"[{new string(spacesLeft)}{text}{new string(spacesRight)}]";
 			var background = BackgroundColor;
-			if (HasFocus) BackgroundColor = ConsoleColor.DarkGray;
+			if (HasFocus) BackgroundColor = OperatingSystem.IsWindows() ? ConsoleColor.DarkGray : ConsoleColor.DarkBlue;
 			base.Show();
 			BackgroundColor = background;
 			Text = text;
@@ -392,6 +395,8 @@ namespace FuseCP.UniversalInstaller
 
 	public class ConsoleForm
 	{
+		private static readonly Regex FieldPattern = new Regex(@"(?<=^(?<prefix>.*?))\[(?<option>\*|%|\?|\!|x|)(?:(?<!\[|\[\*)\s*(?<name>[A-Za-z_][A-Za-z_0-9]*))?(?<text>[^\]]*?)\]", RegexOptions.Singleline);
+		private bool numberedMenu;
 		public int Y = 0;
 		public FieldList Fields = new FieldList();
 		public Installer Installer { get; set; } = Installer.Current;
@@ -481,6 +486,8 @@ namespace FuseCP.UniversalInstaller
 			do
 			{
 				var key = Console.ReadKey();
+				if (numberedMenu && ActivateNumberedButton(Fields.OfType<Button>().ToList(), key.KeyChar))
+					return this;
 				if (Focus.Editable)
 				{
 					if (Focus.Edit(key)) return this;
@@ -742,8 +749,9 @@ namespace FuseCP.UniversalInstaller
 		public ConsoleForm Parse(string template)
 		{
 			template = Wrap(template.Trim());
+			template = FormatNumberedMenu(template, Console.WindowWidth, out numberedMenu);
 			int n = 0;
-			var fieldMatches = Regex.Matches(template, @"(?<=^(?<prefix>.*?))\[(?<option>\*|%|\?|\!|x|)(?:(?<!\[|\[\*)\s*(?<name>[A-Za-z_][A-Za-z_0-9]*))?(?<text>[^\]]*?)\]", RegexOptions.Singleline);
+			var fieldMatches = FieldPattern.Matches(template);
 			var fields = fieldMatches
 				.OfType<Match>()
 				.Select<Match, ConsoleField>(m =>
@@ -791,17 +799,56 @@ namespace FuseCP.UniversalInstaller
 				Fields.Add(field);
 			}
 
-			if (DefaultButton == null)
-			{
-				var last = Fields.OfType<Button>().LastOrDefault();
-				if (last != null) last.Default = true;
-			}
+			SetImplicitDefaultButton(Fields);
 
 			Focus = null;
 			SetFocus(Fields.FirstOrDefault(f => f.CanFocus));
 
 			Template = Trim(template);
 			return this;
+		}
+
+		internal static void SetImplicitDefaultButton(FieldList fields)
+		{
+			var buttons = fields.OfType<Button>().ToList();
+			if (buttons.Any(button => button.Default))
+				return;
+
+			var next = fields.OfType<TextField>().Any(field => field.Editable)
+				? buttons.FirstOrDefault(button => button.Name == "Next")
+				: null;
+			var defaultButton = next ?? buttons.LastOrDefault();
+			if (defaultButton != null)
+				defaultButton.Default = true;
+		}
+
+		internal static string FormatNumberedMenu(string template, int width, out bool numbered)
+		{
+			var matches = FieldPattern.Matches(template);
+			numbered = false;
+			if (matches.Count < 2 || matches.Count > 9 ||
+				matches.Cast<Match>().Any(m => m.Groups["option"].Value != "" && m.Groups["option"].Value != "*"))
+				return template;
+
+			int index = 0;
+			var formatted = FieldPattern.Replace(template, m => $"{++index}. {m.Value}");
+			if (formatted.Split('\n').Any(line => line.TrimEnd('\r').Length > width))
+				return template;
+
+			numbered = true;
+			return formatted;
+		}
+
+		internal static bool ActivateNumberedButton(IList<Button> buttons, char key)
+		{
+			int index = key - '1';
+			if (index < 0 || index >= buttons.Count)
+				return false;
+
+			var button = buttons[index];
+			button.Clicked = true;
+			button.Click?.Invoke();
+			return true;
 		}
 	}
 }

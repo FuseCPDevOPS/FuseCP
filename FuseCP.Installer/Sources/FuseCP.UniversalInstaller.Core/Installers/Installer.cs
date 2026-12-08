@@ -123,6 +123,7 @@ public abstract partial class Installer
 	public virtual string ComponentTempPath => Path.Combine(TempPath, "Component");
 	public virtual bool IsWindows => OSInfo.IsWindows;
 	public virtual bool IsUnix => OSInfo.IsUnix;
+	public virtual bool IsLinux => OperatingSystem.IsLinux();
 	public virtual bool IsMac => OSInfo.IsMac;
 	public virtual bool IsSystemd => OSInfo.IsSystemd;
 	public virtual bool IsOpenRC => OSInfo.IsOpenRC;
@@ -439,14 +440,29 @@ public abstract partial class Installer
 	{
 		var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, InstallerSettingsFile);
 		var tempPath = TempPath;
-		Settings.Installer.TempPath = null;
-		Settings.Installer.Version = null;
-		Settings.Installer.UI = null;
-		var json = JsonConvert.SerializeObject(Settings, Formatting.Indented,
-			new VersionConverter(), new StringEnumConverter());
-		Settings.Installer.TempPath = tempPath;
-		Settings.Installer.UI = UI.Current.GetType().Name;
-		Settings.Installer.Version = Version;
+		var ui = UI.Current.GetType().Name;
+		var version = Version;
+		var serverAdminPassword = Settings.EnterpriseServer.ServerAdminPassword;
+		var updateServerAdminPassword = Settings.EnterpriseServer.UpdateServerAdminPassword;
+		string json;
+		try
+		{
+			Settings.Installer.TempPath = null;
+			Settings.Installer.Version = null;
+			Settings.Installer.UI = null;
+			Settings.EnterpriseServer.ServerAdminPassword = null;
+			Settings.EnterpriseServer.UpdateServerAdminPassword = false;
+			json = JsonConvert.SerializeObject(Settings, Formatting.Indented,
+				new VersionConverter(), new StringEnumConverter());
+		}
+		finally
+		{
+			Settings.Installer.TempPath = tempPath;
+			Settings.Installer.UI = ui;
+			Settings.Installer.Version = version;
+			Settings.EnterpriseServer.ServerAdminPassword = serverAdminPassword;
+			Settings.EnterpriseServer.UpdateServerAdminPassword = updateServerAdminPassword;
+		}
 		File.WriteAllText(path, json);
 	}
 	public void UpdateSettings()
@@ -904,6 +920,12 @@ public abstract partial class Installer
 			var status = service.Info;
 			if (status != null && status.Status == OSServiceStatus.Running) service.Stop();
 			service.Start();
+			if (IsLinux && description.ServiceId == LinuxPortalSystemdService.ServiceId)
+			{
+				System.Threading.Thread.Sleep(TimeSpan.FromSeconds(2));
+				if (service.Info?.Status != OSServiceStatus.Running)
+					throw new InvalidOperationException($"Linux Portal service '{description.ServiceId}' did not remain running after startup.");
+			}
 			InstallLog($"Installed service {description.ServiceId}");
 		})
 		.WithRollback(() => RemoveService(description.ServiceId));

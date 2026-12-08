@@ -47,6 +47,37 @@ public class InstallerSettingsStartupTests
 		Assert.ThrowsExactly<PlatformNotSupportedException>(() => UI.SetCurrent(uiName));
 	}
 
+	[TestMethod]
+	public void SaveSettingsDoesNotPersistServerAdminPassword()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-settings-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(root);
+		var settingsFile = Path.Combine(root, "installer.settings.json");
+		var previousUi = UI.Current;
+		const string serverAdminPassword = "test-server-admin-password";
+		try
+		{
+			UI.Current = new TestUI();
+			var installer = new TestInstaller(root);
+			installer.Settings.EnterpriseServer.ServerAdminPassword = serverAdminPassword;
+			installer.Settings.EnterpriseServer.UpdateServerAdminPassword = true;
+
+			installer.SaveSettings();
+
+			var persisted = JsonConvert.DeserializeObject<InstallerSettings>(File.ReadAllText(settingsFile));
+			Assert.IsNull(persisted.EnterpriseServer.ServerAdminPassword);
+			Assert.IsFalse(persisted.EnterpriseServer.UpdateServerAdminPassword);
+			Assert.AreEqual(serverAdminPassword, installer.Settings.EnterpriseServer.ServerAdminPassword);
+			Assert.IsTrue(installer.Settings.EnterpriseServer.UpdateServerAdminPassword);
+		}
+		finally
+		{
+			UI.Current = previousUi;
+			File.Delete(settingsFile);
+			Directory.Delete(root);
+		}
+	}
+
 	private sealed class TestInstaller : WindowsInstaller
 	{
 		private readonly string root;

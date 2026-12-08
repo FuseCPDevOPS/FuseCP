@@ -1,12 +1,16 @@
 fusecp_prepare_upgrade() {
-    for fusecp_pending in "$2/fusecp-server-package-restart" "$2/fusecp-server-activator-package-restart"; do
+    for fusecp_pending in \
+        "$2/fusecp-server-package-restart" \
+        "$2/fusecp-server-activator-package-restart" \
+        "$2/fusecp-certificate-signer-package-move"; do
         if [ -e "$fusecp_pending" ] || [ -L "$fusecp_pending" ]; then
-            echo "A previous FuseCP package restart is pending; inspect $fusecp_pending before retrying." >&2
+            echo "A previous FuseCP package operation is pending; inspect $fusecp_pending before retrying." >&2
             return 1
         fi
     done
     fusecp_prepare_service "$1" "$2" "$3" fusecp-server.service fusecp-server-package-restart || return 1
-    fusecp_prepare_service "$1" "$2" "$3" fusecp-server-certificate-activator.service fusecp-server-activator-package-restart
+    fusecp_prepare_service "$1" "$2" "$3" fusecp-server-certificate-activator.service fusecp-server-activator-package-restart || return 1
+    fusecp_prepare_legacy_signer_migration "$1" "$2" "$3"
 }
 
 fusecp_prepare_service() {
@@ -16,13 +20,22 @@ fusecp_prepare_service() {
     fusecp_service=$4
     fusecp_marker=$fusecp_run_dir/$5
     if [ ! -d "$fusecp_systemd_dir" ]; then
-        echo "systemd is not running; no FuseCP Server service was stopped."
+        echo "systemd is not running; no FuseCP service was stopped."
         return 0
     fi
     if [ -e "$fusecp_marker" ] || [ -L "$fusecp_marker" ]; then
-        echo "A previous FuseCP Server package restart is pending; inspect $fusecp_marker before retrying." >&2
+        echo "A previous FuseCP service restart is pending; inspect $fusecp_marker before retrying." >&2
         return 1
     fi
+    fusecp_load_state=$("$fusecp_systemctl" show --property=LoadState --value "$fusecp_service") || {
+        echo "Could not determine whether $fusecp_service is installed." >&2
+        return 1
+    }
+    case "$fusecp_load_state" in
+        loaded) ;;
+        not-found) return 0 ;;
+        *) echo "Unexpected LoadState for $fusecp_service: $fusecp_load_state" >&2; return 1 ;;
+    esac
     fusecp_state=$("$fusecp_systemctl" show --property=ActiveState --value "$fusecp_service") || {
         echo "Could not determine $fusecp_service state." >&2
         return 1
@@ -33,7 +46,67 @@ fusecp_prepare_service() {
             "$fusecp_systemctl" stop "$fusecp_service" ;;
         deactivating) "$fusecp_systemctl" stop "$fusecp_service" ;;
         inactive|failed) return 0 ;;
-        *) echo "Unexpected FuseCP Server service state: $fusecp_state" >&2; return 1 ;;
+        *) echo "Unexpected FuseCP service state for $fusecp_service: $fusecp_state" >&2; return 1 ;;
+    esac
+}
+
+fusecp_prepare_legacy_signer_migration() {
+    fusecp_systemd_dir=$1
+    fusecp_run_dir=$2
+    fusecp_systemctl=$3
+    fusecp_service=fusecp-certificate-signer.service
+    fusecp_marker=$fusecp_run_dir/fusecp-certificate-signer-package-move
+    if [ ! -d "$fusecp_systemd_dir" ]; then
+        return 0
+    fi
+    if [ -e "$fusecp_marker" ] || [ -L "$fusecp_marker" ]; then
+        echo "A previous signer package migration is pending; inspect $fusecp_marker before retrying." >&2
+        return 1
+    fi
+
+    fusecp_load_state=$("$fusecp_systemctl" show --property=LoadState --value "$fusecp_service") || {
+        echo "Could not determine whether the legacy signer is installed." >&2
+        return 1
+    }
+    case "$fusecp_load_state" in
+        not-found) return 0 ;;
+        loaded) ;;
+        *) echo "Unexpected LoadState for $fusecp_service: $fusecp_load_state" >&2; return 1 ;;
+    esac
+    fusecp_fragment=$("$fusecp_systemctl" show --property=FragmentPath --value "$fusecp_service") || {
+        echo "Could not determine ownership of $fusecp_service." >&2
+        return 1
+    }
+    case "$fusecp_fragment" in
+        /usr/lib/systemd/system/fusecp-certificate-signer.service|/lib/systemd/system/fusecp-certificate-signer.service) ;;
+        *) echo "Leaving non-package-owned signer unit unchanged: $fusecp_fragment" >&2; return 0 ;;
+    esac
+
+    fusecp_active_state=$("$fusecp_systemctl" show --property=ActiveState --value "$fusecp_service") || {
+        echo "Could not determine legacy signer state." >&2
+        return 1
+    }
+    case "$fusecp_active_state" in
+        active|activating|reloading|deactivating|inactive|failed) ;;
+        *) echo "Unexpected signer state: $fusecp_active_state" >&2; return 1 ;;
+    esac
+    fusecp_unit_file_state=$("$fusecp_systemctl" show --property=UnitFileState --value "$fusecp_service") || {
+        echo "Could not determine whether the legacy signer was enabled." >&2
+        return 1
+    }
+    case "$fusecp_unit_file_state" in
+        enabled|enabled-runtime|linked|linked-runtime|disabled|static|indirect|masked|masked-runtime|generated|transient) ;;
+        *) echo "Unexpected signer unit file state: $fusecp_unit_file_state" >&2; return 1 ;;
+    esac
+
+    (umask 077; set -C; printf '%s\n%s\n' "$fusecp_active_state" "$fusecp_unit_file_state" > "$fusecp_marker") || return 1
+    case "$fusecp_active_state" in
+        active|activating|reloading|deactivating)
+            "$fusecp_systemctl" stop "$fusecp_service" || return 1 ;;
+    esac
+    case "$fusecp_unit_file_state" in
+        enabled|enabled-runtime|linked|linked-runtime)
+            "$fusecp_systemctl" disable "$fusecp_service" || return 1 ;;
     esac
 }
 
@@ -44,10 +117,12 @@ fusecp_finish_package() {
     fusecp_resume_pending=$4
     fusecp_marker=$fusecp_run_dir/fusecp-server-package-restart
     fusecp_activator_marker=$fusecp_run_dir/fusecp-server-activator-package-restart
+    fusecp_signer_move_marker=$fusecp_run_dir/fusecp-certificate-signer-package-move
     if [ ! -d "$fusecp_systemd_dir" ]; then
         if [ -e "$fusecp_marker" ] || [ -L "$fusecp_marker" ] ||
-           [ -e "$fusecp_activator_marker" ] || [ -L "$fusecp_activator_marker" ]; then
-            echo "systemd is unavailable and a FuseCP service restart is pending." >&2
+           [ -e "$fusecp_activator_marker" ] || [ -L "$fusecp_activator_marker" ] ||
+           [ -e "$fusecp_signer_move_marker" ] || [ -L "$fusecp_signer_move_marker" ]; then
+            echo "systemd is unavailable and a FuseCP package operation is pending." >&2
             return 1
         fi
         echo "systemd is not running; reload units before starting FuseCP Server."
@@ -55,9 +130,10 @@ fusecp_finish_package() {
     fi
     if [ "$fusecp_resume_pending" != "yes" ] && {
         [ -e "$fusecp_marker" ] || [ -L "$fusecp_marker" ] ||
-        [ -e "$fusecp_activator_marker" ] || [ -L "$fusecp_activator_marker" ];
+        [ -e "$fusecp_activator_marker" ] || [ -L "$fusecp_activator_marker" ] ||
+        [ -e "$fusecp_signer_move_marker" ] || [ -L "$fusecp_signer_move_marker" ];
     }; then
-        echo "A previous FuseCP package restart is pending; inspect the restart markers before installing." >&2
+        echo "A previous FuseCP package operation is pending; inspect the operation markers before installing." >&2
         return 1
     fi
     "$fusecp_systemctl" daemon-reload || return 1
@@ -69,16 +145,59 @@ fusecp_finish_package() {
         "$fusecp_systemctl" start fusecp-server-certificate-activator.service || return 1
         rm "$fusecp_activator_marker"
     fi
+    if [ -e "$fusecp_signer_move_marker" ] || [ -L "$fusecp_signer_move_marker" ]; then
+        rm "$fusecp_signer_move_marker"
+    fi
+}
+
+fusecp_restore_legacy_signer() {
+    fusecp_systemd_dir=$1
+    fusecp_run_dir=$2
+    fusecp_systemctl=$3
+    fusecp_marker=$fusecp_run_dir/fusecp-certificate-signer-package-move
+    if [ ! -e "$fusecp_marker" ] && [ ! -L "$fusecp_marker" ]; then
+        return 0
+    fi
+    if [ ! -d "$fusecp_systemd_dir" ]; then
+        echo "systemd is unavailable; the legacy signer cannot be restored." >&2
+        return 1
+    fi
+    fusecp_was_active=$(sed -n '1p' "$fusecp_marker")
+    fusecp_was_enabled=$(sed -n '2p' "$fusecp_marker")
+    case "$fusecp_was_active" in
+        active|activating|reloading|deactivating|inactive|failed) ;;
+        *) echo "The legacy signer migration marker has an invalid service state; inspect $fusecp_marker." >&2; return 1 ;;
+    esac
+    case "$fusecp_was_enabled" in
+        enabled|enabled-runtime|linked|linked-runtime|disabled|static|indirect|masked|masked-runtime|generated|transient) ;;
+        *) echo "The legacy signer migration marker has an invalid unit state; inspect $fusecp_marker." >&2; return 1 ;;
+    esac
+    "$fusecp_systemctl" daemon-reload || return 1
+    fusecp_load_state=$("$fusecp_systemctl" show --property=LoadState --value fusecp-certificate-signer.service) || return 1
+    if [ "$fusecp_load_state" != loaded ]; then
+        echo "The legacy signer unit is not available after the aborted upgrade." >&2
+        return 1
+    fi
+    case "$fusecp_was_enabled" in
+        enabled|enabled-runtime|linked|linked-runtime)
+            "$fusecp_systemctl" enable fusecp-certificate-signer.service || return 1 ;;
+    esac
+    case "$fusecp_was_active" in
+        active|activating|reloading|deactivating)
+            "$fusecp_systemctl" start fusecp-certificate-signer.service || return 1 ;;
+    esac
+    rm "$fusecp_marker"
 }
 
 fusecp_remove_service() {
     fusecp_systemd_dir=$1
     fusecp_systemctl=$2
     if [ ! -d "$fusecp_systemd_dir" ]; then
-        echo "systemd is not running; no FuseCP Server service was stopped."
+        echo "systemd is not running; no FuseCP service was stopped."
         return 0
     fi
     "$fusecp_systemctl" stop fusecp-server.service || return 1
     "$fusecp_systemctl" stop fusecp-server-certificate-activator.service || return 1
-    "$fusecp_systemctl" disable fusecp-server.service
+    "$fusecp_systemctl" disable fusecp-server.service || return 1
+    "$fusecp_systemctl" disable fusecp-server-certificate-activator.service
 }

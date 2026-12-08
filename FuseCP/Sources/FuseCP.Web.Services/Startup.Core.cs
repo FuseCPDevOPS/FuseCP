@@ -272,11 +272,11 @@ namespace FuseCP.Web.Services
 						options.UseSystemd();
 					}
 
-					if (HttpPort.HasValue && !HttpFile.HasValue) options.ListenAnyIP(HttpPort.Value, listenOptions =>
+					if (HttpPort.HasValue && !HttpFile.HasValue) PortalEndpointBinding.Listen(options, Configuration.IsPortal, HttpHost, HttpPort.Value, listenOptions =>
 					{
 						if (Debugger.IsAttached) listenOptions.UseConnectionLogging();
 					});
-					if (HttpsPort.HasValue && !HttpsFile.HasValue) options.ListenAnyIP(HttpsPort.Value, listenOptions =>
+					if (HttpsPort.HasValue && !HttpsFile.HasValue) PortalEndpointBinding.Listen(options, Configuration.IsPortal, HttpsHost, HttpsPort.Value, listenOptions =>
 					{
 						listenOptions.UseHttps(listenOptions =>
 						{

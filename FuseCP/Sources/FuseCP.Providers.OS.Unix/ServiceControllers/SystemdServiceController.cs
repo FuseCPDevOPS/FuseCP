@@ -143,6 +143,8 @@ WorkingDirectory=@workdir
 @Syslog
 @User
 @Group
+@RuntimeDirectoryMode
+@RuntimeDirectory
 
 [Install]
 WantedBy=multi-user.target
@@ -208,6 +210,8 @@ WantedBy=multi-user.target
 			.Replace("@StartLimitBurst", !string.IsNullOrEmpty(desc.StartLimitBurst) ? $"StartLimitBurst={desc.StartLimitBurst}" : "")
 			.Replace("@User", !string.IsNullOrEmpty(desc.User) ? $"User={desc.User}" : "")
 			.Replace("@Group", !string.IsNullOrEmpty(desc.Group) ? $"Group={desc.Group}" : "")
+			.Replace("@RuntimeDirectoryMode", !string.IsNullOrEmpty(desc.RuntimeDirectoryMode) ? $"RuntimeDirectoryMode={desc.RuntimeDirectoryMode}" : "")
+			.Replace("@RuntimeDirectory", !string.IsNullOrEmpty(desc.RuntimeDirectory) ? $"RuntimeDirectory={desc.RuntimeDirectory}" : "")
 			.Replace("@Syslog", !string.IsNullOrEmpty(desc.SyslogIdentifier) ?
 				$"StandardOutput=journal{Environment.NewLine}StandardError=journal{Environment.NewLine}SyslogIdentifier={desc.SyslogIdentifier}" : "")
 			.Replace("\r\n", "\n");

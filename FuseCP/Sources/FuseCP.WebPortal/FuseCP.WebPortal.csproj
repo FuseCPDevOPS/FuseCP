@@ -76,6 +76,11 @@
         <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
         <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
     </ItemGroup>
+    <ItemDefinitionGroup>
+        <Content>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        </Content>
+    </ItemDefinitionGroup>
     <ItemGroup Condition="$(TargetFramework) == 'net10.0'">
         <PackageReference Include="EstrellasDeEsperanza.WebFormsForCore.Web" Version="1.4.6" />
         <PackageReference Include="Microsoft.Build.Tasks.Core" />
@@ -194,7 +199,7 @@
     </Target>
 
     <Target Name="CopyCoreWebConfig" AfterTargets="Build">
-        <Copy SourceFiles="Core.Web.config" DestinationFiles="bin\Web.config" />
+        <Copy SourceFiles="Core.Web.config" DestinationFiles="$(OutputPath)Web.config" />
         <Message Text="Copied Core.Web.config" Importance="high" />
     </Target>
 
@@ -216,46 +221,46 @@
         <!-- move lazy loaded assemblies to bin\Code and delete unused assemblies in bin -->
         <Message Text="Delete unused dll files" Importance="high" />
         <ItemGroup>
-            <FilesToMove Include="bin\Microsoft.Bcl.*" />
-            <FilesToMove Include="bin\Microsoft.Win32.Registry.*" />
-            <FilesToMove Include="bin\Newtonsoft.Json.*" />
-            <FilesToMove Include="bin\Microsoft.IdentityModel.*" />
-            <FilesToMove Include="bin\Microsoft.Web.Administration.*" />
-            <FilesToMove Include="bin\Microsoft.Extensions.*" Condition="'$(TargetFramework)' != 'net10.0'" />
-            <FilesToMove Include="bin\Microsoft.Web.*" />
-            <FilesToMove Include="bin\FuseCP.Server.Client.*" />
-            <FilesToMove Include="bin\MsieJavaScriptEngine.*" />
-            <FilesToMove Include="bin\Renci.SshNet.*" />
-            <FilesToMove Include="bin\FuseCP.EnterpriseServer.Client.*" />
-            <FilesToMove Include="bin\FuseCP.Providers.*" Exclude="bin\FuseCP.Providers.Virtualization.NoVNC.*;bin\FuseCP.Providers.Base.*" />
-            <FilesToMove Include="bin\WebGrease.*" />
-            <FilesToMove Include="bin\JavaScriptEngineSwitcher.*" />
-            <FilesToMove Include="bin\System.*" Condition="'$(TargetFramework)' != 'net10.0'" />
-            <FilesToMove Include="bin\SwaggerWcf.*" />
-            <FilesToMove Include="bin\SkiaSharp.*" />
-            <FilesToMove Include="bin\BouncyCastle.*" />
-            <FilesToMove Include="bin\Antlr3.*" />
-            <FilesToMove Include="bin\AdvancedStringBuilder.*" />
-            <FilesToMove Include="bin\AntiXssLibrary.*" />
-            <FilesToMove Include="bin\HtmlSanitizationLibrary.*" />
-            <FilesToDelete Include="bin\WebServices\**\*.*" />
+            <FilesToMove Include="$(OutputPath)Microsoft.Bcl.*" />
+            <FilesToMove Include="$(OutputPath)Microsoft.Win32.Registry.*" />
+            <FilesToMove Include="$(OutputPath)Newtonsoft.Json.*" />
+            <FilesToMove Include="$(OutputPath)Microsoft.IdentityModel.*" />
+            <FilesToMove Include="$(OutputPath)Microsoft.Web.Administration.*" />
+            <FilesToMove Include="$(OutputPath)Microsoft.Extensions.*" Condition="'$(TargetFramework)' != 'net10.0'" />
+            <FilesToMove Include="$(OutputPath)Microsoft.Web.*" />
+            <FilesToMove Include="$(OutputPath)FuseCP.Server.Client.*" />
+            <FilesToMove Include="$(OutputPath)MsieJavaScriptEngine.*" />
+            <FilesToMove Include="$(OutputPath)Renci.SshNet.*" />
+            <FilesToMove Include="$(OutputPath)FuseCP.EnterpriseServer.Client.*" />
+            <FilesToMove Include="$(OutputPath)FuseCP.Providers.*" Exclude="$(OutputPath)FuseCP.Providers.Virtualization.NoVNC.*;$(OutputPath)FuseCP.Providers.Base.*" />
+            <FilesToMove Include="$(OutputPath)WebGrease.*" />
+            <FilesToMove Include="$(OutputPath)JavaScriptEngineSwitcher.*" />
+            <FilesToMove Include="$(OutputPath)System.*" Condition="'$(TargetFramework)' != 'net10.0'" />
+            <FilesToMove Include="$(OutputPath)SwaggerWcf.*" />
+            <FilesToMove Include="$(OutputPath)SkiaSharp.*" />
+            <FilesToMove Include="$(OutputPath)BouncyCastle.*" />
+            <FilesToMove Include="$(OutputPath)Antlr3.*" />
+            <FilesToMove Include="$(OutputPath)AdvancedStringBuilder.*" />
+            <FilesToMove Include="$(OutputPath)AntiXssLibrary.*" />
+            <FilesToMove Include="$(OutputPath)HtmlSanitizationLibrary.*" />
+            <FilesToDelete Include="$(OutputPath)WebServices\**\*.*" />
             <!--<FilesToDelete Include="bin\refs\**\*.*" />-->
         </ItemGroup>
 
         <Delete Files="@(FilesToDelete)" ContinueOnError="true" />
-        <Move SourceFiles="@(FilesToMove)" DestinationFolder="bin\Lazy" ContinueOnError="true" Condition="'$(TargetFramework)' != 'net10.0'" />
-        <RemoveDir Directories="bin\WebServices;bin\refs" ContinueOnError="true" />
+        <Move SourceFiles="@(FilesToMove)" DestinationFolder="$(OutputPath)Lazy" ContinueOnError="true" Condition="'$(TargetFramework)' != 'net10.0'" />
+        <RemoveDir Directories="$(OutputPath)WebServices;$(OutputPath)refs" ContinueOnError="true" />
     </Target>
 
 <Target Name="CopyProvidersBaseToBin" AfterTargets="DeleteUnusedDlls">
       <Message Text="Ensuring FuseCP.Providers.Base.dll is in bin folder for TargetFramework $(TargetFramework)" Importance="high" />
-      <MakeDir Directories="$(ProjectDir)bin" />
+      <MakeDir Directories="$(OutputPath)" />
     <ItemGroup>
         <!-- For net10.0, copy from bin. Also restore from bin\Lazy in case it was moved there by mistake. -->
-        <FilesToCopy Include="bin\FuseCP.Providers.Base.*" Condition="'$(TargetFramework)' == 'net10.0'" />
-        <FilesToCopy Include="bin\Lazy\FuseCP.Providers.Base.*" />
+        <FilesToCopy Include="$(OutputPath)FuseCP.Providers.Base.*" Condition="'$(TargetFramework)' == 'net10.0'" />
+        <FilesToCopy Include="$(OutputPath)Lazy\FuseCP.Providers.Base.*" />
     </ItemGroup>
-      <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="bin" SkipUnchangedFiles="true" /> 
+      <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
     </Target>
 
     <!--<Target Name="CopyDepsJson" AfterTargets="Build">

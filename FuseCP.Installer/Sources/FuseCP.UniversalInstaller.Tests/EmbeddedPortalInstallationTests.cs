@@ -235,3 +235,186 @@ public class EmbeddedPortalInstallationTests
 		Assert.AreEqual(0, installer.Steps.Count);
 	}
 }
+
+[TestClass]
+[DoNotParallelize]
+public class LinuxEmbeddedPortalInstallationTests
+{
+	private sealed class TestInstaller : DebianInstaller
+	{
+		public List<string> Steps { get; } = new();
+		public bool ConfigureRealSettings { get; set; }
+		public override bool IsWindows => false;
+		public override bool IsLinux => true;
+		public override bool IsUnix => true;
+		public override bool IsSystemd => true;
+		protected override bool IsLinuxSystemd => true;
+		public override void CheckFreshEmbeddedPortalIisResources() => Steps.Add("systemd check");
+		public override void CountInstallDatabaseStatements() => Steps.Add("count database");
+		public override void InstallWebPortalPrerequisites() => Steps.Add("prerequisites");
+		public override void CreateWebPortalUser()
+		{
+			Settings.WebPortal.Username = LinuxPortalSystemdService.NormalizePortalUser(Settings.WebPortal.Username);
+			Steps.Add("portal account");
+		}
+		public override void InstallDatabase() => Steps.Add("database");
+		public override void ConfigureEnterpriseServer() => Steps.Add("enterprise configuration");
+		public override void ConfigureWebPortal()
+		{
+			Steps.Add("portal configuration");
+			if (ConfigureRealSettings) base.ConfigureWebPortal();
+		}
+		public override void EnableFreshEmbeddedPortalScheduler() => Steps.Add("scheduler configuration");
+		public override void SetEnterpriseServerFilePermissions() => Steps.Add("enterprise permissions");
+		public override void SetEnterpriseServerFileOwner() => Steps.Add("enterprise owner");
+		public override void SetWebPortalFilePermissions() => Steps.Add("portal permissions");
+		public override void SetWebPortalFileOwner() => Steps.Add("portal owner");
+		public override void InstallWebPortalWebsite() => Steps.Add("portal service");
+	}
+
+	private string root;
+	private TestInstaller installer;
+	private string package => Path.Combine(root, "Temp", "Component");
+	private string portal => Path.Combine(root, "Portal");
+	private string enterprise => Path.Combine(root, "Portal.Enterprise");
+
+	[TestInitialize]
+	public void Initialize()
+	{
+		root = Path.Combine(Path.GetTempPath(), $"fusecp-linux-embedded-portal-{Guid.NewGuid():N}");
+		installer = new TestInstaller();
+		installer.Settings.Installer.TempPath = Path.Combine(root, "Temp");
+		installer.Settings.Installer.Action = SetupActions.Install;
+		installer.Settings.WebPortal.InstallPath = portal;
+		installer.Settings.WebPortal.Username = "root";
+		installer.Settings.EnterpriseServer.DatabaseType = DbType.MariaDb;
+		WriteHost(package, "FuseCP.WebPortal");
+		WriteHost(Path.Combine(package, "EmbeddedEnterprise"), "FuseCP.EnterpriseServer");
+		string portalContent = Path.Combine(package, "bin_dotnet");
+		Directory.CreateDirectory(Path.Combine(portalContent, "App_Data"));
+		File.WriteAllText(Path.Combine(portalContent, "App_Data", "SiteSettings.config"),
+			"<SiteSettings><EnterpriseServer>old</EnterpriseServer></SiteSettings>");
+		File.WriteAllText(Path.Combine(portalContent, "Default.aspx"), "fixture");
+	}
+
+	[TestCleanup]
+	public void Cleanup()
+	{
+		if (Directory.Exists(root)) Directory.Delete(root, true);
+	}
+
+	private static void WriteHost(string directory, string assemblyName)
+	{
+		string binaryDirectory = Path.Combine(directory, "bin_dotnet");
+		Directory.CreateDirectory(binaryDirectory);
+		File.WriteAllText(Path.Combine(binaryDirectory, assemblyName + ".dll"), "fixture");
+		File.WriteAllText(Path.Combine(binaryDirectory, assemblyName + ".runtimeconfig.json"),
+			"{\"runtimeOptions\":{\"tfm\":\"net10.0\"}}");
+	}
+
+	[TestMethod]
+	public void FreshInstallCreatesOnePortalHostForEmbeddedEnterpriseAndKeepsPortalUnprivileged()
+	{
+		installer.InstallFreshEmbeddedWebPortal();
+
+		Assert.IsTrue(File.Exists(Path.Combine(portal, "bin_dotnet", "FuseCP.WebPortal.dll")));
+		Assert.IsTrue(File.Exists(Path.Combine(portal, "bin_dotnet", "App_Data", "SiteSettings.config")));
+		Assert.IsTrue(File.Exists(Path.Combine(enterprise, "bin_dotnet", "FuseCP.EnterpriseServer.dll")));
+		Assert.AreEqual("fusecp-portal", installer.Settings.WebPortal.Username);
+		Assert.AreEqual(installer.Settings.WebPortal.Username, installer.Settings.EnterpriseServer.Username);
+		Assert.AreEqual(enterprise, installer.Settings.EnterpriseServer.InstallPath);
+		Assert.AreEqual(Path.Combine("..", "Portal.Enterprise"), installer.Settings.WebPortal.EnterpriseServerPath);
+		Assert.IsTrue(installer.Settings.WebPortal.EmbedEnterpriseServer);
+		Assert.IsFalse(installer.Settings.WebPortal.ExposeEnterpriseServerWebServices);
+		Assert.IsTrue(installer.Settings.WebPortal.RunOnNetCore);
+		Assert.IsTrue(installer.Settings.EnterpriseServer.RunOnNetCore);
+		CollectionAssert.AreEqual(new[]
+		{
+			"systemd check", "count database", "prerequisites", "portal account", "database",
+			"enterprise configuration", "portal configuration", "scheduler configuration",
+			"enterprise permissions", "enterprise owner", "portal permissions", "portal owner",
+			"systemd check", "portal service"
+		}, installer.Steps);
+	}
+
+	[TestMethod]
+	public void MissingPublishedPortalConfigurationStopsBeforeDatabaseOrFilesAreChanged()
+	{
+		File.Delete(Path.Combine(package, "bin_dotnet", "App_Data", "SiteSettings.config"));
+
+		Assert.ThrowsExactly<InvalidDataException>(() => installer.InstallFreshEmbeddedWebPortal());
+
+		Assert.IsFalse(Directory.Exists(portal));
+		Assert.IsFalse(Directory.Exists(enterprise));
+		Assert.AreEqual(0, installer.Steps.Count);
+	}
+
+	[TestMethod]
+	public void ConfigurePortalUsesLinuxPublishedContentRootWithoutLegacyWebConfig()
+	{
+		string portalBin = Path.Combine(portal, "bin_dotnet");
+		Directory.CreateDirectory(Path.Combine(portalBin, "App_Data"));
+		File.WriteAllText(Path.Combine(portalBin, "App_Data", "SiteSettings.config"),
+			"<SiteSettings><EnterpriseServer>old</EnterpriseServer></SiteSettings>");
+		File.WriteAllText(Path.Combine(portalBin, "appsettings.json"), "{}");
+		string enterpriseBin = Path.Combine(enterprise, "bin_dotnet");
+		Directory.CreateDirectory(enterpriseBin);
+		File.WriteAllText(Path.Combine(enterpriseBin, "appsettings.json"),
+			"{\"EnterpriseServer\":{\"ConnectionString\":\"DbType=MariaDb;Server=localhost;Database=fusecp;\"}}");
+		installer.Settings.WebPortal.InstallPath = portal;
+		installer.Settings.WebPortal.EmbedEnterpriseServer = true;
+		installer.Settings.WebPortal.EnterpriseServerPath = Path.Combine("..", "Portal.Enterprise");
+		installer.Settings.WebPortal.Urls = "http://127.0.0.1:19002";
+		installer.ConfigureRealSettings = true;
+
+		installer.ConfigureWebPortal();
+
+		Assert.AreEqual("assembly://FuseCP.EnterpriseServer",
+			XElement.Load(Path.Combine(portalBin, "App_Data", "SiteSettings.config"))
+				.Element("EnterpriseServer").Value);
+		Assert.AreEqual("http://127.0.0.1:19002",
+			(string)JObject.Parse(File.ReadAllText(Path.Combine(portalBin, "appsettings.json")))["applicationUrls"]);
+		Assert.IsFalse(File.Exists(Path.Combine(portal, "Web.config")));
+	}
+
+	[TestMethod]
+	[DataRow(DbType.SqlServer)]
+	[DataRow(DbType.MySql)]
+	[DataRow(DbType.MariaDb)]
+	[DataRow(DbType.PostgreSql)]
+	[DataRow(DbType.Sqlite)]
+	[DataRow(DbType.SqliteFX)]
+	public void FreshInstallAcceptsSupportedEnterpriseDatabaseProviders(DbType databaseType)
+	{
+		installer.Settings.EnterpriseServer.DatabaseType = databaseType;
+
+		installer.InstallFreshEmbeddedWebPortal();
+
+		Assert.IsTrue(Directory.Exists(portal));
+		Assert.IsTrue(Directory.Exists(enterprise));
+	}
+
+	[TestMethod]
+	public void UnknownDatabaseStopsBeforeChangingInstallPaths()
+	{
+		installer.Settings.EnterpriseServer.DatabaseType = DbType.Unknown;
+
+		Assert.ThrowsExactly<NotSupportedException>(() => installer.InstallFreshEmbeddedWebPortal());
+
+		Assert.IsFalse(Directory.Exists(portal));
+		Assert.IsFalse(Directory.Exists(enterprise));
+		Assert.AreEqual(0, installer.Steps.Count);
+	}
+
+	[TestMethod]
+	public void MissingLinuxRuntimePayloadStopsBeforeDatabaseOrFilesAreChanged()
+	{
+		File.Delete(Path.Combine(package, "EmbeddedEnterprise", "bin_dotnet", "FuseCP.EnterpriseServer.dll"));
+
+		Assert.ThrowsExactly<InvalidDataException>(() => installer.InstallFreshEmbeddedWebPortal());
+
+		Assert.IsFalse(Directory.Exists(portal));
+		Assert.IsFalse(Directory.Exists(enterprise));
+		Assert.AreEqual(0, installer.Steps.Count);
+	}
+}

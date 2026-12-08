@@ -42,7 +42,12 @@ public class Program
 		Server.ConfigureApp = app =>
 		{
 			WebAuthnServices.SetProvider(app.Services);
-			app.UseWebForms(options => options.AddHandleExtensions(".less"));
+			app.UseWebForms(options =>
+			{
+				options.AddHandleExtensions(".less");
+				if (OperatingSystem.IsLinux())
+					options.PhysicalPath(AppContext.BaseDirectory);
+			});
 		};
 		Server.ConfigureBuilder = builder =>
 		{

@@ -1,9 +1,39 @@
 # Enterprise CA and Server enrollment progress
 
-Status snapshot: 2026-12-07. This is not a production-readiness assessment.
+Status snapshot: 2026-12-08. This is not a production-readiness assessment.
 
 ## Current handoff
 
+- A disposable Ubuntu embedded Portal installation completed and created its
+  SQLite database (96 tables, 31 migration-history rows), but the first HTTP
+  request returned 500. The unprivileged Portal account has no home directory;
+  a separate named-mutex probe failed until a private systemd runtime directory
+  was supplied. The test service also listened on `*:9001` despite a
+  `localhost` URL, while the VM firewall was inactive. The test Portal was
+  stopped and disabled; the registered Server remained active. A private-network
+  probe with the runtime-directory and loopback-binding changes listened only
+  on `127.0.0.1`, but returned HTTP 500 because the package lacks
+  `FuseCP.Portal.Modules.dll`. Adding that assembly to a disposable copy
+  advanced to a redirect; the redirected page still failed because the
+  published payload lacks WebForms `Web.config`. A diagnostic copy using
+  `Web6.config` then failed with a missing session-validation key; it is not
+  a validated configuration or a safe deployment fix. Portal sign-in, signer
+  provisioning and end-to-end enrollment remain unvalidated. The experimental
+  bundle builder now rejects missing module assembly, login markup or WebForms
+  configuration. Its current CI publish does not yet supply these files, so
+  the experimental bundle job is expected to fail until packaging is fixed.
+- The runtime-directory, loopback-listener and console default-button changes
+  passed 47 focused installer tests (3 skipped), including a real local HTTPS
+  request. The bundle guard rejected each of three missing inputs in a
+  disposable fixture. Unix provider and Web Services isolated-output builds
+  passed. A Portal Modules build used
+  an isolated output directory but existing Portal project targets still wrote
+  `bin/Web.config` and attempted cleanup of `bin/WebServices` and `bin/refs` in
+  the checkout. Their previous contents are unknown. Those targets now use
+  `OutputPath`; a separate project-copy test confirmed an overridden output
+  preserves sentinel files in the default `bin`. The generated designer-file
+  side effect was reverted. Full Portal Modules builds should still use an
+  isolated source copy because they can regenerate designer files.
 - Linux certificate issuance, activation, scheduled renewal and internal
   identified-recovery entry points are enabled in code; the previous Linux
   lifecycle feature gates were removed at the administrator's direction.
@@ -79,6 +109,74 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   installation was not upgraded or mutated. Complete Enterprise enrollment
   and scheduled renewal remain untested. Linux lifecycle is enabled in code,
   but this work is not a production-readiness approval.
+- Linux service ownership has now been corrected in the installer code:
+  systemd Linux Enterprise setup creates/reuses a non-root service account and
+  installs Enterprise as `fusecp-enterpriseserver.service`, rather than using
+  the shared ASP.NET Core host. It installs the signer unit and root-only setup
+  command as Enterprise-owned assets; signer provisioning remains explicit and
+  does not enable or start the signer.
+- A fresh systemd Linux embedded-Portal path now runs Portal and Enterprise in
+  one unprivileged `fusecp-portal.service`; the Server remains separate and
+  privileged, while the certificate signer remains a separately provisioned
+  service identity. Build and Test workflows generate/check an experimental
+  offline bundle, but do not add it to published releases. A previous bundle
+  omitted `App_Data/SiteSettings.config`; the publish and bundle/preflight
+  checks now require it and `Default.aspx`.
+- A disposable VM installation created partial Portal/Enterprise files and a
+  SQLite database, but the Portal process exited after installation. The
+  startup error traced to WebForms selecting the installation root rather than
+  the published `bin_dotnet` content directory, then trying to create
+  `App_Data` there as the unprivileged service user. Linux now explicitly sets
+  the WebForms physical path to `AppContext.BaseDirectory`. Installer settings
+  serialization also omits the one-time ServerAdmin password/update flag while
+  retaining those values in memory. Linux Portal service setup now waits two
+  seconds and fails/rolls back the unit if the service is no longer running.
+- Focused embedded-Portal, settings-serialization and Linux systemd tests passed
+  32/32 with 3 skipped. An isolated Portal publish and Installer.Core build
+  succeeded; the test-only offline bundle passed its SHA256SUMS check. A fresh
+  VM retest was not started because local Computer Use policy blocked access to
+  the Windows Terminal before installer input. The new target and port remain
+  unused. The prior partial installation and database remain preserved; its
+  failed test Portal unit was removed. The registered Server remains active
+  with PID 41582; the signer remains inactive and no CA-state directory exists.
+  Successful Portal service startup, sign-in and provider migrations remain
+  unvalidated.
+- The console UI now numbers button-only menus with two to nine options when
+  the numbered lines fit the terminal. Pressing a number activates its button;
+  forms with text fields or checkboxes retain existing navigation. Six focused
+  menu tests passed, and the isolated embedded Setup2 build succeeded with one
+  NU1701 warning. A separate disposable-VM test bundle contains the rebuilt
+  console DLL and embedded Setup2, with archive and manifest hashes verified;
+  the user reported that the numbered menu works in Royal TS/Rebex. The full
+  wizard and fresh installation have not yet been verified.
+- The user reported invisible prerequisite values and installation-path text
+  in that SSH client. An isolated .NET console probe with `TERM=xterm`
+  reproduced the problem: .NET emitted black foreground and black background
+  for the previous black-on-dark-gray field colors. A gray-on-dark-blue probe
+  was readable according to the user. Non-Windows text fields, focused buttons
+  and progress backgrounds now use dark blue; Windows colors are unchanged.
+  The focused console/installer regression run passed 16 tests with 3 skipped;
+  isolated Setup2 rebuilt with one NU1701 warning. A separate VM bundle was
+  staged and its archive and manifest hashes verified. The user's screenshot
+  confirms the installer path is now readable in Royal TS/Rebex; the full
+  installation remains unvalidated.
+- The Server package no longer contains Enterprise binaries or signer assets.
+  Upgrade hooks stop/disable only the legacy signer unit when systemd identifies
+  it as package-owned, never restart it, and leave an Enterprise-owned
+  `/etc/systemd/system` unit untouched. Server package removal no longer manages
+  the signer. CA/configuration state is preserved.
+- The new Enterprise signer-unit/setup-command and service identity tests
+  passed 4/4 under WSL (.NET SDK 10.0.114). The package lifecycle fixture
+  passed, including legacy signer migration/rollback and Enterprise-owned-unit
+  preservation. Debian/RPM
+  version-build fixtures passed and verified signer exclusion. Isolated
+  `FuseCP.UniversalInstaller.Core` and `FuseCP.EnterpriseServer` builds passed
+  with 0 warnings and 0 errors. These checks do not install a package or alter
+  systemd state. The earlier 24/24 Linux certificate-filter and 2/2 protected
+  provisioning results covered the previous Server-bundled design; they are not
+  validation of this ownership change. Actual package installation, CA
+  provisioning on a disposable VM, Enterprise enrollment/recovery, and
+  scheduled renewal with live reload remain unvalidated.
 
 ### Remaining work and completion criteria
 
@@ -118,14 +216,25 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
 5. Validate protected CA signer provisioning and the complete Enterprise
    controller-to-Server path on the authorized disposable VM: enrollment,
    interrupted-operation recovery, certificate/pin completion and actual
-   scheduled renewal with live reload. Repeat against the installed current
-   package; the isolated systemd checks did not upgrade the registered package.
+   scheduled renewal with live reload. The setup logic tests and package archive
+   checks now pass, but use simulated system commands and do not validate actual
+   host credential encryption or package installation. Repeat against the
+   installed current package; the isolated systemd checks did not upgrade the
+   registered package.
 6. Record exact results and outstanding failures here and in
    `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md`. Linux lifecycle feature gates
    have been removed at the administrator's direction. Do not treat this code
    enablement as production-ready until the full path and safeguards have
    passed validation and received human review; component results are not a
    release-readiness decision.
+7. Validate the experimental Linux embedded-Portal offline bundle on the
+   authorized disposable systemd VM: fresh installation, Portal/embedded
+   Enterprise startup, non-root Portal identity, signer separation and
+   provisioning, and a disposable database. Test provider installation paths
+   separately where safe. The CI bundle check validates packaging structure
+   only; the artifact is not a published release or production installer. The
+   latest test bundle includes the WebForms content-root and service-startup
+   checks, but the fresh-VM retest and Portal sign-in remain outstanding.
 
 ### Configuration identity and writer-guard database changes
 
@@ -2170,5 +2279,20 @@ permission to enable managed Linux certificates.
     MySQL Community Server 26.10.0.
 - This validates a fresh MySQL install, installer idempotency and representative
   direct/DataProvider writer enforcement, not a populated provider-removal
-  upgrade or restore/downgrade recovery. Linux enrollment, renewal and public
-  recovery remain disabled.
+  upgrade or restore/downgrade recovery. Linux enrollment and renewal are
+  enabled in code; public recovery remains unavailable.
+
+### Post-commit installer revalidation (2026-12-08)
+
+- Revalidated the committed MySQL install SQL on a newly initialized,
+  loopback-only MySQL Community Server 26.10.0 instance with a private
+  temporary data directory. No shared database service or database was used.
+- Built a temporary runner against the current `FuseCP.EnterpriseServer.Data`
+  project and applied the current install script twice through the production
+  `DatabaseUtils.RunSqlScript` path. Both applications passed; the database
+  retained 30 migration-history rows, 16 writer triggers and 96 tables.
+- This confirms post-commit fresh-install/idempotency behavior for the MySQL
+  artifact. It does not repeat the separate writer-guard assertions or validate
+  MariaDB populated upgrades, Linux signer provisioning or the Enterprise
+  certificate lifecycle. The temporary server, database, runner and build
+  output were removed after validation.

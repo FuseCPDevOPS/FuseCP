@@ -83,12 +83,16 @@ public abstract partial class Installer
 
 	public virtual void InstallFreshEmbeddedWebPortal()
 	{
-		if (!IsWindows || !IsInstallAction)
-			throw new NotSupportedException("Fresh embedded Portal installation is supported only as a Windows install.");
+		bool linuxSystemd = !IsWindows && IsLinux && IsSystemd;
+		if ((!IsWindows && !linuxSystemd) || !IsInstallAction)
+			throw new NotSupportedException("Fresh embedded Portal installation requires Windows or systemd Linux.");
 		var portal = Settings.WebPortal;
 		var enterprise = Settings.EnterpriseServer;
-		if (enterprise.DatabaseType != EnterpriseServer.Data.DbType.SqlServer)
+		if (IsWindows && enterprise.DatabaseType != EnterpriseServer.Data.DbType.SqlServer)
 			throw new NotSupportedException("The fresh embedded Portal test supports SQL Server only.");
+		if (linuxSystemd && (!Enum.IsDefined(enterprise.DatabaseType) ||
+			enterprise.DatabaseType == EnterpriseServer.Data.DbType.Unknown))
+			throw new NotSupportedException("Select a supported Enterprise database provider before installing the Linux Portal.");
 		var portalPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(portal.InstallPath));
 		var parent = Path.GetDirectoryName(portalPath)
 			?? throw new InvalidOperationException("The Portal installation must have a parent directory.");
@@ -96,11 +100,19 @@ public abstract partial class Installer
 		var enterprisePath = Path.Combine(parent, portalName + ".Enterprise");
 		var embeddedPackage = Path.Combine(ComponentTempPath, "EmbeddedEnterprise");
 		ValidateFreshEmbeddedPortalPaths(portalPath);
-		if (IisApplicationLayout.FindNet10(ComponentTempPath, portal) == null ||
-			IisApplicationLayout.FindNet10(embeddedPackage, enterprise) == null)
-			throw new InvalidDataException("A fresh embedded Portal package requires matching .NET 10 Portal and Enterprise layouts.");
+		if (IsWindows)
+		{
+			if (IisApplicationLayout.FindNet10(ComponentTempPath, portal) == null ||
+				IisApplicationLayout.FindNet10(embeddedPackage, enterprise) == null)
+				throw new InvalidDataException("A fresh embedded Portal package requires matching .NET 10 Portal and Enterprise layouts.");
+		}
+		else
+		{
+			RequireLinuxNet10Payload(ComponentTempPath, "FuseCP.WebPortal");
+			RequireLinuxNet10Payload(embeddedPackage, "FuseCP.EnterpriseServer");
+		}
 
-		CheckFreshSchedulerService();
+		if (IsWindows) CheckFreshSchedulerService();
 		CheckFreshEmbeddedPortalIisResources();
 		portal.RunOnNetCore = true;
 		portal.EmbedEnterpriseServer = true;
@@ -108,6 +120,8 @@ public abstract partial class Installer
 		portal.EnterpriseServerPath = Path.GetRelativePath(portalPath, enterprisePath);
 		enterprise.InstallPath = enterprisePath;
 		enterprise.RunOnNetCore = true;
+		if (linuxSystemd)
+			enterprise.Username = LinuxPortalSystemdService.NormalizePortalUser(portal.Username);
 		ResetEstimatedOutputLines();
 		CountInstallDatabaseStatements();
 		InstallWebPortalPrerequisites();
@@ -141,15 +155,40 @@ public abstract partial class Installer
 
 	public virtual void EnableFreshEmbeddedPortalScheduler()
 	{
-		var layout = IisApplicationLayout.FindNet10(Settings.WebPortal.InstallPath, Settings.WebPortal)
-			?? throw new InvalidOperationException("The embedded Portal .NET 10 layout was not found.");
-		var file = Path.Combine(layout.ContentRoot, "appsettings.json");
+		string appSettingsDirectory;
+		if (IsWindows)
+		{
+			var layout = IisApplicationLayout.FindNet10(Settings.WebPortal.InstallPath, Settings.WebPortal)
+				?? throw new InvalidOperationException("The embedded Portal .NET 10 layout was not found.");
+			appSettingsDirectory = layout.ContentRoot;
+		}
+		else
+		{
+			appSettingsDirectory = Path.Combine(Settings.WebPortal.InstallPath, "bin_dotnet");
+		}
+		var file = Path.Combine(appSettingsDirectory, "appsettings.json");
 		var settings = JObject.Parse(File.ReadAllText(file));
 		if (settings["Scheduler"] == null) settings["Scheduler"] = new JObject();
 		if (settings["Scheduler"] is not JObject scheduler)
 			throw new InvalidDataException("The Portal scheduler settings must be a JSON object.");
 		scheduler["Enabled"] = true;
 		File.WriteAllText(file, settings.ToString(Formatting.Indented));
+	}
+
+	private static void RequireLinuxNet10Payload(string root, string assemblyName)
+	{
+		string binaryDirectory = Path.Combine(root, "bin_dotnet");
+		string assemblyPath = Path.Combine(binaryDirectory, assemblyName + ".dll");
+		string runtimeConfigPath = Path.Combine(binaryDirectory, assemblyName + ".runtimeconfig.json");
+		if (!File.Exists(assemblyPath) || !File.Exists(runtimeConfigPath))
+			throw new InvalidDataException($"The Linux Portal package is missing its .NET 10 {assemblyName} payload.");
+		var runtimeConfig = JObject.Parse(File.ReadAllText(runtimeConfigPath));
+		if (!string.Equals((string)runtimeConfig["runtimeOptions"]?["tfm"], "net10.0", StringComparison.OrdinalIgnoreCase))
+			throw new InvalidDataException($"The Linux Portal package contains a non-.NET 10 {assemblyName} payload.");
+		if (assemblyName == "FuseCP.WebPortal" &&
+			(!File.Exists(Path.Combine(binaryDirectory, "App_Data", "SiteSettings.config")) ||
+			 !File.Exists(Path.Combine(binaryDirectory, "Default.aspx"))))
+			throw new InvalidDataException("The Linux Portal package is missing required published web content.");
 	}
 
 	public virtual void RemoveWebPortalWebsite() {
@@ -396,7 +435,7 @@ public abstract partial class Installer
 	}
 	public virtual void ReadWebPortalConfiguration()
 	{
-		var confFile = Path.Combine(Settings.WebPortal.InstallPath, "App_Data", "SiteSettings.config");
+		var confFile = GetWebPortalSiteSettingsPath(Settings.WebPortal);
 		if (File.Exists(confFile))
 		{
 			var conf = XElement.Load(confFile);
@@ -407,11 +446,18 @@ public abstract partial class Installer
 	public virtual void ConfigureWebPortal()
 	{
 		var settings = Settings.WebPortal;
-		var confFile = Path.Combine(Settings.WebPortal.InstallPath, "App_Data", "SiteSettings.config");
+		var confFile = GetWebPortalSiteSettingsPath(settings);
 		var conf = XElement.Load(confFile);
 		var enterpriseServer = conf.Element("EnterpriseServer");
 		enterpriseServer.Value = settings.EmbedEnterpriseServer ? "assembly://FuseCP.EnterpriseServer" : settings.EnterpriseServerUrl;
 		conf.Save(confFile);
+
+		if (IsLinux && IsSystemd)
+		{
+			ConfigureAppsettings(settings);
+			InstallLog("Configured Web Portal.");
+			return;
+		}
 
 		confFile = Path.Combine(Settings.WebPortal.InstallPath, "Web.config");
 		conf = XElement.Load(confFile);
@@ -459,6 +505,13 @@ public abstract partial class Installer
 		conf.Save(confFile);
 
 		InstallLog("Configured Web Portal.");
+	}
+	private string GetWebPortalSiteSettingsPath(WebPortalSettings settings)
+	{
+		var contentRoot = IsLinux && IsSystemd
+			? Path.Combine(settings.InstallPath, "bin_dotnet")
+			: settings.InstallPath;
+		return Path.Combine(contentRoot, "App_Data", "SiteSettings.config");
 	}
 	public virtual void CopyWebPortal(bool clearDestination = false, Func<string, string> filter = null)
 	{

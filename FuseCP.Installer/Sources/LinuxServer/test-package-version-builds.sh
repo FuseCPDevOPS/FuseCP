@@ -18,7 +18,6 @@ done
 for file in FuseCP.Installer FuseCP.Installer.dll libcoreclr.so libhostfxr.so; do
     : > "$fixture/installer/$file"
 done
-
 for case_name in hyphen boundary long; do
     case "$case_name" in
         hyphen) version=2.0.0-beta-1.10 ;;
@@ -43,10 +42,18 @@ for case_name in hyphen boundary long; do
         dpkg-deb --contents "$deb" | grep -F "./$path" >/dev/null
         rpm -qpl "$rpm" | grep -Fx "/$path" >/dev/null
     done
+    if dpkg-deb --contents "$deb" | grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp'; then
+        echo "Server package contains Enterprise signer or configuration files." >&2
+        exit 1
+    fi
+    if rpm -qpl "$rpm" | grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp'; then
+        echo "Server RPM contains Enterprise signer or configuration files." >&2
+        exit 1
+    fi
     dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rw-r--r-- .* ./usr/lib/systemd/system/fusecp-server-certificate-activator.service$'
     dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rwxr-xr-x .* ./usr/lib/fusecp/server/FuseCP.Server$'
     rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rw-r--r-- /usr/lib/systemd/system/fusecp-server-certificate-activator.service' >/dev/null
     rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rwxr-xr-x /usr/lib/fusecp/server/FuseCP.Server' >/dev/null
 done
 
-echo "Verified native package metadata and prerelease filename boundaries."
+echo "Verified native package metadata, Enterprise signer exclusion, and prerelease filename boundaries."

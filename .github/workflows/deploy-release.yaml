@@ -258,13 +258,13 @@ jobs:
       run: |
         set -euo pipefail
         project=FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/FuseCP.UniversalInstaller.Tests.csproj
-        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests'
+        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests|FullyQualifiedName~LinuxServerCertificateSignerSetupTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxPortalSystemdServiceTests|FullyQualifiedName~LinuxEmbeddedPortalInstallationTests'
         dotnet test "$project" --configuration Release --filter "$filter"
         sudo env DOTNET_CLI_TELEMETRY_OPTOUT=1 "$(command -v dotnet)" vstest \
           "$GITHUB_WORKSPACE/FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/bin/Release/net10.0/FuseCP.UniversalInstaller.Tests.dll" \
           "--TestCaseFilter:$filter" \
           '--logger:trx;LogFileName=linux-setup.trx' "--ResultsDirectory:$RUNNER_TEMP/fusecp-linux-setup"
-        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and counters.get("executed") == "22" and counters.get("passed") == "22", "All Linux setup and certificate tests must execute and pass"' \
+        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and counters.get("executed") == "40" and counters.get("passed") == "40", "All Linux setup and certificate tests must execute and pass"' \
           "$RUNNER_TEMP/fusecp-linux-setup/linux-setup.trx"
 
     - name: Build and verify experimental Linux Server packages
@@ -281,6 +281,8 @@ jobs:
         dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
           --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
           -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
+        dotnet publish FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj \
+          --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
         sudo bash FuseCP.Installer/Sources/LinuxServer/test-live-certificate.sh "$server/FuseCP.Server"
         bash FuseCP.Installer/Sources/LinuxServer/build-packages.sh \
           "$version" "$server" "$installer" "$RUNNER_TEMP/fusecp-package-build" "$packages"
@@ -295,14 +297,15 @@ jobs:
           grep -q 'usr/bin/fusecp-server-setup' "$contents"
           grep -q 'usr/lib/systemd/system/fusecp-server.service' "$contents"
           grep -q 'usr/lib/systemd/system/fusecp-server-certificate-activator.service' "$contents"
-          if grep -q 'etc/fusecp/server' "$contents"; then
-            echo 'Package unexpectedly contains Server configuration.' >&2
+          if grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp/(server|certificate-authority)' "$contents"; then
+            echo 'Server package unexpectedly contains Enterprise signer payload or local configuration.' >&2
             exit 1
           fi
         done
         printf '%s\n' \
           'EXPERIMENTAL: For disposable testing only; not a production release.' \
-          'Managed Linux certificate enrollment is not yet enabled.' > "$packages/WARNING.txt"
+          'The Linux CA signer is installed by Enterprise setup and remains disabled until an administrator enables it.' \
+          'Validate only on disposable systems.' > "$packages/WARNING.txt"
         (cd "$packages" && sha256sum ./*.deb ./*.rpm > SHA256SUMS)
 
     - name: Upload experimental Linux Server packages
@@ -310,5 +313,56 @@ jobs:
       with:
         name: experimental-linux-server-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ runner.temp }}/fusecp-experimental-linux/
+        if-no-files-found: error
+        retention-days: 7
+
+  LinuxEmbeddedPortalExperimental:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v5
+      with:
+        submodules: recursive
+
+    - name: Install .NET 10 SDK
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Build experimental Linux embedded Portal offline bundle
+      shell: bash
+      run: |
+        set -euo pipefail
+        portal="$RUNNER_TEMP/fusecp-linux-portal"
+        enterprise="$RUNNER_TEMP/fusecp-linux-enterprise"
+        installer="$RUNNER_TEMP/fusecp-linux-installer"
+        setup="FuseCP.Installer/Sources/FuseCP.Setup/bin/Release/net10.0/Setup2.dll"
+        bundle="$RUNNER_TEMP/fusecp-experimental-linux-embedded-portal"
+        version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+        dotnet publish FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj \
+          --configuration Release --runtime linux-x64 --self-contained false --output "$portal" \
+          -p:FuseCPEmbeddedPortalPublish=true
+        dotnet publish FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj \
+          --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise"
+        dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
+          --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
+          -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
+        dotnet publish FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj \
+          --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
+        dotnet build FuseCP.Installer/Sources/FuseCP.Setup/FuseCP.Setup.csproj \
+          --configuration Release -p:InstallerTargetFramework=net10.0 \
+          -p:InstallerConsoleOnly=true -p:EmbedReferences=true
+        bash FuseCP.Installer/Sources/LinuxPortal/build-embedded-portal-bundle.sh \
+          "$version" "$portal" "$enterprise" "$installer" "$setup" "$bundle"
+
+    - name: Upload experimental Linux embedded Portal bundle
+      uses: actions/upload-artifact@v7
+      with:
+        name: experimental-linux-embedded-portal-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/fusecp-experimental-linux-embedded-portal/
         if-no-files-found: error
         retention-days: 7

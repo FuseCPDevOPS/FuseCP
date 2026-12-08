@@ -136,6 +136,12 @@ public class BaseSetup
 			}
 			Installer.Current.SelectIisRuntimeForWizard(CommonSettings,
 				setup ? SetupActions.Setup : Settings.Installer.Action);
+			bool linuxSystemdPortal = IsWebPortal && System.OperatingSystem.IsLinux() && OS.OSInfo.IsSystemd;
+			if (linuxSystemdPortal)
+			{
+				Settings.WebPortal.RunOnNetCore = true;
+				Settings.WebPortal.Username = LinuxPortalSystemdService.NormalizePortalUser(Settings.WebPortal.Username);
+			}
 			if (IsServer && !setup && Settings.Installer.Action == SetupActions.Install)
 				Installer.SetServerCertificateDefault(Settings.Server,
 					OS.OSInfo.IsWindows && Installer.Current.VerifiedNet10IisHost);
@@ -152,7 +158,7 @@ public class BaseSetup
 					wizard = IsServer || IsWebPortal
 						? wizard.Certificate(CommonSettings).InsecureHttpWarning(CommonSettings)
 						: wizard.InsecureHttpWarning(CommonSettings).Certificate(CommonSettings);
-					if (!setup) wizard = wizard.UserAccount(CommonSettings);
+					if (!setup && !linuxSystemdPortal) wizard = wizard.UserAccount(CommonSettings);
 
 					if (IsServer)
 					{

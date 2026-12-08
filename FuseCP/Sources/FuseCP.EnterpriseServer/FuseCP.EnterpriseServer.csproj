@@ -76,6 +76,12 @@
         <None Include="WsePolicyCache.Config" />
     </ItemGroup>
 
+    <ItemGroup Condition="'$(FuseCPEmbeddedPortalPublish)' == 'true'">
+        <Content Update="appsettings.json">
+            <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+        </Content>
+    </ItemGroup>
+
     <ItemGroup>
         <Folder Include="App_Data\" />
         <Folder Include="Pages\" />

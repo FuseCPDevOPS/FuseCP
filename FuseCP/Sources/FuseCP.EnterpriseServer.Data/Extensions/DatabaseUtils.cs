@@ -1458,6 +1458,13 @@ LOG ON(
 		}
 		public class Script : IDisposable
 		{
+			private static readonly Regex SqliteTriggerStartPattern = new Regex(
+				@"^\s*CREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\b",
+				RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+			private static readonly Regex SqliteTriggerEndPattern = new Regex(
+				@"^\s*END\s*;\s*(?:--.*)?$",
+				RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
 			public bool IsMySql => DbType == Data.DbType.MySql || DbType == Data.DbType.MariaDb;
 			public bool IsSqlite => DbType == Data.DbType.Sqlite || DbType == Data.DbType.SqliteFX;
 			public bool IsSqlServer => DbType == Data.DbType.SqlServer;
@@ -1514,6 +1521,7 @@ LOG ON(
 			{
 				StringBuilder sb = new StringBuilder();
 				string lineOfText;
+				bool readingSqliteTrigger = false;
 
 				while (true)
 				{
@@ -1521,13 +1529,21 @@ LOG ON(
 					if (lineOfText == null)
 					{
 						return sb.Length > 0 ? sb.ToString() : null;
+					}
 
+					if (IsSqlite)
+					{
+						if (!readingSqliteTrigger && SqliteTriggerStartPattern.IsMatch(lineOfText))
+						{
+							readingSqliteTrigger = true;
+						}
 
-
-
-
-
-
+						if (readingSqliteTrigger)
+						{
+							sb.Append(lineOfText + Environment.NewLine);
+							if (SqliteTriggerEndPattern.IsMatch(lineOfText)) break;
+							continue;
+						}
 					}
 
 					if (HasDelimiter(lineOfText))

@@ -14,6 +14,7 @@
     <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.Console\FuseCP.UniversalInstaller.UI.Console.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Web.Services\PortalEndpointBinding.cs" Link="PortalEndpointBinding.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerCertificateKeys.cs" Link="LinuxServerCertificateKeys.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerCertificateAddresses.cs" Link="LinuxServerCertificateAddresses.cs" />
@@ -28,5 +29,7 @@
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Code\Servers\ServerCertificateIssuer.cs" Link="ServerCertificateIssuer.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Code\Servers\ServerCertificateSignerProtocol.cs" Link="ServerCertificateSignerProtocol.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Code\Servers\LinuxServerCertificateSigner.cs" Link="LinuxServerCertificateSigner.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Code\Servers\LinuxServerCertificateSignerConfiguration.cs" Link="LinuxServerCertificateSignerConfiguration.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Code\Servers\LinuxServerCertificateSignerSetup.cs" Link="LinuxServerCertificateSignerSetup.cs" />
   </ItemGroup>
 </Project>

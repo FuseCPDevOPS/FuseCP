@@ -47,6 +47,8 @@ namespace FuseCP.Providers.OS
 		public string Description { get; set; }
 		public string Directory { get; set; }
 		public string User { get; set; }
+		public string RuntimeDirectory { get; set; }
+		public string RuntimeDirectoryMode { get; set; }
 		public string StartLimitIntervalSec { get; set; }
 		public string StartLimitBurst { get; set; }
 		public string Restart { get; set; }

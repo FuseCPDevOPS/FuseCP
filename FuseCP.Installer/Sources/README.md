@@ -26,9 +26,10 @@ The Linux interface is console-only. To exclude the graphical installer
 dependency from a portable development build, add `-p:InstallerConsoleOnly=true`
 when building both the installer and setup assemblies. This portable build does
 not itself create a Linux Server package or add published release assets.
-The Linux CI job publishes a framework-dependent `linux-x64` console installer
-and checks its startup. This only tests the installer payload, not Server
-installation, provider functionality, or any of the requested distributions.
+The Linux CI job publishes a framework-dependent `linux-x64` console installer,
+includes the Unix OS provider plugin, and checks startup. This still does not
+test Server installation, provider functionality, or any of the requested
+distributions.
 It requires the .NET 10 runtime; it is not an installable package.
 Server can also be cross-published for `linux-x64` without building the Windows
 OS providers. The publish includes the Unix, Apache, vsftpd, BIND, PowerDNS,
@@ -45,6 +46,10 @@ existing providers can perform privileged host operations. A compromised Server
 could therefore take full control of the host. Restrict network access to trusted
 Enterprise hosts and use authenticated, encrypted connections; these measures do
 not eliminate the risk. Linux Portal must run under an unprivileged account.
+The experimental Portal systemd unit uses a private runtime directory for .NET
+named synchronization objects. For Portal URLs, `localhost` and loopback IP
+addresses bind to loopback; other configured hostnames still bind all
+interfaces and require firewall restrictions.
 An experimental, uninstalled Server systemd unit and startup guard exist for
 development only. In service mode, the configuration directory and its
 `appsettings*.json` files must be root-owned and inaccessible to other users;
@@ -57,14 +62,19 @@ offers self-signed HTTPS, an existing PFX, or explicitly confirmed HTTP. For a
 self-signed certificate, transfer `server.crt` securely to Enterprise and
 verify the displayed SHA-256 fingerprint. A failed setup may leave a private
 partial configuration for an administrator to inspect; it does not start or
-enable the service. Package and binary ownership are not yet validated. The
+enable the service. Installed package ownership is not yet validated. The
 Server listener binds all interfaces even when a hostname is specified; enforce
-access limits with a firewall. Prototype Debian and RPM packages leave Server
-stopped after first installation and restart it on upgrade only if it was
-running. Package removal preserves configuration. These packages are not ready
-for distribution: third-party notices still need review, and real systemd
-upgrades, dependency resolution, Fedora SELinux, and
-the target distributions have not been validated.
+access limits with a firewall. Prototype Debian and RPM packages leave all services stopped on first
+installation. On upgrade, they restart Server and activator services only if
+each was running. The Server package no longer installs or owns the certificate
+signer. Its upgrade hooks stop and disable only the legacy signer unit when
+systemd reports that the unit came from the old Server package; they never
+restart it. Enterprise-owned signer units are left alone. Removing the Server
+package does not stop or disable the Enterprise signer. Root-managed Server
+configuration and CA state are preserved. These packages are not ready for
+distribution: third-party notices still need review, and real systemd upgrades,
+dependency resolution, Fedora SELinux, and target distributions have not been
+validated.
 The **Build** workflow (`deploy-release.yaml`) can also be run manually with
 `linux_test_only` selected to build experimental Debian and RPM Server packages
 as a separate Actions artifact. It includes SHA-256 checksums and a warning;
@@ -75,22 +85,52 @@ both package managers. Artifact filenames use the release version, except that
 versions longer than 200 characters use its SHA-256 digest instead.
 Enterprise code enables managed Linux Server certificate issuance, activation,
 scheduled renewal, and administrator-confirmed fingerprint import. Public
-recovery remains unavailable. These paths still depend on protected Linux CA
-signer provisioning and end-to-end validation; self-signed HTTPS and certificate
-pin tests do not validate managed enrollment or renewal.
-Linux Enterprise
-can select the experimental signer for eligible Windows or Linux Servers when
-`FUSECP_LINUX_CERTIFICATE_SIGNER_UID` and
-`FUSECP_LINUX_CERTIFICATE_AUTHORITY_THUMBPRINT` are explicitly configured;
-this path is not yet provisioned or validated end to end.
-An uninstalled signer service prototype uses a dedicated non-root signer
-identity, a separate Enterprise identity, and a restricted Unix socket. It
-expects an encrypted PKCS#8 CA key and a password delivered through systemd
-encrypted credentials; the installer does not yet create identities, provision
-the credentials, install the unit, or configure Enterprise to use it. The
-root-managed signer configuration must specify the Enterprise UID, and the
-Enterprise identity must be a member of the socket-access group. Real systemd
-credential delivery, deployment, and recovery are not yet validated.
+recovery remains unavailable. On systemd Linux, Enterprise setup creates a
+dedicated non-root `fusecp-enterprise` service account by default and installs
+the Enterprise web service as `fusecp-enterpriseserver.service`, rather than
+hosting Enterprise in the shared ASP.NET Core service. A prior `root` account
+selection is migrated to the dedicated account; removal preserves that account
+until an administrator confirms it is unused. Enterprise setup also installs
+the protected signer unit and root-only setup command at
+`/usr/local/sbin/fusecp-certificate-signer-setup`. The signer unit is disabled
+and stopped; setup does not create CA state or start/enable the signer.
+
+The signer and Enterprise service must run on the same Linux host. Run
+`sudo fusecp-certificate-signer-setup` after Enterprise installation. Setup
+requires the Enterprise service to use an explicit non-root account, creates a
+dedicated non-root signer account and socket group, and writes the signer UID
+and CA thumbprint into an Enterprise unit drop-in. It configures the Enterprise
+process with the socket group without changing the account's global group
+membership. Setup requires systemd 250 or newer and `systemd-creds`; it never
+enables, starts, or restarts services. Review the result, restart Enterprise so
+it receives the new environment and group, then enable/start
+`fusecp-certificate-signer.service` when ready.
+
+Setup prompts for a confirmed CA passphrase (32-1024 UTF-8 bytes). The CA key
+is stored only as encrypted PKCS#8 (PBES2/PBKDF2-HMAC-SHA384/AES-256-CBC);
+systemd receives the passphrase through a credential encrypted with the
+explicit host key (`systemd-creds --with-key=host`). Keep an offline backup of
+`/etc/fusecp/certificate-authority/authority.crt` and the encrypted
+`authority.pk8`, and store the CA passphrase separately in an offline password
+manager. `password.cred` is tied to the host's systemd credential key and is
+not a portable backup. On host replacement, an administrator must restore and
+verify the CA material, recreate the host-encrypted credential, confirm the
+Enterprise UID and thumbprint, and review pending certificate operations before
+resuming service. Setup refuses to overwrite existing or partial state; inspect
+and recover such state manually rather than rerunning setup blindly.
+
+Signer provisioning and the Enterprise-owned systemd units do not have a
+disposable-target end-to-end validation yet. Real systemd credential delivery,
+package installation/upgrade behavior, enrollment, interrupted-operation
+recovery, and scheduled renewal with live reload still require validation on a
+disposable target system. Self-signed HTTPS and certificate pin tests do not
+validate managed enrollment or renewal.
+The current Enterprise-owned unit/setup-command tests pass 4/4 under WSL.
+Package lifecycle tests and Debian/RPM version-build fixture archives also
+pass with the signer excluded from the Server package and legacy signer
+migration covered. Separate CA provisioning tests simulate account, systemd,
+and credential commands. These fixtures do not validate real host credential
+delivery or actual package installation.
 The experimental Linux OS provider supports CSR creation, private-key deletion,
 address discovery, and identified activation calls. The Server package includes
 an experimental activator unit that uses a root-only Unix socket and authenticates
@@ -98,10 +138,10 @@ both peers as root. It is not started or enabled by the package or setup. Any
 root process has the same authority as Server; this does not protect against a
 compromised root process. Setup offers an optional HTTPS live-reload setting for
 testing; existing installations are not changed. The Enterprise activation
-flow calls the identified helper protocol, but package/setup provisioning is
-still absent. Real systemd, crash-recovery, and end-to-end validation are still
-required. Administrators must not replace the configured PFX or coordination
-files concurrently with certificate operations.
+flow calls the identified helper protocol. Package and root-only setup
+provisioning now exist, but real systemd, crash-recovery, and end-to-end
+validation are still required. Administrators must not replace the configured
+PFX or coordination files concurrently with certificate operations.
 The key prototype stores Server
 keys as unencrypted PKCS#8 files protected by
 root-only filesystem permissions; it must not be used for CA keys. The experimental
@@ -144,11 +184,48 @@ The standard Portal installer expects an existing Enterprise installation when
 embedding. A separate experimental fresh-install path provisions an embedded
 Enterprise database on SQL Server, without creating an Enterprise IIS site.
 The scheduler runs in the embedded Portal process.
+
+The **Build** and **Test** workflows attempt to build an experimental Linux
+embedded-Portal offline bundle. The current publish is incomplete and the
+bundle job fails closed until the Portal module assembly, login markup, and
+WebForms configuration are supplied. Do not use previously built Linux
+embedded-Portal bundles for deployment. A completed bundle contains the console installer,
+the Unix OS provider plugin under `Providers/OS`, the embedded-dependency
+`Setup2.dll` loader archive, and a Linux Portal/Enterprise component archive.
+Nested installer payload files are included in `SHA256SUMS`. The bundle is
+delivered only as a short-lived Actions artifact; it is not included in
+published releases.
+The bundle uses the `portal-embedded` component entry and runs the installer
+with `-offline` from the extracted bundle directory. Linux supports the
+systemd fresh-install path and the listed Enterprise database providers in
+code, but provider migrations and actual installations are not certified.
+Button-only console menus with two to nine options display number shortcuts
+when they fit the terminal: press a displayed number to select that option.
+Forms containing text fields or checkboxes continue to use Tab, arrow keys,
+Space, and Enter so that typing numbers into fields is unaffected. On Linux,
+fields and focused buttons use a dark-blue background for readability on
+eight-color terminals such as `TERM=xterm`. Enter in a text field advances
+with Next when that button is available and no other default is specified.
+The bundle builder rejects publishes missing the Portal module assembly,
+login markup, `Web.config`, `App_Data/SiteSettings.config`, or `Default.aspx`.
+These presence checks do not validate session configuration or sign-in.
+The installer checks the latter two files before creating resources. Linux
+configuration is applied in the `bin_dotnet` content root, which is also
+explicitly configured as WebForms' physical content root. After starting the
+Linux Portal service, the installer verifies that it remains running; an
+immediate startup exit fails the service-install step and removes the failed
+unit. This check does not certify a complete installation.
+Use only a disposable Linux host. The Portal and embedded Enterprise share the
+unprivileged `fusecp-portal` service identity; Server remains separately
+privileged. The certificate signer is provisioned as a separate non-root
+service and requires the documented administrator setup step. Reconfiguration,
+upgrade, and uninstall remain unsupported.
 Only a fresh interactive installation is supported; reconfiguration, upgrade,
 and uninstall are not. Use new disposable installation and database resources,
-and inspect retained partial resources after a failure. The fresh
-path refuses existing Portal IIS sites or its application pool; do not create
-or replace those resources concurrently with installation. Select a Portal
+and inspect retained partial resources after a failure. On Windows, the fresh
+path refuses existing Portal IIS sites or its application pool. On Linux, it
+refuses an existing Portal systemd unit. Do not create or
+replace those resources concurrently with installation. Select a Portal
 installation path that does not already exist, including as an empty folder.
 Separate Portal and Enterprise sites, whether on the same host or different
 hosts, remain supported deployment goals and require their own testing.

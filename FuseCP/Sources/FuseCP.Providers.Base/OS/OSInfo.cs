@@ -1,4 +1,4 @@
-// Copyright (C) 2025 FuseCP
+// Copyright (C) 2026 FuseCP
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -21,6 +21,9 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Runtime.InteropServices;
+#if NETCOREAPP
+using System.Runtime.Loader;
+#endif
 #if !NETSTANDARD2_0
 using System.Runtime.Versioning;
 #endif
@@ -294,7 +297,8 @@ namespace FuseCP.Providers.OS
 
 				try
 				{
-					var assembly = Assembly.LoadFrom(assemblyPath);
+					var assembly = AssemblyLoadContext.GetLoadContext(typeof(OSInfo).Assembly)?
+						.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath)) ?? Assembly.LoadFrom(assemblyPath);
 					type = assembly.GetType(className, throwOnError: false, ignoreCase: false);
 					if (type != null)
 					{

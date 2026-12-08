@@ -70,8 +70,10 @@ cp -a "$server/." "$payload/usr/lib/fusecp/server/"
 cp -a "$installer/." "$payload/usr/lib/fusecp/installer/"
 find "$payload" -type d -exec chmod 755 {} +
 find "$payload" -type f -exec chmod 644 {} +
-chmod 755 "$payload/usr/lib/fusecp/server/FuseCP.Server" "$payload/usr/lib/fusecp/installer/FuseCP.Installer"
-for executable in "$payload/usr/lib/fusecp/server/createdump" "$payload/usr/lib/fusecp/installer/createdump"; do
+chmod 755 "$payload/usr/lib/fusecp/server/FuseCP.Server" \
+    "$payload/usr/lib/fusecp/installer/FuseCP.Installer"
+for executable in "$payload/usr/lib/fusecp/server/createdump" \
+    "$payload/usr/lib/fusecp/installer/createdump"; do
     if [ -f "$executable" ]; then chmod 755 "$executable"; fi
 done
 install -m 644 "$source_dir/fusecp-server.service" "$payload/usr/lib/systemd/system/fusecp-server.service"
@@ -104,7 +106,9 @@ case "$1" in
     configure)
         if [ -n "${2-}" ]; then resume=yes; else resume=no; fi
         fusecp_finish_package /run/systemd/system /run systemctl "$resume" ;;
-    abort-upgrade) fusecp_finish_package /run/systemd/system /run systemctl yes ;;
+    abort-upgrade)
+        fusecp_finish_package /run/systemd/system /run systemctl yes
+        fusecp_restore_legacy_signer /run/systemd/system /run systemctl ;;
 esac
 EOF
 cat >> "$deb/DEBIAN/prerm" <<'EOF'

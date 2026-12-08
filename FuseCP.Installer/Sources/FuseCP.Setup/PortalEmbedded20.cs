@@ -20,28 +20,39 @@ namespace FuseCP.Setup
 		public override UI.SetupWizard Wizard(object args, bool setup = false)
 		{
 			if (!ParseArgs(args) || !CheckInstallerVersion()) return null;
-			if (setup || !Installer.Current.IsWindows || Settings.Installer.IsUnattended)
+			bool linuxSystemd = OperatingSystem.IsLinux() && Installer.Current.IsSystemd;
+			if (setup || (!Installer.Current.IsWindows && !linuxSystemd) || Settings.Installer.IsUnattended)
 			{
-				UI.Current.ShowWarning("The fresh embedded Portal test supports interactive Windows installation only.");
+				UI.Current.ShowWarning("Fresh embedded Portal installation supports interactive Windows or systemd Linux installation only.");
 				return null;
 			}
 
-			Installer.Current.SelectIisRuntimeForWizard(Settings.WebPortal, SetupActions.Install);
-			if (!Installer.Current.VerifiedNet10IisHost)
+			if (Installer.Current.IsWindows)
 			{
-				UI.Current.ShowWarning("The fresh embedded Portal package requires a .NET 10 IIS host.");
-				return null;
+				Installer.Current.SelectIisRuntimeForWizard(Settings.WebPortal, SetupActions.Install);
+				if (!Installer.Current.VerifiedNet10IisHost)
+				{
+					UI.Current.ShowWarning("The fresh embedded Portal package requires a .NET 10 IIS host.");
+					return null;
+				}
+			}
+			else
+			{
+				Settings.WebPortal.RunOnNetCore = true;
+				Settings.WebPortal.Username = LinuxPortalSystemdService.NormalizePortalUser(Settings.WebPortal.Username);
 			}
 			Settings.EnterpriseServer.RunOnNetCore = true;
-			return UI.Current.Wizard
+			var wizard = UI.Current.Wizard
 				.Introduction(ComponentSettings)
 				.CheckPrerequisites()
 				.LicenseAgreement()
 				.FreshInstallFolder(Settings.WebPortal)
 				.Web(Settings.WebPortal)
 				.Certificate(Settings.WebPortal)
-				.InsecureHttpWarning(Settings.WebPortal)
-				.UserAccount(Settings.WebPortal)
+				.InsecureHttpWarning(Settings.WebPortal);
+			if (!linuxSystemd)
+				wizard = wizard.UserAccount(Settings.WebPortal);
+			return wizard
 				.Database()
 				.ServerAdminPassword();
 		}

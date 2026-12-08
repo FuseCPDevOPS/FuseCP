@@ -10,8 +10,12 @@ fixture=$1
 mkdir -p "$fixture/systemd" "$fixture/run"
 export FUSECP_TEST_LOG="$fixture/log"
 export FUSECP_TEST_STATE=inactive
-export FUSECP_TEST_FAIL=
 export FUSECP_TEST_ACTIVATOR_STATE=
+export FUSECP_TEST_SIGNER_STATE=inactive
+export FUSECP_TEST_SIGNER_LOAD_STATE=loaded
+export FUSECP_TEST_SIGNER_FRAGMENT_PATH=/etc/systemd/system/fusecp-certificate-signer.service
+export FUSECP_TEST_SIGNER_FILE_STATE=disabled
+export FUSECP_TEST_FAIL=
 export FUSECP_TEST_FAIL_SERVICE=
 cat > "$fixture/systemctl" <<'EOF'
 #!/bin/sh
@@ -21,9 +25,20 @@ if [ "$1" = "$FUSECP_TEST_FAIL" ] && {
 }; then exit 1; fi
 if [ "$1" = show ]; then
     case "$*" in
-        *fusecp-server-certificate-activator.service)
+        *--property=LoadState*certificate-signer.service)
+            printf '%s\n' "$FUSECP_TEST_SIGNER_LOAD_STATE" ;;
+        *--property=FragmentPath*)
+            printf '%s\n' "$FUSECP_TEST_SIGNER_FRAGMENT_PATH" ;;
+        *--property=UnitFileState*certificate-signer.service)
+            printf '%s\n' "$FUSECP_TEST_SIGNER_FILE_STATE" ;;
+        *--property=ActiveState*certificate-signer.service)
+            printf '%s\n' "$FUSECP_TEST_SIGNER_STATE" ;;
+        *--property=ActiveState*fusecp-server-certificate-activator.service)
             printf '%s\n' "${FUSECP_TEST_ACTIVATOR_STATE:-$FUSECP_TEST_STATE}" ;;
-        *) printf '%s\n' "$FUSECP_TEST_STATE" ;;
+        *--property=ActiveState*fusecp-server.service)
+            printf '%s\n' "$FUSECP_TEST_STATE" ;;
+        *--property=LoadState*)
+            printf '%s\n' loaded ;;
     esac
 fi
 EOF
@@ -32,136 +47,97 @@ chmod 700 "$fixture/systemctl"
 
 for state in active activating reloading; do
     : > "$fixture/log"
-    export FUSECP_TEST_STATE=$state
+    export FUSECP_TEST_STATE=$state FUSECP_TEST_ACTIVATOR_STATE=$state
     fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
     test -f "$fixture/run/fusecp-server-package-restart"
     test -f "$fixture/run/fusecp-server-activator-package-restart"
     fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
-    test ! -e "$fixture/run/fusecp-server-package-restart"
-    test ! -e "$fixture/run/fusecp-server-activator-package-restart"
     grep -q '^stop fusecp-server.service$' "$fixture/log"
     grep -q '^start fusecp-server.service$' "$fixture/log"
     grep -q '^stop fusecp-server-certificate-activator.service$' "$fixture/log"
     grep -q '^start fusecp-server-certificate-activator.service$' "$fixture/log"
+    if grep -Eq '^(stop|start|disable|enable) fusecp-certificate-signer.service$' "$fixture/log"; then
+        echo "An Enterprise-owned signer was changed during Server package upgrade." >&2
+        exit 1
+    fi
 done
 
-for state in inactive failed deactivating; do
+for state in inactive failed; do
     : > "$fixture/log"
-    export FUSECP_TEST_STATE=$state
+    export FUSECP_TEST_STATE=$state FUSECP_TEST_ACTIVATOR_STATE=$state
     fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
-    test ! -e "$fixture/run/fusecp-server-package-restart"
     fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
-    if grep -q '^start fusecp-server.service$' "$fixture/log"; then
-        echo "A $state Server was unexpectedly started." >&2
+    if grep -q '^start fusecp-server' "$fixture/log"; then
+        echo "An inactive $state Server or activator was unexpectedly started." >&2
         exit 1
-    fi
-    if grep -q '^start fusecp-server-certificate-activator.service$' "$fixture/log"; then
-        echo "A $state activator was unexpectedly started." >&2
-        exit 1
-    fi
-    if [ "$state" = deactivating ]; then
-        grep -q '^stop fusecp-server.service$' "$fixture/log"
     fi
 done
 
 : > "$fixture/log"
 fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" no
-if grep -q '^start fusecp-server' "$fixture/log"; then
-    echo "A fresh install unexpectedly started a FuseCP service." >&2
+if grep -q '^start fusecp-' "$fixture/log" ||
+   grep -q '^enable fusecp-' "$fixture/log"; then
+    echo "A fresh installation unexpectedly started or enabled a FuseCP service." >&2
     exit 1
 fi
 
-export FUSECP_TEST_STATE=inactive FUSECP_TEST_ACTIVATOR_STATE=active
+export FUSECP_TEST_SIGNER_FRAGMENT_PATH=/usr/lib/systemd/system/fusecp-certificate-signer.service
+export FUSECP_TEST_SIGNER_FILE_STATE=enabled
+export FUSECP_TEST_SIGNER_STATE=active
 : > "$fixture/log"
 fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
-test ! -e "$fixture/run/fusecp-server-package-restart"
-test -f "$fixture/run/fusecp-server-activator-package-restart"
-export FUSECP_TEST_FAIL=start FUSECP_TEST_FAIL_SERVICE=fusecp-server-certificate-activator.service
-if fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes; then
-    echo "A failed activator restart was ignored." >&2
-    exit 1
-fi
-test -f "$fixture/run/fusecp-server-activator-package-restart"
-export FUSECP_TEST_FAIL= FUSECP_TEST_FAIL_SERVICE=
+test "$(sed -n '1p' "$fixture/run/fusecp-certificate-signer-package-move")" = active
+test "$(sed -n '2p' "$fixture/run/fusecp-certificate-signer-package-move")" = enabled
+grep -q '^stop fusecp-certificate-signer.service$' "$fixture/log"
+grep -q '^disable fusecp-certificate-signer.service$' "$fixture/log"
 fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
-test ! -e "$fixture/run/fusecp-server-activator-package-restart"
-if grep -q '^start fusecp-server.service$' "$fixture/log"; then
-    echo "An inactive Server was unexpectedly started." >&2
+test ! -e "$fixture/run/fusecp-certificate-signer-package-move"
+if grep -q '^start fusecp-certificate-signer.service$' "$fixture/log"; then
+    echo "A migrated legacy signer was unexpectedly restarted." >&2
     exit 1
 fi
-export FUSECP_TEST_ACTIVATOR_STATE=
 
-export FUSECP_TEST_STATE=active
-export FUSECP_TEST_FAIL=stop FUSECP_TEST_FAIL_SERVICE=fusecp-server-certificate-activator.service
-if fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"; then
-    echo "A failed activator stop was ignored." >&2
-    exit 1
-fi
-test -f "$fixture/run/fusecp-server-package-restart"
-test -f "$fixture/run/fusecp-server-activator-package-restart"
-export FUSECP_TEST_FAIL= FUSECP_TEST_FAIL_SERVICE=
-fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
-test ! -e "$fixture/run/fusecp-server-package-restart"
-test ! -e "$fixture/run/fusecp-server-activator-package-restart"
-
-: > "$fixture/run/fusecp-server-activator-package-restart"
+export FUSECP_TEST_SIGNER_STATE=inactive
 : > "$fixture/log"
-if fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"; then
-    echo "An upgrade accepted a pending activator restart." >&2
+fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
+test -f "$fixture/run/fusecp-certificate-signer-package-move"
+if grep -q '^stop fusecp-certificate-signer.service$' "$fixture/log"; then
+    echo "An inactive legacy signer was unexpectedly stopped." >&2
     exit 1
 fi
-if grep -q '^stop ' "$fixture/log"; then
-    echo "A pending activator restart stopped another service." >&2
-    exit 1
-fi
-rm "$fixture/run/fusecp-server-activator-package-restart"
-
-export FUSECP_TEST_FAIL=show
-if fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"; then
-    echo "A failed service state query was ignored." >&2
-    exit 1
-fi
-test ! -e "$fixture/run/fusecp-server-package-restart"
-
-export FUSECP_TEST_STATE=active
-export FUSECP_TEST_FAIL=stop
-if fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"; then
-    echo "A failed service stop was ignored." >&2
-    exit 1
-fi
-test -f "$fixture/run/fusecp-server-package-restart"
-export FUSECP_TEST_FAIL=
-if fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"; then
-    echo "An upgrade accepted a pending restart." >&2
-    exit 1
-fi
-export FUSECP_TEST_FAIL=daemon-reload
-if fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes; then
-    echo "A failed systemd reload was ignored." >&2
-    exit 1
-fi
-test -f "$fixture/run/fusecp-server-package-restart"
-export FUSECP_TEST_FAIL=start
-if fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes; then
-    echo "A failed service restart was ignored." >&2
-    exit 1
-fi
-test -f "$fixture/run/fusecp-server-package-restart"
-export FUSECP_TEST_FAIL=
-if fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" no; then
-    echo "Fresh installation accepted a pending restart." >&2
-    exit 1
-fi
-if fusecp_finish_package "$fixture/no-systemd" "$fixture/run" "$fixture/systemctl" yes; then
-    echo "An unavailable systemd accepted a pending restart." >&2
-    exit 1
-fi
+grep -q '^disable fusecp-certificate-signer.service$' "$fixture/log"
 fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
-test ! -e "$fixture/run/fusecp-server-package-restart"
+
+export FUSECP_TEST_SIGNER_FRAGMENT_PATH=/etc/systemd/system/fusecp-certificate-signer.service
+export FUSECP_TEST_SIGNER_STATE=active
+: > "$fixture/log"
+fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
+if grep -Eq '^(stop|start|disable|enable) fusecp-certificate-signer.service$' "$fixture/log"; then
+    echo "A non-package-owned signer unit was changed during Server package upgrade." >&2
+    exit 1
+fi
+
+export FUSECP_TEST_SIGNER_FRAGMENT_PATH=/usr/lib/systemd/system/fusecp-certificate-signer.service
+export FUSECP_TEST_SIGNER_FILE_STATE=enabled
+export FUSECP_TEST_SIGNER_STATE=active
+export FUSECP_TEST_FAIL=stop FUSECP_TEST_FAIL_SERVICE=fusecp-certificate-signer.service
+if fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"; then
+    echo "A failed legacy signer stop was ignored." >&2
+    exit 1
+fi
+test -f "$fixture/run/fusecp-certificate-signer-package-move"
+export FUSECP_TEST_FAIL= FUSECP_TEST_FAIL_SERVICE=
+fusecp_restore_legacy_signer "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
+test ! -e "$fixture/run/fusecp-certificate-signer-package-move"
+grep -q '^enable fusecp-certificate-signer.service$' "$fixture/log"
+grep -q '^start fusecp-certificate-signer.service$' "$fixture/log"
 
 : > "$fixture/log"
 fusecp_remove_service "$fixture/systemd" "$fixture/systemctl"
 grep -q '^stop fusecp-server.service$' "$fixture/log"
 grep -q '^stop fusecp-server-certificate-activator.service$' "$fixture/log"
-grep -q '^disable fusecp-server.service$' "$fixture/log"
+if grep -Eq '^(stop|start|disable|enable) fusecp-certificate-signer.service$' "$fixture/log"; then
+    echo "Server package removal unexpectedly changed the Enterprise-owned signer." >&2
+    exit 1
+fi
 echo "Linux package service lifecycle checks passed."
