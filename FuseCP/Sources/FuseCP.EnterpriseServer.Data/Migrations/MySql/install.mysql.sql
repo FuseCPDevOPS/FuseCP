@@ -5914,8 +5914,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20251113211812_RemovedOldWindowsProviders') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 770
-    RETURNING 1;
+    WHERE `QuotaID` = 770;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -5930,8 +5931,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20251113211812_RemovedOldWindowsProviders') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 771
-    RETURNING 1;
+    WHERE `QuotaID` = 771;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -5946,8 +5948,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20251113211812_RemovedOldWindowsProviders') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'UsersHome' AND `ProviderID` = 1
-    RETURNING 1;
+    WHERE `PropertyName` = 'UsersHome' AND `ProviderID` = 1;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -5962,8 +5965,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20251113211812_RemovedOldWindowsProviders') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'UsersHome' AND `ProviderID` = 100
-    RETURNING 1;
+    WHERE `PropertyName` = 'UsersHome' AND `ProviderID` = 100;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -5978,8 +5982,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20251113211812_RemovedOldWindowsProviders') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'UsersHome' AND `ProviderID` = 104
-    RETURNING 1;
+    WHERE `PropertyName` = 'UsersHome' AND `ProviderID` = 104;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -5994,8 +5999,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20251113211812_RemovedOldWindowsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1
-    RETURNING 1;
+    WHERE `ProviderID` = 1;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6010,8 +6016,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20251113211812_RemovedOldWindowsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 100
-    RETURNING 1;
+    WHERE `ProviderID` = 100;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6026,8 +6033,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20251113211812_RemovedOldWindowsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 104
-    RETURNING 1;
+    WHERE `ProviderID` = 104;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6229,8 +6237,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 2
-    RETURNING 1;
+    WHERE `ProviderID` = 2;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6245,8 +6254,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 3
-    RETURNING 1;
+    WHERE `ProviderID` = 3;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6261,8 +6271,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 9
-    RETURNING 1;
+    WHERE `ProviderID` = 9;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6277,8 +6288,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 11
-    RETURNING 1;
+    WHERE `ProviderID` = 11;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6293,8 +6305,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 14
-    RETURNING 1;
+    WHERE `ProviderID` = 14;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6309,8 +6322,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 28
-    RETURNING 1;
+    WHERE `ProviderID` = 28;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6325,8 +6339,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 29
-    RETURNING 1;
+    WHERE `ProviderID` = 29;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6341,8 +6356,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 60
-    RETURNING 1;
+    WHERE `ProviderID` = 60;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6357,8 +6373,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 64
-    RETURNING 1;
+    WHERE `ProviderID` = 64;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6373,8 +6390,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 65
-    RETURNING 1;
+    WHERE `ProviderID` = 65;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6389,8 +6407,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 66
-    RETURNING 1;
+    WHERE `ProviderID` = 66;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6405,8 +6424,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 91
-    RETURNING 1;
+    WHERE `ProviderID` = 91;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6421,8 +6441,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 92
-    RETURNING 1;
+    WHERE `ProviderID` = 92;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6437,8 +6458,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 101
-    RETURNING 1;
+    WHERE `ProviderID` = 101;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6453,8 +6475,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 102
-    RETURNING 1;
+    WHERE `ProviderID` = 102;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6469,8 +6492,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 105
-    RETURNING 1;
+    WHERE `ProviderID` = 105;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6485,8 +6509,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 106
-    RETURNING 1;
+    WHERE `ProviderID` = 106;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6501,8 +6526,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 201
-    RETURNING 1;
+    WHERE `ProviderID` = 201;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6517,8 +6543,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 300
-    RETURNING 1;
+    WHERE `ProviderID` = 300;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6533,8 +6560,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 350
-    RETURNING 1;
+    WHERE `ProviderID` = 350;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6549,8 +6577,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 351
-    RETURNING 1;
+    WHERE `ProviderID` = 351;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6565,8 +6594,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 400
-    RETURNING 1;
+    WHERE `ProviderID` = 400;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6581,8 +6611,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1201
-    RETURNING 1;
+    WHERE `ProviderID` = 1201;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6597,8 +6628,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1202
-    RETURNING 1;
+    WHERE `ProviderID` = 1202;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6613,8 +6645,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1205
-    RETURNING 1;
+    WHERE `ProviderID` = 1205;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6629,8 +6662,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1206
-    RETURNING 1;
+    WHERE `ProviderID` = 1206;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6645,8 +6679,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1703
-    RETURNING 1;
+    WHERE `ProviderID` = 1703;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6661,8 +6696,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1901
-    RETURNING 1;
+    WHERE `ProviderID` = 1901;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6677,8 +6713,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 209
-    RETURNING 1;
+    WHERE `QuotaID` = 209;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6693,8 +6730,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 210
-    RETURNING 1;
+    WHERE `QuotaID` = 210;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6709,8 +6747,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 460
-    RETURNING 1;
+    WHERE `QuotaID` = 460;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6725,8 +6764,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 461
-    RETURNING 1;
+    WHERE `QuotaID` = 461;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6741,8 +6781,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 462
-    RETURNING 1;
+    WHERE `QuotaID` = 462;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6757,8 +6798,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 463
-    RETURNING 1;
+    WHERE `QuotaID` = 463;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6773,8 +6815,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 464
-    RETURNING 1;
+    WHERE `QuotaID` = 464;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6789,8 +6832,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 465
-    RETURNING 1;
+    WHERE `QuotaID` = 465;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6805,8 +6849,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 466
-    RETURNING 1;
+    WHERE `QuotaID` = 466;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6821,8 +6866,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 467
-    RETURNING 1;
+    WHERE `QuotaID` = 467;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6837,8 +6883,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `ScheduleTaskParameters`
-    WHERE `ParameterID` = 'CRM_REPORT' AND `TaskID` = 'SCHEDULE_TASK_HOSTED_SOLUTION_REPORT'
-    RETURNING 1;
+    WHERE `ParameterID` = 'CRM_REPORT' AND `TaskID` = 'SCHEDULE_TASK_HOSTED_SOLUTION_REPORT';
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6853,8 +6900,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RecordDefaultTTL' AND `ProviderID` = 55
-    RETURNING 1;
+    WHERE `PropertyName` = 'RecordDefaultTTL' AND `ProviderID` = 55;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6869,8 +6917,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RecordMinimumTTL' AND `ProviderID` = 55
-    RETURNING 1;
+    WHERE `PropertyName` = 'RecordMinimumTTL' AND `ProviderID` = 55;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6885,8 +6934,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `ResourceGroups`
-    WHERE `GroupID` = 21
-    RETURNING 1;
+    WHERE `GroupID` = 21;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6901,8 +6951,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260504163828_RemoveDeprecatedProvidersAllSqlTypes') THEN
 
     DELETE FROM `ResourceGroups`
-    WHERE `GroupID` = 24
-    RETURNING 1;
+    WHERE `GroupID` = 24;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6946,8 +6997,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 2
-    RETURNING 1;
+    WHERE `ProviderID` = 2;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6962,8 +7014,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 3
-    RETURNING 1;
+    WHERE `ProviderID` = 3;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6978,8 +7031,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 5
-    RETURNING 1;
+    WHERE `ProviderID` = 5;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -6994,8 +7048,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 9
-    RETURNING 1;
+    WHERE `ProviderID` = 9;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7010,8 +7065,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 11
-    RETURNING 1;
+    WHERE `ProviderID` = 11;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7026,8 +7082,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 14
-    RETURNING 1;
+    WHERE `ProviderID` = 14;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7042,8 +7099,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 16
-    RETURNING 1;
+    WHERE `ProviderID` = 16;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7058,8 +7116,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 27
-    RETURNING 1;
+    WHERE `ProviderID` = 27;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7074,8 +7133,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 28
-    RETURNING 1;
+    WHERE `ProviderID` = 28;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7090,8 +7150,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 29
-    RETURNING 1;
+    WHERE `ProviderID` = 29;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7106,8 +7167,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 32
-    RETURNING 1;
+    WHERE `ProviderID` = 32;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7122,8 +7184,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 60
-    RETURNING 1;
+    WHERE `ProviderID` = 60;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7138,8 +7201,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 64
-    RETURNING 1;
+    WHERE `ProviderID` = 64;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7154,8 +7218,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 65
-    RETURNING 1;
+    WHERE `ProviderID` = 65;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7170,8 +7235,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 66
-    RETURNING 1;
+    WHERE `ProviderID` = 66;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7186,8 +7252,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 90
-    RETURNING 1;
+    WHERE `ProviderID` = 90;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7202,8 +7269,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 91
-    RETURNING 1;
+    WHERE `ProviderID` = 91;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7218,8 +7286,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 92
-    RETURNING 1;
+    WHERE `ProviderID` = 92;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7234,8 +7303,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 101
-    RETURNING 1;
+    WHERE `ProviderID` = 101;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7250,8 +7320,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 102
-    RETURNING 1;
+    WHERE `ProviderID` = 102;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7266,8 +7337,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 105
-    RETURNING 1;
+    WHERE `ProviderID` = 105;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7282,8 +7354,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 106
-    RETURNING 1;
+    WHERE `ProviderID` = 106;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7298,8 +7371,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 201
-    RETURNING 1;
+    WHERE `ProviderID` = 201;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7314,8 +7388,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 202
-    RETURNING 1;
+    WHERE `ProviderID` = 202;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7330,8 +7405,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 209
-    RETURNING 1;
+    WHERE `ProviderID` = 209;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7346,8 +7422,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 300
-    RETURNING 1;
+    WHERE `ProviderID` = 300;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7362,8 +7439,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 350
-    RETURNING 1;
+    WHERE `ProviderID` = 350;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7378,8 +7456,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 351
-    RETURNING 1;
+    WHERE `ProviderID` = 351;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7394,8 +7473,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 400
-    RETURNING 1;
+    WHERE `ProviderID` = 400;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7410,8 +7490,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1201
-    RETURNING 1;
+    WHERE `ProviderID` = 1201;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7426,8 +7507,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1202
-    RETURNING 1;
+    WHERE `ProviderID` = 1202;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7442,8 +7524,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1203
-    RETURNING 1;
+    WHERE `ProviderID` = 1203;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7458,8 +7541,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1205
-    RETURNING 1;
+    WHERE `ProviderID` = 1205;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7474,8 +7558,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1206
-    RETURNING 1;
+    WHERE `ProviderID` = 1206;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7490,8 +7575,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1501
-    RETURNING 1;
+    WHERE `ProviderID` = 1501;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7506,8 +7592,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1703
-    RETURNING 1;
+    WHERE `ProviderID` = 1703;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7522,8 +7609,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1901
-    RETURNING 1;
+    WHERE `ProviderID` = 1901;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7538,8 +7626,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 209
-    RETURNING 1;
+    WHERE `QuotaID` = 209;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7554,8 +7643,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 210
-    RETURNING 1;
+    WHERE `QuotaID` = 210;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7570,8 +7660,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 460
-    RETURNING 1;
+    WHERE `QuotaID` = 460;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7586,8 +7677,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 461
-    RETURNING 1;
+    WHERE `QuotaID` = 461;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7602,8 +7694,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 462
-    RETURNING 1;
+    WHERE `QuotaID` = 462;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7618,8 +7711,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 463
-    RETURNING 1;
+    WHERE `QuotaID` = 463;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7634,8 +7728,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 464
-    RETURNING 1;
+    WHERE `QuotaID` = 464;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7650,8 +7745,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 465
-    RETURNING 1;
+    WHERE `QuotaID` = 465;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7666,8 +7762,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 466
-    RETURNING 1;
+    WHERE `QuotaID` = 466;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7682,8 +7779,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `Quotas`
-    WHERE `QuotaID` = 467
-    RETURNING 1;
+    WHERE `QuotaID` = 467;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7698,8 +7796,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `ScheduleTaskParameters`
-    WHERE `ParameterID` = 'CRM_REPORT' AND `TaskID` = 'SCHEDULE_TASK_HOSTED_SOLUTION_REPORT'
-    RETURNING 1;
+    WHERE `ParameterID` = 'CRM_REPORT' AND `TaskID` = 'SCHEDULE_TASK_HOSTED_SOLUTION_REPORT';
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7714,8 +7813,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RecordDefaultTTL' AND `ProviderID` = 55
-    RETURNING 1;
+    WHERE `PropertyName` = 'RecordDefaultTTL' AND `ProviderID` = 55;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7730,8 +7830,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RecordMinimumTTL' AND `ProviderID` = 55
-    RETURNING 1;
+    WHERE `PropertyName` = 'RecordMinimumTTL' AND `ProviderID` = 55;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7746,8 +7847,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `ResourceGroups`
-    WHERE `GroupID` = 21
-    RETURNING 1;
+    WHERE `GroupID` = 21;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7762,8 +7864,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260505095011_RemoveDeprecatedProvidersExchangeAndSql') THEN
 
     DELETE FROM `ResourceGroups`
-    WHERE `GroupID` = 24
-    RETURNING 1;
+    WHERE `GroupID` = 24;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7793,8 +7896,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506105755_RemoveBlackBerryProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 203
-    RETURNING 1;
+    WHERE `ProviderID` = 203;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7809,8 +7913,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506105755_RemoveBlackBerryProviders') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'UserName' AND `ProviderID` = 204
-    RETURNING 1;
+    WHERE `PropertyName` = 'UserName' AND `ProviderID` = 204;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7825,8 +7930,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506105755_RemoveBlackBerryProviders') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'UtilityPath' AND `ProviderID` = 204
-    RETURNING 1;
+    WHERE `PropertyName` = 'UtilityPath' AND `ProviderID` = 204;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7841,8 +7947,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506105755_RemoveBlackBerryProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 204
-    RETURNING 1;
+    WHERE `ProviderID` = 204;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7886,9 +7993,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1560
-    RETURNING 1;
+    WHERE `ProviderID` = 1560;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -7902,8 +8010,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1550
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1550;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7918,9 +8027,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1550
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1550;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -7934,9 +8044,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1550
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1550;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -7950,8 +8061,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1550
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1550;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7966,9 +8078,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1550
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1550;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -7982,8 +8095,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1570
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1570;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -7998,9 +8112,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1570
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1570;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8014,9 +8129,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1570
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1570;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8030,8 +8146,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1570
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1570;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8046,9 +8163,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1570
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1570;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8062,8 +8180,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1571
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1571;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8078,9 +8197,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1571
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1571;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8094,9 +8214,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1571
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1571;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8110,8 +8231,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1571
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1571;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8126,9 +8248,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1571
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1571;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8142,9 +8265,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1572
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1572;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8158,8 +8282,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1572
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1572;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8174,9 +8299,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1572
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1572;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8190,9 +8316,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1572
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1572;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8206,8 +8333,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1572
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1572;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8222,9 +8350,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1573
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1573;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8238,8 +8367,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1573
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1573;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8254,9 +8384,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1573
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1573;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8270,9 +8401,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1573
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1573;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8286,8 +8418,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1573
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1573;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8302,9 +8435,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1574
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1574;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8318,9 +8452,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1574
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1574;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8334,8 +8469,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1574
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1574;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8350,9 +8486,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1574
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1574;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8366,9 +8503,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1574
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1574;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8382,8 +8520,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1575
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1575;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8398,9 +8537,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1575
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1575;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8414,8 +8554,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1575
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1575;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8430,9 +8571,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1575
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1575;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8446,9 +8588,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1575
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1575;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8462,8 +8605,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1576
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1576;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8478,9 +8622,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1576
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1576;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8494,9 +8639,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1576
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1576;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8510,8 +8656,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1576
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1576;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8526,9 +8673,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1576
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1576;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8542,9 +8690,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1577
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1577;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8558,8 +8707,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1577
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1577;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8574,9 +8724,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1577
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1577;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8590,8 +8741,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1577
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1577;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8606,9 +8758,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1577
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1577;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8622,9 +8775,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1578
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1578;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8638,8 +8792,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1578
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1578;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8654,9 +8809,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1578
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1578;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8670,8 +8826,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1578
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1578;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8686,9 +8843,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1578
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1578;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8702,9 +8860,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1579
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1579;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8718,8 +8877,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1579
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1579;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8734,9 +8894,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1579
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1579;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8750,8 +8911,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1579
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1579;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8766,9 +8928,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1579
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1579;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8782,9 +8945,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1580
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1580;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8798,8 +8962,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1580
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1580;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8814,9 +8979,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1580
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1580;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8830,9 +8996,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1580
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1580;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8846,8 +9013,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1580
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1580;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8862,9 +9030,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1581
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1581;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8878,9 +9047,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1581
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1581;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8894,8 +9064,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1581
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1581;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8910,9 +9081,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1581
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1581;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8926,8 +9098,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1581
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1581;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8942,9 +9115,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1582
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1582;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8958,9 +9132,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1582
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1582;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -8974,8 +9149,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1582
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1582;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -8990,9 +9166,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1582
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1582;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9006,9 +9183,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1582
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1582;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9022,8 +9200,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1583
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1583;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9038,9 +9217,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1583
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1583;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9054,9 +9234,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1583
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1583;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9070,8 +9251,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1583
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1583;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9086,9 +9268,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1583
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1583;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9102,8 +9285,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1584
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1584;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9118,9 +9302,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1584
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1584;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9134,9 +9319,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1584
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1584;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9150,8 +9336,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1584
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1584;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9166,9 +9353,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1584
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1584;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9182,9 +9370,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1585
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 1585;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9198,8 +9387,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1585
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 1585;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9214,9 +9404,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1585
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 1585;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9230,9 +9421,10 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1585
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 1585;
+    SELECT ROW_COUNT();
 
+
     END IF;
 END //
 DELIMITER ;
@@ -9246,8 +9438,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1585
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 1585;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9262,8 +9455,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1550
-    RETURNING 1;
+    WHERE `ProviderID` = 1550;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9278,8 +9472,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1570
-    RETURNING 1;
+    WHERE `ProviderID` = 1570;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9294,8 +9489,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1571
-    RETURNING 1;
+    WHERE `ProviderID` = 1571;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9310,8 +9506,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1572
-    RETURNING 1;
+    WHERE `ProviderID` = 1572;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9326,8 +9523,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1573
-    RETURNING 1;
+    WHERE `ProviderID` = 1573;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9342,8 +9540,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1574
-    RETURNING 1;
+    WHERE `ProviderID` = 1574;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9358,8 +9557,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1575
-    RETURNING 1;
+    WHERE `ProviderID` = 1575;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9374,8 +9574,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1576
-    RETURNING 1;
+    WHERE `ProviderID` = 1576;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9390,8 +9591,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1577
-    RETURNING 1;
+    WHERE `ProviderID` = 1577;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9406,8 +9608,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1578
-    RETURNING 1;
+    WHERE `ProviderID` = 1578;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9422,8 +9625,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1579
-    RETURNING 1;
+    WHERE `ProviderID` = 1579;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9438,8 +9642,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1580
-    RETURNING 1;
+    WHERE `ProviderID` = 1580;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9454,8 +9659,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1581
-    RETURNING 1;
+    WHERE `ProviderID` = 1581;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9470,8 +9676,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1582
-    RETURNING 1;
+    WHERE `ProviderID` = 1582;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9486,8 +9693,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1583
-    RETURNING 1;
+    WHERE `ProviderID` = 1583;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9502,8 +9710,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1584
-    RETURNING 1;
+    WHERE `ProviderID` = 1584;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9518,8 +9727,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506122318_ConsolidateMariaDbProvidersTo117') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1585
-    RETURNING 1;
+    WHERE `ProviderID` = 1585;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9563,8 +9773,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 302
-    RETURNING 1;
+    WHERE `ProviderID` = 302;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9579,8 +9790,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 303
-    RETURNING 1;
+    WHERE `ProviderID` = 303;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9595,8 +9807,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 6
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 6;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9611,8 +9824,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 6
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 6;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9627,8 +9841,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 6
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 6;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9643,8 +9858,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 6
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 6;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9659,8 +9875,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 6
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 6;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9675,8 +9892,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 17
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 17;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9691,8 +9909,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 17
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 17;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9707,8 +9926,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 17
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 17;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9723,8 +9943,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 17
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 17;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9739,8 +9960,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 17
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 17;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9755,8 +9977,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 30
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 30;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9771,8 +9994,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 30
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 30;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9787,8 +10011,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 30
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 30;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9803,8 +10028,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 30
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 30;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9819,8 +10045,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 30
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 30;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9835,8 +10062,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 301
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 301;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9851,8 +10079,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 301
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 301;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9867,8 +10096,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 301
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 301;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9883,8 +10113,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 301
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 301;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9899,8 +10130,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 301
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 301;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9915,8 +10147,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 304
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 304;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9931,8 +10164,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 304
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 304;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9947,8 +10181,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 304
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 304;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9963,8 +10198,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 304
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 304;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9979,8 +10215,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 304
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 304;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -9995,8 +10232,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 304
-    RETURNING 1;
+    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 304;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10011,8 +10249,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 305
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 305;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10027,8 +10266,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 305
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 305;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10043,8 +10283,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 305
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 305;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10059,8 +10300,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 305
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 305;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10075,8 +10317,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 305
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 305;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10091,8 +10334,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 305
-    RETURNING 1;
+    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 305;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10107,8 +10351,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 306
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 306;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10123,8 +10368,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 306
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 306;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10139,8 +10385,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 306
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 306;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10155,8 +10402,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 306
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 306;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10171,8 +10419,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 306
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 306;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10187,8 +10436,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 306
-    RETURNING 1;
+    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 306;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10203,8 +10453,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 307
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 307;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10219,8 +10470,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 307
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 307;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10235,8 +10487,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 307
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 307;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10251,8 +10504,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 307
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 307;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10267,8 +10521,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 307
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 307;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10283,8 +10538,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 307
-    RETURNING 1;
+    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 307;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10299,8 +10555,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 308
-    RETURNING 1;
+    WHERE `PropertyName` = 'ExternalAddress' AND `ProviderID` = 308;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10315,8 +10572,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 308
-    RETURNING 1;
+    WHERE `PropertyName` = 'InstallFolder' AND `ProviderID` = 308;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10331,8 +10589,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 308
-    RETURNING 1;
+    WHERE `PropertyName` = 'InternalAddress' AND `ProviderID` = 308;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10347,8 +10606,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 308
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootLogin' AND `ProviderID` = 308;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10363,8 +10623,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 308
-    RETURNING 1;
+    WHERE `PropertyName` = 'RootPassword' AND `ProviderID` = 308;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10379,8 +10640,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 308
-    RETURNING 1;
+    WHERE `PropertyName` = 'sslmode' AND `ProviderID` = 308;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10395,8 +10657,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 6
-    RETURNING 1;
+    WHERE `ProviderID` = 6;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10411,8 +10674,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 17
-    RETURNING 1;
+    WHERE `ProviderID` = 17;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10427,8 +10691,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 30
-    RETURNING 1;
+    WHERE `ProviderID` = 30;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10443,8 +10708,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 301
-    RETURNING 1;
+    WHERE `ProviderID` = 301;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10459,8 +10725,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 304
-    RETURNING 1;
+    WHERE `ProviderID` = 304;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10475,8 +10742,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 305
-    RETURNING 1;
+    WHERE `ProviderID` = 305;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10491,8 +10759,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 306
-    RETURNING 1;
+    WHERE `ProviderID` = 306;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10507,8 +10776,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 307
-    RETURNING 1;
+    WHERE `ProviderID` = 307;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10523,8 +10793,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506124428_ConsolidateMySqlProvidersTo90') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 308
-    RETURNING 1;
+    WHERE `ProviderID` = 308;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10582,8 +10853,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506134331_ConsolidateRdsProvidersTo2025') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1502
-    RETURNING 1;
+    WHERE `ProviderID` = 1502;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10598,8 +10870,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506134331_ConsolidateRdsProvidersTo2025') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1503
-    RETURNING 1;
+    WHERE `ProviderID` = 1503;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10614,8 +10887,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260506134331_ConsolidateRdsProvidersTo2025') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1504
-    RETURNING 1;
+    WHERE `ProviderID` = 1504;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10757,8 +11031,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507082855_RemoveLegacyCommunicationsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 205
-    RETURNING 1;
+    WHERE `ProviderID` = 205;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10773,8 +11048,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507082855_RemoveLegacyCommunicationsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 206
-    RETURNING 1;
+    WHERE `ProviderID` = 206;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10789,8 +11065,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507082855_RemoveLegacyCommunicationsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 250
-    RETURNING 1;
+    WHERE `ProviderID` = 250;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10805,8 +11082,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507082855_RemoveLegacyCommunicationsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1401
-    RETURNING 1;
+    WHERE `ProviderID` = 1401;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10821,8 +11099,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507082855_RemoveLegacyCommunicationsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1402
-    RETURNING 1;
+    WHERE `ProviderID` = 1402;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10837,8 +11116,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507082855_RemoveLegacyCommunicationsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1403
-    RETURNING 1;
+    WHERE `ProviderID` = 1403;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10853,8 +11133,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507082855_RemoveLegacyCommunicationsProviders') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1404
-    RETURNING 1;
+    WHERE `ProviderID` = 1404;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10884,8 +11165,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'admode' AND `ProviderID` = 410
-    RETURNING 1;
+    WHERE `PropertyName` = 'admode' AND `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10900,8 +11182,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'expirelimit' AND `ProviderID` = 410
-    RETURNING 1;
+    WHERE `PropertyName` = 'expirelimit' AND `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10916,8 +11199,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'minimumttl' AND `ProviderID` = 410
-    RETURNING 1;
+    WHERE `PropertyName` = 'minimumttl' AND `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10932,8 +11216,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'nameservers' AND `ProviderID` = 410
-    RETURNING 1;
+    WHERE `PropertyName` = 'nameservers' AND `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10948,8 +11233,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RecordDefaultTTL' AND `ProviderID` = 410
-    RETURNING 1;
+    WHERE `PropertyName` = 'RecordDefaultTTL' AND `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10964,8 +11250,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'RecordMinimumTTL' AND `ProviderID` = 410
-    RETURNING 1;
+    WHERE `PropertyName` = 'RecordMinimumTTL' AND `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10980,8 +11267,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'refreshinterval' AND `ProviderID` = 410
-    RETURNING 1;
+    WHERE `PropertyName` = 'refreshinterval' AND `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -10996,8 +11284,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'responsibleperson' AND `ProviderID` = 410
-    RETURNING 1;
+    WHERE `PropertyName` = 'responsibleperson' AND `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11012,8 +11301,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `ServiceDefaultProperties`
-    WHERE `PropertyName` = 'retrydelay' AND `ProviderID` = 410
-    RETURNING 1;
+    WHERE `PropertyName` = 'retrydelay' AND `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11056,8 +11346,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260507120553_ConsolidateMsDnsProvidersToMsDnsPs') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 410
-    RETURNING 1;
+    WHERE `ProviderID` = 410;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11184,8 +11475,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260508083024_RemoveSharePoint2013Providers') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1301
-    RETURNING 1;
+    WHERE `ProviderID` = 1301;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11200,8 +11492,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260508083024_RemoveSharePoint2013Providers') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1552
-    RETURNING 1;
+    WHERE `ProviderID` = 1552;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11281,8 +11574,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260508091917_RemoveLegacyHostedSharePoint30And2010') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 200
-    RETURNING 1;
+    WHERE `ProviderID` = 200;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11297,8 +11591,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260508091917_RemoveLegacyHostedSharePoint30And2010') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 208
-    RETURNING 1;
+    WHERE `ProviderID` = 208;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11378,8 +11673,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260508094625_ConsolidateSharePointEnterpriseProvider') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1702
-    RETURNING 1;
+    WHERE `ProviderID` = 1702;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11476,8 +11772,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260511164419_RemapLegacySpsProvidersToSharePoint2016') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 15
-    RETURNING 1;
+    WHERE `ProviderID` = 15;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11492,8 +11789,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20260511164419_RemapLegacySpsProvidersToSharePoint2016') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 23
-    RETURNING 1;
+    WHERE `ProviderID` = 23;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11849,8 +12147,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261109203127_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 13
-    RETURNING 1;
+    WHERE `ProviderID` = 13;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11865,8 +12164,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261109203127_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 20
-    RETURNING 1;
+    WHERE `ProviderID` = 20;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11881,8 +12181,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261109203127_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 22
-    RETURNING 1;
+    WHERE `ProviderID` = 22;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11897,8 +12198,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261109203127_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1306
-    RETURNING 1;
+    WHERE `ProviderID` = 1306;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
@@ -11913,8 +12215,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM `__EFMigrationsHistory` WHERE `MigrationId` = '20261109203127_RemoveLegacyProvidershMailMerakSPSfBLync') THEN
 
     DELETE FROM `Providers`
-    WHERE `ProviderID` = 1404
-    RETURNING 1;
+    WHERE `ProviderID` = 1404;
+    SELECT ROW_COUNT();
+
 
     END IF;
 END //
