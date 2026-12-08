@@ -104,55 +104,71 @@ namespace FuseCP.Portal
 				return;
 
 			bool supportedServer = !server.VirtualServer &&
-				server.OSPlatform == OSPlatform.Windows &&
-				!string.IsNullOrWhiteSpace(server.CertificateFingerprint) &&
+				(server.OSPlatform == OSPlatform.Windows || server.OSPlatform == OSPlatform.Linux) &&
 				FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl);
-			btnIssueServerCertificate.Visible = supportedServer;
+			bool hasPin = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint) != null;
+			btnIssueServerCertificate.Visible = false;
 			btnActivateServerCertificate.Visible = false;
+			btnInspectServerCertificate.Visible = supportedServer && !hasPin;
+			pnlServerCertificateFingerprint.Visible = false;
+			btnImportServerCertificateFingerprint.Visible = false;
 			lblCertificateEligibility.Text = supportedServer
-				? "Issuance retrieves an unexpired certificate on retries. Activation changes the IIS binding only after explicit confirmation."
-				: "Issuance currently requires a non-virtual Windows Server with a pinned HTTPS URL.";
+				? "Certificate actions require a verified HTTPS connection. Issuance retrieves an unexpired certificate on retries; activation is a separate administrator action."
+				: "Certificate actions require a non-virtual Windows or Linux Server with an HTTPS URL.";
 
 			var enrollments = await ES.Services.Servers.GetServerCertificateEnrollmentsAsync(ServerId);
 			if (enrollments == null)
 				throw new InvalidOperationException("The Enterprise Server returned no certificate inventory response.");
 
 			pnlCertificateHistory.Visible = enrollments.Length > 0;
-			if (enrollments.Length == 0)
-				return;
-			btnActivateServerCertificate.Visible = supportedServer;
-
 			foreach (ServerCertificateEnrollmentResult enrollment in enrollments)
 				enrollment.ActivationStatus = "Not verified";
 
-			try
+			bool connectionVerified = false;
+			if (supportedServer && hasPin)
 			{
-				ServerCertificateActivationStatus activationStatus =
-					await ES.Services.Servers.GetServerCertificateActivationStatusAsync(ServerId);
-				if (activationStatus == null)
-					throw new InvalidOperationException("The Enterprise Server returned no certificate activation status.");
-
-				string activeFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(
-					activationStatus.CurrentCertificateFingerprint);
-				foreach (ServerCertificateEnrollmentResult enrollment in enrollments)
+				try
 				{
-					string enrollmentFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(
-						enrollment.CertificateFingerprint);
-					enrollment.ActivationStatus =
-						string.Equals(activeFingerprint, enrollmentFingerprint, StringComparison.Ordinal)
-							? activationStatus.CanRollback ? "Active IIS binding (rollback retained)" : "Active IIS binding"
-							: "Not active";
+					ServerCertificateActivationStatus activationStatus =
+						await ES.Services.Servers.GetServerCertificateActivationStatusAsync(ServerId);
+					if (activationStatus == null)
+						throw new InvalidOperationException("The Enterprise Server returned no certificate activation status.");
+
+					connectionVerified = true;
+					string activeFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(
+						activationStatus.CurrentCertificateFingerprint);
+					foreach (ServerCertificateEnrollmentResult enrollment in enrollments)
+					{
+						string enrollmentFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(
+							enrollment.CertificateFingerprint);
+						enrollment.ActivationStatus =
+							string.Equals(activeFingerprint, enrollmentFingerprint, StringComparison.Ordinal)
+								? activationStatus.CanRollback ? "Active Server endpoint (rollback retained)" : "Active Server endpoint"
+								: "Not active";
+					}
+				}
+				catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) &&
+					!(ex is System.StackOverflowException) &&
+					!(ex is System.AccessViolationException))
+				{
+					foreach (ServerCertificateEnrollmentResult enrollment in enrollments)
+						enrollment.ActivationStatus = "Unable to verify";
+					lblCertificateActionStatus.CssClass = "alert alert-warning d-block mt-2";
+					lblCertificateActionStatus.Text =
+						"The Server could not be verified using its stored fingerprint. Inspect the live fingerprint before changing Enterprise trust.";
+					ShowErrorMessage("SERVER_CERTIFICATE_STATUS", ex);
 				}
 			}
-			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) &&
-				!(ex is System.StackOverflowException) &&
-				!(ex is System.AccessViolationException))
+			else if (supportedServer)
 			{
-				foreach (ServerCertificateEnrollmentResult enrollment in enrollments)
-					enrollment.ActivationStatus = "Unable to verify";
-				ShowErrorMessage("SERVER_CERTIFICATE_STATUS", ex);
+				lblCertificateActionStatus.CssClass = "alert alert-warning d-block mt-2";
+				lblCertificateActionStatus.Text =
+					"The Server has no valid stored fingerprint. Inspect the live fingerprint before changing Enterprise trust.";
 			}
 
+			btnInspectServerCertificate.Visible = supportedServer && !connectionVerified;
+			btnIssueServerCertificate.Visible = supportedServer && connectionVerified;
+			btnActivateServerCertificate.Visible = supportedServer && connectionVerified && enrollments.Length > 0;
 			rptServerCertificateEnrollments.DataSource = enrollments;
 			rptServerCertificateEnrollments.DataBind();
 		}
@@ -448,6 +464,84 @@ namespace FuseCP.Portal
 			UpdateServer();
 		}
 
+		protected async void btnInspectServerCertificate_Click(object sender, EventArgs e)
+		{
+			ServerId = PanelRequest.ServerId;
+			btnInspectServerCertificate.Enabled = false;
+			try
+			{
+				string fingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(
+					await ES.Services.Servers.GetCurrentServerCertificateFingerprintAsync(ServerId));
+				if (fingerprint == null)
+					throw new UnauthorizedAccessException("The Enterprise Server did not authorize fingerprint inspection.");
+
+				ServerInfo server = await ServerInfo();
+				string storedFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server?.CertificateFingerprint);
+				lblServerCertificateFingerprint.Text = storedFingerprint == null
+					? $"Live SHA-256 fingerprint: {fingerprint}. No fingerprint is currently stored."
+					: $"Live SHA-256 fingerprint: {fingerprint}. Stored fingerprint: {storedFingerprint}.";
+				hfServerCertificateFingerprint.Value = fingerprint;
+				chkConfirmServerCertificateFingerprint.Checked = false;
+				pnlServerCertificateFingerprint.Visible = true;
+				btnImportServerCertificateFingerprint.Visible = true;
+				lblCertificateActionStatus.CssClass = "alert alert-warning d-block mt-2";
+				lblCertificateActionStatus.Text =
+					"Inspection does not change Enterprise trust. Confirm the fingerprint only after verifying that this is the intended Server.";
+			}
+			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) &&
+				!(ex is System.StackOverflowException) &&
+				!(ex is System.AccessViolationException))
+			{
+				ShowErrorMessage("SERVER_CERTIFICATE_FINGERPRINT_INSPECT", ex);
+			}
+			finally
+			{
+				btnInspectServerCertificate.Enabled = true;
+			}
+		}
+
+		protected async void btnImportServerCertificateFingerprint_Click(object sender, EventArgs e)
+		{
+			ServerId = PanelRequest.ServerId;
+			btnImportServerCertificateFingerprint.Enabled = false;
+			try
+			{
+				if (!chkConfirmServerCertificateFingerprint.Checked)
+					throw new InvalidOperationException("Explicitly confirm that the inspected fingerprint belongs to this Server.");
+
+				string fingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(
+					hfServerCertificateFingerprint.Value);
+				if (fingerprint == null)
+					throw new InvalidOperationException("Inspect the live Server fingerprint again before importing it.");
+
+				int result = await ES.Services.Servers.SetServerCertificateFingerprintAsync(
+					ServerId, fingerprint, confirmed: true);
+				if (result < 0)
+				{
+					ShowResultMessage(result);
+					return;
+				}
+
+				pnlServerCertificateFingerprint.Visible = false;
+				hfServerCertificateFingerprint.Value = "";
+				chkConfirmServerCertificateFingerprint.Checked = false;
+				lblCertificateActionStatus.CssClass = "alert alert-success d-block mt-2";
+				lblCertificateActionStatus.Text =
+					"The fingerprint was rechecked, the authenticated Server connection succeeded, and Enterprise trust was updated. Certificate issuance remains a separate action.";
+				await BindServerCertificateEnrollments();
+			}
+			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) &&
+				!(ex is System.StackOverflowException) &&
+				!(ex is System.AccessViolationException))
+			{
+				ShowErrorMessage("SERVER_CERTIFICATE_FINGERPRINT_IMPORT", ex);
+			}
+			finally
+			{
+				btnImportServerCertificateFingerprint.Enabled = true;
+			}
+		}
+
 		protected async void btnIssueServerCertificate_Click(object sender, EventArgs e)
 		{
 			ServerId = PanelRequest.ServerId;
@@ -502,7 +596,7 @@ namespace FuseCP.Portal
 
 				lblCertificateActionStatus.CssClass = "alert alert-success d-block mt-2";
 				lblCertificateActionStatus.Text =
-					"The issued certificate is active on the IIS binding, the endpoint passed verification, and Enterprise now pins its fingerprint.";
+					"The issued certificate is active on the Server HTTPS endpoint, the endpoint passed verification, and Enterprise now pins its fingerprint.";
 				await BindServerCertificateEnrollments();
 			}
 			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) &&

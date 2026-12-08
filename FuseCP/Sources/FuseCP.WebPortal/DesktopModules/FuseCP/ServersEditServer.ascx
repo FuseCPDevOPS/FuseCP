@@ -66,6 +66,25 @@
                         <asp:Label ID="lblCertificateSafetyNote" runat="server" CssClass="alert alert-warning d-block"
                             meta:resourcekey="lblCertificateSafetyNote" />
                         <asp:Label ID="lblCertificateEligibility" runat="server" CssClass="form-text d-block mb-2" />
+                        <asp:Button ID="btnInspectServerCertificate" runat="server" CssClass="btn btn-outline-warning"
+                            CausesValidation="false" UseSubmitBehavior="false" Visible="false"
+                            OnClick="btnInspectServerCertificate_Click"
+                            meta:resourcekey="btnInspectServerCertificate" />
+                        <asp:Panel ID="pnlServerCertificateFingerprint" runat="server" Visible="false" CssClass="border rounded p-3 mt-2">
+                            <asp:HiddenField ID="hfServerCertificateFingerprint" runat="server" />
+                            <asp:Label ID="lblServerCertificateFingerprint" runat="server" CssClass="d-block font-monospace mb-2" />
+                            <div class="form-check mb-2">
+                                <asp:CheckBox ID="chkConfirmServerCertificateFingerprint" runat="server" CssClass="form-check-input" />
+                                <asp:Label ID="lblConfirmServerCertificateFingerprint" runat="server"
+                                    AssociatedControlID="chkConfirmServerCertificateFingerprint" CssClass="form-check-label"
+                                    meta:resourcekey="lblConfirmServerCertificateFingerprint" />
+                            </div>
+                            <asp:Button ID="btnImportServerCertificateFingerprint" runat="server" CssClass="btn btn-warning"
+                                CausesValidation="false" UseSubmitBehavior="false" Visible="false"
+                                OnClick="btnImportServerCertificateFingerprint_Click"
+                                OnClientClick="if (!confirm('Use this fingerprint for the Server TLS connection? A certificate will be issued only after this trust change succeeds.')) return false;"
+                                meta:resourcekey="btnImportServerCertificateFingerprint" />
+                        </asp:Panel>
                         <asp:Button ID="btnIssueServerCertificate" runat="server" CssClass="btn btn-primary"
                             CausesValidation="false" UseSubmitBehavior="false"
                             OnClick="btnIssueServerCertificate_Click"
@@ -74,7 +93,7 @@
                         <asp:Button ID="btnActivateServerCertificate" runat="server" CssClass="btn btn-success ms-2"
                             CausesValidation="false" UseSubmitBehavior="false"
                             OnClick="btnActivateServerCertificate_Click"
-                            OnClientClick="if (!confirm('Activate the latest issued certificate on the live IIS binding? The previous binding will be restored if local verification fails.')) return false;"
+                            OnClientClick="if (!confirm('Activate the latest issued certificate on the live Server TLS endpoint? The previous certificate will be restored if verification fails.')) return false;"
                             meta:resourcekey="btnActivateServerCertificate" />
                         <asp:Label ID="lblCertificateActionStatus" runat="server" CssClass="d-block mt-2" />
                         <asp:Panel ID="pnlCertificateHistory" runat="server" Visible="false" CssClass="mt-3">

@@ -22,7 +22,7 @@ namespace FuseCP.Tests
 	{
 		[TestMethod]
 		[DoNotParallelize]
-		public void LinuxIssuanceIsRejectedBeforeContactingServer()
+		public void LinuxIssuancePassesPlatformGuardBeforeRequiringAnOsService()
 		{
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
 			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-TestLinuxIssuance-{Guid.NewGuid():N}.sqlite");
@@ -61,7 +61,7 @@ namespace FuseCP.Tests
 				using var controller = new ServerController(root);
 				InvalidOperationException error = Assert.ThrowsExactly<InvalidOperationException>(
 					() => controller.IssueServerCertificate(serverId));
-				StringAssert.Contains(error.Message, "Windows Server");
+				StringAssert.Contains(error.Message, "no registered operating-system service");
 				InvalidOperationException windowsError = Assert.ThrowsExactly<InvalidOperationException>(
 					() => controller.IssueServerCertificate(windowsServerId));
 				StringAssert.Contains(windowsError.Message, "no registered operating-system service");

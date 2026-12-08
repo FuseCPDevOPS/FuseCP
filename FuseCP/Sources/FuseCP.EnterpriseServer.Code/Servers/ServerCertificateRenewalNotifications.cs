@@ -49,16 +49,16 @@ namespace FuseCP.EnterpriseServer
 		}
 
 		internal static void ClearResolved(DataContext database, DateTime deadline) =>
-			ClearResolvedCore(database, deadline, ServerCertificateEnrollmentStore.LinuxLifecycleEnabled);
+			ClearResolvedCore(database, deadline);
 
-		internal static void ClearResolvedCore(DataContext database, DateTime deadline, bool includeLinux)
+		internal static void ClearResolvedCore(DataContext database, DateTime deadline)
 		{
 			var revoked = database.Set<ServerCertificateEnrollment>().Where(item => item.RevokedUtc != null);
 			int[] resolvedIds = (from server in database.Set<Data.Entities.Server>()
 				join enrollment in database.Set<ServerCertificateEnrollment>() on server.ServerId equals enrollment.ServerId
 				where !server.VirtualServer &&
 					(server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Windows ||
-						(includeLinux && server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Linux)) &&
+						server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Linux) &&
 					server.CertificateFingerprint != null &&
 					server.CertificateFingerprint.ToUpper() == enrollment.CertificateThumbprint.ToUpper() &&
 					enrollment.NotAfterUtc > deadline &&

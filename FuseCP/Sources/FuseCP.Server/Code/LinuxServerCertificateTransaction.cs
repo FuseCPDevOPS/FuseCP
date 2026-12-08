@@ -229,6 +229,19 @@ namespace FuseCP.Server
 			}
 		}
 
+		internal void ValidatePersistedState() =>
+			fence.ValidatePersistedState((identity, coordinationEnabled) =>
+			{
+				if (!Exists(journalPath))
+					return;
+				Journal journal = ReadJournal(identity ?? Guid.Empty);
+				if ((journal.Version == 2) != coordinationEnabled)
+					throw new InvalidDataException("The retained certificate journal and coordination state are incompatible.");
+				string currentFingerprint = ReadActiveFingerprint();
+				if (currentFingerprint != journal.PreviousFingerprint && currentFingerprint != journal.NewFingerprint)
+					throw new InvalidDataException("The active certificate does not match the retained activation.");
+			});
+
 		private ServerCertificateActivationStatus GetStatusCore(Guid identity)
 		{
 			string current = ReadActiveFingerprint();

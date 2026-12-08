@@ -51,21 +51,21 @@ namespace FuseCP.Tests
 		private static readonly string Pin = new string('A', 64);
 
 		[TestMethod]
-		public void LinuxActivationGateFailsBeforeOpeningDatabase()
+		public void LinuxActivationProceedsPastFeatureGate()
 		{
 			bool opened = false;
 			Func<DataContext> open = () => { opened = true; throw new InvalidOperationException("Unexpected database access."); };
 			MethodInfo activate = typeof(ServerCertificateRecoveryConnection).GetMethod(
 				"ActivateLinux", BindingFlags.Static | BindingFlags.NonPublic);
 			TargetInvocationException failure = Assert.ThrowsExactly<TargetInvocationException>(() =>
-				activate.Invoke(null, new object[] { open, 9, null, Guid.NewGuid(), Pin }));
+				activate.Invoke(null, new object[] { open, 9, new ServerProxyConfigurator(), Guid.NewGuid(), Pin }));
 			Assert.IsInstanceOfType<InvalidOperationException>(failure.InnerException);
-			StringAssert.Contains(failure.InnerException.Message, "not enabled");
-			Assert.IsFalse(opened);
+			StringAssert.Contains(failure.InnerException.Message, "Unexpected database access");
+			Assert.IsTrue(opened);
 		}
 
 		[TestMethod]
-		public void LinuxRecoveryGateFailsBeforeOpeningDatabase()
+		public void LinuxRecoveryProceedsPastFeatureGate()
 		{
 			bool opened = false;
 			Func<DataContext> open = () => { opened = true; throw new InvalidOperationException("Unexpected database access."); };
@@ -74,8 +74,8 @@ namespace FuseCP.Tests
 			TargetInvocationException failure = Assert.ThrowsExactly<TargetInvocationException>(() =>
 				recover.Invoke(null, new object[] { open, 9 }));
 			Assert.IsInstanceOfType<InvalidOperationException>(failure.InnerException);
-			StringAssert.Contains(failure.InnerException.Message, "not enabled");
-			Assert.IsFalse(opened);
+			StringAssert.Contains(failure.InnerException.Message, "Unexpected database access");
+			Assert.IsTrue(opened);
 		}
 
 		[TestMethod]

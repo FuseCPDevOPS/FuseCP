@@ -3680,7 +3680,7 @@ namespace FuseCP.EnterpriseServer
 		internal void UpdateServer(ServerCertificateOperationStore.ConfigurationWrite configuration,
 			 int serverId, string serverName, string serverUrl,
 			 string password, string comments, string instantDomainAlias,
-			 int primaryGroupId, bool adEnabled, string adRootDomain, string adUsername, string adPassword,
+			 int primaryGroupId, bool? adEnabled, string adRootDomain, string adUsername, string adPassword,
 			 string adAuthenticationType, string adParentDomain, string adParentDomainController,
 			 OSPlatform osPlatform, bool? isCore, bool PasswordIsSHA256, string certificateFingerprint)
 		{
@@ -3730,7 +3730,7 @@ namespace FuseCP.EnterpriseServer
 					 /// <summary>TODO</summary>
 					 new SqlParameter("@PrimaryGroupId", primaryGroupId),
 					 /// <summary>TODO</summary>
-					 new SqlParameter("@AdEnabled", adEnabled),
+					 new SqlParameter("@AdEnabled", (object)adEnabled ?? DBNull.Value),
 					 /// <summary>TODO</summary>
 					 new SqlParameter("@AdRootDomain", adRootDomain),
 					 /// <summary>TODO</summary>

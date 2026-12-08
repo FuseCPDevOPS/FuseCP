@@ -73,11 +73,13 @@ test machines.
 Package metadata encodes prerelease identifiers to preserve SemVer ordering in
 both package managers. Artifact filenames use the release version, except that
 versions longer than 200 characters use its SHA-256 digest instead.
-Managed Linux Server certificate enrollment and recovery remain disabled, and
-the renewal scheduler currently selects Windows Servers only. Self-signed HTTPS
-and certificate pin tests do not validate managed enrollment or renewal.
+Enterprise code enables managed Linux Server certificate issuance, activation,
+scheduled renewal, and administrator-confirmed fingerprint import. Public
+recovery remains unavailable. These paths still depend on protected Linux CA
+signer provisioning and end-to-end validation; self-signed HTTPS and certificate
+pin tests do not validate managed enrollment or renewal.
 Linux Enterprise
-can select the experimental signer for eligible Windows Servers only when
+can select the experimental signer for eligible Windows or Linux Servers when
 `FUSECP_LINUX_CERTIFICATE_SIGNER_UID` and
 `FUSECP_LINUX_CERTIFICATE_AUTHORITY_THUMBPRINT` are explicitly configured;
 this path is not yet provisioned or validated end to end.
@@ -95,8 +97,9 @@ an experimental activator unit that uses a root-only Unix socket and authenticat
 both peers as root. It is not started or enabled by the package or setup. Any
 root process has the same authority as Server; this does not protect against a
 compromised root process. Setup offers an optional HTTPS live-reload setting for
-testing; existing installations are not changed. The activator is not wired into
-enrollment. Real systemd, crash-recovery, and end-to-end validation are still
+testing; existing installations are not changed. The Enterprise activation
+flow calls the identified helper protocol, but package/setup provisioning is
+still absent. Real systemd, crash-recovery, and end-to-end validation are still
 required. Administrators must not replace the configured PFX or coordination
 files concurrently with certificate operations.
 The key prototype stores Server

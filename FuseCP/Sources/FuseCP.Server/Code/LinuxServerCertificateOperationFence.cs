@@ -27,6 +27,26 @@ namespace FuseCP.Server
 			this.directory = directory ?? throw new ArgumentNullException(nameof(directory));
 		}
 
+		internal void ValidatePersistedState(Action<Guid?, bool> validateJournal)
+		{
+			ArgumentNullException.ThrowIfNull(validateJournal);
+			WithLock(() =>
+			{
+				string identityPath = Path.Combine(directory, IdentityFile);
+				string enabledPath = Path.Combine(directory, EnabledFile);
+				Guid? identity = Exists(identityPath) ? ReadIdentity(identityPath) : null;
+				bool enabled = Exists(enabledPath);
+				if (enabled)
+				{
+					if (!identity.HasValue)
+						throw new InvalidDataException("Enabled Server certificate coordination has no helper identity.");
+					VerifyEnabled(enabledPath, identity.Value);
+				}
+				validateJournal(identity, enabled);
+				return true;
+			});
+		}
+
 		internal Guid PrepareIdentity() => WithLock(() =>
 		{
 			string identityPath = Path.Combine(directory, IdentityFile);

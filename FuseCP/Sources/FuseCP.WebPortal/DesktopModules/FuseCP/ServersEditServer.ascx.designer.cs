@@ -140,6 +140,41 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.Label lblCertificateEligibility;
 
         /// <summary>
+        /// btnInspectServerCertificate control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.Button btnInspectServerCertificate;
+
+        /// <summary>
+        /// pnlServerCertificateFingerprint control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.Panel pnlServerCertificateFingerprint;
+
+        /// <summary>
+        /// hfServerCertificateFingerprint control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.HiddenField hfServerCertificateFingerprint;
+
+        /// <summary>
+        /// lblServerCertificateFingerprint control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.Label lblServerCertificateFingerprint;
+
+        /// <summary>
+        /// chkConfirmServerCertificateFingerprint control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.CheckBox chkConfirmServerCertificateFingerprint;
+
+        /// <summary>
+        /// lblConfirmServerCertificateFingerprint control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.Label lblConfirmServerCertificateFingerprint;
+
+        /// <summary>
+        /// btnImportServerCertificateFingerprint control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.Button btnImportServerCertificateFingerprint;
+
+        /// <summary>
         /// btnIssueServerCertificate control.
         /// </summary>
         /// <remarks>

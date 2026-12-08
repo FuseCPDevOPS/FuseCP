@@ -678,6 +678,93 @@ namespace FuseCP.EnterpriseServer
 			return authority;
 		}
 
+		public string GetCurrentServerCertificateFingerprint(int serverId)
+		{
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0)
+				return null;
+
+			ServerInfo server = GetServerByIdInternal(serverId);
+			ValidateServerCertificateTarget(server);
+			return ServerCertificateFingerprintProbe.Read(server.ServerUrl);
+		}
+
+		public int SetServerCertificateFingerprint(int serverId, string observedFingerprint, bool confirmed)
+		{
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0 || SecurityContext.User.UserId <= 0 ||
+				SecurityContext.User.Status != UserStatus.Active)
+				throw new UnauthorizedAccessException("An active, non-demo administrator is required to import a Server certificate fingerprint.");
+			if (!confirmed)
+				throw new InvalidOperationException("Importing a Server certificate fingerprint must be explicitly confirmed.");
+
+			string fingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(observedFingerprint)
+				?? throw new ArgumentException("A valid SHA-256 certificate fingerprint is required.", nameof(observedFingerprint));
+			ServerInfo server = GetServerByIdInternal(serverId);
+			ValidateServerCertificateTarget(server);
+
+			ServerCertificatePinSnapshot snapshot;
+			using (DataProvider database = Database.Context)
+			{
+				Guid identity = ServerCertificateOperationStore.ReadConfigurationIdentity(database, serverId);
+				FuseCP.EnterpriseServer.Data.Entities.Server entity = database
+					.Set<FuseCP.EnterpriseServer.Data.Entities.Server>()
+					.AsNoTracking()
+					.SingleOrDefault(item => item.ServerId == serverId)
+					?? throw new InvalidOperationException("The Server no longer exists.");
+				snapshot = new ServerCertificatePinSnapshot(entity, identity);
+			}
+
+			if (!string.Equals(CryptoUtils.DecryptServerUrl(snapshot.ServerUrl), server.ServerUrl, StringComparison.Ordinal) ||
+				!string.Equals(DecryptServerSecretCompat(snapshot.Password, "Password", serverId), server.Password, StringComparison.Ordinal) ||
+				snapshot.OSPlatform != server.OSPlatform ||
+				snapshot.VirtualServer != server.VirtualServer ||
+				snapshot.IsCore != server.IsCore ||
+				snapshot.PasswordIsSHA256 != server.PasswordIsSHA256)
+				throw new InvalidOperationException("The registered Server connection changed while its certificate target was read.");
+
+			string currentFingerprint = ServerCertificateFingerprintProbe.Read(server.ServerUrl);
+			if (!string.Equals(currentFingerprint, fingerprint, StringComparison.Ordinal))
+				throw new InvalidOperationException("The live Server certificate changed after inspection. Inspect it again before importing.");
+
+			int availabilityResult = CheckServerAvailable(server.ServerUrl, server.Password, fingerprint);
+			if (availabilityResult < 0)
+				return availabilityResult;
+
+			using DataProvider updateDatabase = Database.Context;
+			using var configuration = ServerCertificateOperationStore.BeginConfigurationWrite(updateDatabase, serverId);
+			FuseCP.EnterpriseServer.Data.Entities.Server current = updateDatabase
+				.Set<FuseCP.EnterpriseServer.Data.Entities.Server>()
+				.AsNoTracking()
+				.SingleOrDefault(item => item.ServerId == serverId)
+				?? throw new InvalidOperationException("The Server no longer exists.");
+			if (!snapshot.Matches(current) ||
+				!string.Equals(current.CertificateFingerprint, snapshot.CertificateFingerprint, StringComparison.Ordinal) ||
+				ServerCertificateOperationStore.ReadConfigurationIdentity(updateDatabase, serverId) != snapshot.ConfigurationIdentity)
+				throw new InvalidOperationException("The registered Server connection changed during fingerprint confirmation.");
+
+			ServerCertificateEnrollmentStore.EnsureNotRevoked(updateDatabase, fingerprint);
+			updateDatabase.UpdateServer(configuration, serverId, current.ServerName, current.ServerUrl,
+				current.Password, current.Comments, current.InstantDomainAlias, current.PrimaryGroupId ?? 0,
+				current.ADEnabled, current.ADRootDomain, current.ADUsername, current.ADPassword,
+				current.ADAuthenticationType, current.ADParentDomain, current.ADParentDomainController,
+				current.OSPlatform, current.IsCore, current.PasswordIsSHA256, fingerprint);
+			configuration.Commit();
+			return 0;
+		}
+
+		private static void ValidateServerCertificateTarget(ServerInfo server)
+		{
+			if (server == null)
+				throw new InvalidOperationException("The Server was not found.");
+			if (server.VirtualServer ||
+				(server.OSPlatform != OSPlatform.Windows && server.OSPlatform != OSPlatform.Linux) ||
+				!FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
+				throw new InvalidOperationException("Certificate operations require a registered non-virtual Windows or Linux Server with an HTTPS URL.");
+		}
+
 		public ServerCertificateEnrollmentResult IssueServerCertificate(int serverId)
 		{
 			return IssueServerCertificate(serverId, null);
@@ -699,13 +786,12 @@ namespace FuseCP.EnterpriseServer
 			if (server == null)
 				throw new InvalidOperationException($"Server with ID {serverId} was not found.");
 			if (server.VirtualServer ||
-				(server.OSPlatform != OSPlatform.Windows &&
-					!(ServerCertificateEnrollmentStore.LinuxLifecycleEnabled && server.OSPlatform == OSPlatform.Linux)) ||
+				(server.OSPlatform != OSPlatform.Windows && server.OSPlatform != OSPlatform.Linux) ||
 				string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
 				!Uri.TryCreate(server.ServerUrl, UriKind.Absolute, out Uri serverUrl) ||
 				!string.Equals(serverUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
 				throw new InvalidOperationException(
-					"Certificate issuance requires a registered non-virtual Windows Server with a pinned HTTPS URL.");
+					"Certificate issuance requires a registered non-virtual Windows or Linux Server with a pinned HTTPS URL.");
 
 			List<ServiceInfo> osServices = GetServicesByServerIdGroupName(serverId, ResourceGroups.Os);
 			if (osServices == null || osServices.Count == 0)
@@ -840,13 +926,12 @@ namespace FuseCP.EnterpriseServer
 			if (server == null)
 				throw new InvalidOperationException($"Server with ID {serverId} was not found.");
 			if (server.VirtualServer ||
-				(server.OSPlatform != OSPlatform.Windows &&
-					!(ServerCertificateEnrollmentStore.LinuxLifecycleEnabled && server.OSPlatform == OSPlatform.Linux)) ||
+				(server.OSPlatform != OSPlatform.Windows && server.OSPlatform != OSPlatform.Linux) ||
 				string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
 				!Uri.TryCreate(server.ServerUrl, UriKind.Absolute, out Uri serverUrl) ||
 				!string.Equals(serverUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
 				throw new InvalidOperationException(
-					"Certificate activation requires a registered non-virtual Windows Server with a pinned HTTPS URL.");
+					"Certificate activation requires a registered non-virtual Windows or Linux Server with a pinned HTTPS URL.");
 
 			ServerCertificateEnrollmentResult enrollment;
 			using (DataProvider database = Database.Context)
@@ -1058,10 +1143,10 @@ namespace FuseCP.EnterpriseServer
 			if (server == null)
 				throw new InvalidOperationException($"Server with ID {serverId} was not found.");
 			if (server.VirtualServer ||
-				server.OSPlatform != OSPlatform.Windows ||
+				(server.OSPlatform != OSPlatform.Windows && server.OSPlatform != OSPlatform.Linux) ||
 				string.IsNullOrWhiteSpace(server.CertificateFingerprint) ||
 				!FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
-				throw new InvalidOperationException("Certificate activation status is available only for pinned Windows HTTPS Servers.");
+				throw new InvalidOperationException("Certificate activation status is available only for pinned Windows or Linux HTTPS Servers.");
 
 			List<ServiceInfo> osServices = GetServicesByServerIdGroupName(serverId, ResourceGroups.Os);
 			if (osServices == null || osServices.Count == 0)
@@ -1076,6 +1161,26 @@ namespace FuseCP.EnterpriseServer
 			}
 
 			var operatingSystem = new OS.OperatingSystem();
+			if (server.OSPlatform == OSPlatform.Linux)
+			{
+				if (osServices.Count != 1)
+					throw new InvalidOperationException("Managed Linux certificate status requires exactly one registered operating-system service.");
+				var settings = new ServerProxyConfigurator();
+				ServiceProviderProxy.Init(operatingSystem, settings, osServices[0].ServiceId);
+				string pin = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint);
+				if (!settings.UseServerRequestAuthentication || string.IsNullOrWhiteSpace(settings.ServerPassword) ||
+					!string.Equals(settings.ServerUrl, server.ServerUrl, StringComparison.Ordinal) ||
+					!string.Equals(FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(settings.ServerCertificateFingerprint),
+						pin, StringComparison.Ordinal))
+					throw new InvalidOperationException("Managed Linux certificate status requires the registered pinned HTTPS target and Server request authentication.");
+
+				operatingSystem.GetServerCertificateAddresses();
+				return new ServerCertificateActivationStatus
+				{
+					CurrentCertificateFingerprint = ServerCertificateFingerprintProbe.Read(server.ServerUrl)
+				};
+			}
+
 			ServiceProviderProxy.Init(
 				operatingSystem,
 				osServices[0].ServiceId,

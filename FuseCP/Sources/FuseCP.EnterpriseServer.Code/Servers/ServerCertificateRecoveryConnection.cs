@@ -412,8 +412,6 @@ namespace FuseCP.EnterpriseServer
 
 		internal static void RecoverLinux(Func<DataContext> openDatabase, int serverId)
 		{
-			if (!ServerCertificateEnrollmentStore.LinuxLifecycleEnabled)
-				throw new InvalidOperationException("Managed Linux Server certificate recovery is not enabled.");
 			RunRegisteredIdentifiedRecovery(openDatabase, serverId);
 		}
 
@@ -672,13 +670,11 @@ namespace FuseCP.EnterpriseServer
 			}
 		}
 
-		// Staged only: competing writers and downgrade safeguards must be completed before enabling Linux.
+		// Linux activation uses identified helper operations instead of legacy Windows coordination.
 		internal static ServerCertificateActivationResult ActivateLinux(
 			Func<DataContext> openDatabase, int serverId, ServerProxyConfigurator registeredService,
 			Guid enrollmentKeyId, string issuedFingerprint)
 		{
-			if (!ServerCertificateEnrollmentStore.LinuxLifecycleEnabled)
-				throw new InvalidOperationException("Managed Linux Server certificate activation is not enabled.");
 			return RunIdentifiedActivation(openDatabase, serverId, registeredService,
 				Guid.NewGuid(), enrollmentKeyId, issuedFingerprint);
 		}

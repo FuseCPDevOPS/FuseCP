@@ -145,7 +145,16 @@
     <value>Server TLS Certificates</value>
   </data>
   <data name="lblCertificateSafetyNote.Text" xml:space="preserve">
-    <value>Only public certificates and metadata are stored here; the private key stays on the Server. Issuing a certificate does not change the live IIS binding. Activation is a separate administrator action and requires the restricted Server certificate helper; the previous binding is retained and restored if verification fails. Automatic renewal is not yet configured.</value>
+    <value>Only public certificates and metadata are stored here; private keys remain on the Server. Issuing a certificate does not install or activate it. Activation is a separate administrator action; the restricted Server certificate helper verifies the TLS endpoint and restores the previous certificate if verification fails. Automatic renewal is handled by the Enterprise scheduler.</value>
+  </data>
+  <data name="btnInspectServerCertificate.Text" xml:space="preserve">
+    <value>Inspect live fingerprint</value>
+  </data>
+  <data name="lblConfirmServerCertificateFingerprint.Text" xml:space="preserve">
+    <value>I verified that this is the intended Server and authorize importing this fingerprint.</value>
+  </data>
+  <data name="btnImportServerCertificateFingerprint.Text" xml:space="preserve">
+    <value>Confirm and import fingerprint</value>
   </data>
   <data name="btnIssueServerCertificate.Text" xml:space="preserve">
     <value>Issue or retrieve certificate</value>

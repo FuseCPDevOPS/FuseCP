@@ -29,6 +29,8 @@ namespace FuseCP.Server
 			this.serverUrl = serverUrl;
 		}
 
+		internal void ValidatePersistedState() => transaction.ValidatePersistedState();
+
 		internal ServerCertificateActivationPipeResponse HandleRequest(ServerCertificateActivationPipeRequest request)
 		{
 			if (request == null)

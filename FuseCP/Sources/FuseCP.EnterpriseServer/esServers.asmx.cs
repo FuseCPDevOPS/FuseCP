@@ -120,6 +120,18 @@ namespace FuseCP.EnterpriseServer
         }
 
         [WebMethod]
+        public string GetCurrentServerCertificateFingerprint(int serverId)
+        {
+            return ServerController.GetCurrentServerCertificateFingerprint(serverId);
+        }
+
+        [WebMethod]
+        public int SetServerCertificateFingerprint(int serverId, string observedFingerprint, bool confirmed)
+        {
+            return ServerController.SetServerCertificateFingerprint(serverId, observedFingerprint, confirmed);
+        }
+
+        [WebMethod]
         public ServerCertificateEnrollmentResult IssueServerCertificate(int serverId)
         {
             return ServerController.IssueServerCertificate(serverId);

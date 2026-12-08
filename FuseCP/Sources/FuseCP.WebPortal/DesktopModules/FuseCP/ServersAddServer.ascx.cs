@@ -134,8 +134,9 @@ namespace FuseCP.Portal
                 {
                     errorMessageKey = "SERVER_CERTIFICATE_ISSUE";
                     ServerInfo registeredServer = ES.Services.Servers.GetServerById(serverId);
-                    if (registeredServer == null || registeredServer.OSPlatform != OSPlatform.Windows)
-                        throw new InvalidOperationException("Automatic certificate enrollment currently supports Windows Servers only.");
+                    if (registeredServer == null ||
+                        (registeredServer.OSPlatform != OSPlatform.Windows && registeredServer.OSPlatform != OSPlatform.Linux))
+                        throw new InvalidOperationException("Certificate enrollment currently supports Windows and Linux Servers only.");
                     if (ES.Services.Servers.IssueServerCertificate(serverId) == null)
                         throw new InvalidOperationException("Enterprise did not authorize certificate issuance.");
                     errorMessageKey = "SERVER_CERTIFICATE_ACTIVATE";

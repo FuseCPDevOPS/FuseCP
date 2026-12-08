@@ -15,11 +15,16 @@
 
 using System;
 using System.IO;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
 using System.Reflection;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using System.Threading;
+using System.Threading.Tasks;
 using FuseCP.EnterpriseServer;
 using FuseCP.EnterpriseServer.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +40,84 @@ namespace FuseCP.Tests
 	[TestClass]
 	public class ServerCertificateEnrollmentStoreTests
 	{
+		[TestMethod]
+		public async Task FingerprintProbeReadsPeerCertificateWithoutSendingApplicationData()
+		{
+			using RSA key = RSA.Create(2048);
+			var request = new CertificateRequest("CN=127.0.0.1", key, HashAlgorithmName.SHA256,
+				RSASignaturePadding.Pkcs1);
+			var subjectAlternativeNames = new SubjectAlternativeNameBuilder();
+			subjectAlternativeNames.AddIpAddress(IPAddress.Loopback);
+			request.CertificateExtensions.Add(subjectAlternativeNames.Build());
+			request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+			request.CertificateExtensions.Add(new X509KeyUsageExtension(
+				X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, true));
+			request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
+				new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, false));
+			using X509Certificate2 generatedCertificate = request.CreateSelfSigned(
+				DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
+			X509KeyStorageFlags keyStorageFlags = OperatingSystem.IsWindows()
+				? X509KeyStorageFlags.PersistKeySet | X509KeyStorageFlags.Exportable | X509KeyStorageFlags.UserKeySet
+				: X509KeyStorageFlags.EphemeralKeySet;
+			using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12(
+				generatedCertificate.Export(X509ContentType.Pfx), null, keyStorageFlags);
+			var listener = new TcpListener(IPAddress.Loopback, 0);
+			listener.Start();
+			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+			try
+			{
+				Task<(int Read, Exception Error)> serverRead = Task.Run(async () =>
+				{
+					using TcpClient peer = await listener.AcceptTcpClientAsync();
+					using var tls = new SslStream(peer.GetStream());
+					try
+					{
+						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
+						byte[] buffer = new byte[1];
+						using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+						return (await tls.ReadAsync(buffer.AsMemory(), timeout.Token), null);
+					}
+					catch (Exception exception)
+					{
+						return (-1, exception);
+					}
+				});
+
+				Type probe = typeof(ServerCertificateEnrollmentStore).Assembly.GetType(
+					"FuseCP.EnterpriseServer.ServerCertificateFingerprintProbe", throwOnError: true);
+				MethodInfo read = probe.GetMethod("Read", BindingFlags.Static | BindingFlags.NonPublic);
+				string observed = null;
+				Exception probeError = null;
+				try
+				{
+					observed = await Task.Run(() =>
+						(string)read.Invoke(null, new object[] { $"https://127.0.0.1:{port}/" }));
+				}
+				catch (Exception exception)
+				{
+					probeError = exception;
+				}
+
+				(int received, Exception serverError) = await serverRead.WaitAsync(TimeSpan.FromSeconds(10));
+				if (probeError != null)
+					Assert.Fail($"Fingerprint probe failed: {probeError.GetBaseException().Message}; " +
+						$"TLS server failed: {serverError?.GetBaseException().Message ?? "none"}.");
+				Assert.IsNull(serverError);
+				Assert.AreEqual(certificate.GetCertHashString(HashAlgorithmName.SHA256), observed);
+				Assert.AreEqual(0, received);
+			}
+			finally
+			{
+				listener.Stop();
+				if (OperatingSystem.IsWindows())
+				{
+					using RSA privateKey = certificate.GetRSAPrivateKey();
+					if (privateKey is RSACng cngKey)
+						cngKey.Key.Delete();
+				}
+			}
+		}
+
 		[TestMethod]
 		public void FindReusableReturnsLatestUnexpiredCertificateForSameHost()
 		{
@@ -101,7 +184,7 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
-		public void RenewalSelectsOnlyEnrolledPinnedWindowsServersAtTheDeadline()
+		public void RenewalSelectsEnrolledPinnedWindowsAndLinuxServersAtTheDeadline()
 		{
 			using DataContext database = CreateDatabase();
 			DateTime now = DateTime.UtcNow;
@@ -121,16 +204,12 @@ namespace FuseCP.Tests
 			var method = typeof(ServerCertificateEnrollmentStore).GetMethod(
 				"GetServersDueForRenewal", BindingFlags.Static | BindingFlags.NonPublic);
 			var selected = (int[])method.Invoke(null, new object[] { database, now.AddDays(30) });
-			CollectionAssert.AreEquivalent(new[] { 9 }, selected);
-			var staged = typeof(ServerCertificateEnrollmentStore).GetMethod(
-				"GetServersDueForRenewalCore", BindingFlags.Static | BindingFlags.NonPublic);
-			selected = (int[])staged.Invoke(null, new object[] { database, now.AddDays(30), true });
 			CollectionAssert.AreEquivalent(new[] { 9, 12 }, selected);
 		}
 
 		[TestMethod]
 		[DoNotParallelize]
-		public void LinuxIssuanceAndActivationRemainBlockedAtController()
+		public void LinuxCertificateActionsPassPlatformGate()
 		{
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
 			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-LinuxGate-{Guid.NewGuid():N}.sqlite");
@@ -154,9 +233,9 @@ namespace FuseCP.Tests
 				using var root = new ControllerBase(new DataProvider(connectionString));
 				using var controller = new ServerController(root);
 				StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(
-					() => controller.IssueServerCertificate(9)).Message, "Windows Server");
+					() => controller.IssueServerCertificate(9)).Message, "no registered operating-system service");
 				StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(
-					() => controller.ActivateServerCertificate(9)).Message, "Windows Server");
+					() => controller.ActivateServerCertificate(9)).Message, "no valid issued certificate");
 			}
 			finally
 			{
@@ -392,10 +471,6 @@ namespace FuseCP.Tests
 				"FuseCP.EnterpriseServer.ServerCertificateRenewalNotifications", true);
 			helper.GetMethod("ClearResolved", BindingFlags.Static | BindingFlags.NonPublic)
 				.Invoke(null, new object[] { database, now.AddDays(30) });
-			CollectionAssert.AreEquivalent(new[] { "ServerCertificateRenewal:10", "ServerCertificateRenewal:12" },
-				database.Set<PortalNotification>().AsNoTracking().Select(item => item.Id).ToArray());
-			helper.GetMethod("ClearResolvedCore", BindingFlags.Static | BindingFlags.NonPublic)
-				.Invoke(null, new object[] { database, now.AddDays(30), true });
 			CollectionAssert.AreEquivalent(new[] { "ServerCertificateRenewal:10" },
 				database.Set<PortalNotification>().AsNoTracking().Select(item => item.Id).ToArray());
 		}

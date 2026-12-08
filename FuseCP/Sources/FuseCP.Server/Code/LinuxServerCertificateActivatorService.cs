@@ -115,6 +115,7 @@ namespace FuseCP.Server
 					password = File.ReadAllText(passwordFile);
 				}
 				var activator = new LinuxServerCertificateActivator(directory, certificatePath, password, serverUrl);
+				activator.ValidatePersistedState();
 				using (var current = new LinuxServerLiveCertificate(certificatePath, password))
 					current.GetCertificate();
 

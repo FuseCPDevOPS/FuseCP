@@ -4,9 +4,23 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
 
 ## Current handoff
 
-- Linux enrollment, renewal and public recovery remain disabled. The staged
-  paths still require downgrade and snapshot/restore safeguards, a usable
-  recovery entry point, and end-to-end Enterprise validation.
+- Linux certificate issuance, activation, scheduled renewal and internal
+  identified-recovery entry points are enabled in code; the previous Linux
+  lifecycle feature gates were removed at the administrator's direction.
+  Existing authentication, pinning, writer coordination and helper checks
+  remain enforced. The ServerEdit certificate page now supports Windows and
+  Linux, with read-only live fingerprint inspection and explicit administrator
+  confirmation before importing a replacement pin. Issuance remains a separate
+  action.
+- A fingerprint import rechecks the live certificate and authenticated Server
+  connection before changing the pin. It does not clear a stale operation or
+  accept a restored Server automatically; a pending or inconsistent operation
+  remains blocked for administrator recovery.
+  Existing helper startup checks reject tested partial-restored state, and the
+  previously installed helper rejected one legacy activation against an active
+  version-2 journal in an isolated VM. No automatic detection of a fully
+  consistent snapshot rollback is planned; these local checks cannot prove it
+  happened.
 - Durable configuration evidence is now persisted. A random per-Server
   `ServerCertificateConfigurationStates.ConfigurationIdentity` is bound to
   each new certificate operation through `TargetConfigurationIdentity`;
@@ -47,19 +61,24 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
   chain and generated installer twice on a disposable database; the six
   writer triggers and direct-SQL guard assertions also passed. MariaDB
   12.2.2 passes its full 30-migration chain, generated installer twice, and
-  DataProvider writer checks through `MySqlDbContext`. Neither engine validates
-  compatibility with a separate MySQL Server installation.
+  DataProvider writer checks through `MySqlDbContext`. A separate MySQL
+  Community Server 26.10.0 install and writer-guard validation is recorded
+  below.
 - Runtime writer enforcement has been exercised on SQLite, SQL Server
-  LocalDB, MariaDB 12.2.2, and PostgreSQL 18. Recovery behavior across all
-  providers, MySQL Server compatibility, and downgrade/snapshot recovery
-  safeguards remain outstanding. Keep Linux enrollment, renewal, and public
-  recovery disabled.
+  LocalDB, MariaDB 12.2.2, PostgreSQL 18, and MySQL Community Server 26.10.0.
+  Recovery behavior across all providers and the administrator-only recovery
+  path remain outstanding. Full consistent snapshot rollback detection is not
+  planned; follow the manual administrator restore policy. Linux enrollment
+  and renewal are enabled in code, but public recovery remains unavailable.
 - Earlier installed startup/socket smoke checks used the older experimental
   VM package. Current-code Server/helper replacement, live reload, journal
-  reopening and fenced rollback/retry passed in isolated VM systemd instances.
-  The registered installation was not upgraded or mutated. Complete
-  Enterprise enrollment and scheduled renewal remain untested. Do not enable
-  the Linux gate based on component tests alone.
+  reopening, partial-state restore rejection and fenced rollback/retry passed
+  in isolated VM systemd instances. The previously installed helper executable
+  also rejected a valid legacy activation request against version-2 state
+  without changing its test configuration or TLS pin. The registered
+  installation was not upgraded or mutated. Complete Enterprise enrollment
+  and scheduled renewal remain untested. Linux lifecycle is enabled in code,
+  but this work is not a production-readiness approval.
 
 ### Remaining work and completion criteria
 
@@ -76,26 +95,36 @@ Status snapshot: 2026-12-07. This is not a production-readiness assessment.
    full fresh migration chain, generated installer and DataProvider EF/stored-
    procedure paths now pass. MariaDB and PostgreSQL full chains and generated
    installers also pass; MariaDB upgrade preservation with tenant services
-   referencing retired providers and separate MySQL Server compatibility
-   remain unvalidated.
-3. Implement mixed-version/downgrade protection and document and validate an
-   administrator snapshot/clone recovery procedure using the existing
-   Enterprise database and Server helper. Test stale/restored identities and
-   abrupt interruption during certificate replacement and rollback; discarded
-   replies and orderly helper restarts do not cover those failure modes.
-4. Provide an administrator-only recovery entry point after the identity and
-   coordination safeguards are complete. Verify original-operation ownership,
-   authenticated helper identity, safe rollback/retry and owner-guarded pin
-   completion before exposing public recovery.
+   referencing retired providers remains unvalidated. MySQL Community Server
+   26.10.0 full installer and representative writer checks now pass (see
+   follow-up below).
+3. Keep the existing fail-closed checks for observable partial restores and
+   the tested legacy-helper rejection. No automated detection or full snapshot
+   rollback/downgrade test is planned: a fully consistent rollback cannot be
+   identified locally, so the restore policy requires administrator
+   intervention before certificate work resumes. Continue testing stale
+   operation/configuration identities and abrupt interruption during
+   certificate replacement and rollback; discarded replies and orderly helper
+   restarts do not cover those failure modes.
+4. The ServerEdit page provides an administrator-only inspect/confirm/import
+   flow. Inspection uses a TLS handshake without sending Server credentials;
+   import rechecks that fingerprint, verifies the authenticated pinned Server
+   connection, and updates only the stored pin under the configuration writer
+   guard. Issuance and activation remain separate confirmed actions. The Portal
+   must not automatically mark a restore complete, clear stale operation
+   state, or resume renewal merely because a fingerprint matches. Preserve
+   original-operation ownership, authenticated helper identity, safe
+   rollback/retry and owner-guarded pin completion.
 5. Validate protected CA signer provisioning and the complete Enterprise
    controller-to-Server path on the authorized disposable VM: enrollment,
    interrupted-operation recovery, certificate/pin completion and actual
    scheduled renewal with live reload. Repeat against the installed current
    package; the isolated systemd checks did not upgrade the registered package.
 6. Record exact results and outstanding failures here and in
-   `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md`. Keep Linux enrollment/renewal
-   and public recovery disabled until the full path and safeguards have passed
-   validation and received human review; these component results are not a
+   `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md`. Linux lifecycle feature gates
+   have been removed at the administrator's direction. Do not treat this code
+   enablement as production-ready until the full path and safeguards have
+   passed validation and received human review; component results are not a
    release-readiness decision.
 
 ### Configuration identity and writer-guard database changes
@@ -2056,6 +2085,16 @@ permission to enable managed Linux certificates.
   verified restoration; unchanged registered Server PID/TLS pin; and cleanup.
   Server PID checks confirmed both replacement cycles and rollback used live
   reload rather than restarting the test Server.
+- A follow-up isolated run passed 14 checks, including the above current-code
+  lifecycle cases, startup rejection after partial restores with a missing
+  coordination marker or mismatched helper identity, and a third temporary
+  version-2 activation. The previously installed helper executable was run as
+  a separate temporary systemd unit in the test namespaces and received a
+  valid legacy `activate-fenced` request while a version-2 journal was active.
+  It returned a fencing/coordination/identity-classified error without
+  acknowledging the request; the root-private configuration bytes and live
+  TLS fingerprint remained unchanged. This tests that helper/request path
+  only, not a full downgrade, older Enterprise binary, or snapshot rollback.
 - The initial driver stopped on the expected unfenced-rollback rejection
   because it expected `InvalidOperationException`, while the actual IPC client
   wraps helper errors in `CryptographicException`. Correcting that test
@@ -2070,6 +2109,66 @@ permission to enable managed Linux certificates.
   target identity, owner-guarded pin completion, administrator recovery,
   controller enrollment, protected CA signer provisioning or scheduled renewal.
   Replies were deliberately discarded; no abrupt kill during PFX replacement,
-  VM snapshot restore, downgrade or database-provider race was tested.
+  full VM snapshot restore, full package/Enterprise downgrade or
+  database-provider race was tested.
   The hard-disabled gates remain unchanged. Manual coverage is recorded in
   `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md`, check 2b.7.
+
+### Interim snapshot and clone handling
+
+- Keep a restored or cloned Enterprise/Server pair isolated from production
+  until the administrator has selected and restored one consistent recovery
+  point. Do not allow duplicate Server identities or scheduled certificate
+  operations from both copies.
+- Restore the Enterprise database and the Server certificate configuration,
+  active PFX, helper identity, coordination state and retained journal together.
+  Do not delete coordination evidence or replace the PFX manually to clear a
+  mismatch.
+- Before reconnecting, verify the registered Server/configuration identity,
+  certificate pin, helper identity, journal owner/version and active
+  fingerprint. On any mismatch or suspected rollback, keep managed Linux
+  certificate operations disabled and retain the state for administrator
+  recovery.
+- A matching fingerprint is evidence for the administrator, not an automatic
+  completion signal. The Portal must not clear stale operation state, declare
+  recovery successful or resume renewal until an administrator explicitly
+  reviews the live Server identity and authorizes the next certificate action.
+- A fully consistent rollback of both database and helper state cannot be
+  detected by local checks alone. No external witness or automated snapshot
+  detector will be added; after any restore/clone, the administrator must keep
+  certificate work blocked, verify the live Server identity/fingerprint and
+  explicitly authorize the next action. Implement and validate that manual
+  administrator recovery path as described above.
+
+## MySQL Server installer and writer validation (2026-12-07)
+
+- The endpoint on port 3406 identified as MySQL Community Server 26.10.0.
+  The prior MariaDB-generated MySQL installer failed on this server because it
+  contained unsupported `DELETE ... RETURNING 1` statements.
+- **EF impact:** No entities, model configuration, migrations or snapshots
+  changed. The idempotent installer was regenerated with EF against the actual
+  MySQL server dialect.
+- **SQL impact:** Updated
+  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/MySql/install.mysql.sql`
+  and its copy `FuseCP/Database/install.mysql.sql`. The regenerated installer
+  contains no `DELETE ... RETURNING` statements; both copies have matching
+  SHA-256 `AA22F775B2C8B7A4599F84ED22CC2D7D1DBA0E07CBA70C0135F19E42CFDF47B4`.
+- **Validation:** On the user-approved disposable `FuseCPMySqlValidation`
+  database, the generated installer applied twice through
+  `DatabaseUtils.RunSqlScript`; all 30 migration-history rows remained, and
+  the expected 16 writer triggers and five guard procedures were present.
+  Direct SQL updates to the `Servers` row were rejected during an active
+  certificate operation. The DataProvider writer was also rejected without
+  changing the row while that operation was pending, then succeeded after the
+  operation record was removed.
+  - `dotnet test .\RecoveryEvidence.Tests.csproj --no-restore --filter
+    'FullyQualifiedName~MySqlServerValidationTests.MySqlServerInstallerAndWriterGuardsPass'
+    -v minimal`: passed (1 test).
+  - `dotnet test .\RecoveryEvidence.Tests.csproj --no-restore --filter
+    'FullyQualifiedName~MySqlServerValidationTests.MySqlServerIdentityIsReported'
+    --logger 'console;verbosity=detailed' -v quiet`: passed (1 test); confirmed
+    MySQL Community Server 26.10.0.
+- This validates a fresh MySQL install, installer idempotency and representative
+  direct/DataProvider writer enforcement, not a populated provider-removal
+  upgrade or restore/downgrade recovery. Linux enrollment, renewal and public
+  recovery remain disabled.

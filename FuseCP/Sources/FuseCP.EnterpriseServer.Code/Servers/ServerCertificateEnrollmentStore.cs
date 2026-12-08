@@ -25,9 +25,6 @@ namespace FuseCP.EnterpriseServer
 {
 	public static class ServerCertificateEnrollmentStore
 	{
-		// Keep disabled until Linux writer, recovery and upgrade safeguards are validated.
-		internal static bool LinuxLifecycleEnabled => false;
-
 		public static List<ServerCertificateEnrollmentResult> GetEnrollments(
 			FuseCP.EnterpriseServer.Data.DbContext database,
 			int serverId)
@@ -112,18 +109,18 @@ namespace FuseCP.EnterpriseServer
 		internal static int[] GetServersDueForRenewal(
 			FuseCP.EnterpriseServer.Data.DbContext database,
 			DateTime renewalDeadlineUtc) =>
-			GetServersDueForRenewalCore(database, renewalDeadlineUtc, LinuxLifecycleEnabled);
+			GetServersDueForRenewalCore(database, renewalDeadlineUtc);
 
 		internal static int[] GetServersDueForRenewalCore(
 			FuseCP.EnterpriseServer.Data.DbContext database,
-			DateTime renewalDeadlineUtc, bool includeLinux)
+			DateTime renewalDeadlineUtc)
 		{
 			return (from server in database.Set<FuseCP.EnterpriseServer.Data.Entities.Server>()
 				join enrollment in database.Set<ServerCertificateEnrollment>()
 					on server.ServerId equals enrollment.ServerId
 				where !server.VirtualServer &&
 					(server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Windows ||
-						(includeLinux && server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Linux)) &&
+						server.OSPlatform == FuseCP.Providers.OS.OSPlatform.Linux) &&
 					server.CertificateFingerprint != null &&
 					server.CertificateFingerprint.ToUpper() == enrollment.CertificateThumbprint.ToUpper() &&
 					enrollment.NotAfterUtc <= renewalDeadlineUtc
