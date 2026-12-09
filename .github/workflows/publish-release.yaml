@@ -40,6 +40,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Expose PowerShell Core to MSBuild targets
+        shell: bash
+        run: |
+          compatibility_bin="$RUNNER_TEMP/powershell-compat"
+          mkdir -p "$compatibility_bin"
+          ln -s "$(command -v pwsh)" "$compatibility_bin/powershell"
+          echo "$compatibility_bin" >> "$GITHUB_PATH"
+
       - name: Validate Linux release version
         id: version
         shell: pwsh
