@@ -44,6 +44,12 @@ $packages = @(
 New-Item -ItemType Directory -Path $directory | Out-Null
 try {
     $workflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\publish-release.yaml') -Raw
+    $linuxBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-release-assets.sh') -Raw
+    Assert-True ($linuxBuilder.Contains('ErrorOnDuplicatePublishOutputFiles=false')) 'Linux Portal publish must tolerate the replaced Enterprise Web.config.'
+    foreach ($workflowName in @('deploy-release.yaml', 'test-release.yaml')) {
+        $linuxWorkflow = Get-Content -LiteralPath (Join-Path $repository ".github\workflows\$workflowName") -Raw
+        Assert-True ($linuxWorkflow.Contains('ErrorOnDuplicatePublishOutputFiles=false')) "$workflowName must handle the expected Portal/Enterprise Web.config collision."
+    }
     Assert-True ($workflow.Contains('New-EmbeddedPortalReleasePackage.ps1')) 'Release workflow must build the embedded Portal package.'
     Assert-True ($workflow.Contains('name: Build Linux release assets')) 'Release workflow must build Linux release assets.'
     Assert-True ($workflow.Contains('linux-release-assets')) 'Release workflow must transfer Linux assets into the publish job.'
