@@ -167,11 +167,11 @@ jobs:
         run: |
           $assets = Join-Path $PWD 'FuseCP\Deploy\Release'
           & .\FuseCP\Tools\New-EmbeddedPortalReleasePackage.ps1 -AssetDirectory $assets
-          $manifestArguments = @(
-            '-Version', $env:RELEASE_VERSION,
-            '-AssetDirectory', $assets,
-            '-TemplatePath', '.\FuseCP.Installer\Sources\Release.json'
-          )
+          $manifestArguments = @{
+            Version = $env:RELEASE_VERSION
+            AssetDirectory = $assets
+            TemplatePath = '.\FuseCP.Installer\Sources\Release.json'
+          }
           if ($env:RELEASE_PRERELEASE -eq 'true') {
             $linuxManifestPath = Join-Path $env:LINUX_ASSET_DIRECTORY 'linux-release.json'
             $linuxManifest = @(Get-Content -LiteralPath $linuxManifestPath -Raw | ConvertFrom-Json)
@@ -190,7 +190,7 @@ jobs:
               Copy-Item -LiteralPath $sourcePath `
                 -Destination $assets
             }
-            $manifestArguments += @('-LinuxManifestPath', $linuxManifestPath)
+            $manifestArguments.LinuxManifestPath = $linuxManifestPath
           }
           & .\FuseCP\Tools\New-ReleaseManifest.ps1 @manifestArguments
           $manifest = @(Get-Content -LiteralPath (Join-Path $assets 'release.json') -Raw | ConvertFrom-Json)

@@ -57,9 +57,13 @@ Status snapshot: 2026-12-09. This is not a production-readiness assessment.
   controller, and 3 prerequisite cases lacked the packaged certificate scripts
   in test output. The test fixtures/output now include those dependencies; the
   isolated full installer suite passed with 254 passed, 54 Linux-only skips,
-  and 0 failures, and solution synchronization passed. The release workflow
-  needs to be rerun; no tag or release was created by the failed run. Linux
-  release publication and live attestation verification remain unvalidated.
+  and 0 failures, and solution synchronization passed. Follow-up run
+  `48417227981` passed Windows verification and package builds and uploaded the
+  Linux artifact, but failed in asset preparation because the workflow
+  positionally splatted named manifest arguments. It was corrected to use
+  hashtable splatting with regression assertions; a full workflow rerun is
+  pending. Neither failed run created a tag or release. Linux release
+  publication and live attestation verification remain unvalidated.
   Do not run the old installed signer setup command.
 - On 2026-12-09, unintegrated signer and recovery staging gained 7z support in
   addition to ZIP. A selected-source full-package download helper re-resolves

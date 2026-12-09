@@ -58,6 +58,9 @@ try {
     Assert-True ($workflow.Contains('name: Build Linux release assets')) 'Release workflow must build Linux release assets.'
     Assert-True ($workflow.Contains('linux-release-assets')) 'Release workflow must transfer Linux assets into the publish job.'
     Assert-True ($workflow.Contains('name: Expose PowerShell Core to MSBuild targets')) 'Linux MSBuild targets must be able to invoke pwsh as powershell.'
+    Assert-True ($workflow.Contains('$manifestArguments = @{')) 'Release manifest arguments must use named hashtable splatting.'
+    Assert-True ($workflow.Contains('$manifestArguments.LinuxManifestPath = $linuxManifestPath')) 'Prerelease manifest arguments must include the Linux manifest path.'
+    Assert-True ($workflow.Contains('New-ReleaseManifest.ps1 @manifestArguments')) 'Release manifest must be generated from its named arguments.'
     Assert-True ($workflow.Contains("if: `${{ contains(inputs.version, '-') }}")) 'Linux assets must be built only for prereleases.'
     Assert-True ($workflow.Contains("needs.linux-assets.result == 'skipped'")) 'Stable releases must proceed when the Linux prerelease job is skipped.'
     Assert-True ($workflow.Contains('would overwrite an existing Windows package')) 'Linux asset copying must not overwrite Windows packages.'
@@ -366,7 +369,13 @@ function git {
     )
     ConvertTo-Json -InputObject $linuxComponents -Depth 10 |
         Set-Content -LiteralPath $linuxManifestPath -Encoding utf8NoBOM
-    $path = & $manifestScript -Version '2.0.0-beta.1' -AssetDirectory $directory -TemplatePath $template -LinuxManifestPath $linuxManifestPath
+    $manifestArguments = @{
+        Version = '2.0.0-beta.1'
+        AssetDirectory = $directory
+        TemplatePath = $template
+        LinuxManifestPath = $linuxManifestPath
+    }
+    $path = & $manifestScript @manifestArguments
     $manifest = @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable)
     Assert-True ($manifest.Count -eq 12) 'Unexpected number of release manifest entries.'
     $setup = @($manifest | Where-Object { $_.code -ceq 'setup2' })
