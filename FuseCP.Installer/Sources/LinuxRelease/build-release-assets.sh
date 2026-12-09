@@ -74,7 +74,7 @@ cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/App_Themes/Default/Images/l
     "$repository_root/FuseCP/Sources/FuseCP.WebPortal/bin/wwwroot/img/logo.png"
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$modules" \
-    -p:FuseCPEmbeddedPortalPublish=true
+    -p:FuseCPEmbeddedPortalPublish=true -p:BuildProjectReferences=false
 cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
 mkdir -p "$portal/DesktopModules"
 cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
