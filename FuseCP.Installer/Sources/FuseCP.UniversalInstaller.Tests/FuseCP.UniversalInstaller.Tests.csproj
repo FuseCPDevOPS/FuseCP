@@ -14,6 +14,20 @@
     <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.Console\FuseCP.UniversalInstaller.UI.Console.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="..\..\..\FuseCP\Tools\Install-ServerCertificateSigner.ps1">
+      <Link>Tools\Install-ServerCertificateSigner.ps1</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\FuseCP\Tools\Install-ServerCertificateActivator.ps1">
+      <Link>Tools\Install-ServerCertificateActivator.ps1</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\FuseCP\Tools\Initialize-ServerCertificateAuthority.ps1">
+      <Link>Tools\Initialize-ServerCertificateAuthority.ps1</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Web.Services\PortalEndpointBinding.cs" Link="PortalEndpointBinding.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerCertificateKeys.cs" Link="LinuxServerCertificateKeys.cs" />

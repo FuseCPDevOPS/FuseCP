@@ -50,11 +50,17 @@ Status snapshot: 2026-12-09. This is not a production-readiness assessment.
   the Linux asset builder passed `bash -n`, and scoped `git diff --check`
   passed. The focused run is not a full installer suite; Windows skips all
   Linux-only signer runtime tests. The earlier isolated `linux-x64` archives
-  and package fixtures do not validate this new GitHub artifact handoff, merged
-  release manifest, or attestations. The release workflow has not yet been
-  dispatched, so Linux package building, release publication, and live
-  attestation verification remain unvalidated. Do not run the old installed
-  signer setup command.
+  and package fixtures do not validate the GitHub artifact handoff, merged
+  manifest, or attestations. Workflow run
+  `48413591111` built and uploaded the Linux artifact but failed the Windows
+  verification step: 12 IIS site-naming cases lacked an isolated service
+  controller, and 3 prerequisite cases lacked the packaged certificate scripts
+  in test output. The test fixtures/output now include those dependencies; the
+  isolated full installer suite passed with 254 passed, 54 Linux-only skips,
+  and 0 failures, and solution synchronization passed. The release workflow
+  needs to be rerun; no tag or release was created by the failed run. Linux
+  release publication and live attestation verification remain unvalidated.
+  Do not run the old installed signer setup command.
 - On 2026-12-09, unintegrated signer and recovery staging gained 7z support in
   addition to ZIP. A selected-source full-package download helper re-resolves
   the release, compares its full-package metadata, downloads into private

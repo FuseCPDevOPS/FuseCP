@@ -557,15 +557,17 @@ the tag and a draft release, uploads the assets, and publishes the draft. It
 will not overwrite an existing tag. If publishing fails after the tag is
 created, inspect the tag and any draft release before retrying.
 
-Currently the workflow produces Windows x64 full packages and an installer archive,
-not an MSI; it skips WiX-based localization toolkit packaging as well. It does
-not build the unpublished WebDAV and differential-update archives. The build
-step reports its latest output periodically, with full logs after completion.
-It does not publish differential updates or Linux/macOS packages;
-those have not been validated. The Windows source selector, live mirror
-deployment, and installer self-update verification remain incomplete, so the
-published release is not yet an end-to-end replacement for the existing
-installer service.
+The workflow produces Windows x64 full packages and an installer archive, not
+an MSI; it skips WiX-based localization toolkit packaging as well. For
+prereleases, a separate Ubuntu job builds experimental Linux Server packages
+and the offline Portal/Enterprise bundle for publication alongside the
+platform-aware manifest. Stable releases remain Windows-only. Linux assets are
+not production-certified. The workflow does not build the unpublished WebDAV
+and differential-update archives. The build step reports its latest output
+periodically, with full logs after completion. The Windows source selector,
+live mirror deployment, and installer self-update verification remain
+incomplete, so the published release is not yet an end-to-end replacement for
+the existing installer service.
 
 Run the installer tests from the repository root:
 

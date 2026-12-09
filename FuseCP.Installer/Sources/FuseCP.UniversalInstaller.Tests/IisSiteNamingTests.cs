@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Versioning;
+using FuseCP.Providers.OS;
 using FuseCP.UniversalInstaller.Web;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RuntimeWebUtils = FuseCP.UniversalInstaller.Runtime.WebUtils;
@@ -53,11 +54,28 @@ public class IisSiteNamingTests
 		}
 	}
 
+	private sealed class FakeServiceController : ServiceController
+	{
+		public override bool IsInstalled => true;
+		public override IEnumerable<OSService> All() => Array.Empty<OSService>();
+		public override OSService Info(string serviceId) => null;
+		public override ServiceManager Install(ServiceDescription service) =>
+			throw new AssertFailedException("No service must be installed.");
+		public override void SystemReboot() =>
+			throw new AssertFailedException("No reboot is permitted.");
+		public override void ChangeStatus(string serviceId, OSServiceStatus status) =>
+			throw new AssertFailedException("No service status must change.");
+		public override void Remove(string serviceId) =>
+			throw new AssertFailedException("No service must be removed.");
+	}
+
 	private sealed class TestInstaller : WindowsInstaller
 	{
 		private readonly WebUtils webUtils;
+		private readonly FakeServiceController serviceController = new();
 		public TestInstaller(WebUtils webUtils) => this.webUtils = webUtils;
 		public override WebUtils WebUtils => webUtils;
+		public override ServiceController ServiceController => serviceController;
 		public int FirewallChanges { get; private set; }
 		public override void RemoveFirewallRule(string urls) => FirewallChanges++;
 	}
