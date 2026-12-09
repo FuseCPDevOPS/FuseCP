@@ -19,6 +19,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Reflection;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
@@ -44,6 +45,234 @@ public abstract class UnixInstaller : Installer
 	private bool _enterpriseWasRunningForUpdate;
 	private bool _signerWasRunningForUpdate;
 	protected virtual bool IsLinuxSystemd => IsLinux && IsSystemd;
+	protected virtual void ValidateLinuxSignerInstallation() =>
+		ValidateLinuxSignerAssets();
+
+	private void ValidateLinuxSignerAssets()
+	{
+		LinuxEnterpriseCertificateSignerService.ValidateInstallation();
+		LinuxEnterpriseCertificateSignerService.ValidateRecoveryInstallation();
+	}
+
+	[SupportedOSPlatform("linux")]
+	private sealed class PreparedSignerRelease : IDisposable
+	{
+		private readonly LinuxEnterpriseCertificateSignerRuntime.DownloadedFullPackage package;
+		public string SignerStage { get; set; }
+		public string RecoveryStage { get; set; }
+		public string Sha256 => package.Sha256;
+		public string Archive => package.Archive;
+
+		public PreparedSignerRelease(LinuxEnterpriseCertificateSignerRuntime.DownloadedFullPackage package,
+			string signerStage, string recoveryStage)
+		{
+			this.package = package;
+			SignerStage = signerStage;
+			RecoveryStage = recoveryStage;
+		}
+
+		public void Dispose()
+		{
+			if (!OperatingSystem.IsLinux())
+				throw new PlatformNotSupportedException("Linux signer package staging requires Linux.");
+			if (SignerStage != null && Directory.Exists(SignerStage))
+				LinuxEnterpriseCertificateSignerRuntime.DiscardStage(SignerStage);
+			if (RecoveryStage != null && Directory.Exists(RecoveryStage))
+				LinuxEnterpriseCertificateSignerRuntime.DiscardStage(
+					RecoveryStage, LinuxEnterpriseCertificateSignerRuntime.RecoveryRuntimeRoot);
+			package.Dispose();
+		}
+	}
+
+	private ComponentInfo GetLinuxSignerPackageComponent()
+	{
+		var selected = Settings.Installer.Component;
+		if (selected == null)
+			throw new InvalidOperationException("The selected release component is unavailable for Linux signer runtime installation.");
+		if (string.Equals(selected.ComponentCode, "portal-embedded", StringComparison.OrdinalIgnoreCase) ||
+			string.Equals(selected.ComponentCode, "enterprise server", StringComparison.OrdinalIgnoreCase))
+			return selected;
+		return Settings.Installer.InstalledComponents.FirstOrDefault(component =>
+			string.Equals(component.ComponentCode, "enterprise server", StringComparison.OrdinalIgnoreCase))
+			?? throw new InvalidOperationException("A selected Enterprise release is required to install the Linux signer runtime.");
+	}
+
+	private static string GetLinuxSignerPackagePrefix(ComponentInfo component) =>
+		string.Equals(component.ComponentCode, "portal-embedded", StringComparison.OrdinalIgnoreCase)
+			? "EmbeddedEnterprise/bin_dotnet"
+			: "bin_dotnet";
+
+	private PreparedSignerRelease DownloadAndStageSignerRelease(ComponentInfo component)
+	{
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("Linux signer package staging requires Linux.");
+		var package = LinuxEnterpriseCertificateSignerRuntime.DownloadSelectedFullPackageAsync(
+			Releases, component, cancellationToken: Cancel.Token).GetAwaiter().GetResult();
+		string signerStage = null;
+		string recoveryStage = null;
+		try
+		{
+			signerStage = LinuxEnterpriseCertificateSignerRuntime.StageVerifiedArchive(
+				package.Archive, package.Sha256, GetLinuxSignerPackagePrefix(component));
+			recoveryStage = LinuxEnterpriseCertificateSignerRuntime.StageVerifiedRecoveryArchive(
+				package.Archive, package.Sha256, "SignerRecovery",
+				LinuxEnterpriseCertificateSignerRuntime.RecoveryRuntimeRoot);
+			return new PreparedSignerRelease(package, signerStage, recoveryStage);
+		}
+		catch
+		{
+			if (signerStage != null && Directory.Exists(signerStage))
+				LinuxEnterpriseCertificateSignerRuntime.DiscardStage(signerStage);
+			if (recoveryStage != null && Directory.Exists(recoveryStage))
+				LinuxEnterpriseCertificateSignerRuntime.DiscardStage(
+					recoveryStage, LinuxEnterpriseCertificateSignerRuntime.RecoveryRuntimeRoot);
+			package.Dispose();
+			throw;
+		}
+	}
+
+	private void EnsureLinuxRecoveryRuntime(PreparedSignerRelease release, string dotnet)
+	{
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("The Linux signer recovery runtime requires Linux.");
+		bool recoveryRuntimeUpdated = false;
+		if (LinuxEnterpriseCertificateSignerRuntime.HasPublishedRecoveryRuntime())
+		{
+			string current = Path.Combine(LinuxEnterpriseCertificateSignerRuntime.RecoveryRuntimeRoot, "current");
+			string currentPackage = LinuxEnterpriseCertificateSignerRuntime.GetVerifiedRecoveryPackageSha256(current);
+			if (string.Equals(currentPackage, release.Sha256, StringComparison.OrdinalIgnoreCase))
+				LinuxEnterpriseCertificateSignerRuntime.DiscardStage(
+					release.RecoveryStage, LinuxEnterpriseCertificateSignerRuntime.RecoveryRuntimeRoot);
+			else
+			{
+				LinuxEnterpriseCertificateSignerRuntime.ReplaceVerifiedRecovery(
+					release.RecoveryStage, release.Sha256,
+					LinuxEnterpriseCertificateSignerRuntime.RecoveryRuntimeRoot);
+				recoveryRuntimeUpdated = true;
+			}
+		}
+		else
+		{
+			LinuxEnterpriseCertificateSignerRuntime.PublishVerifiedRecoveryFresh(
+				release.RecoveryStage, release.Sha256,
+				LinuxEnterpriseCertificateSignerRuntime.RecoveryRuntimeRoot);
+		}
+		release.RecoveryStage = null;
+		LinuxEnterpriseCertificateSignerService.InstallRecovery(
+			LinuxEnterpriseCertificateSignerRuntime.CurrentRecoveryAssembly(), dotnet);
+		LinuxEnterpriseCertificateSignerService.ReloadSystemd();
+		LinuxEnterpriseCertificateSignerService.EnableRecoveryService();
+		if (recoveryRuntimeUpdated)
+			LinuxEnterpriseCertificateSignerService.RestartRecoveryService();
+	}
+
+	protected virtual void EnsureFreshLinuxSignerRuntime()
+	{
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("The isolated signer runtime requires Linux.");
+		using var lifetime = LinuxEnterpriseCertificateSignerRuntime.AcquireUpgradeLifetime();
+		using var release = DownloadAndStageSignerRelease(GetLinuxSignerPackageComponent());
+		string dotnet = Shell.Find("dotnet")
+			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found.");
+		if (LinuxEnterpriseCertificateSignerRuntime.HasPublishedRuntime())
+		{
+			LinuxEnterpriseCertificateSignerRuntime.VerifyVerifiedRuntime(
+				Path.Combine(LinuxEnterpriseCertificateSignerRuntime.RuntimeRoot, "current"), release.Sha256);
+			LinuxEnterpriseCertificateSignerRuntime.DiscardStage(release.SignerStage);
+		}
+		else
+		{
+			LinuxEnterpriseCertificateSignerRuntime.PublishVerifiedFresh(release.SignerStage, release.Sha256);
+		}
+		release.SignerStage = null;
+		EnsureLinuxRecoveryRuntime(release, dotnet);
+	}
+
+	protected virtual void RunLinuxSignerRuntimeUpgrade(Action installer)
+	{
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("The isolated signer runtime requires Linux.");
+		bool transactionStarted = false;
+		var service = new LinuxEnterpriseCertificateSignerService.SystemdSignerControl();
+		try
+		{
+			using (LinuxEnterpriseCertificateSignerRuntime.AcquireUpgradeLifetime())
+			{
+				var component = GetLinuxSignerPackageComponent();
+				using var release = DownloadAndStageSignerRelease(component);
+				string dotnet = Shell.Find("dotnet")
+					?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found.");
+				if (!LinuxEnterpriseCertificateSignerRuntime.HasPublishedRuntime())
+				{
+					LinuxEnterpriseCertificateSignerRuntime.PublishVerifiedFresh(release.SignerStage, release.Sha256);
+					release.SignerStage = null;
+					release.SignerStage = LinuxEnterpriseCertificateSignerRuntime.StageVerifiedArchive(
+						release.Archive, release.Sha256, GetLinuxSignerPackagePrefix(component));
+				}
+				else
+					LinuxEnterpriseCertificateSignerRuntime.VerifyVerifiedRuntime(
+						Path.Combine(LinuxEnterpriseCertificateSignerRuntime.RuntimeRoot, "current"));
+
+				EnsureLinuxRecoveryRuntime(release, dotnet);
+				InstallLinuxSignerAssets(dotnet);
+				bool wasRunning;
+				using (var lease = LinuxEnterpriseCertificateSignerRuntime.AcquireUpgradeLease())
+				{
+					transactionStarted = true;
+					// Stop even if initially inactive: a concurrent start may have raced the state probe.
+					wasRunning = lease.PrepareAndStopSigner(release.SignerStage, release.Sha256, service);
+					release.SignerStage = null;
+					installer();
+					lease.SwitchToCandidate();
+				}
+				if (wasRunning)
+				{
+					service.Start();
+					if (!service.IsRunning)
+						throw new InvalidOperationException("The signer service did not resume after its runtime upgrade.");
+				}
+				using var commitLease = LinuxEnterpriseCertificateSignerRuntime.AcquireUpgradeLease();
+				commitLease.Commit();
+			}
+		}
+		catch (Exception updateError)
+		{
+			if (!transactionStarted)
+				throw;
+			try
+			{
+				LinuxEnterpriseCertificateSignerRuntime.RecoverInterruptedUpgrade(service);
+			}
+			catch (Exception recoveryError)
+			{
+				throw new AggregateException(
+					"The Enterprise operation failed and automatic signer runtime recovery remains pending.",
+					updateError, recoveryError);
+			}
+			throw;
+		}
+	}
+
+	private static void InstallLinuxSignerAssets(string dotnet)
+	{
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("The isolated signer runtime requires Linux.");
+		LinuxEnterpriseCertificateSignerService.Install(
+			LinuxEnterpriseCertificateSignerRuntime.CurrentAssembly(), dotnet,
+			recoveryCommand: LinuxEnterpriseCertificateSignerService.RecoveryCommand);
+		LinuxEnterpriseCertificateSignerService.ReloadSystemd();
+	}
+
+	private static void EnsureLinuxSignerRuntimeForRemoval(
+		LinuxEnterpriseCertificateSignerRuntime.UpgradeLease lease)
+	{
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("The isolated signer runtime requires Linux.");
+		LinuxEnterpriseCertificateSignerService.ValidateRemoval();
+		LinuxEnterpriseCertificateSignerService.ValidateRecoveryRemoval();
+		if (lease.GetRecoveryState() != LinuxEnterpriseCertificateSignerRuntime.RecoveryState.Clean)
+			throw new InvalidOperationException("Recover the interrupted signer runtime upgrade before removing Enterprise.");
+	}
 
 	public virtual void InstallAspNetCoreSharedServer()
 	{
@@ -351,12 +580,30 @@ public abstract class UnixInstaller : Installer
 	{
 		if (IsLinuxSystemd)
 		{
-			StopAndDisableSigner();
-			LinuxEnterpriseCertificateSignerService.Remove();
-			if (ServiceUnitExists(UnixEnterpriseServerServiceId))
-				RemoveService(UnixEnterpriseServerServiceId);
-			RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
-			Shell.Exec("systemctl daemon-reload");
+			if (IsSetupAction)
+			{
+				if (ServiceUnitExists(UnixEnterpriseServerServiceId))
+					RemoveService(UnixEnterpriseServerServiceId);
+				RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
+				Shell.Exec("systemctl daemon-reload");
+				return;
+			}
+			if (!OperatingSystem.IsLinux())
+				throw new PlatformNotSupportedException("The isolated signer runtime requires Linux.");
+			using (LinuxEnterpriseCertificateSignerRuntime.AcquireUpgradeLifetime())
+			using (var lease = LinuxEnterpriseCertificateSignerRuntime.AcquireUpgradeLease())
+			{
+				EnsureLinuxSignerRuntimeForRemoval(lease);
+				StopAndDisableSigner();
+				if (File.Exists(LinuxEnterpriseCertificateSignerService.RecoveryUnitPath()))
+					LinuxEnterpriseCertificateSignerService.DisableRecoveryService();
+				LinuxEnterpriseCertificateSignerService.Remove();
+				LinuxEnterpriseCertificateSignerService.RemoveRecovery();
+				if (ServiceUnitExists(UnixEnterpriseServerServiceId))
+					RemoveService(UnixEnterpriseServerServiceId);
+				RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
+				LinuxEnterpriseCertificateSignerService.ReloadSystemd();
+			}
 			return;
 		}
 		RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
@@ -367,25 +614,76 @@ public abstract class UnixInstaller : Installer
 	public override void UpdateEnterpriseServer()
 	{
 		if (IsLinuxSystemd)
-			CreateEnterpriseServerUser();
+		{
+			ValidateLinuxSignerInstallation();
+			RunLinuxSignerRuntimeUpgrade(() =>
+			{
+				CreateEnterpriseServerUser();
+				base.UpdateEnterpriseServer();
+			});
+			return;
+		}
 		base.UpdateEnterpriseServer();
+	}
+
+	public override void InstallEnterpriseServer()
+	{
+		if (IsLinuxSystemd)
+		{
+			ValidateLinuxSignerInstallation();
+			EnsureFreshLinuxSignerRuntime();
+		}
+		base.InstallEnterpriseServer();
+	}
+	public override void SetupEnterpriseServer()
+	{
+		if (IsLinuxSystemd)
+		{
+			ValidateLinuxSignerInstallation();
+			RunLinuxSignerRuntimeUpgrade(() => base.SetupEnterpriseServer());
+			return;
+		}
+		base.SetupEnterpriseServer();
 	}
 
 	public override void RemoveWebPortalWebsite()
 	{
 		if (IsLinuxSystemd)
 		{
+			if (IsSetupAction)
+			{
+				if (ServiceUnitExists(UnixPortalServiceId))
+					RemoveService(UnixPortalServiceId);
+				else
+					RemoveWebsite(UnixPortalServiceId, Settings.WebPortal);
+				return;
+			}
+			if (Settings.WebPortal.EmbedEnterpriseServer)
+			{
+				if (!OperatingSystem.IsLinux())
+					throw new PlatformNotSupportedException("The isolated signer runtime requires Linux.");
+				using (LinuxEnterpriseCertificateSignerRuntime.AcquireUpgradeLifetime())
+				using (var lease = LinuxEnterpriseCertificateSignerRuntime.AcquireUpgradeLease())
+				{
+					EnsureLinuxSignerRuntimeForRemoval(lease);
+					if (ServiceUnitExists(UnixPortalServiceId))
+						RemoveService(UnixPortalServiceId);
+					else
+						RemoveWebsite(UnixPortalServiceId, Settings.WebPortal);
+					StopAndDisableSigner();
+					if (File.Exists(LinuxEnterpriseCertificateSignerService.RecoveryUnitPath()))
+						LinuxEnterpriseCertificateSignerService.DisableRecoveryService();
+					LinuxEnterpriseCertificateSignerService.Remove();
+					LinuxEnterpriseCertificateSignerService.RemoveRecovery();
+					LinuxEnterpriseCertificateSignerService.ReloadSystemd();
+				}
+				return;
+			}
 			if (ServiceUnitExists(UnixPortalServiceId))
 				RemoveService(UnixPortalServiceId);
 			else
 				RemoveWebsite(UnixPortalServiceId, Settings.WebPortal);
-
-			if (Settings.WebPortal.EmbedEnterpriseServer)
-			{
-				StopAndDisableSigner();
-				LinuxEnterpriseCertificateSignerService.Remove();
-			}
-			Shell.Exec("systemctl daemon-reload");
+			LinuxEnterpriseCertificateSignerService.ReloadSystemd();
 			return;
 		}
 		RemoveWebsite(UnixPortalServiceId, Settings.WebPortal);
@@ -402,6 +700,44 @@ public abstract class UnixInstaller : Installer
 
 		if (ServiceUnitExists(UnixPortalServiceId))
 			throw new InvalidOperationException("A Portal systemd service already exists; it will not be overwritten.");
+	}
+	public override void InstallFreshEmbeddedWebPortal()
+	{
+		if (IsLinuxSystemd && IsInstallAction)
+		{
+			ValidateLinuxSignerInstallation();
+			EnsureFreshLinuxSignerRuntime();
+		}
+		base.InstallFreshEmbeddedWebPortal();
+	}
+	public override void InstallWebPortal()
+	{
+		if (IsLinuxSystemd && Settings.WebPortal.EmbedEnterpriseServer)
+		{
+			ValidateLinuxSignerInstallation();
+			EnsureFreshLinuxSignerRuntime();
+		}
+		base.InstallWebPortal();
+	}
+	public override void UpdateWebPortal()
+	{
+		if (IsLinuxSystemd && Settings.WebPortal.EmbedEnterpriseServer)
+		{
+			ValidateLinuxSignerInstallation();
+			RunLinuxSignerRuntimeUpgrade(() => base.UpdateWebPortal());
+			return;
+		}
+		base.UpdateWebPortal();
+	}
+	public override void SetupWebPortal()
+	{
+		if (IsLinuxSystemd && Settings.WebPortal.EmbedEnterpriseServer)
+		{
+			ValidateLinuxSignerInstallation();
+			RunLinuxSignerRuntimeUpgrade(() => base.SetupWebPortal());
+			return;
+		}
+		base.SetupWebPortal();
 	}
 	public override void InstallWebPortalPrerequisites()
 	{
@@ -439,13 +775,9 @@ public abstract class UnixInstaller : Installer
 	}
 	protected virtual void InstallLinuxEmbeddedEnterpriseSignerAssets()
 	{
-		string assembly = Path.Combine(Settings.EnterpriseServer.InstallPath,
-			"bin_dotnet", "FuseCP.EnterpriseServer.dll");
-		if (!File.Exists(assembly) && !Debugger.IsAttached)
-			throw new FileNotFoundException($"The embedded Enterprise assembly {assembly} was not found.");
 		string dotnet = Shell.Find("dotnet")
 			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found.");
-		LinuxEnterpriseCertificateSignerService.Install(assembly, dotnet);
+		InstallLinuxSignerAssets(dotnet);
 	}
 	private SystemdServiceDescription CreatePortalService()
 	{
@@ -525,9 +857,8 @@ public abstract class UnixInstaller : Installer
 		SetEnterpriseServerFilePermissions();
 		SetEnterpriseServerFileOwner();
 		var service = CreateEnterpriseServerService();
-		LinuxEnterpriseCertificateSignerService.Install(
-			Path.Combine(Settings.EnterpriseServer.InstallPath, "bin_dotnet", "FuseCP.EnterpriseServer.dll"),
-			Shell.Find("dotnet") ?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found."));
+		InstallLinuxSignerAssets(Shell.Find("dotnet")
+			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found."));
 		RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
 		InstallService(service);
 	}
@@ -563,8 +894,7 @@ public abstract class UnixInstaller : Installer
 		var service = CreateEnterpriseServerService();
 		string dotnet = Shell.Find("dotnet")
 			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found.");
-		string assembly = Path.Combine(Settings.EnterpriseServer.InstallPath, "bin_dotnet", "FuseCP.EnterpriseServer.dll");
-		LinuxEnterpriseCertificateSignerService.Install(assembly, dotnet);
+		InstallLinuxSignerAssets(dotnet);
 		RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
 
 		if (ServiceUnitExists(UnixEnterpriseServerServiceId))

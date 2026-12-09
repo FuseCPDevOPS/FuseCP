@@ -6,6 +6,8 @@
 // (at your option) any later version.
 
 using System;
+using System.Buffers.Binary;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Net.Sockets;
@@ -17,6 +19,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using FuseCP.Providers.OS;
+using Microsoft.Win32.SafeHandles;
 using UnixFileMode = System.IO.UnixFileMode;
 
 namespace FuseCP.EnterpriseServer
@@ -29,6 +32,18 @@ namespace FuseCP.EnterpriseServer
 		private const string SocketPath = SocketDirectory + "/signer.sock";
 		private const int MaximumCredentialBytes = 65536;
 		private const int IoTimeoutMilliseconds = 10000;
+		private const int AtCurrentWorkingDirectory = -100;
+		private const int AtEmptyPath = 0x1000;
+		private const int OpenDirectory = 0x10000;
+		private const int OpenNoFollow = 0x20000;
+		private const int OpenCloseOnExec = 0x80000;
+		private const int OpenNonBlocking = 0x800;
+		private const ushort FileTypeMask = 0xF000;
+		private const ushort DirectoryType = 0x4000;
+		private const ushort RegularFileType = 0x8000;
+		private const ushort UnsafeDirectoryMode = 0xE12;
+		private const ushort SystemdCredentialMode = 0x120;
+		private const uint RequiredStatxFields = 0xF;
 
 		public static void RunAsService(string[] args)
 		{
@@ -43,12 +58,12 @@ namespace FuseCP.EnterpriseServer
 			if (!string.Equals(directory, CredentialsDirectory, StringComparison.Ordinal))
 				throw new InvalidOperationException("The Linux signer requires its systemd-provided credentials.");
 
-			byte[] password = ReadCredential(directory, "ca-password");
+			byte[] password = ReadCredential(directory, "ca-password", GetEffectiveUserId());
 			X509Certificate2 authority;
 			try
 			{
-				byte[] certificate = ReadCredential(directory, "ca-certificate");
-				byte[] encryptedKey = ReadCredential(directory, "ca-private-key");
+				byte[] certificate = ReadCredential(directory, "ca-certificate", GetEffectiveUserId());
+				byte[] encryptedKey = ReadCredential(directory, "ca-private-key", GetEffectiveUserId());
 				authority = LinuxServerCertificateAuthority.Open(certificate, encryptedKey, password);
 			}
 			finally
@@ -124,21 +139,77 @@ namespace FuseCP.EnterpriseServer
 			};
 		}
 
-		private static byte[] ReadCredential(string directory, string name)
+		internal static byte[] ReadCredential(string directory, string name, uint signerUid)
 		{
-			string path = Path.Combine(directory, name);
-			if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0 ||
-				(File.GetUnixFileMode(path) & (UnixFileMode.GroupRead | UnixFileMode.GroupWrite |
-					UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite |
-					UnixFileMode.OtherExecute)) != 0)
+			if (signerUid == 0 || name != Path.GetFileName(name) ||
+				string.IsNullOrEmpty(name) || name == "." || name == "..")
+				throw new InvalidOperationException("The systemd signer credential identity or name is invalid.");
+
+			using SafeFileHandle parent = OpenCredentialHandle(AtCurrentWorkingDirectory, directory,
+				OpenDirectory | OpenNoFollow | OpenCloseOnExec);
+			Statx parentStat = GetCredentialStat(parent);
+			if ((parentStat.Mode & FileTypeMask) != DirectoryType || parentStat.Uid != 0 ||
+				(parentStat.Mode & UnsafeDirectoryMode) != 0)
+				throw new InvalidOperationException("The systemd signer credential directory has unsafe permissions.");
+
+			using SafeFileHandle handle = OpenCredentialHandle(parent.DangerousGetHandle().ToInt32(), name,
+				OpenNoFollow | OpenCloseOnExec | OpenNonBlocking);
+			Statx stat = GetCredentialStat(handle);
+			if ((stat.Mode & FileTypeMask) != RegularFileType || stat.Uid != 0 || stat.LinkCount != 1 ||
+				(stat.Mode & 0xFFF) != SystemdCredentialMode || !HasExpectedCredentialAcl(handle, signerUid))
 				throw new InvalidOperationException("The systemd signer credential has unsafe permissions.");
-			using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+			using var file = new FileStream(handle, FileAccess.Read);
 			if (file.Length <= 0 || file.Length > MaximumCredentialBytes)
 				throw new InvalidDataException("The systemd signer credential has an invalid size.");
 			byte[] bytes = new byte[checked((int)file.Length)];
 			file.ReadExactly(bytes);
 			return bytes;
 		}
+
+		private static SafeFileHandle OpenCredentialHandle(int directory, string path, int flags)
+		{
+			int descriptor = OpenAt(directory, path, flags);
+			if (descriptor < 0)
+				throw new IOException("Cannot open a systemd signer credential safely.",
+					new Win32Exception(Marshal.GetLastPInvokeError()));
+			return new SafeFileHandle((IntPtr)descriptor, ownsHandle: true);
+		}
+
+		private static Statx GetCredentialStat(SafeFileHandle handle)
+		{
+			if (GetStatx(handle.DangerousGetHandle().ToInt32(), "", AtEmptyPath, RequiredStatxFields, out Statx stat) != 0)
+				throw new IOException("Cannot inspect a systemd signer credential.",
+					new Win32Exception(Marshal.GetLastPInvokeError()));
+			if ((stat.Mask & RequiredStatxFields) != RequiredStatxFields)
+				throw new InvalidOperationException("The systemd signer credential metadata is incomplete.");
+			return stat;
+		}
+
+		private static bool HasExpectedCredentialAcl(SafeFileHandle handle, uint signerUid)
+		{
+			byte[] acl = new byte[44];
+			nint length = GetFileXattr(handle.DangerousGetHandle().ToInt32(), "system.posix_acl_access",
+				acl, (nuint)acl.Length);
+			return length == acl.Length && IsExpectedCredentialAcl(acl, signerUid);
+		}
+
+		internal static bool IsExpectedCredentialAcl(ReadOnlySpan<byte> acl, uint signerUid)
+		{
+			if (acl.Length != 44 || BinaryPrimitives.ReadUInt32LittleEndian(acl) != 2)
+				return false;
+			// The group mode bits represent the ACL mask, not the owning group's permissions.
+			return IsAclEntry(acl, 4, 1, 4, uint.MaxValue) &&
+				IsAclEntry(acl, 12, 2, 4, signerUid) &&
+				IsAclEntry(acl, 20, 4, 0, uint.MaxValue) &&
+				IsAclEntry(acl, 28, 16, 4, uint.MaxValue) &&
+				IsAclEntry(acl, 36, 32, 0, uint.MaxValue);
+		}
+
+		private static bool IsAclEntry(ReadOnlySpan<byte> acl, int offset, ushort tag, ushort permissions, uint id) =>
+			BinaryPrimitives.ReadUInt16LittleEndian(acl.Slice(offset)) == tag &&
+			BinaryPrimitives.ReadUInt16LittleEndian(acl.Slice(offset + 2)) == permissions &&
+			BinaryPrimitives.ReadUInt32LittleEndian(acl.Slice(offset + 4)) == id;
 
 		private static Socket OpenListener()
 		{
@@ -241,5 +312,23 @@ namespace FuseCP.EnterpriseServer
 
 		[DllImport("libc", EntryPoint = "geteuid")]
 		private static extern uint GetEffectiveUserId();
+
+		[DllImport("libc", EntryPoint = "openat", SetLastError = true)]
+		private static extern int OpenAt(int directory, string path, int flags);
+
+		[DllImport("libc", EntryPoint = "statx", SetLastError = true)]
+		private static extern int GetStatx(int directory, string path, int flags, uint mask, out Statx stat);
+
+		[DllImport("libc", EntryPoint = "fgetxattr", SetLastError = true)]
+		private static extern nint GetFileXattr(int descriptor, string name, byte[] value, nuint size);
+
+		[StructLayout(LayoutKind.Explicit, Size = 256)]
+		private struct Statx
+		{
+			[FieldOffset(0)] public uint Mask;
+			[FieldOffset(16)] public uint LinkCount;
+			[FieldOffset(20)] public uint Uid;
+			[FieldOffset(28)] public ushort Mode;
+		}
 	}
 }

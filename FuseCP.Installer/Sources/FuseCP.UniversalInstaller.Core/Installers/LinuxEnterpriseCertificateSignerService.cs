@@ -7,10 +7,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Runtime.Versioning;
 using FuseCP.Providers.OS;
+using Mono.Unix.Native;
 using UnixFileMode = System.IO.UnixFileMode;
 
 namespace FuseCP.UniversalInstaller;
@@ -20,7 +22,78 @@ public static class LinuxEnterpriseCertificateSignerService
 	private const string ManagedMarker = "# Managed by the FuseCP Enterprise installer.";
 	public const string ServiceId = "fusecp-certificate-signer";
 	public const string SetupCommand = "/usr/local/sbin/fusecp-certificate-signer-setup";
+	public const string RecoveryServiceId = "fusecp-certificate-signer-recovery";
+	public const string RecoveryCommand = "/usr/local/sbin/fusecp-certificate-signer-recovery";
 	public const string UnitDirectory = "/etc/systemd/system";
+
+	[SupportedOSPlatform("linux")]
+	public sealed class SystemdSignerControl : LinuxEnterpriseCertificateSignerRuntime.ISignerServiceControl
+	{
+		private readonly string systemctl;
+		private readonly string unit;
+
+		public SystemdSignerControl(string systemctl = "/usr/bin/systemctl", string serviceId = ServiceId)
+		{
+			if (!Path.IsPathFullyQualified(systemctl))
+				throw new ArgumentException("The systemctl executable must have an absolute path.", nameof(systemctl));
+			if (string.IsNullOrEmpty(serviceId) ||
+				!Regex.IsMatch(serviceId, @"\A[a-zA-Z0-9][a-zA-Z0-9_.@-]*\z", RegexOptions.CultureInvariant))
+				throw new ArgumentException("The systemd service identifier is invalid.", nameof(serviceId));
+			this.systemctl = systemctl;
+			unit = serviceId + ".service";
+		}
+
+		public bool IsRunning
+		{
+			get
+			{
+				string result = Run("show", "--property=LoadState", "--property=ActiveState", unit);
+				string loadState = null;
+				string activeState = null;
+				foreach (string line in result.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+				{
+					string value = line.TrimEnd('\r');
+					if (value.StartsWith("LoadState=", StringComparison.Ordinal))
+						loadState = value.Substring("LoadState=".Length);
+					else if (value.StartsWith("ActiveState=", StringComparison.Ordinal))
+						activeState = value.Substring("ActiveState=".Length);
+				}
+				if (loadState != "loaded")
+					throw new InvalidOperationException($"Signer systemd unit is not loaded: {loadState ?? "unknown"}.");
+				return activeState switch
+				{
+					"active" or "reloading" or "refreshing" => true,
+					"inactive" or "failed" => false,
+					_ => throw new InvalidOperationException($"Unexpected signer systemd state: {activeState ?? "unknown"}.")
+				};
+			}
+		}
+
+		public void Stop() => Run("stop", unit);
+		public void Start() => Run("start", unit);
+
+		private string Run(params string[] arguments)
+		{
+			var start = new ProcessStartInfo(systemctl)
+			{
+				UseShellExecute = false,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true
+			};
+			foreach (string argument in arguments)
+				start.ArgumentList.Add(argument);
+			using var process = Process.Start(start)
+				?? throw new InvalidOperationException("Could not start systemctl for signer recovery.");
+			var stdout = process.StandardOutput.ReadToEndAsync();
+			var stderr = process.StandardError.ReadToEndAsync();
+			process.WaitForExit();
+			string output = stdout.GetAwaiter().GetResult();
+			string error = stderr.GetAwaiter().GetResult();
+			if (process.ExitCode != 0)
+				throw new InvalidOperationException($"systemctl {arguments[0]} failed for the signer (exit {process.ExitCode}): {error.Trim()}");
+			return output;
+		}
+	}
 
 	public static string NormalizeEnterpriseUser(string username)
 	{
@@ -68,7 +141,8 @@ public static class LinuxEnterpriseCertificateSignerService
 		string enterpriseAssembly,
 		string dotnetExecutable,
 		string unitDirectory = UnitDirectory,
-		string setupCommand = SetupCommand)
+		string setupCommand = SetupCommand,
+		string recoveryCommand = null)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(enterpriseAssembly);
 		ArgumentException.ThrowIfNullOrWhiteSpace(dotnetExecutable);
@@ -77,8 +151,10 @@ public static class LinuxEnterpriseCertificateSignerService
 
 		string assemblyPath = Path.GetFullPath(enterpriseAssembly);
 		string dotnetPath = Path.GetFullPath(dotnetExecutable);
-		string service = BuildServiceUnit(assemblyPath, dotnetPath);
+		string service = BuildServiceUnit(assemblyPath, dotnetPath, Path.GetFullPath(setupCommand),
+			recoveryCommand == null ? null : Path.GetFullPath(recoveryCommand));
 		string command = BuildSetupCommand(assemblyPath, dotnetPath);
+		ValidateInstallation(unitDirectory, setupCommand);
 		WriteManagedFile(UnitPath(unitDirectory), service, UnixFileMode.UserRead | UnixFileMode.UserWrite |
 			UnixFileMode.GroupRead | UnixFileMode.OtherRead);
 		WriteManagedFile(setupCommand, command, UnixFileMode.UserRead | UnixFileMode.UserWrite |
@@ -86,13 +162,139 @@ public static class LinuxEnterpriseCertificateSignerService
 			UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
 	}
 
+	public static void ValidateInstallation(string unitDirectory = UnitDirectory, string setupCommand = SetupCommand)
+	{
+		ValidateManagedFile(UnitPath(unitDirectory), "overwrite");
+		ValidateManagedFile(setupCommand, "overwrite");
+	}
+
 	public static void Remove(string unitDirectory = UnitDirectory, string setupCommand = SetupCommand)
 	{
+		ValidateRemoval(unitDirectory, setupCommand);
 		RemoveManagedFile(UnitPath(unitDirectory));
 		RemoveManagedFile(setupCommand);
 	}
 
-	private static string BuildServiceUnit(string enterpriseAssembly, string dotnetExecutable) =>
+	public static void ValidateRemoval(string unitDirectory = UnitDirectory, string setupCommand = SetupCommand)
+	{
+		ValidateManagedFile(UnitPath(unitDirectory), "remove");
+		ValidateManagedFile(setupCommand, "remove");
+	}
+
+	public static string RecoveryUnitPath(string unitDirectory = UnitDirectory) =>
+		Path.Combine(unitDirectory, RecoveryServiceId + ".service");
+
+	public static void ValidateRecoveryInstallation(string unitDirectory = UnitDirectory, string recoveryCommand = RecoveryCommand)
+	{
+		ValidateManagedFile(RecoveryUnitPath(unitDirectory), "overwrite");
+		ValidateManagedFile(recoveryCommand, "overwrite");
+	}
+
+	public static void InstallRecovery(string recoveryAssembly, string dotnetExecutable,
+		string unitDirectory = UnitDirectory, string recoveryCommand = RecoveryCommand)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(recoveryAssembly);
+		ArgumentException.ThrowIfNullOrWhiteSpace(dotnetExecutable);
+		if (!OperatingSystem.IsLinux())
+			throw new PlatformNotSupportedException("The Linux signer recovery service can only be installed on Linux.");
+		string commandPath = Path.GetFullPath(recoveryCommand);
+		string assemblyPath = Path.GetFullPath(recoveryAssembly);
+		string dotnetPath = Path.GetFullPath(dotnetExecutable);
+		ValidateRecoveryInstallation(unitDirectory, recoveryCommand);
+		WriteManagedFile(RecoveryUnitPath(unitDirectory), BuildRecoveryUnit(commandPath),
+			UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+		WriteManagedFile(commandPath, BuildRecoveryCommand(assemblyPath, dotnetPath),
+			UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+			UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+	}
+
+	public static void ValidateRecoveryRemoval(string unitDirectory = UnitDirectory, string recoveryCommand = RecoveryCommand)
+	{
+		ValidateManagedFile(RecoveryUnitPath(unitDirectory), "remove");
+		ValidateManagedFile(recoveryCommand, "remove");
+	}
+
+	public static void RemoveRecovery(string unitDirectory = UnitDirectory, string recoveryCommand = RecoveryCommand)
+	{
+		ValidateRecoveryRemoval(unitDirectory, recoveryCommand);
+		RemoveManagedFile(RecoveryUnitPath(unitDirectory));
+		RemoveManagedFile(recoveryCommand);
+	}
+
+	public static void ReloadSystemd(string systemctl = "/usr/bin/systemctl") =>
+		RunSystemctl(systemctl, "daemon-reload");
+
+	public static void EnableRecoveryService(string systemctl = "/usr/bin/systemctl") =>
+		RunSystemctl(systemctl, "enable", "--now", RecoveryServiceId + ".service");
+
+	public static void RestartRecoveryService(string systemctl = "/usr/bin/systemctl") =>
+		RunSystemctl(systemctl, "restart", RecoveryServiceId + ".service");
+
+	public static void DisableRecoveryService(string systemctl = "/usr/bin/systemctl") =>
+		RunSystemctl(systemctl, "disable", "--now", RecoveryServiceId + ".service");
+
+	private static void RunSystemctl(string systemctl, params string[] arguments)
+	{
+		if (!Path.IsPathFullyQualified(systemctl))
+			throw new ArgumentException("The systemctl executable must have an absolute path.", nameof(systemctl));
+		var start = new ProcessStartInfo(systemctl)
+		{
+			UseShellExecute = false,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true
+		};
+		foreach (string argument in arguments)
+			start.ArgumentList.Add(argument);
+		using var process = Process.Start(start)
+			?? throw new InvalidOperationException("Could not start systemctl for signer runtime lifecycle.");
+		var stdout = process.StandardOutput.ReadToEndAsync();
+		var stderr = process.StandardError.ReadToEndAsync();
+		process.WaitForExit();
+		string output = stdout.GetAwaiter().GetResult();
+		string error = stderr.GetAwaiter().GetResult();
+		if (process.ExitCode != 0)
+			throw new InvalidOperationException($"systemctl {arguments[0]} failed for signer runtime lifecycle (exit {process.ExitCode}): {(error + output).Trim()}");
+	}
+
+	[SupportedOSPlatform("linux")]
+	private static string BuildRecoveryUnit(string recoveryCommand) =>
+		$$"""
+		{{ManagedMarker}}
+		[Unit]
+		Description=FuseCP Enterprise certificate signer runtime recovery
+		StartLimitIntervalSec=0
+
+		[Service]
+		Type=exec
+		User=root
+		ExecStart={{EscapeExecArgument(recoveryCommand)}} --linux-signer-runtime-watch
+		UMask=0077
+		LimitCORE=0
+		NoNewPrivileges=true
+		ProtectSystem=strict
+		ReadWritePaths={{LinuxEnterpriseCertificateSignerRuntime.RuntimeRoot}}
+		ProtectHome=true
+		PrivateTmp=true
+		PrivateDevices=true
+		RestrictAddressFamilies=AF_UNIX
+		Restart=always
+		RestartSec=5s
+
+		[Install]
+		WantedBy=multi-user.target
+		""" + Environment.NewLine;
+
+	private static string BuildRecoveryCommand(string recoveryAssembly, string dotnetExecutable) =>
+		BuildRuntimeGuard(recoveryAssembly, dotnetExecutable) + """
+		case "${1-}" in
+			--linux-signer-runtime-watch|--linux-signer-runtime-check) [ "$#" -eq 1 ] || exit 2 ;;
+			*) echo "Invalid signer recovery operation." >&2; exit 2 ;;
+		esac
+		exec /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin "$dotnet" "$assembly" "$1"
+		""";
+
+	private static string BuildServiceUnit(string enterpriseAssembly, string dotnetExecutable, string setupCommand,
+		string recoveryCommand) =>
 		$$"""
 		{{ManagedMarker}}
 		[Unit]
@@ -105,6 +307,8 @@ public static class LinuxEnterpriseCertificateSignerService
 		RuntimeDirectory=fusecp-certificate-signer
 		RuntimeDirectoryMode=0750
 		EnvironmentFile=/etc/fusecp/certificate-signer.conf
+		ExecStartPre={{EscapeExecArgument(setupCommand)}} --validate-signer-runtime
+		{{(recoveryCommand == null ? "" : $"ExecStartPre=+{EscapeExecArgument(recoveryCommand)} --linux-signer-runtime-check")}}
 		ExecStart={{EscapeExecArgument(dotnetExecutable)}} {{EscapeExecArgument(enterpriseAssembly)}} --linux-certificate-signer-service --enterprise-uid ${FUSECP_ENTERPRISE_UID}
 		LoadCredential=ca-certificate:/etc/fusecp/certificate-authority/authority.crt
 		LoadCredential=ca-private-key:/etc/fusecp/certificate-authority/authority.pk8
@@ -125,12 +329,54 @@ public static class LinuxEnterpriseCertificateSignerService
 		""" + Environment.NewLine;
 
 	private static string BuildSetupCommand(string enterpriseAssembly, string dotnetExecutable) =>
-		$"""
+		BuildRuntimeGuard(enterpriseAssembly, dotnetExecutable) + """
+		if [ "$#" -eq 1 ] && [ "$1" = --validate-signer-runtime ]; then
+			exit 0
+		fi
+		exec "$dotnet" "$assembly" --linux-certificate-signer-setup "$@"
+		""";
+
+	private static string BuildRuntimeGuard(string enterpriseAssembly, string dotnetExecutable) =>
+		$$"""
 		#!/bin/sh
 		set -eu
-		{ManagedMarker}
-		exec {EscapeShellArgument(dotnetExecutable)} {EscapeShellArgument(enterpriseAssembly)} --linux-certificate-signer-setup "$@"
-		""";
+		{{ManagedMarker}}
+		cd /
+		fail() {
+			echo "Signer setup requires root-owned, non-writable runtime files and parent directories; install a trusted isolated signer runtime first." >&2
+			exit 1
+		}
+		check_path() {
+			path=$1
+			while :; do
+				[ -e "$path" ] && [ ! -L "$path" ] || fail
+				unsafe=$(/usr/bin/find "$path" -maxdepth 0 \( ! -uid 0 -o -perm /7022 \) -print -quit) || fail
+				[ -z "$unsafe" ] || fail
+				[ "$path" = / ] && break
+				path=$(/usr/bin/dirname -- "$path")
+			done
+		}
+		check_tree() {
+			[ -d "$1" ] && [ ! -L "$1" ] || fail
+			unsafe=$(/usr/bin/find "$1" \
+				\( ! -type d ! -type f -o ! -uid 0 -o -perm /7022 -o \( -type f -links +1 \) \) -print -quit) || fail
+			[ -z "$unsafe" ] || fail
+		}
+		assembly={{EscapeShellArgument(enterpriseAssembly)}}
+		dotnet={{EscapeShellArgument(dotnetExecutable)}}
+		check_path "$(/usr/bin/dirname -- "$assembly")"
+		check_path "$(/usr/bin/dirname -- "$dotnet")"
+		[ -e "$dotnet" ] || fail
+		unsafe=$(/usr/bin/find "$dotnet" -maxdepth 0 ! -uid 0 -print -quit) || fail
+		[ -z "$unsafe" ] || fail
+		resolved_dotnet=$(/usr/bin/realpath -e -- "$dotnet") || fail
+		check_path "$resolved_dotnet"
+		dotnet_root=$(/usr/bin/dirname -- "$resolved_dotnet")
+		check_tree "$dotnet_root/host"
+		check_tree "$dotnet_root/shared"
+		check_tree "$(/usr/bin/dirname -- "$assembly")"
+		[ -f "$assembly" ] || fail
+		""" + Environment.NewLine;
 
 	internal static string EscapeExecArgument(string value) =>
 		"\"" + value.Replace("\\", "\\\\", StringComparison.Ordinal)
@@ -154,18 +400,13 @@ public static class LinuxEnterpriseCertificateSignerService
 		string fullPath = Path.GetFullPath(path);
 		string directory = Path.GetDirectoryName(fullPath)
 			?? throw new InvalidOperationException($"Could not determine parent directory for {fullPath}.");
+		ValidateManagedFile(fullPath, "overwrite");
 		Directory.CreateDirectory(directory);
-		if (File.Exists(fullPath))
-		{
-			FileAttributes attributes = File.GetAttributes(fullPath);
-			if ((attributes & FileAttributes.ReparsePoint) != 0 || !IsManagedFile(fullPath))
-				throw new InvalidOperationException($"Refusing to overwrite an unmanaged signer service file: {fullPath}");
-		}
 
 		string temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
 		try
 		{
-			File.WriteAllText(temporaryPath, content);
+			File.WriteAllText(temporaryPath, content.Replace("\r\n", "\n", StringComparison.Ordinal));
 			File.SetUnixFileMode(temporaryPath, mode);
 			File.Move(temporaryPath, fullPath, overwrite: true);
 		}
@@ -179,12 +420,43 @@ public static class LinuxEnterpriseCertificateSignerService
 	private static void RemoveManagedFile(string path)
 	{
 		string fullPath = Path.GetFullPath(path);
-		if (!File.Exists(fullPath))
-			return;
-		FileAttributes attributes = File.GetAttributes(fullPath);
-		if ((attributes & FileAttributes.ReparsePoint) != 0 || !IsManagedFile(fullPath))
-			throw new InvalidOperationException($"Refusing to remove an unmanaged signer service file: {fullPath}");
-		File.Delete(fullPath);
+		if (ValidateManagedFile(fullPath, "remove"))
+			File.Delete(fullPath);
+	}
+
+	private static bool ValidateManagedFile(string path, string operation)
+	{
+		string fullPath = Path.GetFullPath(path);
+		if (OperatingSystem.IsLinux())
+		{
+			if (Syscall.lstat(fullPath, out Stat stat) != 0)
+			{
+				Errno error = Stdlib.GetLastError();
+				if (error == Errno.ENOENT)
+					return false;
+				throw new IOException($"Could not inspect signer service file '{fullPath}': {error}.");
+			}
+			if ((stat.st_mode & FilePermissions.S_IFMT) != FilePermissions.S_IFREG || !IsManagedFile(fullPath))
+				throw new InvalidOperationException($"Refusing to {operation} an unmanaged signer service file: {fullPath}");
+			return true;
+		}
+
+		FileAttributes attributes;
+		try
+		{
+			attributes = File.GetAttributes(fullPath);
+		}
+		catch (FileNotFoundException)
+		{
+			return false;
+		}
+		catch (DirectoryNotFoundException)
+		{
+			return false;
+		}
+		if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0 || !IsManagedFile(fullPath))
+			throw new InvalidOperationException($"Refusing to {operation} an unmanaged signer service file: {fullPath}");
+		return true;
 	}
 
 	private static bool IsManagedFile(string path)

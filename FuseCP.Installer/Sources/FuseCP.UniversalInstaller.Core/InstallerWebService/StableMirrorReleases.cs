@@ -94,15 +94,19 @@ public sealed class StableMirrorReleases : IReleaseSource
 			?? throw new InvalidDataException("The stable mirror manifest is empty.");
 		if (entries.Length == 0) throw new InvalidDataException("The stable mirror manifest has no components.");
 
-		var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		var codePlatforms = new Dictionary<string, Platforms>(StringComparer.OrdinalIgnoreCase);
 		var components = new List<ComponentInfo>();
 		foreach (var entry in entries)
 		{
-			if (entry == null || string.IsNullOrWhiteSpace(entry.code) || !codes.Add(entry.code))
-				throw new InvalidDataException("The stable mirror manifest contains an invalid or duplicate component.");
+			if (entry == null || string.IsNullOrWhiteSpace(entry.code))
+				throw new InvalidDataException("The stable mirror manifest contains an invalid component.");
 			if (!string.Equals(entry.version, version, StringComparison.Ordinal) || entry.beta)
 				throw new InvalidDataException("The stable mirror manifest does not match the selected stable release.");
 			var component = new ComponentInfo(new ElementInfo(entry)) { Mirror = true };
+			if (codePlatforms.TryGetValue(component.ComponentCode, out var existingPlatforms) &&
+				(existingPlatforms & component.Platforms) != 0)
+				throw new InvalidDataException("The stable mirror manifest contains duplicate components for a platform.");
+			codePlatforms[component.ComponentCode] = existingPlatforms | component.Platforms;
 			ValidateFilename(component.FullFilePath);
 			ValidateHash(component.FullSha256);
 			if (!string.IsNullOrEmpty(component.UpgradeFilePath))
@@ -118,13 +122,17 @@ public sealed class StableMirrorReleases : IReleaseSource
 	public async Task<List<ComponentInfo>> GetAvailableComponentsAsync()
 	{
 		var components = await GetComponentsAsync(await GetLatestVersionAsync());
-		return components.Where(component => !string.Equals(component.ComponentCode, "setup2", StringComparison.OrdinalIgnoreCase)).ToList();
+		return components.Where(component => !component.AssetOnly &&
+			!string.Equals(component.ComponentCode, "setup2", StringComparison.OrdinalIgnoreCase) &&
+			component.SupportsPlatform(ComponentInfo.CurrentPlatform)).ToList();
 	}
 
 	public async Task<ComponentUpdateInfo> GetLatestComponentUpdateAsync(string componentCode)
 	{
 		var components = await GetComponentsAsync(await GetLatestVersionAsync());
-		return components.FirstOrDefault(component => component.ComponentCode == componentCode);
+		return components.FirstOrDefault(component =>
+			string.Equals(component.ComponentCode, componentCode, StringComparison.OrdinalIgnoreCase) &&
+			component.SupportsPlatform(ComponentInfo.CurrentPlatform));
 	}
 
 	public async Task<ComponentUpdateInfo> GetComponentUpdateAsync(string componentCode, string version)
@@ -132,7 +140,9 @@ public sealed class StableMirrorReleases : IReleaseSource
 		var latest = await GetLatestVersionAsync();
 		if (!GitHubReleases.IsUpdateAvailable(version, latest)) return null;
 		var components = await GetComponentsAsync(latest);
-		return components.FirstOrDefault(component => component.ComponentCode == componentCode &&
+		return components.FirstOrDefault(component =>
+			string.Equals(component.ComponentCode, componentCode, StringComparison.OrdinalIgnoreCase) &&
+			component.SupportsPlatform(ComponentInfo.CurrentPlatform) &&
 			!string.IsNullOrWhiteSpace(component.UpgradeFilePath));
 	}
 
@@ -140,7 +150,9 @@ public sealed class StableMirrorReleases : IReleaseSource
 	{
 		if (!string.IsNullOrEmpty(version) && version[0] != 'v') version = "v" + version;
 		var components = await GetComponentsAsync(version);
-		return components.FirstOrDefault(component => component.ComponentCode == componentCode);
+		return components.FirstOrDefault(component =>
+			string.Equals(component.ComponentCode, componentCode, StringComparison.OrdinalIgnoreCase) &&
+			component.SupportsPlatform(ComponentInfo.CurrentPlatform));
 	}
 
 	public Uri GetDownloadUri(RemoteFile file)

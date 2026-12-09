@@ -104,6 +104,24 @@ public class Program
 	{
 		try
 		{
+			if (args.Any(arg => arg.Equals("--linux-signer-runtime-watch", StringComparison.OrdinalIgnoreCase) ||
+				arg.Equals("--linux-signer-runtime-recover", StringComparison.OrdinalIgnoreCase) ||
+				arg.Equals("--linux-signer-runtime-check", StringComparison.OrdinalIgnoreCase)))
+			{
+				if (args.Length != 1)
+					throw new ArgumentException("Linux signer runtime maintenance does not accept additional arguments.");
+				if (!OperatingSystem.IsLinux())
+					throw new PlatformNotSupportedException("Linux signer runtime maintenance requires Linux.");
+				if (args[0].Equals("--linux-signer-runtime-watch", StringComparison.OrdinalIgnoreCase))
+					LinuxEnterpriseCertificateSignerRuntime.WatchForInterruptedUpgrades(
+						new LinuxEnterpriseCertificateSignerService.SystemdSignerControl(), CancellationToken.None);
+				else if (args[0].Equals("--linux-signer-runtime-recover", StringComparison.OrdinalIgnoreCase))
+					LinuxEnterpriseCertificateSignerRuntime.RecoverInterruptedUpgrade(
+						new LinuxEnterpriseCertificateSignerService.SystemdSignerControl());
+				else
+					LinuxEnterpriseCertificateSignerRuntime.EnsureSignerMayStart();
+				return;
+			}
 			if (args.Any(arg => arg.Equals("-linux-server-setup", StringComparison.OrdinalIgnoreCase)))
 			{
 				if (args.Length != 1)

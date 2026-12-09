@@ -185,10 +185,19 @@ public abstract partial class Installer
 		var runtimeConfig = JObject.Parse(File.ReadAllText(runtimeConfigPath));
 		if (!string.Equals((string)runtimeConfig["runtimeOptions"]?["tfm"], "net10.0", StringComparison.OrdinalIgnoreCase))
 			throw new InvalidDataException($"The Linux Portal package contains a non-.NET 10 {assemblyName} payload.");
-		if (assemblyName == "FuseCP.WebPortal" &&
-			(!File.Exists(Path.Combine(binaryDirectory, "App_Data", "SiteSettings.config")) ||
-			 !File.Exists(Path.Combine(binaryDirectory, "Default.aspx"))))
-			throw new InvalidDataException("The Linux Portal package is missing required published web content.");
+		if (assemblyName == "FuseCP.WebPortal")
+		{
+			foreach (string file in new[]
+			{
+				"FuseCP.Portal.Modules.dll", "Web.config", "Default.aspx",
+				Path.Combine("App_Data", "SiteSettings.config"),
+				Path.Combine("DesktopModules", "FuseCP", "Login.ascx"),
+				Path.Combine("DesktopModules", "FuseCP", "App_LocalResources", "Login.ascx.resx"),
+				Path.Combine("DesktopModules", "FuseCP", "SkinControls", "ThemeScripts.ascx")
+			})
+				if (!File.Exists(Path.Combine(binaryDirectory, file)))
+					throw new InvalidDataException($"The Linux Portal package is missing required published content: {file}.");
+		}
 	}
 
 	public virtual void RemoveWebPortalWebsite() {

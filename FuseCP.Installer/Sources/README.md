@@ -80,6 +80,12 @@ The **Build** workflow (`deploy-release.yaml`) can also be run manually with
 as a separate Actions artifact. It includes SHA-256 checksums and a warning;
 these are not published release assets and are intended only for disposable
 test machines.
+The **Publish release** workflow (`publish-release.yaml`) builds Linux assets
+for prereleases and merges the embedded Portal/Enterprise archives, `Setup2`,
+Server `.deb`/`.rpm` packages, and offline bundle into the release assets and
+platform-aware `release.json`. Stable releases remain Windows-only. Linux
+assets are experimental and not production-certified; the release workflow
+must pass its package and attestation checks before any prerelease is published.
 Package metadata encodes prerelease identifiers to preserve SemVer ordering in
 both package managers. Artifact filenames use the release version, except that
 versions longer than 200 characters use its SHA-256 digest instead.
@@ -91,20 +97,31 @@ the Enterprise web service as `fusecp-enterpriseserver.service`, rather than
 hosting Enterprise in the shared ASP.NET Core service. A prior `root` account
 selection is migrated to the dedicated account; removal preserves that account
 until an administrator confirms it is unused. Enterprise setup also installs
-the protected signer unit and root-only setup command at
+the signer unit and root-required setup command at
 `/usr/local/sbin/fusecp-certificate-signer-setup`. The signer unit is disabled
 and stopped; setup does not create CA state or start/enable the signer.
 
-The signer and Enterprise service must run on the same Linux host. Run
-`sudo fusecp-certificate-signer-setup` after Enterprise installation. Setup
-requires the Enterprise service to use an explicit non-root account, creates a
-dedicated non-root signer account and socket group, and writes the signer UID
-and CA thumbprint into an Enterprise unit drop-in. It configures the Enterprise
-process with the socket group without changing the account's global group
-membership. Setup requires systemd 250 or newer and `systemd-creds`; it never
-enables, starts, or restarts services. Review the result, restart Enterprise so
-it receives the new environment and group, then enable/start
-`fusecp-certificate-signer.service` when ready.
+The signer and Enterprise service must run on the same Linux host. The installer
+source now stages signer and recovery code from the selected, checksum-verified
+full package into separate protected runtimes. Fresh Enterprise/embedded Portal
+install and setup/update paths install a root-owned recovery service; setup and
+updates use the runtime transaction to preserve the signer enabled state and
+restart it only if it was running. Explicit Enterprise removal removes managed
+service assets while preserving CA data and protected runtime files. The
+experimental Linux package builder now includes the `SignerRecovery/` payload
+in both embedded and standalone Enterprise full archives.
+
+These are implementation and packaging-fixture results, not release readiness.
+Do not run the existing installed signer setup command: it predates the
+isolated runtime and may still invoke Enterprise code from an application
+directory writable by Portal or Enterprise. The installer-managed setup
+requires an explicit non-root Enterprise account, creates a dedicated non-root
+signer account and socket group, and writes the signer UID and CA thumbprint
+into an Enterprise unit drop-in. It configures the Enterprise process with the
+socket group without changing global group membership. Setup requires systemd
+250 or newer and `systemd-creds`; it does not enable or start the signer.
+Review the result, restart Enterprise so it receives the new environment and
+group, then enable/start `fusecp-certificate-signer.service` when ready.
 
 Setup prompts for a confirmed CA passphrase (32-1024 UTF-8 bytes). The CA key
 is stored only as encrypted PKCS#8 (PBES2/PBKDF2-HMAC-SHA384/AES-256-CBC);
@@ -119,13 +136,101 @@ Enterprise UID and thumbprint, and review pending certificate operations before
 resuming service. Setup refuses to overwrite existing or partial state; inspect
 and recover such state manually rather than rerunning setup blindly.
 
-Signer provisioning and the Enterprise-owned systemd units do not have a
-disposable-target end-to-end validation yet. Real systemd credential delivery,
-package installation/upgrade behavior, enrollment, interrupted-operation
-recovery, and scheduled renewal with live reload still require validation on a
-disposable target system. Self-signed HTTPS and certificate pin tests do not
-validate managed enrollment or renewal.
+Signer provisioning on a disposable Ubuntu VM created distinct non-root
+identities and a host-encrypted credential, but the signer could not traverse
+the installed Enterprise binary directory. A manually assembled, root-owned
+test runtime allowed a real signer to start with systemd credentials after
+the ACL validation fix; this temporary runtime is not the installer runtime.
+Do not grant it the Portal file group as a workaround. Real installation from
+the generated standalone package, execution through the installed recovery
+systemd unit (including reboot recovery), enrollment, and scheduled renewal with
+live reload still require end-to-end validation. Self-signed HTTPS and
+certificate pin tests do not validate managed enrollment or renewal.
+Newly generated signer setup commands and units now reject signer and .NET host
+or shared-framework runtime paths that are not root-owned and protected from
+non-root writes, including symbolic links and hard-linked files in those
+runtime trees. Existing installed commands and units are not automatically
+updated by this source change until the installer-managed setup/update runs.
+The guard alone does not establish package provenance.
 The current Enterprise-owned unit/setup-command tests pass 4/4 under WSL.
+The CI-selected installer and certificate fixture filter passed 87/87 as root
+on a disposable Ubuntu VM using the isolated Windows-built test assembly. This
+includes lifecycle preflight, protected runtime staging, package download,
+systemd adapter, interrupted-upgrade fixtures, and a regression test that
+stops a signer which starts concurrently after an initially inactive state
+probe. An isolated Windows run of the same filter passed 37 tests with 50
+Linux-only skips. A separate isolated
+`linux-x64` build assembled the actual Portal and standalone Enterprise
+archives; their release-manifest checksums and ZIP integrity were verified.
+The Setup2 build completed with one `NU1701` warning for
+`Microsoft.Data.SqlClient.SNI 6.0.3`.
+The standalone archive was then staged and published through the runtime helper
+into temporary root-owned runtime directories on the disposable VM. This did
+not install the package or exercise a unit under the systemd manager, reboot, or
+certificate lifecycle. An isolated probe started an upgrade from the staged
+checksum-verified code-only package, killed the upgrader after the candidate
+runtime switch, and invoked the staged recovery-host CLI inside a private mount
+namespace. A subsequent probe generated the recovery unit and protected wrapper
+using the production service helper; `systemd-analyze verify` accepted the unit
+with only unrelated host XFS-accounting warnings. The generated wrapper then ran
+with its normal sanitized environment in a private mount namespace and restored
+the previous verified runtime, cleared the journal, and resumed the fixture
+signer from active-but-disabled state. A `/usr/bin/systemctl` shim observed
+stop/show/start/show and no enable/disable calls; the live Portal remained
+active. This validates unit syntax and wrapper/recovery execution after process
+death, but not installation through the real systemd manager, reboot recovery,
+an installed-package lifecycle, or certificate enrollment and renewal.
+The staging helper copies a ZIP or 7z archive into private storage, checks the
+selected release's full-package SHA-256, and extracts only signer or recovery
+code. It records a protected inventory of extracted file hashes and verifies
+the inventory and package checksum before publication or recovery. This detects
+subsequent file changes but does not independently authenticate the release
+manifest or protect against an administrator modifying both files and inventory.
+Fresh runtime publication uses Linux atomic no-replace rename and fails if the
+platform or filesystem does not support it. An isolated fixture connected a
+verified published runtime to generated signer assets and ran their guard with
+a fake .NET host; it did not install or start the real signer.
+The runtime transaction and recovery primitive journals candidate and
+rollback-ready states, locks concurrent managers, and restores a verified
+previous runtime. Installer setup/update paths invoke this transaction. Fake
+service controls cover stopped and running states and failed stop/start retries.
+Installer code installs a systemd recovery watcher and privileged nonblocking
+signer-start guard. A disposable systemd fixture using a stand-in signer restored
+the previous runtime after SIGKILL, retried a failed signer start, and preserved
+the disabled unit state. It did not use the installed signer or recovery host.
+An earlier disposable Linux probe killed a separate
+process after its runtime switch and restored the previous verified runtime
+after the lock was released. That probe did not start or stop the signer; reboot
+and installed signer service-state recovery remain untested. The integrated
+download helper re-resolves the selected release and downloads its
+checksum-verified full package rather than assuming an update archive contains
+a complete runtime.
+Offline fixtures exercise source, version and metadata mismatches, cancellation,
+checksum rejection, private permissions and cleanup; this does not authenticate
+the release manifest or establish release provenance.
+The experimental Linux package builder includes a separate framework-dependent
+recovery host in both the embedded Portal and standalone Enterprise archives.
+The runtime transaction holds a lifetime lock while its transaction lock is
+released for signer startup; fixtures verify lock release after a separate
+lock-holder process is killed. Both package archives were assembled from
+isolated `linux-x64` publishes and checked against their generated manifest
+hashes and ZIP CRCs. The standalone archive's 291-file signer runtime and
+219-file recovery runtime were staged, verified and published in temporary
+root-owned directories on the disposable Ubuntu VM, then removed. This validates
+the archive layout and staging code, not provenance of a published release:
+the manifest was generated alongside these local test archives. The installed
+recovery service, an actual installed-package upgrade, and reboot recovery
+remain unvalidated.
+The root-owned recovery coordinator is enabled independently of the signer by
+the installer source before an upgrade can create its journal. This ordering
+and actual installed recovery behavior still require disposable-host validation.
+Signer asset installation and removal now preflight both the unit and setup
+command for unmanaged files before changing either asset. Enterprise and
+embedded Portal removal also perform this check before stopping their services.
+Linux Enterprise and embedded Portal installation, setup/reconfiguration, and
+updates check for these conflicts before modifying application files or services.
+Signer runtime rollback does not make the Enterprise application/database
+update itself transactional.
 Package lifecycle tests and Debian/RPM version-build fixture archives also
 pass with the signer excluded from the Server package and legacy signer
 migration covered. Separate CA provisioning tests simulate account, systemd,
@@ -185,10 +290,9 @@ embedding. A separate experimental fresh-install path provisions an embedded
 Enterprise database on SQL Server, without creating an Enterprise IIS site.
 The scheduler runs in the embedded Portal process.
 
-The **Build** and **Test** workflows attempt to build an experimental Linux
-embedded-Portal offline bundle. The current publish is incomplete and the
-bundle job fails closed until the Portal module assembly, login markup, and
-WebForms configuration are supplied. Do not use previously built Linux
+The **Build** and **Test** workflows are configured to build an experimental Linux
+embedded-Portal offline bundle, including the Portal modules and the existing
+Core WebForms configuration. Do not use earlier incomplete Linux
 embedded-Portal bundles for deployment. A completed bundle contains the console installer,
 the Unix OS provider plugin under `Providers/OS`, the embedded-dependency
 `Setup2.dll` loader archive, and a Linux Portal/Enterprise component archive.
@@ -206,10 +310,12 @@ Space, and Enter so that typing numbers into fields is unaffected. On Linux,
 fields and focused buttons use a dark-blue background for readability on
 eight-color terminals such as `TERM=xterm`. Enter in a text field advances
 with Next when that button is available and no other default is specified.
-The bundle builder rejects publishes missing the Portal module assembly,
-login markup, `Web.config`, `App_Data/SiteSettings.config`, or `Default.aspx`.
-These presence checks do not validate session configuration or sign-in.
-The installer checks the latter two files before creating resources. Linux
+The bundle builder and installer reject publishes missing the Portal module
+assembly, login markup and resources, skin control, `Web.config`,
+`App_Data/SiteSettings.config`, or `Default.aspx`. These presence checks do not
+validate session configuration or sign-in. A private VM probe using an assembled
+copy and a disposable SQLite database authenticated successfully. A fresh
+installation on a resized Ubuntu VM also authenticated using SQLite. Linux
 configuration is applied in the `bin_dotnet` content root, which is also
 explicitly configured as WebForms' physical content root. After starting the
 Linux Portal service, the installer verifies that it remains running; an
@@ -374,8 +480,15 @@ For servers without internet access, the installer can install from an
 next to the component packages it describes. On a connected machine, download
 the release assets (`release.json`, the component packages, `SHA256SUMS`, and
 `FuseCP-Installer.zip`) from the official GitHub release into one folder,
-verify the files against `SHA256SUMS` obtained through a trusted channel, and
-transfer the folder to the target server.
+verify each asset's GitHub artifact attestation and then verify the files
+against the attested `SHA256SUMS`, and transfer the folder to the target
+server. Use this command for `release.json`, `SHA256SUMS`, `FuseCP-Installer.zip`,
+and every component package:
+
+```powershell
+gh attestation verify <asset-path> --repo FuseCPDevOPS/FuseCP `
+  --signer-workflow FuseCPDevOPS/FuseCP/.github/workflows/publish-release.yaml
+```
 
 Offline mode activates in either of two ways:
 
@@ -389,9 +502,9 @@ Offline mode activates in either of two ways:
 
 Every package is verified against the manifest's SHA-256 checksums before
 extraction, exactly as for online sources. The bundled manifest itself is only
-as trustworthy as the way the bundle was obtained, so always verify the
-transferred files against the officially published `SHA256SUMS`. The offline
-bundle cannot be combined with the developer-only `-local-package-test` or
+as trustworthy as the way the bundle was obtained, so verify its attestation
+before transfer and verify the transferred files against the attested
+`SHA256SUMS`. The offline bundle cannot be combined with the developer-only `-local-package-test` or
 `-local-setup-test` options. The Windows runtime prerequisites above must be
 downloaded and installed manually on an offline server.
 
@@ -406,8 +519,10 @@ manifests containing an `id` remain readable. Automatic installer self-update is
 disabled until it can retain release identity and verify its downloads; install
 a newly downloaded installer manually instead. Existing legacy component
 versions must be present in the selected source to run their setup or uninstall
-package. Checksums from the release source detect corruption but do not
-independently authenticate a compromised release source.
+package. SHA-256 checksums detect corruption but do not independently
+authenticate a compromised release source. GitHub artifact attestations
+provide that provenance for assets from the published release; verify each
+asset as shown above before relying on its manifest or checksums.
 
 The planned stable mirror uses `https://download.fusecp.com/releases/`. Its
 `latest.json` index contains a stable tag, for example
@@ -431,9 +546,13 @@ must be at most 65534 to fit the assembly version.
 The workflow builds the selected commit, runs installer tests, creates the
 experimental embedded-Portal package from the Portal, Enterprise, and Setup
 archives, checks the packages, and generates `release.json` and `SHA256SUMS`
-with package checksums. The experimental Windows/SQL Server-only component is
-listed in both stable and prerelease manifests; its release listing does not
-add reconfiguration, upgrade, or uninstall support. It then creates
+with package checksums. It creates GitHub artifact attestations for every
+package, `FuseCP-Installer.zip`, `release.json`, and `SHA256SUMS`, then verifies
+each against the exact publishing workflow identity and checked-out commit
+before creating the tag and release. Verify downloaded assets with
+`gh attestation verify` as described above. The experimental Windows/SQL
+Server-only component is listed in both stable and prerelease manifests; its
+release listing does not add reconfiguration, upgrade, or uninstall support. It then creates
 the tag and a draft release, uploads the assets, and publishes the draft. It
 will not overwrite an existing tag. If publishing fails after the tag is
 created, inspect the tag and any draft release before retrying.

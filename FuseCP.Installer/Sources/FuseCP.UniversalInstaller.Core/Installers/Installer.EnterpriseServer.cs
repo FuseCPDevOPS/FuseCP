@@ -96,7 +96,7 @@ public abstract partial class Installer
 		SetEnterpriseServerFileOwner();
 		EnableEnterpriseServerWebsite();
 	}
-	public void SetupEnterpriseServer()
+	public virtual void SetupEnterpriseServer()
 	{
 		CheckNet10SetupPrerequisites(Settings.EnterpriseServer);
 		ResetEstimatedOutputLines();

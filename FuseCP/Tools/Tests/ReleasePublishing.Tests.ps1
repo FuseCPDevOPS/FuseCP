@@ -25,6 +25,7 @@ foreach ($invalid in @('2.0', '01.2.3', '2.0.0-beta.01', '2.0.0+build', '65535.0
 
 $directory = Join-Path ([System.IO.Path]::GetTempPath()) ('fusecp-release-test-' + [guid]::NewGuid().ToString('N'))
 $fixtureRoot = Join-Path $directory 'embedded-package-fixture'
+$linuxManifestPath = Join-Path $directory 'linux-components.json'
 $packages = @(
     'FuseCP-StandaloneServerSetup.7z',
     'FuseCP-Portal.7z',
@@ -32,12 +33,36 @@ $packages = @(
     'FuseCP-EnterpriseServer.7z',
     'FuseCP-Server.7z',
     'Setup2.dll.7z',
+    'FuseCP-Portal-Embedded-Linux.zip',
+    'FuseCP-EnterpriseServer-Linux.zip',
+    'Setup2.dll.zip',
+    'FuseCP-Linux-Embedded-Portal-Offline.zip',
+    'fusecp-server_2.0.0-beta.1_amd64.deb',
+    'fusecp-server_2.0.0-beta.1_x86_64.rpm',
     'FuseCP-Installer.zip'
 )
 New-Item -ItemType Directory -Path $directory | Out-Null
 try {
     $workflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\publish-release.yaml') -Raw
     Assert-True ($workflow.Contains('New-EmbeddedPortalReleasePackage.ps1')) 'Release workflow must build the embedded Portal package.'
+    Assert-True ($workflow.Contains('name: Build Linux release assets')) 'Release workflow must build Linux release assets.'
+    Assert-True ($workflow.Contains('linux-release-assets')) 'Release workflow must transfer Linux assets into the publish job.'
+    Assert-True ($workflow.Contains("if: `${{ contains(inputs.version, '-') }}")) 'Linux assets must be built only for prereleases.'
+    Assert-True ($workflow.Contains("needs.linux-assets.result == 'skipped'")) 'Stable releases must proceed when the Linux prerelease job is skipped.'
+    Assert-True ($workflow.Contains('would overwrite an existing Windows package')) 'Linux asset copying must not overwrite Windows packages.'
+    Assert-True ($workflow -match '(?m)^permissions:\r?\n  contents: write\r?\n  id-token: write\r?\n  attestations: write\r?\n  artifact-metadata: write\r?$') 'Release workflow must grant only the permissions needed to publish and attest release assets.'
+    Assert-True ($workflow.Contains('uses: actions/attest@v4')) 'Release workflow must generate signed artifact attestations.'
+    Assert-True ($workflow.Contains('subject-path: ${{ steps.release_assets.outputs.attestation_subjects }}')) 'Release workflow must attest the exact published asset list.'
+    Assert-True ($workflow.Contains('FuseCP/Deploy/Release/$($_.fullFile)')) 'The attested subject list must include every package named by the release manifest.'
+    Assert-True ($workflow.Contains('FuseCP/Deploy/Release/FuseCP-Installer.zip')) 'The attested subject list must include the installer archive.'
+    Assert-True ($workflow.Contains('FuseCP/Deploy/Release/SHA256SUMS')) 'The attested subject list must include SHA256SUMS.'
+    Assert-True ($workflow.Contains('FuseCP/Deploy/Release/release.json')) 'The attested subject list must include release.json.'
+    Assert-True ($workflow.Contains('--signer-workflow FuseCPDevOPS/FuseCP/.github/workflows/publish-release.yaml')) 'Release workflow must verify attestations against its exact signer workflow.'
+    Assert-True ($workflow.Contains('--source-digest $env:GITHUB_SHA')) 'Release workflow must verify attestations against the checked-out source commit.'
+    $attestIndex = $workflow.IndexOf('name: Attest published release assets')
+    $verifyIndex = $workflow.IndexOf('name: Verify release artifact attestations')
+    $publishIndex = $workflow.IndexOf('name: Publish completed release')
+    Assert-True ($attestIndex -ge 0 -and $attestIndex -lt $verifyIndex -and $verifyIndex -lt $publishIndex) 'Release assets must be attested and verified before publishing.'
     foreach ($setting in @('BuildLegacyPackaging', 'BuildInstallerMsi', 'BuildLocalizationToolkitMsi')) {
         Assert-True ($workflow -match "(?m)^ {6}${setting}: `"false`"\r?$") "Release workflow must disable $setting."
     }
@@ -320,25 +345,60 @@ function git {
         Assert-True ($embeddedEntries -contains $entry) "Generated embedded Portal package is missing $entry."
     }
 
-    $path = & $manifestScript -Version '2.0.0-beta.1' -AssetDirectory $directory -TemplatePath $template
+    $linuxComponents = @(
+        @{ code = 'portal-embedded'; name = 'Linux embedded Portal'; platforms = 'unix'; fullFile = 'FuseCP-Portal-Embedded-Linux.zip'; fullFilePath = 'stale/path'; installerType = 'FuseCP.Setup.PortalEmbedded200' },
+        @{ code = 'enterprise server'; name = 'Linux Enterprise'; platforms = 'unix'; fullFile = 'FuseCP-EnterpriseServer-Linux.zip'; installerType = 'FuseCP.Setup.EnterpriseServer200' },
+        @{ code = 'setup2'; platforms = 'unix'; fullFile = 'Setup2.dll.zip' },
+        @{ code = 'server-deb'; name = 'Linux Server Debian package'; platforms = 'unix'; fullFile = 'fusecp-server_2.0.0-beta.1_amd64.deb'; assetOnly = $true },
+        @{ code = 'server-rpm'; name = 'Linux Server RPM package'; platforms = 'unix'; fullFile = 'fusecp-server_2.0.0-beta.1_x86_64.rpm'; assetOnly = $true },
+        @{ code = 'linux-offline-bundle'; name = 'Linux offline Portal and Enterprise bundle'; platforms = 'unix'; fullFile = 'FuseCP-Linux-Embedded-Portal-Offline.zip'; assetOnly = $true }
+    )
+    ConvertTo-Json -InputObject $linuxComponents -Depth 10 |
+        Set-Content -LiteralPath $linuxManifestPath -Encoding utf8NoBOM
+    $path = & $manifestScript -Version '2.0.0-beta.1' -AssetDirectory $directory -TemplatePath $template -LinuxManifestPath $linuxManifestPath
     $manifest = @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable)
-    Assert-True ($manifest.Count -eq 6) 'Unexpected number of release manifest entries.'
+    Assert-True ($manifest.Count -eq 12) 'Unexpected number of release manifest entries.'
     $setup = @($manifest | Where-Object { $_.code -ceq 'setup2' })
-    Assert-True ($setup.Count -eq 1) 'Expected exactly one setup package.'
-    foreach ($field in @('application', 'name', 'description')) {
-        Assert-True (!$setup[0].Contains($field)) "Setup package must not include unused $field metadata."
+    $setupPlatforms = @($setup.platforms | Sort-Object -Unique) -join ','
+    Assert-True ($setup.Count -eq 2 -and $setupPlatforms -ceq 'unix,windows') 'Expected distinct Windows and Linux setup packages.'
+    foreach ($setupComponent in $setup) {
+        foreach ($field in @('application', 'name', 'description')) {
+            Assert-True (!$setupComponent.Contains($field)) "Setup package must not include unused $field metadata."
+        }
     }
     foreach ($component in $manifest) {
         Assert-True (!$component.Contains('id') -and ![string]::IsNullOrWhiteSpace($component.code)) 'Manifest must identify components by code, without numeric IDs.'
+        Assert-True (!$component.Contains('fullFilePath')) 'Manifest must not retain stale package paths.'
         $actual = (Get-FileHash -LiteralPath (Join-Path $directory $component.fullFile) -Algorithm SHA256).Hash
         Assert-True ($component.fullSha256 -ieq $actual) 'Package checksum did not match.'
         Assert-True ($component.version -ceq 'v2.0.0-beta.1' -and $component.beta) 'Release identity was not preserved.'
-        Assert-True ($component.platforms -ceq 'windows') 'Unverified platform was advertised.'
+        Assert-True ($component.platforms -in @('windows', 'unix')) 'Unverified platform was advertised.'
         Assert-True (!$component.Contains('updateFile') -and !$component.Contains('upgradeFilePath')) 'Differential update was advertised.'
     }
     $embedded = @($manifest | Where-Object { $_.code -ceq 'portal-embedded' })
-    Assert-True ($embedded.Count -eq 1 -and $embedded[0].installerType -ceq 'FuseCP.Setup.PortalEmbedded200') 'Embedded Portal component metadata is missing.'
-    Assert-True ($embedded[0].name -match 'Experimental' -and $embedded[0].description -match 'SQL Server only') 'Embedded Portal limitations must be visible in the release manifest.'
+    $embeddedPlatforms = @($embedded.platforms | Sort-Object -Unique) -join ','
+    Assert-True ($embedded.Count -eq 2 -and $embeddedPlatforms -ceq 'unix,windows') 'Both embedded Portal platform variants must be present.'
+    Assert-True (@($embedded | Where-Object { $_.platforms -ceq 'windows' -and $_.installerType -ceq 'FuseCP.Setup.PortalEmbedded200' -and $_.name -match 'Experimental' -and $_.description -match 'SQL Server only' }).Count -eq 1) 'Windows embedded Portal limitations must remain visible.'
+    Assert-True (@($embedded | Where-Object { $_.platforms -ceq 'unix' -and $_.installerType -ceq 'FuseCP.Setup.PortalEmbedded200' }).Count -eq 1) 'Linux embedded Portal component metadata is missing.'
+    Assert-True (@($manifest | Where-Object { $_.assetOnly -and $_.code -in @('server-deb', 'server-rpm', 'linux-offline-bundle') }).Count -eq 3) 'Linux native package and offline bundle assets must be marked asset-only.'
+    $checksums = @(Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS'))
+    Assert-True ($checksums.Count -eq 14) 'Checksum file does not list every published asset.'
+    foreach ($line in $checksums) {
+        $parts = $line -split '  ', 2
+        $actual = (Get-FileHash -LiteralPath (Join-Path $directory $parts[1]) -Algorithm SHA256).Hash
+        Assert-True ($parts[0] -ieq $actual) 'Published checksum did not match.'
+    }
+
+    $duplicateFilenameManifest = @($linuxComponents | ForEach-Object { $_.Clone() })
+    $duplicateFilenameManifest[0].fullFile = 'FuseCP-Portal.7z'
+    ConvertTo-Json -InputObject $duplicateFilenameManifest -Depth 10 |
+        Set-Content -LiteralPath $linuxManifestPath -Encoding utf8NoBOM
+    Assert-Throws {
+        & $manifestScript -Version '2.0.0-beta.1' -AssetDirectory $directory `
+            -TemplatePath $template -LinuxManifestPath $linuxManifestPath
+    }
+    ConvertTo-Json -InputObject $linuxComponents -Depth 10 |
+        Set-Content -LiteralPath $linuxManifestPath -Encoding utf8NoBOM
     $legacyTemplatePath = Join-Path $directory 'legacy-template.json'
     $legacyTemplate = @(Get-Content -LiteralPath $template -Raw | ConvertFrom-Json -AsHashtable)
     foreach ($component in $legacyTemplate) { $component['id'] = 250 }
@@ -348,20 +408,13 @@ function git {
     foreach ($component in $legacyManifest) {
         Assert-True (!$component.Contains('id')) 'Legacy template IDs must not appear in published manifests.'
     }
-    $checksums = @(Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS'))
-    Assert-True ($checksums.Count -eq 8) 'Checksum file does not list every published asset.'
-    foreach ($line in $checksums) {
-        $parts = $line -split '  ', 2
-        $actual = (Get-FileHash -LiteralPath (Join-Path $directory $parts[1]) -Algorithm SHA256).Hash
-        Assert-True ($parts[0] -ieq $actual) 'Published checksum did not match.'
-    }
-
     $path = & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template
     $stableManifest = @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable)
     foreach ($component in $stableManifest) {
         Assert-True ($component.version -ceq 'v2.0.0' -and !$component.beta) 'Stable release identity was not preserved.'
     }
     Assert-True (@($stableManifest | Where-Object { $_.code -ceq 'portal-embedded' }).Count -eq 1) 'Embedded Portal must be available in stable releases.'
+    Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template -LinuxManifestPath $linuxManifestPath }
 
     Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Installer.zip')
     Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
@@ -379,6 +432,7 @@ finally {
     if (Test-Path -LiteralPath $checksumsPath) { Remove-Item -LiteralPath $checksumsPath }
     $legacyTemplatePath = Join-Path $directory 'legacy-template.json'
     if (Test-Path -LiteralPath $legacyTemplatePath) { Remove-Item -LiteralPath $legacyTemplatePath }
+    if (Test-Path -LiteralPath $linuxManifestPath) { Remove-Item -LiteralPath $linuxManifestPath }
     foreach ($file in @(
         'localization-stub.proj', 'localization-test.proj', 'localization-built.txt',
         'localization-output\localization-built.txt', 'archive-targets.proj', 'portal-target.proj', 'server-platform-targets.proj',

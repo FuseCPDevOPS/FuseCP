@@ -11,13 +11,68 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 concurrency:
   group: fusecp-release-publication
   cancel-in-progress: false
 
 jobs:
+  linux-assets:
+    if: ${{ contains(inputs.version, '-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout selected commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Validate Linux release version
+        id: version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $release = & ./FuseCP/Tools/Get-ReleaseVersion.ps1 -Version $env:INPUT_VERSION
+          "version=$($release.Version)" >> $env:GITHUB_OUTPUT
+
+      - name: Install Linux package build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm zstd zip
+
+      - name: Build Linux release assets
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          bash FuseCP.Installer/Sources/LinuxRelease/build-release-assets.sh \
+            "$RELEASE_VERSION" "$RUNNER_TEMP/fusecp-linux-release-assets"
+
+      - name: Upload Linux release assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-release-assets
+          path: ${{ runner.temp }}/fusecp-linux-release-assets/*
+          if-no-files-found: error
+          retention-days: 3
+
   release:
+    needs: linux-assets
+    if: ${{ always() && !cancelled() && (needs.linux-assets.result == 'success' || needs.linux-assets.result == 'skipped') }}
     runs-on: windows-2025
     timeout-minutes: 240
     env:
@@ -87,17 +142,53 @@ jobs:
             -ArgumentList @('/c', '.\deploy-release.bat') -WorkingDirectory $PWD `
             -OutputLog $outLog -ErrorLog $errLog
 
+      - name: Download Linux release assets
+        if: steps.version.outputs.prerelease == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: linux-release-assets
+          path: ${{ runner.temp }}\fusecp-linux-release-assets
+
       - name: Prepare and validate release assets
+        id: release_assets
         shell: pwsh
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          LINUX_ASSET_DIRECTORY: ${{ runner.temp }}\fusecp-linux-release-assets
         run: |
           $assets = Join-Path $PWD 'FuseCP\Deploy\Release'
           & .\FuseCP\Tools\New-EmbeddedPortalReleasePackage.ps1 -AssetDirectory $assets
-          & .\FuseCP\Tools\New-ReleaseManifest.ps1 -Version $env:RELEASE_VERSION `
-            -AssetDirectory $assets -TemplatePath .\FuseCP.Installer\Sources\Release.json
+          $manifestArguments = @(
+            '-Version', $env:RELEASE_VERSION,
+            '-AssetDirectory', $assets,
+            '-TemplatePath', '.\FuseCP.Installer\Sources\Release.json'
+          )
+          if ($env:RELEASE_PRERELEASE -eq 'true') {
+            $linuxManifestPath = Join-Path $env:LINUX_ASSET_DIRECTORY 'linux-release.json'
+            $linuxManifest = @(Get-Content -LiteralPath $linuxManifestPath -Raw | ConvertFrom-Json)
+            foreach ($component in $linuxManifest) {
+              $filename = [string]$component.fullFile
+              if ($filename -notmatch '\A[A-Za-z0-9._-]+\z') {
+                throw "Linux release manifest contains an unsafe filename: $($component.fullFile)"
+              }
+              $sourcePath = Join-Path $env:LINUX_ASSET_DIRECTORY $filename
+              if (!(Test-Path -LiteralPath $sourcePath -PathType Leaf)) {
+                throw "Linux release asset is missing: $filename"
+              }
+              if (Test-Path -LiteralPath (Join-Path $assets $filename)) {
+                throw "Linux release asset would overwrite an existing Windows package: $filename"
+              }
+              Copy-Item -LiteralPath $sourcePath `
+                -Destination $assets
+            }
+            $manifestArguments += @('-LinuxManifestPath', $linuxManifestPath)
+          }
+          & .\FuseCP\Tools\New-ReleaseManifest.ps1 @manifestArguments
           $manifest = @(Get-Content -LiteralPath (Join-Path $assets 'release.json') -Raw | ConvertFrom-Json)
-          $packages = @($manifest | ForEach-Object { $_.fullFile }) + @('FuseCP-Installer.zip')
+          $packages = @($manifest | Where-Object {
+            !$_.assetOnly -or $_.fullFile -eq 'FuseCP-Linux-Embedded-Portal-Offline.zip'
+          } | ForEach-Object { $_.fullFile }) + @('FuseCP-Installer.zip')
           $sevenZip = Join-Path $PWD 'tools\7-Zip\7z.exe'
           foreach ($package in $packages) {
             $path = Join-Path $assets $package
@@ -135,6 +226,40 @@ jobs:
                 'EmbeddedEnterprise\Web.config',
                 'Setup\Setup2.dll'
               )
+            } elseif ($package -eq 'FuseCP-Portal-Embedded-Linux.zip') {
+              @(
+                'bin_dotnet\FuseCP.WebPortal.dll',
+                'bin_dotnet\FuseCP.WebPortal.runtimeconfig.json',
+                'bin_dotnet\FuseCP.Portal.Modules.dll',
+                'bin_dotnet\Web.config',
+                'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.dll',
+                'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json',
+                'SignerRecovery\FuseCP.Installer.dll',
+                'SignerRecovery\FuseCP.Installer.deps.json',
+                'SignerRecovery\FuseCP.Installer.runtimeconfig.json'
+              )
+            } elseif ($package -eq 'FuseCP-EnterpriseServer-Linux.zip') {
+              @(
+                'bin_dotnet\FuseCP.EnterpriseServer.dll',
+                'bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json',
+                'SignerRecovery\FuseCP.Installer.dll',
+                'SignerRecovery\FuseCP.Installer.deps.json',
+                'SignerRecovery\FuseCP.Installer.runtimeconfig.json'
+              )
+            } elseif ($package -eq 'Setup2.dll.zip') {
+              @('Setup2.dll')
+            } elseif ($package -eq 'FuseCP-Linux-Embedded-Portal-Offline.zip') {
+              @(
+                'FuseCP.Installer',
+                'FuseCP.Installer.dll',
+                'FuseCP.Installer.deps.json',
+                'FuseCP.Installer.runtimeconfig.json',
+                'FuseCP-Portal-Embedded-Linux.zip',
+                'FuseCP-EnterpriseServer-Linux.zip',
+                'Setup2.dll.zip',
+                'release.json',
+                'SHA256SUMS'
+              )
             } elseif ($package -eq 'Setup2.dll.7z') {
               @('Setup2.dll')
             } else {
@@ -142,6 +267,11 @@ jobs:
             }
             foreach ($entry in $required) {
               if ($entries -notcontains $entry) { throw "$package is missing $entry." }
+            }
+            if ($package -eq 'FuseCP-Linux-Embedded-Portal-Offline.zip' -and
+              !(@($entries | Where-Object { $_ -match '^fusecp-server_.*_amd64\.deb$' }).Count -eq 1 -and
+                @($entries | Where-Object { $_ -match '^fusecp-server_.*_x86_64\.rpm$' }).Count -eq 1)) {
+              throw 'Linux offline bundle is missing the Server DEB or RPM package.'
             }
           }
           foreach ($component in $manifest) {
@@ -241,6 +371,41 @@ jobs:
             $env:TMP = $oldTmp
           }
 
+          $attestationSubjects = @(
+            $manifest | ForEach-Object { "FuseCP/Deploy/Release/$($_.fullFile)" }
+            'FuseCP/Deploy/Release/FuseCP-Installer.zip'
+            'FuseCP/Deploy/Release/release.json'
+            'FuseCP/Deploy/Release/SHA256SUMS'
+          )
+          $delimiter = "FUSECP_RELEASE_SUBJECTS_$([Guid]::NewGuid().ToString('N'))"
+          @(
+            "attestation_subjects<<$delimiter"
+            $attestationSubjects
+            $delimiter
+          ) | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8NoBOM
+
+      - name: Attest published release assets
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ steps.release_assets.outputs.attestation_subjects }}
+
+      - name: Verify release artifact attestations
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = Join-Path $PWD 'FuseCP\Deploy\Release'
+          $manifest = @(Get-Content -LiteralPath (Join-Path $assets 'release.json') -Raw | ConvertFrom-Json)
+          $files = @($manifest | ForEach-Object { $_.fullFile }) +
+            @('FuseCP-Installer.zip', 'release.json', 'SHA256SUMS')
+          foreach ($file in $files) {
+            & gh attestation verify (Join-Path $assets $file) `
+              --repo FuseCPDevOPS/FuseCP `
+              --signer-workflow FuseCPDevOPS/FuseCP/.github/workflows/publish-release.yaml `
+              --source-digest $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw "Release attestation verification failed for '$file'." }
+          }
+
       - name: Publish completed release
         shell: pwsh
         env:
@@ -255,7 +420,11 @@ jobs:
           git push origin "refs/tags/${tag}:refs/tags/${tag}"
           if ($LASTEXITCODE -ne 0) { throw "Could not push tag $tag; it may already exist." }
 
-          $notes = 'Windows x64 full packages only. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. For command-line use, run FuseCP.Installer.Console.exe. The installer source selector, verified self-update, component updates, and Linux/macOS packages are not yet complete.'
+          if ($env:RELEASE_PRERELEASE -eq 'true') {
+            $notes = 'Windows x64 packages plus experimental Linux assets: Debian/RPM Server packages and a Linux embedded Portal/Enterprise offline bundle. Linux components are prerelease-only and are not production-certified; the embedded bundle is for disposable systemd test hosts. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. For command-line use, run FuseCP.Installer.Console.exe. Linux package updates, interrupted-upgrade recovery on an installed system, and production deployment remain unvalidated.'
+          } else {
+            $notes = 'Windows x64 full packages only. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. For command-line use, run FuseCP.Installer.Console.exe. Experimental Linux packages are available only in prereleases.'
+          }
           $releaseArgs = @('release', 'create', $tag, '--verify-tag', '--draft', '--title', "FuseCP $tag", '--notes', $notes)
           if ($env:RELEASE_PRERELEASE -eq 'true') { $releaseArgs += '--prerelease' }
           & gh @releaseArgs

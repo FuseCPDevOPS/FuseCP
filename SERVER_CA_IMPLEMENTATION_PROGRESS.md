@@ -1,9 +1,241 @@
 # Enterprise CA and Server enrollment progress
 
-Status snapshot: 2026-12-08. This is not a production-readiness assessment.
+Status snapshot: 2026-12-09. This is not a production-readiness assessment.
 
 ## Current handoff
 
+- On 2026-12-09, Linux installer lifecycle wiring was continued for fresh
+  Enterprise and embedded Portal installs, setup/update, and removal. Recovery
+  runs from a separate protected runtime; package updates atomically replace
+  that runtime and restart its unit. Setup/update preserve signer enabled/running
+  state and rollback interrupted signer-runtime upgrades. The
+  Linux experimental package builder now emits a standalone Enterprise full
+  archive and includes `SignerRecovery/` in it. The isolated Release test build
+  passed with 0 warnings/errors, the current Windows filter passed 37 with 50
+  Linux-only skips, and the authorized disposable Ubuntu root fixture filter
+  passed 87/87. A regression now stops the signer after journaling even if it
+  was initially inactive, closing the window for a concurrent start between the
+  service-state probe and journal creation. A separate isolated `linux-x64`
+  build assembled both actual Portal and standalone Enterprise archives;
+  generated manifest hashes, ZIP CRCs, recovery payload inventories and required
+  archive entries were checked.
+  The Setup2 build had one `NU1701` warning for
+  `Microsoft.Data.SqlClient.SNI 6.0.3`.
+  The standalone Enterprise archive was transferred to the authorized VM and
+  the real runtime helper staged and published its signer and recovery payloads
+  in temporary root-owned runtime roots (291 and 219 files respectively); both
+  roots were removed afterward. Follow-up disposable probes SIGKILLed an
+  upgrader after candidate switch and first ran the actual staged recovery-host
+  CLI in a private mount namespace. A further probe generated the recovery unit
+  and protected wrapper with the production service helper;
+  `systemd-analyze verify` accepted the unit, with only unrelated host
+  XFS-accounting warnings. The generated wrapper then ran with its normal
+  sanitized environment in a private mount namespace. The recovery host
+  restored the prior verified runtime, cleared its journal, and resumed the
+  fixture signer as active-but-disabled; the fake `systemctl` observed
+  stop/show/start/show and no enable/disable calls. The real Portal remained
+  active. No installed system unit or CA data was changed. This validates
+  generated unit syntax and wrapper/recovery execution after process death, not
+  installation through the systemd manager or reboot recovery.
+  The release workflow now builds Linux assets in a separate Ubuntu job for
+  prereleases, merges the Linux component manifest and files into the Windows
+  release staging area, validates archives and checksums, and includes every
+  manifest asset in GitHub attestations. Stable releases remain Windows-only.
+  Linux Server packages are asset-only; the embedded Portal/Enterprise archives
+  and `Setup2` are platform-routed installer components. The release-publishing
+  tests passed (`pwsh -NoProfile -File FuseCP\Tools\Tests\ReleasePublishing.Tests.ps1`),
+  the focused installer test filter reported 47 passed and 33 Linux-only skips
+  (80 cases total) using
+  `dotnet test FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Tests\FuseCP.UniversalInstaller.Tests.csproj --configuration Release --no-restore --filter 'FullyQualifiedName~GitHubReleaseSelectionTests|FullyQualifiedName~ReleaseRoutingTests|FullyQualifiedName~LinuxEmbeddedPortalInstallationTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxServerCertificateSignerTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerRuntimeTests' -v minimal`,
+  the Linux asset builder passed `bash -n`, and scoped `git diff --check`
+  passed. The focused run is not a full installer suite; Windows skips all
+  Linux-only signer runtime tests. The earlier isolated `linux-x64` archives
+  and package fixtures do not validate this new GitHub artifact handoff, merged
+  release manifest, or attestations. The release workflow has not yet been
+  dispatched, so Linux package building, release publication, and live
+  attestation verification remain unvalidated. Do not run the old installed
+  signer setup command.
+- On 2026-12-09, unintegrated signer and recovery staging gained 7z support in
+  addition to ZIP. A selected-source full-package download helper re-resolves
+  the release, compares its full-package metadata, downloads into private
+  root-owned storage, and checks its SHA-256. An offline fixture covers full
+  versus delta selection, source, version and metadata mismatches, checksum
+  rejection, cancellation, permissions and cleanup. An isolated Release build
+  passed with 0 warnings/errors, and the CI-selected Ubuntu root fixture filter
+  passed 85/85. These fixtures do not establish release-manifest provenance or
+  validate installed packages. At that earlier checkpoint these helpers were
+  not wired into installer lifecycle operations and standalone Enterprise
+  packaging still lacked the recovery host; see the current handoff above.
+  Real signer deployment, interrupted-upgrade recovery and reboot remained open.
+  Do not run the existing installed signer setup command.
+- On 2026-12-09, an unintegrated systemd recovery watcher and assets were added.
+  The root watcher retries lock contention every five seconds; other failures
+  exit visibly and systemd restarts it. Its protected wrapper clears the
+  environment before launching .NET, and the optional signer unit guard uses a
+  privileged nonblocking transaction check. An isolated Release build passed
+  with 0 warnings/errors and the CI-selected Ubuntu root fixture filter passed
+  83/83. A disposable VM systemd probe used temporary units, a stand-in signer
+  and a source-linked harness: it verified a running-but-disabled signer,
+  live-upgrade exclusion, immediate rejection of a concurrent startup while the
+  transaction lock was held, restoration after SIGKILL, retained rollback
+  journal after a forced signer-start failure, and eventual retry/resumption
+  without enabling the signer. The generated recovery unit's writable path was
+  redirected to temporary test state; the probe did not deploy or test the real
+  installed signer or its recovery-host dependency closure. Temporary units were
+  removed; the Portal stayed active and installed signer inactive/disabled.
+  Installer deployment, trusted .NET host validation, full-package download,
+  real package lifecycle and reboot remain outstanding. Do not run the
+  installed signer setup command.
+- On 2026-12-09, the experimental embedded Portal release bundle gained a
+  separate framework-dependent, code-only `SignerRecovery/` payload. Recovery
+  staging validates its own inventory kind, required host/Mono files and
+  checksum, excludes configuration, and rejects tampering. An upgrade-lifetime
+  lock excludes recovery even when the transaction lock is released; a Linux
+  fixture verifies that killing a separate lock holder releases that lock.
+  The systemd adapter now rejects transitional service states instead of
+  treating them as stopped. The isolated Release test build succeeded with
+  0 warnings/errors. The CI-selected root Ubuntu `dotnet vstest` filter passed
+  82/82. The experimental bundle built on the VM; its checksum and 218 code-only
+  recovery entries were checked. A temporary harness staged and verified that
+  locally checksummed bundle into a protected runtime; its published host
+  rejected invalid maintenance arguments. This did not establish release
+  provenance or test full dependency closure or a real recovery operation.
+  The root-owned recovery service, protected .NET host,
+  installer lifecycle wiring, full-package download, interrupted-upgrade
+  wakeup/retry, and reboot test remain incomplete. The lifetime lock must be
+  held by the eventual installer across the entire upgrade and signer restart.
+  Existing installed signer setup must not be run.
+- The administrator selected downloading the matching full release package
+  for Linux signer upgrades; a delta package must not be treated as a complete
+  signer runtime. The helper above is not yet integrated.
+- The unintegrated runtime transaction now journals candidate-ready and
+  rollback-ready phases. A recovery orchestrator holds a separate recovery
+  lock while stopping and conditionally restarting an injected signer service,
+  releases the transaction lock for startup, retains the journal on failure,
+  and completes committed cleanup after restoring prior running-state intent.
+  Startup checks reject pending or damaged candidates. Fixtures use fake
+  service controls to exercise stopped/running states, stop/start failures,
+  retries, concurrent recovery and partially completed committed cleanup.
+  The isolated Release test-project build passed with zero warnings/errors;
+  the CI-selected Ubuntu `dotnet vstest` filter passed 80/80. No systemd unit,
+  trusted recovery-runtime deployment, signer-start guard or installer
+  integration has been connected; real systemd, process-kill and reboot tests
+  for this new orchestration remain outstanding. Do not run the installed
+  signer setup command.
+- Integration must arrange for an independently enabled root-owned recovery
+  service to be waiting before an upgrade can create its journal. Signer
+  startup must use the transaction startup check without waiting indefinitely
+  for the upgrade lock: recovery stops the signer while holding that lock,
+  so a blocking start guard can deadlock systemd. The coordinator must use
+  its own trusted runtime, not the Portal or the runtime being replaced.
+  Preserve the pending journal until a previously running signer is confirmed
+  running, including when its unit was disabled; do not change enabled state.
+- The runtime transaction exposes clean, pending and committed recovery
+  states under its exclusive lock and rejects conflicting or orphaned state.
+  A temporary standalone Ubuntu probe confirmed that a second process cannot
+  recover while the upgrade lock is held, then sent SIGKILL to the process
+  after its runtime switch and used a new process to restore the previous
+  verified runtime and recover the recorded running-state intent. The probe
+  did not operate systemd or restart the signer. The isolated Release
+  test-project build passed with zero warnings/errors; the CI-selected Ubuntu
+  `dotnet vstest` filter passed 76/76. Actual signer-start coordination,
+  automatic process-death/reboot recovery, installer integration and service
+  state restoration remain unimplemented; do not run the installed signer
+  setup command.
+- An unintegrated signer runtime transaction primitive now uses a root-owned
+  flock, a flushed pending/committed journal, no-replace runtime renames, and
+  verification of the previous runtime before rollback. Rollback retains the
+  pending journal until the caller explicitly finishes it; committed cleanup
+  can resume after partial deletion. Fixtures simulate interrupted filesystem
+  states and a damaged candidate; they do not kill processes, reboot, or
+  operate systemd. The isolated Release test-project build passed with zero
+  warnings/errors, and the CI-selected Ubuntu fixture filter passed 76/76 as
+  root using `dotnet vstest` on the isolated Windows-built assembly.
+  The transaction is not wired to setup, the signer, or a recovery service;
+  concurrent signer starts, process-death detection, service-state restoration
+  and real installed-package recovery are still unimplemented. Do not run
+  the installed signer setup command.
+- On 2026-12-09, fresh signer runtime publication changed to Linux
+  `renameat2` with `RENAME_NOREPLACE`, failing closed if atomic publication is
+  unavailable. A concurrent fixture checks that exactly one publisher wins.
+  Another fixture staged and published a checksum-verified runtime, generated
+  signer assets referencing it, and executed their guard with a fake .NET
+  host. The isolated Release test-project build passed with 0 warnings/errors;
+  the CI-selected Ubuntu fixture filter passed 68/68. These tests do not install
+  or start the real signer. The installer still points signer assets at the
+  application runtime, and trusted installer integration, automatic recovery,
+  service-state preservation and actual package lifecycle tests remain open.
+- On 2026-12-09, verified ZIP staging gained a root-owned inventory of
+  extracted signer file hashes and the selected package checksum.
+  `VerifyVerifiedRuntime` rejects changed, missing, unlisted, linked or
+  non-protected files and mismatched package checksums; `PublishVerifiedFresh`
+  verifies before fresh publication. The inventory is not an independent
+  signature and trusts protected root-owned storage. It does not authenticate
+  the selected release and is not wired into the installer or recovery.
+  The isolated Release test-project build passed with 0 warnings/errors. The
+  CI-selected Linux fixture filter passed 66/66, and after additional inventory
+  edge cases the focused runtime filter passed 4/4 on the authorized Ubuntu VM.
+  Real installation, upgrade and interrupted-upgrade recovery remain untested
+  and unimplemented; do not run the existing installed signer setup command.
+- On 2026-12-09, conflict preflight was added before Linux Enterprise
+  setup/reconfiguration and embedded Portal setup, in addition to the prior
+  install/update checks. Enterprise setup was made virtual so the systemd
+  installer can validate before its remove/configure/reinstall sequence. The
+  isolated Release test-project build completed with 0 warnings and 0 errors;
+  focused tests passed 27 with 4 Linux-only skips on Windows. The expanded
+  CI-selected Linux fixture filter passed 66/66 on the authorized disposable
+  Ubuntu VM. The preflight covers conflicting unmanaged unit/setup files only;
+  it does not install or validate the isolated signer runtime. Durable recovery,
+  trusted archive integration, service-state preservation and real install,
+  crash, reboot and concurrent-start tests remain incomplete.
+- On 2026-12-09, Linux Enterprise installation and update, fresh embedded
+  Portal installation, and embedded Portal installation and update gained
+  signer-asset conflict preflight before their normal mutation steps. A Portal
+  without embedded Enterprise does not perform that preflight. The isolated
+  Release test-project build completed with 0 warnings and 0 errors using
+  `dotnet build FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Tests\FuseCP.UniversalInstaller.Tests.csproj --configuration Release --no-restore -v minimal`.
+  The focused Windows `dotnet test` filter for
+  `LinuxEmbeddedPortalInstallationTests|LinuxEnterpriseCertificateSignerServiceTests`
+  passed 25 tests and skipped 4 Linux-only tests. The full CI-selected Linux
+  filter from `.github/workflows/test-release.yaml` passed 64/64 as root on the
+  authorized disposable Ubuntu VM using `dotnet vstest` and the isolated
+  Windows-built assembly. These are fixture tests, not real installation or
+  crash/reboot validation. The separate recovery coordinator and isolated
+  runtime integration remain unimplemented; do not run the existing installed
+  signer setup command.
+- A new, not-yet-integrated signer staging path copies a ZIP to private
+  root-owned storage before checking the supplied SHA-256 and extracting
+  code-only files. It rejects checksum mismatches, traversal, duplicate
+  runtime files, linked/special entries and a symlink archive. The checksum
+  still must be taken from the selected trusted release; the helper does not
+  establish manifest provenance. The isolated Windows test-project build
+  passed with 0 warnings/errors, and the CI-selected Ubuntu fixture filter
+  passed 57/57 with `dotnet vstest` and the filter in
+  `.github/workflows/test-release.yaml`.
+  A temporary source-linked Ubuntu probe staged and published the existing
+  experimental bundle, confirmed the Enterprise assembly bytes and excluded
+  appsettings. Its checksum was calculated locally, so it validated package
+  layout, not provenance or installation. Setup/update integration, recovery,
+  actual installed-package testing and reboot/crash validation remain open.
+- On 2026-12-09, signer asset installation and removal gained a preflight
+  for both managed files; Enterprise and embedded Portal removal check those
+  assets before stopping services. On the authorized Ubuntu VM, a private
+  fixture copy ran
+  `dotnet vstest FuseCP.UniversalInstaller.Tests.dll --TestCaseFilter:"FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerRuntimeTests"`
+  and passed 9/9, including unmanaged and dangling-link setup-command
+  conflicts. A later full-filter run also covered FIFO rejection. The isolated
+  Windows test-project build passed with 0 warnings
+  and 0 errors. The preflight does not make file writes transactional or
+  implement trusted-package provenance, setup/update integration, or crash
+  recovery. The existing installed setup command remains unsafe to run.
+- The administrator approved a separate root-owned systemd recovery
+  coordinator enabled independently of the signer. Its durable recovery,
+  signer-start coordination, and running-state restoration after a crash or
+  reboot are not implemented. The full CI-selected Linux installer and
+  certificate fixture filter subsequently passed 56/56 as root on the
+  disposable Ubuntu VM, using the isolated Windows-built test assembly with
+  `dotnet vstest` and the filter in `.github/workflows/test-release.yaml`.
+  This is not an installed-package or interrupted-upgrade validation.
 - A disposable Ubuntu embedded Portal installation completed and created its
   SQLite database (96 tables, 31 migration-history rows), but the first HTTP
   request returned 500. The unprivileged Portal account has no home directory;
@@ -17,11 +249,79 @@ Status snapshot: 2026-12-08. This is not a production-readiness assessment.
   advanced to a redirect; the redirected page still failed because the
   published payload lacks WebForms `Web.config`. A diagnostic copy using
   `Web6.config` then failed with a missing session-validation key; it is not
-  a validated configuration or a safe deployment fix. Portal sign-in, signer
-  provisioning and end-to-end enrollment remain unvalidated. The experimental
-  bundle builder now rejects missing module assembly, login markup or WebForms
-  configuration. Its current CI publish does not yet supply these files, so
-  the experimental bundle job is expected to fail until packaging is fixed.
+  a validated configuration or a safe deployment fix. CI publishing now
+  separately includes the Portal module assembly and runtime content plus the
+  established `Core.Web.config`; bundle and installer preflight reject missing
+  essential files. An assembled disposable copy ran as `fusecp-portal` in a
+  private network namespace, rendered the login form and authenticated against
+  a copied SQLite database: HTTP 200, authentication cookie and logout marker,
+  without the login form or a skin-load error. The private probe was stopped;
+  the registered Server remained active. This does not validate a fresh install
+  from the corrected bundle, session-security parity with `Web6.config`, signer
+  provisioning or end-to-end enrollment. The modified CI workflow has not yet
+  run in Actions.
+- An experimental bundle passed SHA256SUMS, manifest hashes and required
+  archive-content checks, but the fresh-VM wizard exposed stale source in the
+  isolated build workspace: Enter on the install-folder field went Back. That
+  bundle was removed. After synchronizing and rebuilding, a fresh Ubuntu
+  26.04.1 VM installation completed with SQLite; Enter advanced correctly and
+  the unprivileged Portal listened on `127.0.0.1:19004`. The first login attempt
+  caused an OOM kill on the 1.5 GiB VM; after increasing VM memory, login
+  succeeded with HTTP 200, an authentication cookie and a logout marker.
+  The Setup2 build had NU1701 warnings; the modified CI workflow has not run.
+  Actual signer setup found CRLF in the cross-built shell script. Source now
+  writes Unix line endings and four Windows-built signer tests passed on Linux.
+  The installed test bundle predates that source fix. After manually normalizing
+  the test VM's managed unit and script, real setup
+  created separate non-root identities and a host-encrypted credential that
+  round-tripped, without plaintext passphrase in the CA files. Signer startup
+  then failed because its identity cannot traverse the Enterprise `bin_dotnet`
+  directory. The failing signer was stopped and disabled; this permission
+  boundary needs a secure deployment design before lifecycle testing. The
+  administrator selected a separate root-owned signer runtime rather than
+  sharing the Portal file group. A temporary code-only runtime on the VM
+  allowed the signer to read its assembly without reading Enterprise settings,
+  but signer startup then rejected systemd's credential permissions: systemd
+  delivered mode 0440 files with an ACL granting the signer read access and
+  granting the owning group no permissions. The signer now opens each credential
+  without following a final symlink and validates the root-owned file, its
+  mode and the exact named-user ACL on the same descriptor. An isolated
+  Enterprise build started the real signer using systemd credentials and
+  produced its listening socket; the test service was then stopped and its
+  temporary runtime restored. A durable isolated-runtime installation is still
+  required. Do not run the installed root setup command while it points to
+  application-writable Enterprise binaries.
+  For an interrupted signer-runtime upgrade, the administrator selected
+  automatic restoration of the previous verified runtime and signer resumption.
+  This applies to installer runtime upgrades, not certificate snapshot recovery.
+  A code-only runtime extracted directly from the checksum-verified experimental
+  Portal package, with the current isolated Enterprise Code build substituted,
+  started the real signer with systemd credentials on the disposable VM.
+  It excluded application configuration, and the temporary unit change and
+  probe runtime were removed afterward. This validates package dependency
+  completeness for that probe, not installer integration or upgrade recovery.
+  Newly generated setup commands now fail closed for untrusted runtime paths;
+  newly generated units run the same check before starting the signer. The
+  guard checks root ownership, non-root write access, special files, symlinks
+  and hard links in both signer and .NET host/shared-framework trees. The
+  generated systemd unit started the signer against the
+  protected test runtime and rejected the same runtime after a DLL was made
+  group-writable on the disposable VM; its original unit and runtime were
+  restored afterward. Existing installed units are not automatically
+  updated, and the guard does not validate package provenance or install an
+  isolated runtime.
+  The CI-selected installer/certificate test set discovered 49 cases and passed
+  28 with 21 Linux-only cases skipped on Windows. The same Windows-built test
+  assembly and expanded CI filter were run as root on the disposable Ubuntu
+  VM with `dotnet vstest` and passed all 55 cases. The new staging fixture checks
+  protected code-only copying, unsafe files and fresh publication; this helper
+  is not wired into installation. A partial fresh-install integration was removed
+  because it would break existing embedded setup/update after mutation. Signer
+  setup, standalone and embedded installation, upgrade, cleanup and automatic
+  interrupted-runtime-upgrade recovery still need a complete safe integration.
+  These are isolated fixture tests, not validation of the installed certificate
+  lifecycle.
+  Bundle structure is not an installation or lifecycle validation.
 - The runtime-directory, loopback-listener and console default-button changes
   passed 47 focused installer tests (3 skipped), including a real local HTTPS
   request. The bundle guard rejected each of three missing inputs in a
@@ -233,8 +533,9 @@ Status snapshot: 2026-12-08. This is not a production-readiness assessment.
    provisioning, and a disposable database. Test provider installation paths
    separately where safe. The CI bundle check validates packaging structure
    only; the artifact is not a published release or production installer. The
-   latest test bundle includes the WebForms content-root and service-startup
-   checks, but the fresh-VM retest and Portal sign-in remain outstanding.
+   assembled private copy passed SQLite sign-in. A fresh SQLite installation
+   and sign-in passed on the resized VM. The provisioned signer still requires
+   an isolated runtime and secure systemd credential ACL validation.
 
 ### Configuration identity and writer-guard database changes
 

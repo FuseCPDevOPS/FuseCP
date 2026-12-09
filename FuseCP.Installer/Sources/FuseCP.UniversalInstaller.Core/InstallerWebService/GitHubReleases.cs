@@ -47,6 +47,7 @@ namespace FuseCP.UniversalInstaller
 		public string Url { get; set; } 
 		public string Owner => new Uri(Url).AbsolutePath.Split('/').Skip(1).FirstOrDefault();
 		public string Repo => new Uri(Url).AbsolutePath.Split('/').Skip(2).FirstOrDefault();
+		private static Platforms CurrentPlatform => ComponentInfo.CurrentPlatform;
 		public GitHubReleases(string url) : this(url,
 			new Octokit.Internal.HttpClientAdapter(() => Releases.CreateHttpHandler(true))) { }
 
@@ -161,21 +162,43 @@ namespace FuseCP.UniversalInstaller
 
 			if (release != null && IsUpdateAvailable(version, release.TagName))
 			{
-				return SelectComponentUpdate(await ReleaseComponentsAsync(release), componentCode);
+				return SelectComponentUpdate(await ReleaseComponentsAsync(release), componentCode, CurrentPlatform);
 			}
 			else return null;
 		}
 
 		public static List<ComponentInfo> SelectAvailableComponents(IEnumerable<ComponentWithRelease> components) =>
+			SelectAvailableComponents(components, CurrentPlatform);
+
+		public static List<ComponentInfo> SelectAvailableComponents(
+			IEnumerable<ComponentWithRelease> components, Platforms platform) =>
 			components.Select(item => item.Component)
-				.Where(component => !string.Equals(component.ComponentCode, "setup2", StringComparison.OrdinalIgnoreCase))
+				.Where(component => !component.AssetOnly &&
+					!string.Equals(component.ComponentCode, "setup2", StringComparison.OrdinalIgnoreCase) &&
+					component.SupportsPlatform(platform))
 				.ToList();
 
-		public static ComponentUpdateInfo SelectComponentUpdate(IEnumerable<ComponentWithRelease> components, string componentCode) =>
-			components.Where(item => item.Component.ComponentCode == componentCode &&
-					!string.IsNullOrWhiteSpace(item.Component.UpgradeFilePath))
-				.Select(item => new ComponentUpdateInfo(item.Component))
-				.FirstOrDefault();
+		public static ComponentUpdateInfo SelectComponentUpdate(
+			IEnumerable<ComponentWithRelease> components, string componentCode) =>
+			SelectComponentUpdate(components, componentCode, CurrentPlatform);
+
+		public static ComponentUpdateInfo SelectComponentUpdate(
+			IEnumerable<ComponentWithRelease> components, string componentCode, Platforms platform)
+		{
+			var component = SelectComponentByPlatform(components, componentCode, platform, includeAssetOnly: false);
+			return component != null && !string.IsNullOrWhiteSpace(component.UpgradeFilePath)
+				? new ComponentUpdateInfo(component)
+				: null;
+		}
+
+		public static ComponentInfo SelectComponentByPlatform(
+			IEnumerable<ComponentWithRelease> components, string componentCode, Platforms platform,
+			bool includeAssetOnly = true) =>
+			components.Select(item => item.Component)
+				.FirstOrDefault(component =>
+					string.Equals(component.ComponentCode, componentCode, StringComparison.OrdinalIgnoreCase) &&
+					component.SupportsPlatform(platform) &&
+					(includeAssetOnly || !component.AssetOnly));
 
 		public static bool IsUpdateAvailable(string installedVersion, string candidateVersion)
 		{
@@ -199,10 +222,9 @@ namespace FuseCP.UniversalInstaller
 			if (release != null)
 			{
 				var component = (await ReleaseComponentsAsync(release))
-					.Where(component => component.Component.ComponentCode == componentCode)
-					.Select(component => new ComponentUpdateInfo(component.Component))
-					.FirstOrDefault();
-				return component;
+					.ToArray();
+				var selected = SelectComponentByPlatform(component, componentCode, CurrentPlatform);
+				return selected == null ? null : new ComponentUpdateInfo(selected);
 			}
 			return null;
 		}
@@ -210,10 +232,8 @@ namespace FuseCP.UniversalInstaller
 		public async Task<ComponentUpdateInfo> GetReleaseFileInfoAsync(string componentCode, string release)
 		{
 			var ghrelease = await GetReleaseAsync(release);
-			var component = (await ReleaseComponentsAsync(ghrelease))
-				.Where(component => component.Component.ComponentCode == componentCode)
-				.FirstOrDefault()?.Component;
-			return component;
+			return SelectComponentByPlatform(
+				await ReleaseComponentsAsync(ghrelease), componentCode, CurrentPlatform);
 		}
 
 		public async Task<string> GetDownloadUrl(RemoteFile file)

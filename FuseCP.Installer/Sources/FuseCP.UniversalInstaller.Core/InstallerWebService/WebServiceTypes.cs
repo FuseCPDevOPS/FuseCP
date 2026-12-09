@@ -43,6 +43,7 @@ namespace FuseCP.UniversalInstaller
 		public string installerType { get; set; }
 		public string version { get; set; }
 		public bool beta { get; set; }
+		public bool assetOnly { get; set; }
 	}
 
 	public class ElementInfo
@@ -65,6 +66,7 @@ namespace FuseCP.UniversalInstaller
 			InstallerPath = json.installerPath;
 			InstallerType = json.installerType;
 			Platforms = json.platforms;
+			AssetOnly = json.assetOnly;
 		}
 		public int ReleaseFileId { get; set; }
 		public string ApplicationName { get; set; }
@@ -81,6 +83,7 @@ namespace FuseCP.UniversalInstaller
 		public string InstallerPath { get; set; }
 		public string InstallerType { get; set; }
         public string Platforms { get; set; }
+		public bool AssetOnly { get; set; }
 	}
 
 	public class ReleaseFileInfo
@@ -95,6 +98,7 @@ namespace FuseCP.UniversalInstaller
 			UpgradeSha256 = raw.UpgradeSha256;
 			InstallerPath = raw.InstallerPath;
 			InstallerType = raw.InstallerType;
+			AssetOnly = raw.AssetOnly;
 			if (string.IsNullOrEmpty(raw.Platforms)) Platforms = Platforms.Windows;
 			else {
 				Platforms = default;
@@ -115,6 +119,7 @@ namespace FuseCP.UniversalInstaller
 		public string InstallerPath { get; set; }
 		public string InstallerType { get; set; }
 		public Platforms Platforms { get; set; }
+		public bool AssetOnly { get; set; }
 		public bool GitHub { get; set; }
 		public bool Mirror { get; set; }
 		public bool Offline { get; set; }
@@ -147,6 +152,7 @@ namespace FuseCP.UniversalInstaller
 			this.InstallerPath = info.InstallerPath;
 			this.InstallerType = info.InstallerType;
 			this.Platforms = info.Platforms;
+			this.AssetOnly = info.AssetOnly;
 			this.ReleaseFileId = info.ReleaseFileId;
 			this.UpgradeFilePath = info.UpgradeFilePath;
 			this.UpgradeSha256 = info.UpgradeSha256;
@@ -167,6 +173,7 @@ namespace FuseCP.UniversalInstaller
 			this.InstallerPath = info.InstallerPath;
 			this.InstallerType = info.InstallerType;
 			this.Platforms = info.Platforms;
+			this.AssetOnly = info.AssetOnly;
 			this.ReleaseFileId = info.ReleaseFileId;
 			this.UpgradeFilePath = info.UpgradeFilePath;
 			this.UpgradeSha256 = info.UpgradeSha256;
@@ -192,6 +199,8 @@ namespace FuseCP.UniversalInstaller
 	}
 	public class ComponentInfo : ComponentUpdateInfo
 	{
+		public static Platforms CurrentPlatform => OSInfo.IsWindows ? Platforms.Windows : Platforms.Unix;
+
 		public ComponentInfo(): base() { }
 	
 		public ComponentInfo(ComponentInfo component, ComponentUpdateInfo update): base(component)
@@ -202,6 +211,7 @@ namespace FuseCP.UniversalInstaller
 			this.InstallerPath = update.InstallerPath;
 			this.InstallerType = update.InstallerType;
 			this.Platforms = update.Platforms;
+			this.AssetOnly = update.AssetOnly;
 			this.ReleaseFileId = update.ReleaseFileId;
 			this.UpgradeFilePath = update.UpgradeFilePath;
 			this.UpgradeSha256 = update.UpgradeSha256;
@@ -231,13 +241,12 @@ namespace FuseCP.UniversalInstaller
 		public string ComponentName { get; set; }
 		public bool IsAvailableOnPlatform
 		{
-			get
-			{
-				if (Platforms == Platforms.Undefined) Platforms = Platforms.Windows;
-
-				return OSInfo.IsWindows && Platforms.HasFlag(Platforms.Windows) ||
-					!OSInfo.IsWindows && Platforms.HasFlag(Platforms.Unix);
-			}
+			get => SupportsPlatform(CurrentPlatform);
+		}
+		public bool SupportsPlatform(Platforms platform)
+		{
+			var supportedPlatforms = Platforms == Platforms.Undefined ? Platforms.Windows : Platforms;
+			return supportedPlatforms.HasFlag(platform);
 		}
 
 		public bool UsesNewInstaller => !InstallerPath.Equals("setup\\setup.dll", StringComparison.OrdinalIgnoreCase);

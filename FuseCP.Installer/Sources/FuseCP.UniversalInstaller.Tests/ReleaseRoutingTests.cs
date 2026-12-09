@@ -102,11 +102,19 @@ public class ReleaseRoutingTests
 				data = stream.ToArray();
 			}
 			var hash = Convert.ToHexString(SHA256.HashData(data));
+			var serverPackage = OperatingSystem.IsWindows() ? "server.zip" : "server-linux.zip";
+			var setupPackage = OperatingSystem.IsWindows() ? "setup.zip" : "setup-linux.zip";
 			await File.WriteAllTextAsync(Path.Combine(root, OfflineBundleReleases.ManifestFileName),
-				$"[{{\"code\":\"server\",\"version\":\"v2.0.0\",\"fullFile\":\"server.zip\",\"fullSha256\":\"{hash}\"}}," +
-				$"{{\"code\":\"setup2\",\"version\":\"v2.0.0\",\"fullFile\":\"setup.zip\",\"fullSha256\":\"{hash}\"}}]");
+				$"[{{\"code\":\"server\",\"platforms\":\"windows\",\"version\":\"v2.0.0\",\"fullFile\":\"server.zip\",\"fullSha256\":\"{hash}\"}}," +
+				$"{{\"code\":\"server\",\"platforms\":\"unix\",\"version\":\"v2.0.0\",\"fullFile\":\"server-linux.zip\",\"fullSha256\":\"{hash}\"}}," +
+				$"{{\"code\":\"setup2\",\"platforms\":\"windows\",\"version\":\"v2.0.0\",\"fullFile\":\"setup.zip\",\"fullSha256\":\"{hash}\"}}," +
+				$"{{\"code\":\"setup2\",\"platforms\":\"unix\",\"version\":\"v2.0.0\",\"fullFile\":\"setup-linux.zip\",\"fullSha256\":\"{hash}\"}}," +
+				$"{{\"code\":\"server-deb\",\"platforms\":\"unix\",\"version\":\"v2.0.0\",\"fullFile\":\"server.deb\",\"fullSha256\":\"{hash}\",\"assetOnly\":true}}]");
 			await File.WriteAllBytesAsync(Path.Combine(root, "server.zip"), data);
+			await File.WriteAllBytesAsync(Path.Combine(root, "server-linux.zip"), data);
 			await File.WriteAllBytesAsync(Path.Combine(root, "setup.zip"), data);
+			await File.WriteAllBytesAsync(Path.Combine(root, "setup-linux.zip"), data);
+			await File.WriteAllBytesAsync(Path.Combine(root, "server.deb"), data);
 			var router = new Releases(new InstallerSpecificSettings { ReleaseSource = ReleaseSource.GitHub },
 				source => source == ReleaseSource.OfflineBundle ? new OfflineBundleReleases(root)
 					: throw new AssertFailedException("A remote source must not be used."), offlineBundle: root);
@@ -116,9 +124,18 @@ public class ReleaseRoutingTests
 			Assert.IsFalse(component.GitHub);
 			Assert.IsFalse(component.Mirror);
 			Assert.AreEqual("server", component.ComponentCode);
+			Assert.AreEqual(serverPackage, component.FullFilePath);
+			Assert.AreEqual(1, (await router.GetAvailableComponentsAsync()).Count);
 			var package = new RemoteFile(component, true);
 			var setup = await router.GetReleaseFileInfoAsync("setup2", component.VersionName, package);
 			Assert.AreEqual("v2.0.0", setup.VersionName);
+			Assert.AreEqual(setupPackage, setup.FullFilePath);
+			if (!OperatingSystem.IsWindows())
+			{
+				var serverDeb = await router.GetReleaseFileInfoAsync("server-deb", component.VersionName, package);
+				Assert.IsNotNull(serverDeb);
+				Assert.IsTrue(serverDeb.AssetOnly);
+			}
 			await Assert.ThrowsAsync<InvalidDataException>(() => router.GetReleaseFileInfoAsync("setup2", "v2.0.1", package));
 			var destination = Path.Combine(root, "downloaded");
 			var extracted = Path.Combine(root, "extracted");
@@ -128,10 +145,10 @@ public class ReleaseRoutingTests
 			await router.GetFileAsync(new RemoteFile(setup, true), destination);
 			CollectionAssert.AreEqual(data, await File.ReadAllBytesAsync(destination));
 
-			await File.WriteAllTextAsync(Path.Combine(root, "setup.zip"), "corrupted");
+			await File.WriteAllTextAsync(Path.Combine(root, setupPackage), "corrupted");
 			await Assert.ThrowsAsync<InvalidDataException>(() => router.GetFileAsync(new RemoteFile(setup, true), destination));
 			CollectionAssert.AreEqual(data, await File.ReadAllBytesAsync(destination));
-			File.Delete(Path.Combine(root, "server.zip"));
+			File.Delete(Path.Combine(root, serverPackage));
 			await Assert.ThrowsAsync<FileNotFoundException>(() => router.GetFileAsync(package, destination));
 		}
 		finally

@@ -91,6 +91,47 @@ public class GitHubReleaseSelectionTests
 	}
 
 	[TestMethod]
+	public void SelectsPlatformVariantAndHidesAssetOnlyEntries()
+	{
+		var release = Release("v2.0.0-beta.1", prerelease: true);
+		var components = new[]
+		{
+			new GitHubReleases.ComponentWithRelease(new ComponentInfo
+			{
+				ComponentCode = "portal-embedded",
+				Platforms = Platforms.Windows,
+				FullFilePath = "portal-windows.7z"
+			}, release),
+			new GitHubReleases.ComponentWithRelease(new ComponentInfo
+			{
+				ComponentCode = "portal-embedded",
+				Platforms = Platforms.Unix,
+				FullFilePath = "portal-linux.zip"
+			}, release),
+			new GitHubReleases.ComponentWithRelease(new ComponentInfo
+			{
+				ComponentCode = "server-deb",
+				Platforms = Platforms.Unix,
+				FullFilePath = "server.deb",
+				AssetOnly = true
+			}, release)
+		};
+
+		Assert.AreEqual("portal-windows.7z",
+			GitHubReleases.SelectComponentByPlatform(components, "portal-embedded", Platforms.Windows).FullFilePath);
+		Assert.AreEqual("portal-linux.zip",
+			GitHubReleases.SelectComponentByPlatform(components, "portal-embedded", Platforms.Unix).FullFilePath);
+		Assert.AreEqual("server.deb",
+			GitHubReleases.SelectComponentByPlatform(components, "server-deb", Platforms.Unix).FullFilePath);
+		Assert.AreEqual(0, GitHubReleases.SelectAvailableComponents(components, Platforms.Windows)
+			.Count(component => component.AssetOnly));
+		Assert.AreEqual(0, GitHubReleases.SelectAvailableComponents(components, Platforms.Unix)
+			.Count(component => component.AssetOnly));
+		Assert.AreEqual("portal-linux.zip",
+			GitHubReleases.SelectAvailableComponents(components, Platforms.Unix).Single().FullFilePath);
+	}
+
+	[TestMethod]
 	public void FindsExactAssetAndUsesItsDownloadUrl()
 	{
 		var asset = new ReleaseAsset("https://api.example/asset", 1, null, "portal.7z", null,

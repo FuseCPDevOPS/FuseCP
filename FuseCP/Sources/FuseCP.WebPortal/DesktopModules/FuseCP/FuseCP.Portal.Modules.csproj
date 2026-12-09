@@ -8767,6 +8767,16 @@
         <WCFMetadata Include="Connected Services\" />
     </ItemGroup>
 
+    <Target Name="PublishEmbeddedPortalModuleContent" AfterTargets="Publish" Condition="'$(FuseCPEmbeddedPortalPublish)' == 'true'">
+        <ItemGroup>
+            <EmbeddedPortalModuleContent Include="**\*.ascx;**\*.ashx;**\*.asmx;**\*.aspx;**\*.cab;**\*.css;**\*.gif;**\*.html;**\*.htm;**\*.ico;**\*.jpg;**\*.jpeg;**\*.js;**\*.png;**\*.rdlc;**\*.resx;**\*.svg;**\*.vbs;**\*.woff;**\*.woff2"
+                Exclude="**\bin\**;**\obj\**" />
+        </ItemGroup>
+        <Copy SourceFiles="@(EmbeddedPortalModuleContent)"
+              DestinationFiles="@(EmbeddedPortalModuleContent->'$(PublishDir)DesktopModules\FuseCP\%(RecursiveDir)%(Filename)%(Extension)')"
+              SkipUnchangedFiles="true" />
+    </Target>
+
 </Project>
 
 

@@ -244,14 +244,26 @@ public class LinuxEmbeddedPortalInstallationTests
 	{
 		public List<string> Steps { get; } = new();
 		public bool ConfigureRealSettings { get; set; }
+		public bool SignerConflict { get; set; }
+		public bool StopAtPrerequisites { get; set; }
 		public override bool IsWindows => false;
 		public override bool IsLinux => true;
 		public override bool IsUnix => true;
 		public override bool IsSystemd => true;
 		protected override bool IsLinuxSystemd => true;
+		protected override void EnsureFreshLinuxSignerRuntime() { }
+		protected override void RunLinuxSignerRuntimeUpgrade(Action installer) => installer();
+		protected override void ValidateLinuxSignerInstallation()
+		{
+			if (SignerConflict) throw new InvalidOperationException("Signer asset conflict.");
+		}
 		public override void CheckFreshEmbeddedPortalIisResources() => Steps.Add("systemd check");
 		public override void CountInstallDatabaseStatements() => Steps.Add("count database");
-		public override void InstallWebPortalPrerequisites() => Steps.Add("prerequisites");
+		public override void InstallWebPortalPrerequisites()
+		{
+			Steps.Add("prerequisites");
+			if (StopAtPrerequisites) throw new InvalidOperationException("Reached prerequisites.");
+		}
 		public override void CreateWebPortalUser()
 		{
 			Settings.WebPortal.Username = LinuxPortalSystemdService.NormalizePortalUser(Settings.WebPortal.Username);
@@ -295,6 +307,18 @@ public class LinuxEmbeddedPortalInstallationTests
 		File.WriteAllText(Path.Combine(portalContent, "App_Data", "SiteSettings.config"),
 			"<SiteSettings><EnterpriseServer>old</EnterpriseServer></SiteSettings>");
 		File.WriteAllText(Path.Combine(portalContent, "Default.aspx"), "fixture");
+		foreach (string file in new[]
+		{
+			"FuseCP.Portal.Modules.dll", "Web.config",
+			Path.Combine("DesktopModules", "FuseCP", "Login.ascx"),
+			Path.Combine("DesktopModules", "FuseCP", "App_LocalResources", "Login.ascx.resx"),
+			Path.Combine("DesktopModules", "FuseCP", "SkinControls", "ThemeScripts.ascx")
+		})
+		{
+			string path = Path.Combine(portalContent, file);
+			Directory.CreateDirectory(Path.GetDirectoryName(path));
+			File.WriteAllText(path, "fixture");
+		}
 	}
 
 	[TestCleanup]
@@ -338,9 +362,15 @@ public class LinuxEmbeddedPortalInstallationTests
 	}
 
 	[TestMethod]
-	public void MissingPublishedPortalConfigurationStopsBeforeDatabaseOrFilesAreChanged()
+	[DataRow("App_Data/SiteSettings.config")]
+	[DataRow("FuseCP.Portal.Modules.dll")]
+	[DataRow("Web.config")]
+	[DataRow("DesktopModules/FuseCP/Login.ascx")]
+	[DataRow("DesktopModules/FuseCP/App_LocalResources/Login.ascx.resx")]
+	[DataRow("DesktopModules/FuseCP/SkinControls/ThemeScripts.ascx")]
+	public void MissingPublishedPortalContentStopsBeforeDatabaseOrFilesAreChanged(string relativePath)
 	{
-		File.Delete(Path.Combine(package, "bin_dotnet", "App_Data", "SiteSettings.config"));
+		File.Delete(Path.Combine(package, "bin_dotnet", relativePath.Replace('/', Path.DirectorySeparatorChar)));
 
 		Assert.ThrowsExactly<InvalidDataException>(() => installer.InstallFreshEmbeddedWebPortal());
 
@@ -415,6 +445,95 @@ public class LinuxEmbeddedPortalInstallationTests
 
 		Assert.IsFalse(Directory.Exists(portal));
 		Assert.IsFalse(Directory.Exists(enterprise));
+		Assert.AreEqual(0, installer.Steps.Count);
+	}
+
+	[TestMethod]
+	public void SignerConflictStopsFreshPortalBeforeFilesOrDatabaseAreChanged()
+	{
+		installer.SignerConflict = true;
+
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.InstallFreshEmbeddedWebPortal());
+
+		Assert.IsFalse(Directory.Exists(portal));
+		Assert.IsFalse(Directory.Exists(enterprise));
+		Assert.IsTrue(Directory.Exists(package));
+		Assert.AreEqual(0, installer.Steps.Count);
+	}
+
+	[TestMethod]
+	[DataRow(false)]
+	[DataRow(true)]
+	public void SignerConflictStopsEnterpriseBeforeInstallOrUpdate(bool update)
+	{
+		installer.SignerConflict = true;
+
+		Assert.ThrowsExactly<InvalidOperationException>(() =>
+		{
+			if (update) installer.UpdateEnterpriseServer();
+			else installer.InstallEnterpriseServer();
+		});
+
+		Assert.IsTrue(Directory.Exists(package));
+		Assert.AreEqual(0, installer.Steps.Count);
+	}
+
+	[TestMethod]
+	[DataRow(false)]
+	[DataRow(true)]
+	public void SignerConflictStopsEmbeddedPortalBeforeInstallOrUpdate(bool update)
+	{
+		installer.Settings.WebPortal.EmbedEnterpriseServer = true;
+		installer.SignerConflict = true;
+
+		Assert.ThrowsExactly<InvalidOperationException>(() =>
+		{
+			if (update) installer.UpdateWebPortal();
+			else installer.InstallWebPortal();
+		});
+
+		Assert.IsFalse(Directory.Exists(portal));
+		Assert.IsTrue(Directory.Exists(package));
+		Assert.AreEqual(0, installer.Steps.Count);
+	}
+
+	[TestMethod]
+	[DataRow(false)]
+	[DataRow(true)]
+	public void PortalWithoutEmbeddedEnterpriseDoesNotPreflightSigner(bool update)
+	{
+		installer.Settings.WebPortal.EmbedEnterpriseServer = false;
+		installer.SignerConflict = true;
+		installer.StopAtPrerequisites = true;
+
+		var error = Assert.ThrowsExactly<InvalidOperationException>(() =>
+		{
+			if (update) installer.UpdateWebPortal();
+			else installer.InstallWebPortal();
+		});
+
+		Assert.AreEqual("Reached prerequisites.", error.Message);
+		CollectionAssert.AreEqual(new[] { "prerequisites" }, installer.Steps);
+	}
+
+	[TestMethod]
+	public void SignerConflictStopsEnterpriseSetupBeforeMutation()
+	{
+		installer.SignerConflict = true;
+
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.SetupEnterpriseServer());
+
+		Assert.AreEqual(0, installer.Steps.Count);
+	}
+
+	[TestMethod]
+	public void SignerConflictStopsEmbeddedPortalSetupBeforeMutation()
+	{
+		installer.Settings.WebPortal.EmbedEnterpriseServer = true;
+		installer.SignerConflict = true;
+
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.SetupWebPortal());
+
 		Assert.AreEqual(0, installer.Steps.Count);
 	}
 }

@@ -333,19 +333,28 @@ jobs:
       with:
         dotnet-version: '10.0.x'
 
-    - name: Build experimental Linux embedded Portal offline bundle
+    - name: Build experimental Linux Portal and Enterprise offline bundle
       shell: bash
       run: |
         set -euo pipefail
         portal="$RUNNER_TEMP/fusecp-linux-portal"
+        modules="$RUNNER_TEMP/fusecp-linux-portal-modules"
         enterprise="$RUNNER_TEMP/fusecp-linux-enterprise"
         installer="$RUNNER_TEMP/fusecp-linux-installer"
+        recovery="$RUNNER_TEMP/fusecp-linux-signer-recovery"
         setup="FuseCP.Installer/Sources/FuseCP.Setup/bin/Release/net10.0/Setup2.dll"
         bundle="$RUNNER_TEMP/fusecp-experimental-linux-embedded-portal"
         version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
         dotnet publish FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj \
           --configuration Release --runtime linux-x64 --self-contained false --output "$portal" \
           -p:FuseCPEmbeddedPortalPublish=true
+        dotnet publish FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj \
+          --configuration Release --runtime linux-x64 --self-contained false --output "$modules" \
+          -p:FuseCPEmbeddedPortalPublish=true
+        cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
+        mkdir -p "$portal/DesktopModules"
+        cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
+        cp FuseCP/Sources/FuseCP.WebPortal/Core.Web.config "$portal/Web.config"
         dotnet publish FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj \
           --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise"
         dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
@@ -353,16 +362,19 @@ jobs:
           -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
         dotnet publish FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj \
           --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
+        dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
+          --configuration Release --runtime linux-x64 --self-contained false --output "$recovery" \
+          -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
         dotnet build FuseCP.Installer/Sources/FuseCP.Setup/FuseCP.Setup.csproj \
           --configuration Release -p:InstallerTargetFramework=net10.0 \
           -p:InstallerConsoleOnly=true -p:EmbedReferences=true
         bash FuseCP.Installer/Sources/LinuxPortal/build-embedded-portal-bundle.sh \
-          "$version" "$portal" "$enterprise" "$installer" "$setup" "$bundle"
+          "$version" "$portal" "$enterprise" "$installer" "$recovery" "$setup" "$bundle"
 
     - name: Upload experimental Linux embedded Portal bundle
       uses: actions/upload-artifact@v7
       with:
-        name: experimental-linux-embedded-portal-${{ github.run_id }}-${{ github.run_attempt }}
+        name: experimental-linux-portal-enterprise-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ runner.temp }}/fusecp-experimental-linux-embedded-portal/
         if-no-files-found: error
         retention-days: 7

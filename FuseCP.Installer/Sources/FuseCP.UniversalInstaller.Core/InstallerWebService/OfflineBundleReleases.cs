@@ -82,16 +82,20 @@ public sealed class OfflineBundleReleases : IReleaseSource
 		if (entries.Length == 0) throw new InvalidDataException("The offline bundle manifest has no components.");
 
 		string version = null;
-		var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		var codePlatforms = new Dictionary<string, Platforms>(StringComparer.OrdinalIgnoreCase);
 		var components = new List<ComponentInfo>();
 		foreach (var entry in entries)
 		{
-			if (entry == null || string.IsNullOrWhiteSpace(entry.code) || !codes.Add(entry.code))
-				throw new InvalidDataException("The offline bundle manifest contains an invalid or duplicate component.");
+			if (entry == null || string.IsNullOrWhiteSpace(entry.code))
+				throw new InvalidDataException("The offline bundle manifest contains an invalid component.");
 			version ??= ValidateVersion(entry.version);
 			if (!string.Equals(entry.version, version, StringComparison.Ordinal))
 				throw new InvalidDataException("The offline bundle manifest must describe a single release.");
 			var component = new ComponentInfo(new ElementInfo(entry)) { Offline = true };
+			if (codePlatforms.TryGetValue(component.ComponentCode, out var existingPlatforms) &&
+				(existingPlatforms & component.Platforms) != 0)
+				throw new InvalidDataException("The offline bundle manifest contains duplicate components for a platform.");
+			codePlatforms[component.ComponentCode] = existingPlatforms | component.Platforms;
 			ValidateFilename(component.FullFilePath);
 			ValidateHash(component.FullSha256);
 			if (!string.IsNullOrEmpty(component.UpgradeFilePath))
@@ -107,20 +111,26 @@ public sealed class OfflineBundleReleases : IReleaseSource
 	public async Task<List<ComponentInfo>> GetAvailableComponentsAsync()
 	{
 		var components = await GetComponentsAsync();
-		return components.Where(component => !string.Equals(component.ComponentCode, "setup2", StringComparison.OrdinalIgnoreCase)).ToList();
+		return components.Where(component => !component.AssetOnly &&
+			!string.Equals(component.ComponentCode, "setup2", StringComparison.OrdinalIgnoreCase) &&
+			component.SupportsPlatform(ComponentInfo.CurrentPlatform)).ToList();
 	}
 
 	public async Task<ComponentUpdateInfo> GetLatestComponentUpdateAsync(string componentCode)
 	{
 		var components = await GetComponentsAsync();
-		return components.FirstOrDefault(component => component.ComponentCode == componentCode);
+		return components.FirstOrDefault(component =>
+			string.Equals(component.ComponentCode, componentCode, StringComparison.OrdinalIgnoreCase) &&
+			component.SupportsPlatform(ComponentInfo.CurrentPlatform));
 	}
 
 	public async Task<ComponentUpdateInfo> GetComponentUpdateAsync(string componentCode, string version)
 	{
 		var components = await GetComponentsAsync();
 		if (!GitHubReleases.IsUpdateAvailable(version, components[0].VersionName)) return null;
-		return components.FirstOrDefault(component => component.ComponentCode == componentCode &&
+		return components.FirstOrDefault(component =>
+			string.Equals(component.ComponentCode, componentCode, StringComparison.OrdinalIgnoreCase) &&
+			component.SupportsPlatform(ComponentInfo.CurrentPlatform) &&
 			!string.IsNullOrWhiteSpace(component.UpgradeFilePath));
 	}
 
@@ -130,7 +140,9 @@ public sealed class OfflineBundleReleases : IReleaseSource
 		var components = await GetComponentsAsync();
 		if (!string.Equals(components[0].VersionName, version, StringComparison.Ordinal))
 			throw new InvalidDataException($"The offline bundle contains release {components[0].VersionName}, not {version}.");
-		return components.FirstOrDefault(component => component.ComponentCode == componentCode);
+		return components.FirstOrDefault(component =>
+			string.Equals(component.ComponentCode, componentCode, StringComparison.OrdinalIgnoreCase) &&
+			component.SupportsPlatform(ComponentInfo.CurrentPlatform));
 	}
 
 	public Task DownloadAsync(RemoteFile file, string destination, Action<long, long> progress, CancellationToken cancellationToken)

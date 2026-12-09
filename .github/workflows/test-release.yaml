@@ -409,14 +409,23 @@ jobs:
       run: |
         set -euo pipefail
         portal="$RUNNER_TEMP/fusecp-linux-portal"
+        modules="$RUNNER_TEMP/fusecp-linux-portal-modules"
         enterprise="$RUNNER_TEMP/fusecp-linux-enterprise"
         installer="$RUNNER_TEMP/fusecp-linux-installer"
+        recovery="$RUNNER_TEMP/fusecp-linux-signer-recovery"
         setup="FuseCP.Installer/Sources/FuseCP.Setup/bin/Release/net10.0/Setup2.dll"
         bundle="$RUNNER_TEMP/fusecp-test-linux-embedded-portal"
         version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
         dotnet publish FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj \
           --configuration Release --runtime linux-x64 --self-contained false --output "$portal" \
           -p:FuseCPEmbeddedPortalPublish=true
+        dotnet publish FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj \
+          --configuration Release --runtime linux-x64 --self-contained false --output "$modules" \
+          -p:FuseCPEmbeddedPortalPublish=true
+        cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
+        mkdir -p "$portal/DesktopModules"
+        cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
+        cp FuseCP/Sources/FuseCP.WebPortal/Core.Web.config "$portal/Web.config"
         dotnet publish FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj \
           --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise"
         dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
@@ -424,14 +433,18 @@ jobs:
           -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
         dotnet publish FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj \
           --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
+        dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
+          --configuration Release --runtime linux-x64 --self-contained false --output "$recovery" \
+          -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
         dotnet build FuseCP.Installer/Sources/FuseCP.Setup/FuseCP.Setup.csproj \
           --configuration Release -p:InstallerTargetFramework=net10.0 \
           -p:InstallerConsoleOnly=true -p:EmbedReferences=true
         bash FuseCP.Installer/Sources/LinuxPortal/build-embedded-portal-bundle.sh \
-          "$version" "$portal" "$enterprise" "$installer" "$setup" "$bundle"
+          "$version" "$portal" "$enterprise" "$installer" "$recovery" "$setup" "$bundle"
         python3 - "$bundle" <<'PY'
         import json
         import os
+        import re
         import sys
         import zipfile
 
@@ -463,12 +476,30 @@ jobs:
             "bin_dotnet/FuseCP.Portal.Modules.dll",
             "bin_dotnet/Web.config",
             "bin_dotnet/DesktopModules/FuseCP/Login.ascx",
+            "bin_dotnet/DesktopModules/FuseCP/App_LocalResources/Login.ascx.resx",
+            "bin_dotnet/DesktopModules/FuseCP/SkinControls/ThemeScripts.ascx",
+            "bin_dotnet/DesktopModules/FuseCP/Scripts/rdp-connect.vbs",
             "EmbeddedEnterprise/bin_dotnet/FuseCP.EnterpriseServer.dll",
             "EmbeddedEnterprise/bin_dotnet/FuseCP.EnterpriseServer.runtimeconfig.json",
+            "SignerRecovery/FuseCP.Installer.dll",
+            "SignerRecovery/FuseCP.Installer.deps.json",
+            "SignerRecovery/FuseCP.Installer.runtimeconfig.json",
+            "SignerRecovery/FuseCP.UniversalInstaller.Core.dll",
+            "SignerRecovery/Mono.Posix.dll",
+            "SignerRecovery/Mono.Unix.dll",
+            "SignerRecovery/libMono.Unix.so",
         }
         missing = required - names
         if missing:
             raise SystemExit(f"Linux Portal package is missing: {sorted(missing)}")
+        for name in names:
+            if name.startswith("SignerRecovery/"):
+                relative = name.removeprefix("SignerRecovery/")
+                filename = relative.rsplit("/", 1)[-1]
+                if not (filename.lower().endswith(".dll") or filename.endswith(".so") or
+                        re.fullmatch(r".+\.so\.[0-9][0-9.]*", filename) or
+                        relative in ("FuseCP.Installer.deps.json", "FuseCP.Installer.runtimeconfig.json")):
+                    raise SystemExit(f"Linux signer recovery package contains non-code data: {name}")
         for filename in ("Providers/OS/FuseCP.Providers.OS.Unix.dll", "Providers/OS/FuseCP.Providers.OS.Unix.deps.json"):
             if not os.path.isfile(os.path.join(bundle, filename)):
                 raise SystemExit(f"Linux installer is missing {filename}.")
@@ -490,13 +521,13 @@ jobs:
       run: |
         set -eu
         project=FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/FuseCP.UniversalInstaller.Tests.csproj
-        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests|FullyQualifiedName~LinuxServerCertificateSignerSetupTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxPortalSystemdServiceTests|FullyQualifiedName~LinuxEmbeddedPortalInstallationTests'
+        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests|FullyQualifiedName~LinuxServerCertificateSignerSetupTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerRuntimeTests|FullyQualifiedName~LinuxPortalSystemdServiceTests|FullyQualifiedName~LinuxEmbeddedPortalInstallationTests'
         dotnet test "$project" --configuration Release --filter "$filter"
         sudo env DOTNET_CLI_TELEMETRY_OPTOUT=1 "$(command -v dotnet)" vstest \
           "$GITHUB_WORKSPACE/FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/bin/Release/net10.0/FuseCP.UniversalInstaller.Tests.dll" \
           "--TestCaseFilter:$filter" \
           '--logger:trx;LogFileName=linux-setup.trx' "--ResultsDirectory:$RUNNER_TEMP/fusecp-linux-setup"
-        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and counters.get("executed") == "40" and counters.get("passed") == "40", "All Linux setup and certificate tests must execute and pass"' \
+        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and counters.get("executed") == "87" and counters.get("passed") == "87", "All Linux setup and certificate tests must execute and pass"' \
           "$RUNNER_TEMP/fusecp-linux-setup/linux-setup.trx"
 
   LinuxPackageBuild:
