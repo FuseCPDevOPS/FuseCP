@@ -69,6 +69,9 @@ done
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$portal" \
     -p:FuseCPEmbeddedPortalPublish=true -p:ErrorOnDuplicatePublishOutputFiles=false
+mkdir -p "$repository_root/FuseCP/Sources/FuseCP.WebPortal/bin/wwwroot/img"
+cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/App_Themes/Default/Images/logo.png" \
+    "$repository_root/FuseCP/Sources/FuseCP.WebPortal/bin/wwwroot/img/logo.png"
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$modules" \
     -p:FuseCPEmbeddedPortalPublish=true

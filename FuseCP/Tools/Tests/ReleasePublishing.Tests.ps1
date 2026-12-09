@@ -46,9 +46,11 @@ try {
     $workflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\publish-release.yaml') -Raw
     $linuxBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-release-assets.sh') -Raw
     Assert-True ($linuxBuilder.Contains('ErrorOnDuplicatePublishOutputFiles=false')) 'Linux Portal publish must tolerate the replaced Enterprise Web.config.'
+    Assert-True ($linuxBuilder.Contains('App_Themes/Default/Images/logo.png')) 'Linux Portal module publish must stage the source logo into its expected build output.'
     foreach ($workflowName in @('deploy-release.yaml', 'test-release.yaml')) {
         $linuxWorkflow = Get-Content -LiteralPath (Join-Path $repository ".github\workflows\$workflowName") -Raw
         Assert-True ($linuxWorkflow.Contains('ErrorOnDuplicatePublishOutputFiles=false')) "$workflowName must handle the expected Portal/Enterprise Web.config collision."
+        Assert-True ($linuxWorkflow.Contains('App_Themes/Default/Images/logo.png')) "$workflowName must stage the Portal logo before publishing modules."
     }
     Assert-True ($workflow.Contains('New-EmbeddedPortalReleasePackage.ps1')) 'Release workflow must build the embedded Portal package.'
     Assert-True ($workflow.Contains('name: Build Linux release assets')) 'Release workflow must build Linux release assets.'
