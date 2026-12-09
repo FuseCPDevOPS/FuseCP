@@ -112,6 +112,27 @@ exit $Result
     [xml] $build = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\build.xml') -Raw
     $ns = [System.Xml.XmlNamespaceManager]::new($build.NameTable)
     $ns.AddNamespace('m', 'http://schemas.microsoft.com/developer/msbuild/2003')
+    $installerTools = $build.SelectSingleNode("//m:Target[@Name='CreateSetupBuild']/m:ItemGroup/m:InstallerContent", $ns)
+    $installerToolsCopy = $build.SelectSingleNode("//m:Target[@Name='CreateSetupBuild']/m:Copy[@SourceFiles='@(InstallerContent)']", $ns)
+    Assert-True ($null -ne $installerTools -and $installerTools.GetAttribute('Include') -ceq '$(InstallerProjectBin)\Tools\**\*.*') 'Installer package content must include the complete Tools directory.'
+    Assert-True ($null -ne $installerToolsCopy -and $installerToolsCopy.GetAttribute('DestinationFolder') -ceq '$(InstallerBuild)\Tools\%(RecursiveDir)') 'Installer build must preserve Tools paths when staging package content.'
+    $installerToolsSource = Join-Path $directory 'installer-tools-source'
+    $installerToolsOutput = Join-Path $directory 'installer-tools-output'
+    New-Item -ItemType Directory -Path (Join-Path $installerToolsSource 'Tools\PortalAcme') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $installerToolsSource 'Tools\Install-ServerCertificateSigner.ps1') -Value 'fixture' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $installerToolsSource 'Tools\PortalAcme\Update-PortalAcmeBinding.ps1') -Value 'fixture' -Encoding utf8NoBOM
+    $installerToolsProject = Join-Path $directory 'installer-tools-copy.proj'
+    $namespace = ' xmlns="http://schemas.microsoft.com/developer/msbuild/2003"'
+    $installerToolsProjectXml = '<Project' + $namespace + '><ItemGroup>' +
+        $installerTools.OuterXml.Replace($namespace, '') + '</ItemGroup><Target Name="Stage">' +
+        $installerToolsCopy.OuterXml.Replace($namespace, '') + '</Target></Project>'
+    Set-Content -LiteralPath $installerToolsProject -Value $installerToolsProjectXml -Encoding utf8NoBOM
+    & dotnet msbuild $installerToolsProject '-nologo' '-v:quiet' '-t:Stage' `
+        "-p:InstallerProjectBin=$installerToolsSource" "-p:InstallerBuild=$installerToolsOutput" `
+        '-p:BuildInstallerSolution=true'
+    Assert-True ($LASTEXITCODE -eq 0 -and
+        (Test-Path -LiteralPath (Join-Path $installerToolsOutput 'Tools\Install-ServerCertificateSigner.ps1')) -and
+        (Test-Path -LiteralPath (Join-Path $installerToolsOutput 'Tools\PortalAcme\Update-PortalAcmeBinding.ps1'))) 'Installer Tools files were not staged with their relative paths.'
     [xml] $serverProject = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.Server\FuseCP.Server.csproj') -Raw
     $targetNames = @('BuildAndCopyModernOsProviders', 'PruneEmptyRuntimeOutputDirectories')
     $targetFixtures = foreach ($name in $targetNames) {
@@ -456,10 +477,14 @@ finally {
     foreach ($file in @(
         'localization-stub.proj', 'localization-test.proj', 'localization-built.txt',
         'localization-output\localization-built.txt', 'archive-targets.proj', 'portal-target.proj', 'server-platform-targets.proj',
-        'progress-child.ps1', 'progress.stdout.log', 'progress.stderr.log'
+        'progress-child.ps1', 'progress.stdout.log', 'progress.stderr.log', 'installer-tools-copy.proj'
     )) {
         $path = Join-Path $directory $file
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
+    }
+    foreach ($folder in @('installer-tools-source', 'installer-tools-output')) {
+        $path = Join-Path $directory $folder
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
     }
     $output = Join-Path $directory 'localization-output'
     if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output }

@@ -515,10 +515,12 @@
 			<InstallerBinaries Include="$(InstallerProjectBin)\**\*.exe" />
 			<InstallerBinaries Include="$(InstallerProjectBin)\**\*.Installer.deps.json" />
 			<InstallerBinaries Include="$(InstallerProjectBin)\**\*.runtimeconfig.json" />
+			<InstallerContent Include="$(InstallerProjectBin)\Tools\**\*.*" />
 			<SetupDll Include="$(SetupProjectBin)\Setup2.dll" />
 			<SetupDll Include="$(SetupProjectBin)\Setup2.pdb" Condition="Exists('$(SetupProjectBin)\Setup2.pdb')" />
 		</ItemGroup>
 		<Copy SourceFiles="@(InstallerBinaries)" DestinationFolder="$(InstallerBuild)\%(RecursiveDir)" Condition="'$(BuildInstallerSolution)' == 'true'" />
+		<Copy SourceFiles="@(InstallerContent)" DestinationFolder="$(InstallerBuild)\Tools\%(RecursiveDir)" Condition="'$(BuildInstallerSolution)' == 'true'" />
 		<Copy SourceFiles="@(SetupDll)" DestinationFolder="$(SetupBuildFolder)" Condition="'$(BuildInstallerSolution)' == 'true'" />
 
         <!-- build MSI package -->

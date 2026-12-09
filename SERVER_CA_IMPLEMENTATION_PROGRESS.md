@@ -60,10 +60,14 @@ Status snapshot: 2026-12-09. This is not a production-readiness assessment.
   and 0 failures, and solution synchronization passed. Follow-up run
   `48417227981` passed Windows verification and package builds and uploaded the
   Linux artifact, but failed in asset preparation because the workflow
-  positionally splatted named manifest arguments. It was corrected to use
-  hashtable splatting with regression assertions; a full workflow rerun is
-  pending. Neither failed run created a tag or release. Linux release
-  publication and live attestation verification remain unvalidated.
+  positionally splatted named manifest arguments. The correction to hashtable
+  splatting passed manifest generation in run `48425998376`; that run then
+  failed because the installer archive staging copied binaries but omitted
+  the application `Tools` directory. `CreateSetupBuild` now copies the complete
+  Tools tree into the archive staging folder, with a release regression test
+  for path-preserving staging. A full workflow rerun is pending. Neither failed
+  run created a tag or release. Linux release publication and live attestation
+  verification remain unvalidated.
   Do not run the old installed signer setup command.
 - On 2026-12-09, unintegrated signer and recovery staging gained 7z support in
   addition to ZIP. A selected-source full-package download helper re-resolves
