@@ -262,6 +262,10 @@ records a contiguous prefix of the current EF migration chain, then applies the
 remaining migrations at install time. The baseline is not a complete schema by
 itself, so older test bundles that only run the bundled script must not be used
 for fresh SQL Server installations.
+The fresh-install EF migration checks require an encrypted SQL Server
+connection and preserve the configured certificate trust setting. For production,
+use a certificate trusted by the installer host and configure
+`TrustServerCertificate=False`.
 The installer test suite includes an opt-in `SqlServerIntegration` test that
 creates and removes a uniquely named database; set
 `FUSECP_TEST_SQLSERVER_CONNECTION` to a disposable SQL Server master connection
@@ -378,7 +382,12 @@ application pool. Install only verified public certificates, never a CA
 private key. Do not disable certificate validation to make a connection work.
 Embedded Enterprise is called in-process and does not need a separate
 Portal-to-Enterprise HTTPS certificate; Portal still needs its own HTTPS
-certificate. The Enterprise HTTPS certificate is distinct from the private CA
+certificate. Serve the Portal over HTTPS before enabling logins; Forms
+Authentication requires secure cookies and does not put tickets in URLs.
+Disable the public HTTP binding or redirect it to the HTTPS endpoint at IIS or
+the reverse proxy. On upgrade, check that any retained Portal configuration
+sets `requireSSL="true"` and `cookieless="UseCookies"` for Forms Authentication.
+The Enterprise HTTPS certificate is distinct from the private CA
 signing certificate used to issue managed Server certificates. Separate-site
 HTTPS installation and validation remain untested end to end.
 

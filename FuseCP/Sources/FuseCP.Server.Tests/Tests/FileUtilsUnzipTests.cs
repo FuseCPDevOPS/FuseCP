@@ -66,6 +66,28 @@ public class FileUtilsUnzipTests
 	}
 
 	[TestMethod]
+	[DataRow("../Dest/file.txt")]
+	[DataRow("/file.txt")]
+	public void UnzipFiles_RejectsPathsThatAreNotRelativeToTheExactDestination(string entryName)
+	{
+		string root = Path.Combine(Path.GetTempPath(), "fusecp-zipslip-" + Guid.NewGuid().ToString("N"));
+		string dest = Path.Combine(root, "dest");
+		Directory.CreateDirectory(dest);
+		try
+		{
+			string relativeOrRootedName = entryName.StartsWith('/') ? Path.Combine(dest, entryName[1..]) : entryName;
+			string zipPath = CreateZip(root, (relativeOrRootedName, "test"));
+
+			Assert.ThrowsExactly<InvalidDataException>(() => FileUtils.UnzipFiles(zipPath, dest));
+			Assert.IsFalse(File.Exists(Path.Combine(root, "Dest", "file.txt")));
+		}
+		finally
+		{
+			Directory.Delete(root, true);
+		}
+	}
+
+	[TestMethod]
 	public void UnzipFiles_SafeEntries_AreExtractedInsideDestination()
 	{
 		string root = Path.Combine(Path.GetTempPath(), "fusecp-zipslip-" + Guid.NewGuid().ToString("N"));

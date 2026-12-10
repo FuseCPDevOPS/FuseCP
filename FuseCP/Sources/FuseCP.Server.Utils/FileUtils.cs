@@ -815,8 +815,13 @@ namespace FuseCP.Providers.Utils
                     string entryName = entry.FullName
                         .Replace('/', Path.DirectorySeparatorChar)
                         .Replace('\\', Path.DirectorySeparatorChar);
-                    string destinationPath = Path.GetFullPath(Path.Combine(destinationRoot, entryName));
-                    if (!destinationPath.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
+                    if (Path.IsPathRooted(entryName))
+                        throw new InvalidDataException(
+                            String.Format("Archive entry '{0}' must be a relative path.", entry.FullName));
+
+                    string destinationPath = Path.GetFullPath(entryName, destinationRoot);
+                    // Do not assume that differently cased paths identify the same directory.
+                    if (!destinationPath.StartsWith(destinationRoot, StringComparison.Ordinal))
                         throw new InvalidDataException(
                             String.Format("Archive entry '{0}' would extract outside of the destination folder.", entry.FullName));
 

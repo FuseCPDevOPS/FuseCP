@@ -1893,9 +1893,14 @@ SELECT DatabaseVersion FROM Version");
 #if NetCore
 				using var generatedBaselineStream = new MemoryStream();
 				string[] pendingMigrations = Array.Empty<string>();
+				SqlConnectionStringBuilder sqlServerConnection = null;
 				if (dbType == DbType.SqlServer)
 				{
-					using var context = new SqlServerDbContext(nativeConnectionString, true);
+					sqlServerConnection = new SqlConnectionStringBuilder { ConnectionString = nativeConnectionString };
+					if (sqlServerConnection.Encrypt == SqlConnectionEncryptOption.Optional)
+						sqlServerConnection.Encrypt = true;
+
+					using var context = new SqlServerDbContext(sqlServerConnection.ConnectionString, true);
 					var migrations = context.Database.GetMigrations().ToArray();
 					if (migrations.Length == 0)
 						throw new InvalidOperationException("No SQL Server migrations were found. No database was created.");
@@ -1969,11 +1974,8 @@ SELECT DatabaseVersion FROM Version");
 							ProcessInstallVariables, InstallSqlFile, databaseName);
 						if (pendingMigrations.Length != 0)
 						{
-							var targetConnectionString = new SqlConnectionStringBuilder(nativeConnectionString)
-							{
-								InitialCatalog = databaseName
-							}.ConnectionString;
-							using var context = new SqlServerDbContext(targetConnectionString, true);
+							sqlServerConnection.InitialCatalog = databaseName;
+							using var context = new SqlServerDbContext(sqlServerConnection.ConnectionString, true);
 							var actualPendingMigrations = context.Database.GetPendingMigrations().ToArray();
 							if (!actualPendingMigrations.SequenceEqual(pendingMigrations, StringComparer.Ordinal))
 								throw new InvalidOperationException("The SQL Server database migration history differs from the verified install-script baseline.");
