@@ -539,6 +539,11 @@ namespace FuseCP.Tests
 				OSPlatform = OSPlatform.Windows,
 				CertificateFingerprint = new string('A', 64)
 			});
+			database.Set<ServerCertificateConfigurationState>().Add(new ServerCertificateConfigurationState
+			{
+				ServerId = 9,
+				ConfigurationIdentity = Guid.NewGuid()
+			});
 			database.SaveChanges();
 			return path;
 		}

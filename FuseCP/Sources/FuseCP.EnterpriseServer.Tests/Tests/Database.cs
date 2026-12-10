@@ -27,10 +27,13 @@ using System.Linq.Dynamic.Core;
 using System.Data.Entity;
 #else
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 #endif
 using FuseCP.EnterpriseServer.Code;
 using FuseCP.EnterpriseServer;
 using FuseCP.EnterpriseServer.Data;
+using FuseCP.EnterpriseServer.Data.Entities;
 
 
 namespace FuseCP.Tests
@@ -47,6 +50,33 @@ namespace FuseCP.Tests
 		}
 
 		public string ConnectionString(DbType dbtype) => EnterpriseServer.ConnectionString(dbtype);
+
+#if !NETFRAMEWORK
+		[TestMethod]
+		public void SqlServerMigrationSnapshotMatchesSeededModel()
+		{
+			const string connectionString = "Server=localhost;Database=master;Integrated Security=true;TrustServerCertificate=true";
+			using var unseeded = new SqlServerDbContext(connectionString);
+			var unseededModel = unseeded.Model;
+			using var db = new SqlServerDbContext(connectionString, true);
+			Assert.AreNotSame(unseededModel, db.Model);
+			Assert.IsFalse(unseeded.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(AuditLogSource)).GetSeedData().Any());
+			Assert.IsTrue(db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(AuditLogSource)).GetSeedData().Any());
+			Assert.IsFalse(db.Database.HasPendingModelChanges());
+		}
+
+		[TestMethod]
+		public void SqliteSeededAndUnseededModelsAreDistinct()
+		{
+			using var unseeded = new SqliteDbContext("Data Source=:memory:");
+			var unseededModel = unseeded.Model;
+			using var db = new SqliteDbContext("Data Source=:memory:", true);
+			Assert.AreNotSame(unseededModel, db.Model);
+			Assert.IsFalse(unseeded.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(AuditLogSource)).GetSeedData().Any());
+			Assert.IsTrue(db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(AuditLogSource)).GetSeedData().Any());
+			Assert.IsFalse(db.Database.HasPendingModelChanges());
+		}
+#endif
 
 		[TestMethod]
 		[DataRow(DbType.SqlServer)]
@@ -97,15 +127,18 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
-		[DataRow(DbType.SqlServer)]
-		[DataRow(DbType.Sqlite)]
-		public void TestGetSearchObjectStoredProcedure(DbType dbtype)
+		[DataRow(DbType.SqlServer, true, "%test%")]
+		[DataRow(DbType.SqlServer, false, "%")]
+		[DataRow(DbType.Sqlite, true, "%test%")]
+		public void TestGetSearchObjectStoredProcedure(DbType dbtype, bool onlyFind, string filter)
 		{
 			RequireSqlServer(dbtype);
 			using (var db = new DataProvider(ConnectionString(dbtype)))
 			{
 				db.AlwaysUseEntityFramework = false;
-				db.GetSearchObject(1, 1, null, "%test%", 0, 0, "", 0, 15, null, null, false, true);
+				var result = db.GetSearchObject(1, 1, null, filter, 0, 0, "", 0, 15, null, null, false, onlyFind);
+				if (dbtype == DbType.SqlServer)
+					Assert.AreEqual(3, result.Tables.Count);
 			}
 		}
 

@@ -453,7 +453,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 	[SupportedOSPlatform("linux")]
 	private static void VerifyPublishedRuntimeGuard()
 	{
-		string root = Path.Combine("/run", $"fusecp-signer-published-{Guid.NewGuid():N}");
+		string root = Path.Combine("/usr/local", $"fusecp-signer-published-{Guid.NewGuid():N}");
 		string runtime = Path.Combine(root, "runtime");
 		string archive = Path.Combine(root, "package.zip");
 		string dotnet = Path.Combine(root, "dotnet");

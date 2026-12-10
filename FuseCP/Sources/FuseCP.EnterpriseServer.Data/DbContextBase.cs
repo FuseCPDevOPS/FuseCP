@@ -31,6 +31,7 @@ using System.Linq;
 #if NetCore
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 #endif
 #if NetFX
@@ -50,6 +51,17 @@ namespace FuseCP.EnterpriseServer.Context
 	using BackgroundTaskParameter = FuseCP.EnterpriseServer.Data.Entities.BackgroundTaskParameter;
 	using GlobalDnsRecord = FuseCP.EnterpriseServer.Data.Entities.GlobalDnsRecord;
 	using Version = FuseCP.EnterpriseServer.Data.Entities.Version;
+
+#if NetCore
+	internal sealed class DbContextModelCacheKeyFactory : IModelCacheKeyFactory
+	{
+		public object Create(DbContext context, bool designTime)
+		{
+			var dataContext = (DbContextBase)context;
+			return (context.GetType(), dataContext.DbType, dataContext.InitSeedData, designTime);
+		}
+	}
+#endif
 
 	public partial class DbContextBase : DbContext, Data.IGenericDbContext
 	{
@@ -300,6 +312,7 @@ namespace FuseCP.EnterpriseServer.Context
 			if (!(builder.Options is Data.DbOptions<DbContextBase> options)) throw new NotSupportedException("This type of Options is not supported");
 
             InitSeedData = options.InitSeedData;
+			builder.ReplaceService<IModelCacheKeyFactory, DbContextModelCacheKeyFactory>();
 
 			switch (options.DbType)
 			{

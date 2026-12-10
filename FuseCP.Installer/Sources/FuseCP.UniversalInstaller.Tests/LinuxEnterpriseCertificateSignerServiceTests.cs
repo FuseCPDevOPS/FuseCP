@@ -217,7 +217,7 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 	[SupportedOSPlatform("linux")]
 	private static void VerifyRuntimeGuard()
 	{
-		string root = Path.Combine("/run", $"fusecp-signer-guard-{Guid.NewGuid():N}");
+		string root = Path.Combine("/usr/local", $"fusecp-signer-guard-{Guid.NewGuid():N}");
 		string runtime = Path.Combine(root, "runtime");
 		string unitDirectory = Path.Combine(root, "units");
 		string command = Path.Combine(root, "setup");

@@ -10113,6 +10113,23 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
                     b.HasIndex(new[] { "PrimaryGroupId" }, "ServersIdx_PrimaryGroupID");
 
                     b.ToTable("Servers");
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateConfigurationState", b =>
+                {
+                    b.Property<int>("ServerId")
+                        .HasColumnType("int")
+                        .HasColumnName("ServerID");
+
+                    b.Property<Guid>("ConfigurationIdentity")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ServerId")
+                        .HasName("PK_ServerCertificateConfigurationStates");
+
+                    b.ToTable("ServerCertificateConfigurationStates");
                 });
 
             modelBuilder.Entity("FuseCP.EnterpriseServer.Data.Entities.ServerCertificateEnrollment", b =>
@@ -10201,6 +10218,9 @@ namespace FuseCP.EnterpriseServer.Data.Migrations.SqlServer
 
                     b.Property<DateTime>("StartedUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("TargetConfigurationIdentity")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("TargetHelperIdentity")
                         .HasColumnType("uniqueidentifier");
