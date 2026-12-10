@@ -1,6 +1,6 @@
 # Enterprise CA and Server enrollment progress
 
-Status snapshot: 2026-12-09. This is not a production-readiness assessment.
+Status snapshot: 2026-12-10. This is not a production-readiness assessment.
 
 ## Current handoff
 
@@ -49,8 +49,8 @@ Status snapshot: 2026-12-09. This is not a production-readiness assessment.
   `dotnet test FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Tests\FuseCP.UniversalInstaller.Tests.csproj --configuration Release --no-restore --filter 'FullyQualifiedName~GitHubReleaseSelectionTests|FullyQualifiedName~ReleaseRoutingTests|FullyQualifiedName~LinuxEmbeddedPortalInstallationTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxServerCertificateSignerTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerRuntimeTests' -v minimal`,
   the Linux asset builder passed `bash -n`, and scoped `git diff --check`
   passed. The focused run is not a full installer suite; Windows skips all
-  Linux-only signer runtime tests. The earlier isolated `linux-x64` archives
-  and package fixtures do not validate the GitHub artifact handoff, merged
+  Linux-only signer runtime tests. Earlier isolated `linux-x64` archives and
+  package fixtures did not validate the GitHub artifact handoff, merged
   manifest, or attestations. Workflow run
   `48413591111` built and uploaded the Linux artifact but failed the Windows
   verification step: 12 IIS site-naming cases lacked an isolated service
@@ -72,9 +72,16 @@ Status snapshot: 2026-12-09. This is not a production-readiness assessment.
   package build, and asset download, but startup still failed because Costura
   module initialization was explicitly disabled and its manual initializer
   has no call site. Costura now initializes during module load, before Main
-  requires the embedded Core assembly, with a regression assertion. A full
-  workflow rerun is pending. No failed run created a tag or release. Linux
-  release publication and live attestation verification remain unvalidated.
+  requires the embedded Core assembly, with a regression assertion. The
+  follow-up [run 48447055237](https://github.com/FuseCPDevOPS/FuseCP/actions/runs/48447055237)
+  succeeded end to end and published prerelease `v2.0.0-beta.9`. Linux and
+  Windows assets, package startup, manifest/checksum validation, attestation
+  creation and verification, and release publication all passed. Post-release
+  checks matched all 12 manifest asset digests and 14 `SHA256SUMS` entries to
+  GitHub's published asset digests, verified the release metadata digests, and
+  confirmed the annotated tag targets the workflow commit. This validates the
+  prerelease publishing path, not Linux production readiness or installed
+  system upgrade/reboot recovery.
   Do not run the old installed signer setup command.
 - On 2026-12-09, unintegrated signer and recovery staging gained 7z support in
   addition to ZIP. A selected-source full-package download helper re-resolves
