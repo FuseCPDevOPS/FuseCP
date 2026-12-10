@@ -67,8 +67,12 @@ Status snapshot: 2026-12-09. This is not a production-readiness assessment.
   Tools tree into the archive staging folder, with a release regression test
   for path-preserving staging. Run `48434067924` verified the scripts were
   present but the startup check extracted only selected executables, omitting
-  their Core dependency. The check now extracts the full installer archive
-  before running both entry points, with a regression assertion. A full
+  their Core dependency. The check now extracts the full installer archive.
+  Run `48439977234` passed Linux asset generation, Windows verification,
+  package build, and asset download, but startup still failed because Costura
+  module initialization was explicitly disabled and its manual initializer
+  has no call site. Costura now initializes during module load, before Main
+  requires the embedded Core assembly, with a regression assertion. A full
   workflow rerun is pending. No failed run created a tag or release. Linux
   release publication and live attestation verification remain unvalidated.
   Do not run the old installed signer setup command.

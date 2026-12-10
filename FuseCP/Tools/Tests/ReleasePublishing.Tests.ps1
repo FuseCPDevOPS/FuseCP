@@ -44,7 +44,9 @@ $packages = @(
 New-Item -ItemType Directory -Path $directory | Out-Null
 try {
     $workflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\publish-release.yaml') -Raw
+    $installerWeavers = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FodyWeavers.xml') -Raw
     $linuxBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-release-assets.sh') -Raw
+    Assert-True ($installerWeavers -match '<PortableCostura[^>]*LoadAtModuleInit="true"') 'Installer embedded dependencies must be resolvable before Main is JIT-compiled.'
     Assert-True ($linuxBuilder.Contains('ErrorOnDuplicatePublishOutputFiles=false')) 'Linux Portal publish must tolerate the replaced Enterprise Web.config.'
     Assert-True ($linuxBuilder.Contains('BuildProjectReferences=false')) 'Linux Portal modules must reuse the already-published Portal build.'
     Assert-True ($linuxBuilder.Contains('App_Themes/Default/Images/logo.png')) 'Linux Portal module publish must stage the source logo into its expected build output.'
