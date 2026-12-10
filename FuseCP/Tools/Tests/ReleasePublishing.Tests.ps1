@@ -61,6 +61,7 @@ try {
     Assert-True ($workflow.Contains('$manifestArguments = @{')) 'Release manifest arguments must use named hashtable splatting.'
     Assert-True ($workflow.Contains('$manifestArguments.LinuxManifestPath = $linuxManifestPath')) 'Prerelease manifest arguments must include the Linux manifest path.'
     Assert-True ($workflow.Contains('New-ReleaseManifest.ps1 @manifestArguments')) 'Release manifest must be generated from its named arguments.'
+    Assert-True ($workflow.Contains('& $sevenZip x -y')) 'Installer startup checks must extract the complete archive with its dependency paths.'
     Assert-True ($workflow.Contains("if: `${{ contains(inputs.version, '-') }}")) 'Linux assets must be built only for prereleases.'
     Assert-True ($workflow.Contains("needs.linux-assets.result == 'skipped'")) 'Stable releases must proceed when the Linux prerelease job is skipped.'
     Assert-True ($workflow.Contains('would overwrite an existing Windows package')) 'Linux asset copying must not overwrite Windows packages.'

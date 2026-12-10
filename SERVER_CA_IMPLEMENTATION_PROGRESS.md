@@ -65,9 +65,12 @@ Status snapshot: 2026-12-09. This is not a production-readiness assessment.
   failed because the installer archive staging copied binaries but omitted
   the application `Tools` directory. `CreateSetupBuild` now copies the complete
   Tools tree into the archive staging folder, with a release regression test
-  for path-preserving staging. A full workflow rerun is pending. Neither failed
-  run created a tag or release. Linux release publication and live attestation
-  verification remain unvalidated.
+  for path-preserving staging. Run `48434067924` verified the scripts were
+  present but the startup check extracted only selected executables, omitting
+  their Core dependency. The check now extracts the full installer archive
+  before running both entry points, with a regression assertion. A full
+  workflow rerun is pending. No failed run created a tag or release. Linux
+  release publication and live attestation verification remain unvalidated.
   Do not run the old installed signer setup command.
 - On 2026-12-09, unintegrated signer and recovery staging gained 7z support in
   addition to ZIP. A selected-source full-package download helper re-resolves

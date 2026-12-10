@@ -294,8 +294,7 @@ jobs:
           $inspection = Join-Path $env:RUNNER_TEMP ("fusecp-release-inspect-" + [guid]::NewGuid().ToString('N'))
           New-Item -ItemType Directory -Path $inspection | Out-Null
           $installerDll = Join-Path $inspection 'FuseCP.Installer.dll'
-          & $sevenZip e -y "-o$inspection" (Join-Path $assets 'FuseCP-Installer.zip') `
-            'FuseCP.Installer.dll' 'FuseCP.Installer.exe' 'FuseCP.Installer.Console.exe' 'FuseCP.Installer.runtimeconfig.json'
+          & $sevenZip x -y "-o$inspection" (Join-Path $assets 'FuseCP-Installer.zip')
           if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $installerDll)) {
             throw 'Could not inspect the packaged installer.'
           }
