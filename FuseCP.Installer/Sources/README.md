@@ -455,10 +455,10 @@ protected CA backup and recovery, and clean-install validation remain
 incomplete; do not rely on this flow for production. See the
 [implementation progress](../../SERVER_CA_IMPLEMENTATION_PROGRESS.md).
 
-Release discovery uses exactly one source. The default is GitHub releases at
-`https://github.com/FuseCPDevOPS/FuseCP`. Set `Installer.GitHubUrl` in
-`installer.settings.json` to `https://github.com/FuseCP/FuseCP` when releases
-move to the main project. GitHub discovery excludes prereleases by default.
+Release discovery uses exactly one source. The default is upstream GitHub
+releases at `https://github.com/FuseCP/FuseCP`. Set `Installer.GitHubUrl` in
+`installer.settings.json` only when using a different repository. GitHub
+discovery excludes prereleases by default.
 In the Windows installer, select **Application Settings**, check **Include
 prereleases**, and save. Then select **Components** and click **View Available
 Components** to refresh the list. Prereleases may be unstable. Alternatively,
@@ -479,15 +479,16 @@ For servers without internet access, the installer can install from an
 **offline bundle**: a folder containing one release's `release.json` manifest
 next to the component packages it describes. On a connected machine, download
 the release assets (`release.json`, the component packages, `SHA256SUMS`, and
-`FuseCP-Installer.zip`) from the official GitHub release into one folder,
+`FuseCP-Installer-Windows-x64.zip`) from the official GitHub release into one
+folder,
 verify each asset's GitHub artifact attestation and then verify the files
 against the attested `SHA256SUMS`, and transfer the folder to the target
-server. Use this command for `release.json`, `SHA256SUMS`, `FuseCP-Installer.zip`,
-and every component package:
+server. Use this command for `release.json`, `SHA256SUMS`,
+`FuseCP-Installer-Windows-x64.zip`, and every component package:
 
 ```powershell
-gh attestation verify <asset-path> --repo FuseCPDevOPS/FuseCP `
-  --signer-workflow FuseCPDevOPS/FuseCP/.github/workflows/publish-release.yaml
+gh attestation verify <asset-path> --repo FuseCP/FuseCP `
+  --signer-workflow FuseCP/FuseCP/.github/workflows/publish-release.yaml
 ```
 
 Offline mode activates in either of two ways:
@@ -547,7 +548,7 @@ The workflow builds the selected commit, runs installer tests, creates the
 experimental embedded-Portal package from the Portal, Enterprise, and Setup
 archives, checks the packages, and generates `release.json` and `SHA256SUMS`
 with package checksums. It creates GitHub artifact attestations for every
-package, `FuseCP-Installer.zip`, `release.json`, and `SHA256SUMS`, then verifies
+package, `FuseCP-Installer-Windows-x64.zip`, `release.json`, and `SHA256SUMS`, then verifies
 each against the exact publishing workflow identity and checked-out commit
 before creating the tag and release. Verify downloaded assets with
 `gh attestation verify` as described above. The experimental Windows/SQL

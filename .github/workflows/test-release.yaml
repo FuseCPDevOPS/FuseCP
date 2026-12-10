@@ -506,7 +506,7 @@ jobs:
         for filename in ("Providers/OS/FuseCP.Providers.OS.Unix.dll", "Providers/OS/FuseCP.Providers.OS.Unix.deps.json"):
             if not os.path.isfile(os.path.join(bundle, filename)):
                 raise SystemExit(f"Linux installer is missing {filename}.")
-        for filename in ("FuseCP.Installer", "FuseCP.Installer.dll", "Setup2.dll.zip", "SHA256SUMS", "WARNING.txt"):
+        for filename in ("FuseCP.Installer", "FuseCP.Installer.dll", "Setup2.dll-Linux-x64.zip", "SHA256SUMS", "WARNING.txt"):
             if not os.path.isfile(os.path.join(bundle, filename)):
                 raise SystemExit(f"Linux Portal offline bundle is missing {filename}.")
         with zipfile.ZipFile(os.path.join(bundle, setup["fullFile"])) as setup_package:

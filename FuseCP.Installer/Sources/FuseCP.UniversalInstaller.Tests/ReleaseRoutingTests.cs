@@ -38,6 +38,7 @@ public class ReleaseRoutingTests
 	{
 		var defaults = JsonConvert.DeserializeObject<InstallerSpecificSettings>("{}");
 		Assert.AreEqual(ReleaseSource.GitHub, defaults.ReleaseSource);
+		Assert.AreEqual("https://github.com/FuseCP/FuseCP", Installer.GitHubUrl);
 		var serialized = JsonConvert.SerializeObject(new InstallerSpecificSettings { ReleaseSource = ReleaseSource.StableMirror });
 		StringAssert.Contains(serialized, "\"ReleaseSource\":\"StableMirror\"");
 		Assert.AreEqual(ReleaseSource.StableMirror,
@@ -376,7 +377,7 @@ public class ReleaseRoutingTests
 		var data = Encoding.UTF8.GetBytes("github package");
 		var hash = Convert.ToHexString(SHA256.HashData(data));
 		var handler = new Handler();
-		handler.Responses["/repos/FuseCPDevOPS/FuseCP/releases"] = Encoding.UTF8.GetBytes(
+		handler.Responses["/repos/FuseCP/FuseCP/releases"] = Encoding.UTF8.GetBytes(
 			"[{\"id\":1,\"tag_name\":\"v2.0.0\",\"name\":\"v2.0.0\",\"draft\":false,\"prerelease\":false," +
 			"\"assets\":[{\"name\":\"release.json\",\"browser_download_url\":\"https://github.com/assets/release.json\"}," +
 			"{\"name\":\"portal.zip\",\"browser_download_url\":\"https://github.com/assets/portal.zip\"}]}]");
@@ -391,7 +392,7 @@ public class ReleaseRoutingTests
 			if (source != ReleaseSource.GitHub) throw new AssertFailedException("Unexpected source contacted.");
 			var connection = new Connection(new ProductHeaderValue("FuseCPInstaller"),
 				new Octokit.Internal.HttpClientAdapter(() => handler));
-			return new GitHubReleases("https://github.com/FuseCPDevOPS/FuseCP", connection,
+			return new GitHubReleases("https://github.com/FuseCP/FuseCP", connection,
 				() => new HttpClient(handler, false));
 		});
 		var destination = Path.Combine(Path.GetTempPath(), $"fusecp-github-routing-{Guid.NewGuid():N}");

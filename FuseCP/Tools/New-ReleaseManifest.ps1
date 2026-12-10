@@ -11,12 +11,38 @@ param(
 $ErrorActionPreference = 'Stop'
 $release = & (Join-Path $PSScriptRoot 'Get-ReleaseVersion.ps1') -Version $Version
 $assets = [ordered]@{
-    'standalone' = 'FuseCP-StandaloneServerSetup.7z'
-    'portal' = 'FuseCP-Portal.7z'
-    'portal-embedded' = 'FuseCP-Portal-Embedded.7z'
-    'enterprise server' = 'FuseCP-EnterpriseServer.7z'
-    'server' = 'FuseCP-Server.7z'
+    'standalone' = @{ sourceFile = 'FuseCP-StandaloneServerSetup.7z'; fullFile = 'FuseCP-StandaloneServerSetup-Windows-x64.7z' }
+    'portal' = @{ sourceFile = 'FuseCP-Portal.7z'; fullFile = 'FuseCP-Portal-Windows-x64.7z' }
+    'portal-embedded' = @{ sourceFile = 'FuseCP-Portal-Embedded.7z'; fullFile = 'FuseCP-Portal-Embedded-Windows-x64.7z' }
+    'enterprise server' = @{ sourceFile = 'FuseCP-EnterpriseServer.7z'; fullFile = 'FuseCP-EnterpriseServer-Windows-x64.7z' }
+    'server' = @{ sourceFile = 'FuseCP-Server.7z'; fullFile = 'FuseCP-Server-Windows-x64.7z' }
 }
+
+function Move-ReleaseAsset([string] $SourceFile, [string] $DestinationFile) {
+    $sourcePath = Join-Path $AssetDirectory $SourceFile
+    $destinationPath = Join-Path $AssetDirectory $DestinationFile
+    $sourceExists = Test-Path -LiteralPath $sourcePath -PathType Leaf
+    $destinationExists = Test-Path -LiteralPath $destinationPath -PathType Leaf
+
+    if ($sourceExists -and $destinationExists) {
+        throw "Both source and platform-qualified release assets exist: $SourceFile, $DestinationFile"
+    }
+    if ($sourceExists) {
+        Move-Item -LiteralPath $sourcePath -Destination $destinationPath
+    }
+    if (!(Test-Path -LiteralPath $destinationPath -PathType Leaf) -or
+        (Get-Item -LiteralPath $destinationPath).Length -eq 0) {
+        throw "Required release package is missing or empty: $SourceFile"
+    }
+}
+
+$windowsAssets = @($assets.Values) + @(
+    @{ sourceFile = 'Setup2.dll.7z'; fullFile = 'Setup2.dll-Windows-x64.7z' }
+)
+foreach ($asset in $windowsAssets) {
+    Move-ReleaseAsset -SourceFile $asset.sourceFile -DestinationFile $asset.fullFile
+}
+Move-ReleaseAsset -SourceFile 'FuseCP-Installer.zip' -DestinationFile 'FuseCP-Installer-Windows-x64.zip'
 
 $template = @(Get-Content -LiteralPath $TemplatePath -Raw | ConvertFrom-Json -AsHashtable)
 $components = @(
@@ -31,7 +57,7 @@ $components = @(
         $null = $component.Remove('upgradeFilePath')
         $null = $component.Remove('updateSha256')
         $null = $component.Remove('fullFilePath')
-        $component['fullFile'] = $assets[$code]
+        $component['fullFile'] = $assets[$code].fullFile
         $component['platforms'] = 'windows'
         $component['version'] = $release.Tag
         $component['beta'] = $release.Prerelease
@@ -40,7 +66,7 @@ $components = @(
     [ordered]@{
         code = 'setup2'
         platforms = 'windows'
-        fullFile = 'Setup2.dll.7z'
+        fullFile = 'Setup2.dll-Windows-x64.7z'
         version = $release.Tag
         beta = $release.Prerelease
     }
@@ -110,14 +136,14 @@ foreach ($component in $components) {
     $component['fullSha256'] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
-$installer = Join-Path $AssetDirectory 'FuseCP-Installer.zip'
+$installer = Join-Path $AssetDirectory 'FuseCP-Installer-Windows-x64.zip'
 if (!(Test-Path -LiteralPath $installer -PathType Leaf) -or (Get-Item -LiteralPath $installer).Length -eq 0) {
     throw "Required installer package is missing or empty: $installer"
 }
 
 $manifest = Join-Path $AssetDirectory 'release.json'
 ConvertTo-Json -InputObject $components -Depth 10 | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
-$files = @($components | ForEach-Object { $_.fullFile }) + @('FuseCP-Installer.zip', 'release.json')
+$files = @($components | ForEach-Object { $_.fullFile }) + @('FuseCP-Installer-Windows-x64.zip', 'release.json')
 $checksums = foreach ($file in $files) {
     $hash = (Get-FileHash -LiteralPath (Join-Path $AssetDirectory $file) -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $file"

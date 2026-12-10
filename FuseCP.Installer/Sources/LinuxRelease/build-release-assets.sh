@@ -31,7 +31,7 @@ enterprise="$work/enterprise"
 recovery="$work/recovery"
 packages="$work/server-packages"
 bundle="$work/embedded-bundle"
-offline_archive="$work/FuseCP-Linux-Embedded-Portal-Offline.zip"
+offline_archive="$work/FuseCP-Linux-x64-Embedded-Portal-Offline.zip"
 mkdir -p "$packages"
 
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Server/FuseCP.Server.csproj" \
@@ -191,8 +191,8 @@ PY
 
 while IFS= read -r filename; do
     case "$filename" in
-        FuseCP-Linux-Embedded-Portal-Offline.zip)
-        cp "$offline_archive" "$output/$filename"
+        FuseCP-Linux-x64-Embedded-Portal-Offline.zip)
+            cp "$offline_archive" "$output/$filename"
             ;;
         *)
             cp "$bundle/$filename" "$output/$filename"

@@ -13,8 +13,8 @@ installer=$4
 recovery=$5
 setup_dll=$6
 bundle=$7
-package_name="FuseCP-Portal-Embedded-Linux.zip"
-enterprise_package_name="FuseCP-EnterpriseServer-Linux.zip"
+package_name="FuseCP-Portal-Embedded-Linux-x64.zip"
+enterprise_package_name="FuseCP-EnterpriseServer-Linux-x64.zip"
 
 if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
     echo "Version must be a numeric release version without build metadata." >&2
@@ -76,7 +76,7 @@ mkdir "$bundle"
 cp -a "$installer/." "$bundle/"
 
 python3 - "$portal" "$enterprise" "$recovery" "$setup_dll" "$bundle/$package_name" \
-    "$bundle/$enterprise_package_name" "$bundle/Setup2.dll.zip" "$version" <<'PY'
+    "$bundle/$enterprise_package_name" "$bundle/Setup2.dll-Linux-x64.zip" "$version" <<'PY'
 import hashlib
 import json
 import os

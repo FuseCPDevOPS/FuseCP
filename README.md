@@ -7,7 +7,7 @@ FuseCP is a complete, open-source control panel for Cloud Computing Companies an
 
 > FuseCP is the successor to SolidCP. It is free, open source, and actively developed.
 
-**Website & downloads:** [www.fusecp.com](https://www.fusecp.com)
+**Website & downloads:** [www.fusecp.com](https://www.fusecp.com) · [Upstream GitHub releases](https://github.com/FuseCP/FuseCP/releases)
 
 ---
 
@@ -27,7 +27,24 @@ FuseCP uses a multi-tenant model, meaning one installation can serve multiple re
 ---
 
 ## Installing FuseCP
-Download the latest release installer from [www.fusecp.com](https://www.fusecp.com) or the [Releases](../../releases) page.
+Download releases from the [upstream FuseCP GitHub releases page](https://github.com/FuseCP/FuseCP/releases). Use a stable release for production; prereleases are for evaluation and may include experimental packages.
+
+### Windows
+
+The universal installer is distributed as `FuseCP-Installer-Windows-x64.zip`.
+This is the installer archive; the separate Portal, Enterprise Server, and
+Server archives are component packages, not the installer to launch.
+
+1. Download the Windows x64 installer ZIP from the selected upstream release.
+2. For the .NET 10 installer, install both the x64
+   [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+   and **.NET Desktop Runtime 10**. The SDK is not required.
+3. Extract the entire ZIP, then run `FuseCP.Installer.exe` for the graphical
+   installer or `FuseCP.Installer.Console.exe` for command-line use.
+4. Follow the setup prompts to select and configure the required components.
+
+See the [installer documentation](FuseCP.Installer/Sources/README.md) for
+prerequisites, release-source settings, offline installation, and limitations.
 
 The installer sets up three components on your Windows Server:
 
@@ -50,6 +67,34 @@ Let's Encrypt flow is experimental and has not been tested end to end.
 Separate Windows Server installs default to self-signed HTTPS; HTTP without a
 certificate is not recommended. For prerequisites, trust requirements and
 validation limits, see the [installer documentation](FuseCP.Installer/Sources/README.md).
+
+### Experimental Linux Server packages
+
+Linux Server `.deb` and `.rpm` packages are available only in prereleases.
+They install the Linux Server component, not Portal or Enterprise, and are
+experimental; use them only on disposable test systems. Select the matching
+package from an upstream prerelease:
+
+* Debian/Ubuntu x64: `fusecp-server_<version>_amd64.deb`
+* RPM-based x86_64 distributions: `fusecp-server_<version>_x86_64.rpm`
+
+Install the downloaded package with the system package manager:
+
+```sh
+sudo apt install ./fusecp-server_<version>_amd64.deb
+```
+
+```sh
+sudo dnf install ./fusecp-server_<version>_x86_64.rpm
+```
+
+On a fresh installation the services remain stopped. Run
+`sudo fusecp-server-setup` from an interactive root terminal to configure
+Server; setup does not start or enable the services. The Linux Server runs with
+root privileges, so a compromise can give an attacker full host control.
+Prerelease bundles also include an experimental embedded Portal/Enterprise
+offline package for disposable systemd hosts; see its release notes and the
+[installer documentation](FuseCP.Installer/Sources/README.md).
 
 ### Supported platforms
 
