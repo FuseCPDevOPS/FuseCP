@@ -40,6 +40,7 @@
         <Compile Include="..\FuseCP.Server\Code\WindowsServerCertificateActivator.cs" Link="WindowsServerCertificateActivator.cs" />
         <Compile Include="..\FuseCP.Server\Code\ServerCertificateActivationValidation.cs" Link="ServerCertificateActivationValidation.cs" />
         <Compile Include="..\FuseCP.Server\Code\LinuxServerServiceConfiguration.cs" Link="LinuxServerServiceConfiguration.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateAddresses.cs" Link="LinuxServerCertificateAddresses.cs" />
         <Compile Include="..\FuseCP.Server\Code\ServerAuthenticationSettingsPath.cs" Link="ServerAuthenticationSettingsPath.cs" />
     </ItemGroup>
 

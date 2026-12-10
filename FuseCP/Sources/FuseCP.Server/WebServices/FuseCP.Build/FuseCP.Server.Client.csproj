@@ -25,6 +25,7 @@
         <AnyServices>@(Services)</AnyServices>
     </PropertyGroup>
 	<PropertyGroup>
+		<PowerShellExe Condition="'$(PowerShellExe)' == '' and '$(OS)' != 'Windows_NT'">pwsh</PowerShellExe>
 		<PowerShellExe Condition="'$(PowerShellExe)' == '' and Exists('$(ProgramFiles)\PowerShell\7\pwsh.exe')">$(ProgramFiles)\PowerShell\7\pwsh.exe</PowerShellExe>
 		<PowerShellExe Condition="'$(PowerShellExe)' == ''">powershell</PowerShellExe>
 	</PropertyGroup>

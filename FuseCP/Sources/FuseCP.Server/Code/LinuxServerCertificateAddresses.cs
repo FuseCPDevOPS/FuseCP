@@ -18,6 +18,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using FuseCP.Providers.OS;
 
+#nullable enable annotations
+
 namespace FuseCP.Server
 {
 	internal static class LinuxServerCertificateAddresses
@@ -148,8 +150,8 @@ namespace FuseCP.Server
 			uint index = BitConverter.ToUInt32(payload.Slice(4));
 			if (!interfaces.Contains(index) || (family != 2 && family != 10)) return;
 			int addressLength = family == 2 ? 4 : 16;
-			IPAddress address = null;
-			IPAddress local = null;
+			IPAddress? address = null;
+			IPAddress? local = null;
 			payload = payload.Slice(8);
 			while (!payload.IsEmpty)
 			{

@@ -264,7 +264,7 @@ jobs:
           "$GITHUB_WORKSPACE/FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/bin/Release/net10.0/FuseCP.UniversalInstaller.Tests.dll" \
           "--TestCaseFilter:$filter" \
           '--logger:trx;LogFileName=linux-setup.trx' "--ResultsDirectory:$RUNNER_TEMP/fusecp-linux-setup"
-        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and counters.get("executed") == "40" and counters.get("passed") == "40", "All Linux setup and certificate tests must execute and pass"' \
+        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and int(counters.get("total", "0")) >= 40 and counters.get("total") == counters.get("executed") == counters.get("passed"), "At least 40 Linux setup and certificate tests must execute and pass with none skipped"' \
           "$RUNNER_TEMP/fusecp-linux-setup/linux-setup.trx"
 
     - name: Build and verify experimental Linux Server packages
