@@ -257,7 +257,7 @@ namespace FuseCP.Tests
 		[TestMethod]
 		public void RenewalScheduleIsCreatedOnceAndPreservesAdministratorChanges()
 		{
-			using var database = new DataContext("Data Source=:memory:", FuseCP.EnterpriseServer.Data.DbType.Sqlite, true);
+			using var database = new DataContext("Data Source=:memory:", FuseCP.EnterpriseServer.Data.DbType.Sqlite);
 			database.Database.OpenConnection();
 			database.Database.EnsureCreated();
 			if (!database.Set<Package>().Any(item => item.PackageId == 1))
@@ -304,7 +304,7 @@ namespace FuseCP.Tests
 		[TestMethod]
 		public void RenewalScheduleRejectsUnexpectedTaskMetadata()
 		{
-			using var database = new DataContext("Data Source=:memory:", FuseCP.EnterpriseServer.Data.DbType.Sqlite, true);
+			using var database = new DataContext("Data Source=:memory:", FuseCP.EnterpriseServer.Data.DbType.Sqlite);
 			database.Database.OpenConnection();
 			database.Database.EnsureCreated();
 			const string taskId = "SCHEDULE_TASK_RENEW_SERVER_CERTIFICATES";
