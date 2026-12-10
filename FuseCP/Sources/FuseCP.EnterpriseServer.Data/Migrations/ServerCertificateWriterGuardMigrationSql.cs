@@ -43,15 +43,12 @@ internal static class ServerCertificateWriterGuardMigrationSql
 			?? throw new InvalidOperationException($"The embedded writer-guard SQL resource '{resource}' could not be opened.");
 		using var reader = new StreamReader(stream);
 		string sql = reader.ReadToEnd();
-		foreach (string statement in sql.Split(StatementSeparator, StringSplitOptions.RemoveEmptyEntries)
-			.Select(statement => statement.Trim())
-			.Where(statement => statement.Length > 0))
-		{
-			string command = provider == "SqlServer" &&
+		var commands = sql.Split(StatementSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+			.Select(statement => provider == "SqlServer" &&
 				statement.StartsWith("CREATE TRIGGER", StringComparison.OrdinalIgnoreCase)
 					? $"EXEC(N'{statement.Replace("'", "''", StringComparison.Ordinal)}')"
-					: statement;
+					: statement);
+		foreach (string command in commands)
 			migrationBuilder.Sql(command);
-		}
 	}
 }

@@ -59,7 +59,7 @@ namespace FuseCP.Server
 				}
 
 				ServerAuthenticationSettingsManager.HardenedConfigPathOverride =
-					Path.Combine(Directory.GetCurrentDirectory(), "appsettings.hardened.json");
+					Path.Join(Directory.GetCurrentDirectory(), "appsettings.hardened.json");
 				FuseCP.Web.Services.Server.ConfigureBuilder += builder =>
 				{
 					try

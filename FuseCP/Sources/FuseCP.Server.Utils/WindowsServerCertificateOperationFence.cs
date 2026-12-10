@@ -129,7 +129,8 @@ namespace FuseCP.Server
 			ArgumentNullException.ThrowIfNull(operation);
 			lock (Sync)
 			{
-				using RegistryKey key = OpenVerifiedHelper(helperIdentity);
+				using RegistryKey key = OpenCoordinationKey();
+				VerifyHelper(key, helperIdentity);
 				return ExecuteCore(key, operationId, operation);
 			}
 		}
@@ -140,7 +141,8 @@ namespace FuseCP.Server
 			ArgumentNullException.ThrowIfNull(read);
 			lock (Sync)
 			{
-				using RegistryKey key = OpenVerifiedHelper(helperIdentity);
+				using RegistryKey key = OpenCoordinationKey();
+				VerifyHelper(key, helperIdentity);
 				return read();
 			}
 		}
@@ -151,7 +153,8 @@ namespace FuseCP.Server
 			ValidateOperationId(operationId);
 			lock (Sync)
 			{
-				using RegistryKey key = OpenVerifiedHelper(helperIdentity, writable: true);
+				using RegistryKey key = OpenCoordinationKey(writable: true);
+				VerifyHelper(key, helperIdentity);
 				WriteFence(key, operationId);
 			}
 		}
@@ -204,28 +207,19 @@ namespace FuseCP.Server
 			throw new InvalidDataException("The Server certificate coordination setting is invalid.");
 		}
 
-		private RegistryKey OpenVerifiedHelper(Guid expected, bool writable = false)
-		{
-			RegistryKey key = root.OpenSubKey(subKey, writable)
+		private RegistryKey OpenCoordinationKey(bool writable = false) =>
+			root.OpenSubKey(subKey, writable)
 				?? throw new InvalidOperationException("Server certificate coordination has not been enabled.");
-			bool verified = false;
-			try
-			{
-				if (!IsEnabled(key))
-					throw new InvalidOperationException("Server certificate coordination has not been enabled.");
-				object? value = key.GetValue(HelperIdentity);
-				if (value == null)
-					throw new InvalidDataException("The enabled Server certificate helper has no verified identity.");
-				if (ParseIdentity(value) != expected)
-					throw new InvalidOperationException("The Server certificate helper identity does not match the operation.");
-				verified = true;
-				return key;
-			}
-			finally
-			{
-				if (!verified)
-					key.Dispose();
-			}
+
+		private static void VerifyHelper(RegistryKey key, Guid expected)
+		{
+			if (!IsEnabled(key))
+				throw new InvalidOperationException("Server certificate coordination has not been enabled.");
+			object? value = key.GetValue(HelperIdentity);
+			if (value == null)
+				throw new InvalidDataException("The enabled Server certificate helper has no verified identity.");
+			if (ParseIdentity(value) != expected)
+				throw new InvalidOperationException("The Server certificate helper identity does not match the operation.");
 		}
 
 		private static Guid ParseIdentity(object value)

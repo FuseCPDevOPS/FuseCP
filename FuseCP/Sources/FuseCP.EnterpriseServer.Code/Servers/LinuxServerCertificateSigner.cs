@@ -30,6 +30,7 @@ namespace FuseCP.EnterpriseServer
 		private const string CredentialsDirectory = "/run/credentials/fusecp-certificate-signer.service";
 		private const string SocketDirectory = "/run/fusecp-certificate-signer";
 		private const string SocketPath = SocketDirectory + "/signer.sock";
+		private const string DistinctUsersRequired = "The Linux signer requires distinct non-root signer and Enterprise user identities.";
 		private const int MaximumCredentialBytes = 65536;
 		private const int IoTimeoutMilliseconds = 10000;
 		private const int AtCurrentWorkingDirectory = -100;
@@ -51,19 +52,23 @@ namespace FuseCP.EnterpriseServer
 				throw new PlatformNotSupportedException("The Linux certificate signer requires Linux.");
 			if (args.Length != 2 || args[0] != "--enterprise-uid" ||
 				!uint.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out uint enterpriseUid) ||
-				enterpriseUid == 0 || GetEffectiveUserId() == 0 || enterpriseUid == GetEffectiveUserId())
-				throw new InvalidOperationException("The Linux signer requires distinct non-root signer and Enterprise user identities.");
+				enterpriseUid == 0)
+				throw new InvalidOperationException(DistinctUsersRequired);
+
+			uint signerUid = GetEffectiveUserId();
+			if (signerUid == 0 || enterpriseUid == signerUid)
+				throw new InvalidOperationException(DistinctUsersRequired);
 
 			string directory = Environment.GetEnvironmentVariable("CREDENTIALS_DIRECTORY");
 			if (!string.Equals(directory, CredentialsDirectory, StringComparison.Ordinal))
 				throw new InvalidOperationException("The Linux signer requires its systemd-provided credentials.");
 
-			byte[] password = ReadCredential(directory, "ca-password", GetEffectiveUserId());
+			byte[] password = ReadCredential(directory, "ca-password", signerUid);
 			X509Certificate2 authority;
 			try
 			{
-				byte[] certificate = ReadCredential(directory, "ca-certificate", GetEffectiveUserId());
-				byte[] encryptedKey = ReadCredential(directory, "ca-private-key", GetEffectiveUserId());
+				byte[] certificate = ReadCredential(directory, "ca-certificate", signerUid);
+				byte[] encryptedKey = ReadCredential(directory, "ca-private-key", signerUid);
 				authority = LinuxServerCertificateAuthority.Open(certificate, encryptedKey, password);
 			}
 			finally
@@ -71,15 +76,15 @@ namespace FuseCP.EnterpriseServer
 				CryptographicOperations.ZeroMemory(password);
 			}
 			using (authority)
-			using (Socket listener = OpenListener())
 			{
+				Socket listener = OpenListener();
 				try
 				{
-					ServeAsync(listener, authority, enterpriseUid, CancellationToken.None).GetAwaiter().GetResult();
+					using (listener)
+						ServeAsync(listener, authority, enterpriseUid, CancellationToken.None).GetAwaiter().GetResult();
 				}
 				finally
 				{
-					listener.Dispose();
 					File.Delete(SocketPath);
 				}
 			}
@@ -94,8 +99,11 @@ namespace FuseCP.EnterpriseServer
 			ArgumentException.ThrowIfNullOrWhiteSpace(expectedAuthorityThumbprint);
 			if (!OperatingSystem.IsLinux())
 				throw new PlatformNotSupportedException("The Linux certificate signer requires Linux.");
-			if (signerUid == 0 || GetEffectiveUserId() == 0 || signerUid == GetEffectiveUserId())
-				throw new InvalidOperationException("The Linux signer requires distinct non-root signer and Enterprise user identities.");
+			if (signerUid == 0)
+				throw new InvalidOperationException(DistinctUsersRequired);
+			uint enterpriseUid = GetEffectiveUserId();
+			if (enterpriseUid == 0 || signerUid == enterpriseUid)
+				throw new InvalidOperationException(DistinctUsersRequired);
 			if (!serverUrl.IsAbsoluteUri ||
 				!string.Equals(serverUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
 				!string.IsNullOrEmpty(serverUrl.UserInfo))
@@ -311,7 +319,7 @@ namespace FuseCP.EnterpriseServer
 			exception is OutOfMemoryException or StackOverflowException or AccessViolationException;
 
 		[DllImport("libc", EntryPoint = "geteuid")]
-		private static extern uint GetEffectiveUserId();
+		internal static extern uint GetEffectiveUserId();
 
 		[DllImport("libc", EntryPoint = "openat", SetLastError = true)]
 		private static extern int OpenAt(int directory, string path, int flags);

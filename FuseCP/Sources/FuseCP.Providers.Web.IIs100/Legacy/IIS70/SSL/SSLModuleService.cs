@@ -38,10 +38,10 @@ namespace FuseCP.Providers.Web.Iis
 	{
         protected static string FindLetsEncryptExecutable(string baseDirectory)
         {
-            var legacy = Path.Combine(baseDirectory, "bin", "LetsEncrypt", "wacs.exe");
+            var legacy = Path.Join(baseDirectory, "bin", "LetsEncrypt", "wacs.exe");
             if (File.Exists(legacy)) return legacy;
 
-            var modern = Path.Combine(baseDirectory, "Providers", "LetsEncrypt", "wacs.exe");
+            var modern = Path.Join(baseDirectory, "Providers", "LetsEncrypt", "wacs.exe");
             if (File.Exists(modern)) return modern;
 
             throw new FileNotFoundException($"The Let's Encrypt executable was not found. Checked '{legacy}' and '{modern}'.");

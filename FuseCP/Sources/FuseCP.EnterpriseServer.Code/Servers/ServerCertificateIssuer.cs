@@ -93,9 +93,8 @@ namespace FuseCP.EnterpriseServer
 				subjectAlternativeNames.AddDnsName(host);
 			else
 				subjectAlternativeNames.AddIpAddress(ipAddress);
-			foreach (string address in addresses)
+			foreach (NetIPAddress discoveredAddress in addresses.Select(NetIPAddress.Parse))
 			{
-				NetIPAddress discoveredAddress = NetIPAddress.Parse(address);
 				if (!discoveredAddress.Equals(ipAddress))
 					subjectAlternativeNames.AddIpAddress(discoveredAddress);
 			}

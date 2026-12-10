@@ -403,8 +403,8 @@ namespace FuseCP.Tests
 				using DataContext verify = Open(path);
 				ServerCertificateOperation operation = verify.Set<ServerCertificateOperation>().AsNoTracking().Single();
 				StringAssert.Contains(failure.Message, operation.OperationId.ToString());
-				var causes = failure.InnerException as AggregateException;
-				Assert.IsNotNull(causes);
+				if (failure.InnerException is not AggregateException causes)
+					throw new AssertFailedException("Expected both the provider and database failures.");
 				Assert.IsInstanceOfType<InvalidOperationException>(causes.InnerExceptions[0]);
 				Assert.IsInstanceOfType<SqliteException>(causes.InnerExceptions[1]);
 			}
@@ -527,7 +527,7 @@ namespace FuseCP.Tests
 
 		private static string CreateDatabase()
 		{
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-CertificateCoordinator-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-CertificateCoordinator-{Guid.NewGuid():N}.sqlite");
 			using DataContext database = Open(path);
 			database.Database.EnsureCreated();
 			database.Set<ServerEntity>().Add(new ServerEntity

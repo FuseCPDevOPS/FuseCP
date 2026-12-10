@@ -58,7 +58,7 @@ namespace FuseCP.EnterpriseServer
 			if (!OperatingSystem.IsWindows())
 				throw new PlatformNotSupportedException("Windows CA signing is not available on this platform.");
 
-			string thumbprintPath = Path.Combine(
+			string thumbprintPath = Path.Join(
 				Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
 				"FuseCP",
 				AuthorityDirectoryName,

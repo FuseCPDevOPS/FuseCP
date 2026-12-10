@@ -9,7 +9,6 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -96,7 +95,11 @@ namespace FuseCP.EnterpriseServer
 
 				EnsureAccountDoesNotExist(commands, "group", SocketGroup);
 				EnsureAccountDoesNotExist(commands, "passwd", SignerUser);
-				EnsureFreshProvisioningState(paths, commands, processUnit);
+				// The validated unit name contains no path separators and cannot be rooted on Linux.
+				string dropInDirectory = Path.Join(paths.SystemdUnitDirectory, processUnit + ".d");
+				string dropIn = Path.Join(dropInDirectory, EnterpriseDropInName);
+				string authorityDirectory = Path.Join(paths.FuseCpDirectory, "certificate-authority");
+				EnsureFreshProvisioningState(paths, commands, authorityDirectory, dropIn);
 				EnsureDirectory(paths.FuseCpDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite |
 					UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
 					UnixFileMode.OtherRead | UnixFileMode.OtherExecute, create: true, commands);
@@ -104,7 +107,6 @@ namespace FuseCP.EnterpriseServer
 					UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
 					UnixFileMode.OtherRead | UnixFileMode.OtherExecute, create: false, commands);
 
-				string authorityDirectory = Path.Combine(paths.FuseCpDirectory, "certificate-authority");
 				EnsureDirectory(authorityDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite |
 					UnixFileMode.UserExecute, create: true, commands);
 				LinuxServerCertificateAuthority.Create(password, out byte[] certificateBytes, out byte[] encryptedKey);
@@ -113,8 +115,8 @@ namespace FuseCP.EnterpriseServer
 				{
 					using X509Certificate2 authority = LinuxServerCertificateAuthority.Open(certificateBytes, encryptedKey, password);
 					thumbprint = authority.Thumbprint.ToUpperInvariant();
-					WritePrivateFile(Path.Combine(authorityDirectory, "authority.crt"), certificateBytes);
-					WritePrivateFile(Path.Combine(authorityDirectory, "authority.pk8"), encryptedKey);
+					WritePrivateFile(Path.Join(authorityDirectory, "authority.crt"), certificateBytes);
+					WritePrivateFile(Path.Join(authorityDirectory, "authority.pk8"), encryptedKey);
 					WriteSystemdPasswordCredential(authorityDirectory, password, commands);
 				}
 				finally
@@ -132,11 +134,9 @@ namespace FuseCP.EnterpriseServer
 
 				WritePrivateFile(paths.SignerConfiguration,
 					Encoding.UTF8.GetBytes($"FUSECP_ENTERPRISE_UID={enterpriseUid.ToString(CultureInfo.InvariantCulture)}\n"));
-				string dropInDirectory = Path.Combine(paths.SystemdUnitDirectory, processUnit + ".d");
 				EnsureDirectory(dropInDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite |
 					UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
 					UnixFileMode.OtherRead | UnixFileMode.OtherExecute, create: true, commands);
-				string dropIn = Path.Combine(dropInDirectory, EnterpriseDropInName);
 				WritePublicFile(dropIn, Encoding.UTF8.GetBytes(
 					$"[Service]\nSupplementaryGroups={SocketGroup}\n" +
 					$"Environment={LinuxServerCertificateSignerConfiguration.SignerUidSetting}={signerUid.ToString(CultureInfo.InvariantCulture)}\n" +
@@ -176,10 +176,9 @@ namespace FuseCP.EnterpriseServer
 		private static void EnsureFreshProvisioningState(
 			LinuxServerCertificateSignerSetupPaths paths,
 			ILinuxServerCertificateSignerSetupCommandRunner commands,
-			string processUnit)
+			string authorityDirectory,
+			string dropIn)
 		{
-			string authorityDirectory = Path.Combine(paths.FuseCpDirectory, "certificate-authority");
-			string dropIn = Path.Combine(paths.SystemdUnitDirectory, processUnit + ".d", EnterpriseDropInName);
 			foreach (string path in new[]
 			{
 				authorityDirectory,
@@ -254,8 +253,8 @@ namespace FuseCP.EnterpriseServer
 		private static void WriteSystemdPasswordCredential(
 			string authorityDirectory, byte[] password, ILinuxServerCertificateSignerSetupCommandRunner commands)
 		{
-			string temporaryPath = Path.Combine(authorityDirectory, $".password.cred.{Guid.NewGuid():N}");
-			string credentialPath = Path.Combine(authorityDirectory, "password.cred");
+			string temporaryPath = Path.Join(authorityDirectory, $".password.cred.{Guid.NewGuid():N}");
+			string credentialPath = Path.Join(authorityDirectory, "password.cred");
 			try
 			{
 				RunRequired(commands, "systemd-creds", password, "--no-ask-password", "--with-key=host",
@@ -439,12 +438,9 @@ namespace FuseCP.EnterpriseServer
 
 		private static void RequireRoot()
 		{
-			if (GetEffectiveUserId() != 0)
+			if (LinuxServerCertificateSigner.GetEffectiveUserId() != 0)
 				throw new InvalidOperationException("Linux certificate signer setup must run as root.");
 		}
-
-		[DllImport("libc", EntryPoint = "geteuid")]
-		private static extern uint GetEffectiveUserId();
 	}
 
 	internal sealed class LinuxServerCertificateSignerSetupPaths
@@ -461,7 +457,7 @@ namespace FuseCP.EnterpriseServer
 			FuseCpDirectory = fuseCpDirectory;
 			SystemdUnitDirectory = systemdUnitDirectory;
 			SignerServiceUnit = signerServiceUnit;
-			SignerConfiguration = Path.Combine(fuseCpDirectory, "certificate-signer.conf");
+			SignerConfiguration = Path.Join(fuseCpDirectory, "certificate-signer.conf");
 		}
 
 		internal string FuseCpDirectory { get; }

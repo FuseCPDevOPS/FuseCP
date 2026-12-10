@@ -26,8 +26,8 @@ public class WindowsServerCertificateEnrollmentFlowTests
 	[SupportedOSPlatform("windows")]
 	private static void VerifyWindowsEnrollmentFlow()
 	{
-		string sourcesPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
-		string providerPath = Path.Combine(
+		string sourcesPath = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "..", "..", "..", ".."));
+		string providerPath = Path.Join(
 			sourcesPath,
 			"FuseCP.Server",
 			"bin",
@@ -36,13 +36,17 @@ public class WindowsServerCertificateEnrollmentFlowTests
 		Assert.IsTrue(File.Exists(providerPath), $"Windows OS provider not found at {providerPath}.");
 
 		string providerDirectory = Path.GetDirectoryName(providerPath)!;
-		string runtimeDirectory = Path.Combine(providerDirectory, "runtimes", "win", "lib", "net10.0");
+		string runtimeDirectory = Path.Join(providerDirectory, "runtimes", "win", "lib", "net10.0");
 		AssemblyLoadContext loadContext = AssemblyLoadContext.Default;
 		Assembly ResolveProviderDependency(AssemblyLoadContext context, AssemblyName assemblyName)
 		{
+			string name = assemblyName.Name;
+			if (string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+				return null;
+
 			foreach (string directory in new[] { providerDirectory, runtimeDirectory })
 			{
-				string dependencyPath = Path.Combine(directory, $"{assemblyName.Name}.dll");
+				string dependencyPath = Path.Join(directory, $"{name}.dll");
 				if (File.Exists(dependencyPath))
 					return context.LoadFromAssemblyPath(dependencyPath);
 			}

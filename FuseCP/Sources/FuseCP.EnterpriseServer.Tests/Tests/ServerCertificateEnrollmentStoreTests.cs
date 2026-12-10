@@ -61,23 +61,33 @@ namespace FuseCP.Tests
 				: X509KeyStorageFlags.EphemeralKeySet;
 			using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12(
 				generatedCertificate.Export(X509ContentType.Pfx), null, keyStorageFlags);
-			var listener = new TcpListener(IPAddress.Loopback, 0);
+			using var listener = new TcpListener(IPAddress.Loopback, 0);
 			listener.Start();
 			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
 			try
 			{
-				Task<(int Read, Exception Error)> serverRead = Task.Run(async () =>
+				var serverRead = Task.Run<(int Read, Exception Error)>(async () =>
 				{
 					using TcpClient peer = await listener.AcceptTcpClientAsync();
 					using var tls = new SslStream(peer.GetStream());
+					using var timeout = new CancellationTokenSource();
 					try
 					{
 						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
 						byte[] buffer = new byte[1];
-						using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+						timeout.CancelAfter(TimeSpan.FromSeconds(5));
 						return (await tls.ReadAsync(buffer.AsMemory(), timeout.Token), null);
 					}
-					catch (Exception exception)
+					catch (AuthenticationException exception)
+					{
+						return (-1, exception);
+					}
+					catch (IOException exception)
+					{
+						return (-1, exception);
+					}
+					catch (OperationCanceledException exception) when (
+						timeout.IsCancellationRequested && exception.CancellationToken == timeout.Token)
 					{
 						return (-1, exception);
 					}
@@ -93,7 +103,7 @@ namespace FuseCP.Tests
 					observed = await Task.Run(() =>
 						(string)read.Invoke(null, new object[] { $"https://127.0.0.1:{port}/" }));
 				}
-				catch (Exception exception)
+				catch (TargetInvocationException exception)
 				{
 					probeError = exception;
 				}
@@ -212,7 +222,7 @@ namespace FuseCP.Tests
 		public void LinuxCertificateActionsPassPlatformGate()
 		{
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-LinuxGate-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-LinuxGate-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			try
 			{
@@ -266,15 +276,15 @@ namespace FuseCP.Tests
 			var schedule = database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>().Single(item => item.TaskId == taskId);
 			Assert.IsTrue(schedule.Enabled);
 			Assert.AreEqual("Daily", schedule.ScheduleTypeId);
-			Assert.AreEqual(new DateTime(2026, 12, 5, 2, 0, 0), schedule.NextRun.Value);
+			Assert.AreEqual<DateTime?>(new DateTime(2026, 12, 5, 2, 0, 0), schedule.NextRun);
 			schedule.StartTime = new DateTime(2026, 12, 4, 4, 0, 0, DateTimeKind.Utc);
 			schedule.Enabled = false;
 			database.SaveChanges();
 			ensure.Invoke(null, new object[] { database, now });
 			Assert.AreEqual(1, database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>().Count(item => item.TaskId == taskId));
 			Assert.IsTrue(database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>().Single(item => item.TaskId == taskId).Enabled);
-			Assert.AreEqual(4, database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>()
-				.Single(item => item.TaskId == taskId).StartTime.Value.Hour);
+			Assert.AreEqual<int?>(4, database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>()
+				.Single(item => item.TaskId == taskId).StartTime?.Hour);
 
 			database.Set<FuseCP.EnterpriseServer.Data.Entities.Schedule>().Add(
 				new FuseCP.EnterpriseServer.Data.Entities.Schedule
@@ -348,7 +358,7 @@ namespace FuseCP.Tests
 		public void PortalNotificationsFilterAudiencesAndPersistUntilCleared()
 		{
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-Notifications-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-Notifications-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			try
 			{
@@ -409,7 +419,7 @@ namespace FuseCP.Tests
 		public void CertificateBannerIsAdministratorOnlyAndDeduplicatesFailure()
 		{
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-CertificateBanner-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-CertificateBanner-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			try
 			{
@@ -489,8 +499,8 @@ namespace FuseCP.Tests
 			Assert.IsTrue(ServerCertificateEnrollmentStore.RecordRevocation(database, enrollment.CertificateThumbprint.ToLowerInvariant(), 1));
 			Assert.IsTrue(ServerCertificateEnrollmentStore.IsRevoked(database, enrollment.CertificateThumbprint.ToLowerInvariant()));
 			var revoked = database.Set<ServerCertificateEnrollment>().AsNoTracking().Single();
-			Assert.IsNotNull(revoked.RevokedUtc);
-			Assert.IsTrue(revoked.RevokedUtc.Value >= now);
+			Assert.IsTrue(revoked.RevokedUtc is DateTime revokedUtc && revokedUtc >= now,
+				"Revocation must record a timestamp no earlier than the request.");
 			Assert.AreEqual(1, revoked.RevokedByUserId);
 			Assert.IsNull(ServerCertificateEnrollmentStore.FindReusable(database, 9, new Uri(enrollment.ServerUrl), now));
 
@@ -570,7 +580,7 @@ namespace FuseCP.Tests
 		public void RevocationRejectsMissingAuthorizationOrConfirmation(string failure)
 		{
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-TestRevocation-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-TestRevocation-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			try
 			{
@@ -615,7 +625,7 @@ namespace FuseCP.Tests
 		public void RevocationRecordsConfirmedAdministrator()
 		{
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-TestRevocation-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-TestRevocation-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			try
 			{
@@ -676,7 +686,7 @@ namespace FuseCP.Tests
 		[TestMethod]
 		public void EnterpriseProxyReadsCurrentRevocationStateFromDatabase()
 		{
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-Revocation-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-Revocation-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			DateTime now = DateTime.UtcNow;
 			var enrollment = CreateEnrollment(9, Guid.NewGuid(), "https://server.example.test", now, now.AddDays(1));

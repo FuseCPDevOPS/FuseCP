@@ -999,18 +999,13 @@ namespace FuseCP.EnterpriseServer
 				ServerCertificateEnrollmentStore.EnsureNotRevoked(database, rollbackFingerprint);
 			}
 
-			ServerCertificateActivationResult activation;
-			if (alreadyActivated)
-			{
-				activation = new ServerCertificateActivationResult
+			ServerCertificateActivationResult activation = alreadyActivated
+				? new ServerCertificateActivationResult
 				{
 					CertificateFingerprint = issuedFingerprint,
 					PreviousCertificateFingerprint = rollbackFingerprint
-				};
-			}
-			else
-			{
-				activation = operatingSystem.ActivateServerCertificate(
+				}
+				: operatingSystem.ActivateServerCertificate(
 					new ServerCertificateActivationRequest
 					{
 						KeyId = enrollment.KeyId,
@@ -1021,7 +1016,6 @@ namespace FuseCP.EnterpriseServer
 						CertificateFingerprint = issuedFingerprint,
 						ExpectedPreviousCertificateFingerprint = serverPin
 					});
-			}
 			if (activation == null)
 				throw new InvalidOperationException("The Server returned no certificate activation result.");
 

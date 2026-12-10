@@ -82,10 +82,10 @@ namespace FuseCP.Portal
             // DomainID is carried in __EVENTARGUMENT by the cmdDetach OnClientClick.
             if (IsPostBack)
             {
-                string evtTarget = Request["__EVENTTARGET"];
-                if (evtTarget != null && evtTarget.EndsWith("cmdDetach"))
+                string evtTarget = Request.Form["__EVENTTARGET"];
+                if (evtTarget != null && evtTarget.EndsWith("cmdDetach", StringComparison.Ordinal))
                 {
-                    int domainId = Utils.ParseInt(Request["__EVENTARGUMENT"], 0);
+                    int domainId = Utils.ParseInt(Request.Form["__EVENTARGUMENT"], 0);
                     if (domainId > 0)
                     {
                         int result = ES.Services.Servers.DetachDomain(domainId);

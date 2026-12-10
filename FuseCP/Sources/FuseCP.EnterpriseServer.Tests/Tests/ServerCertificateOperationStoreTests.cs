@@ -147,7 +147,7 @@ namespace FuseCP.Tests
 
 				database.Context.Database.ExecuteSqlRaw(
 					"UPDATE \"ResourceGroups\" SET \"GroupName\" = 'Direct group update' WHERE \"GroupID\" = 1");
-				identity = AssertConfigurationIdentityChanged(database, identity);
+				AssertConfigurationIdentityChanged(database, identity);
 
 				database.Set<ServerCertificateOperation>().Add(new ServerCertificateOperation
 				{
@@ -371,14 +371,14 @@ namespace FuseCP.Tests
 
 		private static void EnsureConfigurationStates(DataContext database, params int[] serverIds)
 		{
-			foreach (int serverId in serverIds)
+			var states = database.Set<ServerCertificateConfigurationState>();
+			foreach (int serverId in serverIds.Where(id => !states.Any(state => state.ServerId == id)))
 			{
-				if (!database.Set<ServerCertificateConfigurationState>().Any(state => state.ServerId == serverId))
-					database.Set<ServerCertificateConfigurationState>().Add(new ServerCertificateConfigurationState
-					{
-						ServerId = serverId,
-						ConfigurationIdentity = Guid.NewGuid()
-					});
+				states.Add(new ServerCertificateConfigurationState
+				{
+					ServerId = serverId,
+					ConfigurationIdentity = Guid.NewGuid()
+				});
 			}
 			database.SaveChanges();
 		}
@@ -634,7 +634,7 @@ namespace FuseCP.Tests
 			database.Database.EnsureCreated();
 			EnsureConfigurationStates(database, 9);
 			Guid operationId = Guid.NewGuid();
-			using (var transaction = database.Database.BeginTransaction())
+			using (database.Database.BeginTransaction())
 			{
 				Assert.ThrowsExactly<InvalidOperationException>(() =>
 					ServerCertificateOperationStore.TryBegin(database, 9, operationId, ServerCertificateOperationKind.Activation));
@@ -781,7 +781,7 @@ namespace FuseCP.Tests
 			Guid owner = Guid.NewGuid();
 			Assert.IsTrue(ServerCertificateOperationStore.TryBegin(database, 9, owner, ServerCertificateOperationKind.Activation));
 			ServerCertificatePinSnapshot snapshot = ServerCertificateOperationStore.ReadPinSnapshot(database, 9);
-			using (var transaction = database.Database.BeginTransaction())
+			using (database.Database.BeginTransaction())
 			{
 				Assert.ThrowsExactly<InvalidOperationException>(() => ServerCertificateOperationStore.ReadPinSnapshot(database, 9));
 				Assert.ThrowsExactly<InvalidOperationException>(() =>
@@ -1295,7 +1295,7 @@ namespace FuseCP.Tests
 		}
 
 		private static string NewDatabasePath() =>
-			Path.Combine(Path.GetTempPath(), $"FuseCP-CertificateOperation-{Guid.NewGuid():N}.sqlite");
+			Path.Join(Path.GetTempPath(), $"FuseCP-CertificateOperation-{Guid.NewGuid():N}.sqlite");
 
 		private static void InsertServer(DataContext database)
 		{
@@ -1320,26 +1320,19 @@ namespace FuseCP.Tests
 
 		private static DataContext Open(string path)
 		{
-			var database = new DataContext($"Data Source={path};Pooling=False", DbType.Sqlite);
+			string connectionString = $"Data Source={path};Pooling=False";
 			lock (TestDatabaseInitializationLock)
 			{
 				if (!InitializedTestDatabases.Contains(path))
 				{
-					try
-					{
-						database.Database.EnsureCreated();
-						EnsureConfigurationStates(database, 9);
-						ApplySqliteWriterGuardMigration(database);
-						InitializedTestDatabases.Add(path);
-					}
-					finally
-					{
-						if (!InitializedTestDatabases.Contains(path))
-							database.Dispose();
-					}
+					using var database = new DataContext(connectionString, DbType.Sqlite);
+					database.Database.EnsureCreated();
+					EnsureConfigurationStates(database, 9);
+					ApplySqliteWriterGuardMigration(database);
+					InitializedTestDatabases.Add(path);
 				}
 			}
-			return database;
+			return new DataContext(connectionString, DbType.Sqlite);
 		}
 	}
 }

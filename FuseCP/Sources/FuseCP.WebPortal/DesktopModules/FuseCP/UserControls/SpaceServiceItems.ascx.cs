@@ -123,10 +123,10 @@ namespace FuseCP.Portal.UserControls
             // ItemID is carried in __EVENTARGUMENT by the cmdDetach OnClientClick.
             if (IsPostBack)
             {
-                string evtTarget = Request["__EVENTTARGET"];
-                if (evtTarget != null && evtTarget.EndsWith("cmdDetach"))
+                string evtTarget = Request.Form["__EVENTTARGET"];
+                if (evtTarget != null && evtTarget.EndsWith("cmdDetach", StringComparison.Ordinal))
                 {
-                    int itemId = Utils.ParseInt(Request["__EVENTARGUMENT"], 0);
+                    int itemId = Utils.ParseInt(Request.Form["__EVENTARGUMENT"], 0);
                     if (itemId > 0)
                     {
                         int result = ES.Services.Packages.DetachPackageItem(itemId);

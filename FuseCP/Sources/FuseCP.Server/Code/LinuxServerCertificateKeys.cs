@@ -111,7 +111,7 @@ namespace FuseCP.Server
 		{
 			if (keyId == Guid.Empty)
 				throw new ArgumentException("A Server certificate key identifier is required.", nameof(keyId));
-			return Path.Combine(directory, $"server-key-{keyId:N}.pk8");
+			return Path.Join(directory, $"server-key-{keyId:N}.pk8");
 		}
 	}
 }

@@ -32,8 +32,8 @@ namespace FuseCP.Server
 			ArgumentNullException.ThrowIfNull(validateJournal);
 			WithLock(() =>
 			{
-				string identityPath = Path.Combine(directory, IdentityFile);
-				string enabledPath = Path.Combine(directory, EnabledFile);
+				string identityPath = Path.Join(directory, IdentityFile);
+				string enabledPath = Path.Join(directory, EnabledFile);
 				Guid? identity = Exists(identityPath) ? ReadIdentity(identityPath) : null;
 				bool enabled = Exists(enabledPath);
 				if (enabled)
@@ -49,8 +49,8 @@ namespace FuseCP.Server
 
 		internal Guid PrepareIdentity() => WithLock(() =>
 		{
-			string identityPath = Path.Combine(directory, IdentityFile);
-			string enabledPath = Path.Combine(directory, EnabledFile);
+			string identityPath = Path.Join(directory, IdentityFile);
+			string enabledPath = Path.Join(directory, EnabledFile);
 			if (!Exists(identityPath))
 			{
 				if (Exists(enabledPath))
@@ -73,7 +73,7 @@ namespace FuseCP.Server
 			WithLock(() =>
 			{
 				VerifyIdentity(identity);
-				string enabledPath = Path.Combine(directory, EnabledFile);
+				string enabledPath = Path.Join(directory, EnabledFile);
 				if (Exists(enabledPath))
 				{
 					VerifyEnabled(enabledPath, identity);
@@ -173,7 +173,7 @@ namespace FuseCP.Server
 			lock (Sync)
 			{
 				ValidateConfigurationDirectory(directory);
-				string lockPath = Path.Combine(directory, LockFile);
+				string lockPath = Path.Join(directory, LockFile);
 				if (Exists(lockPath))
 					ValidatePrivateFile(lockPath);
 				using var file = new FileStream(lockPath, new FileStreamOptions
@@ -193,7 +193,7 @@ namespace FuseCP.Server
 		private void VerifyEnabledIdentity(Guid identity)
 		{
 			VerifyIdentity(identity);
-			string path = Path.Combine(directory, EnabledFile);
+			string path = Path.Join(directory, EnabledFile);
 			if (!Exists(path))
 				throw new InvalidOperationException("Server certificate coordination has not been enabled.");
 			VerifyEnabled(path, identity);
@@ -201,7 +201,7 @@ namespace FuseCP.Server
 
 		private void VerifyIdentity(Guid expected)
 		{
-			string path = Path.Combine(directory, IdentityFile);
+			string path = Path.Join(directory, IdentityFile);
 			if (!Exists(path))
 				throw new InvalidOperationException("The Server certificate helper identity has not been prepared.");
 			if (ReadIdentity(path) != expected)
@@ -264,7 +264,7 @@ namespace FuseCP.Server
 		}
 
 		private string FencePath(Guid operationId) =>
-			Path.Combine(directory, $"server-certificate-fence-{operationId:N}");
+			Path.Join(directory, $"server-certificate-fence-{operationId:N}");
 
 		private static void ValidateIdentity(Guid identity)
 		{

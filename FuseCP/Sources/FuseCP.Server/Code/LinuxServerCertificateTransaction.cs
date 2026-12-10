@@ -53,7 +53,7 @@ namespace FuseCP.Server
 			this.serverUrl = serverUrl;
 			fence = new LinuxServerCertificateOperationFence(directory);
 			this.probe = probe ?? ProbeEndpoint;
-			journalPath = Path.Combine(directory, "server-certificate-activation.json");
+			journalPath = Path.Join(directory, "server-certificate-activation.json");
 		}
 
 		internal ServerCertificateActivationResult Activate(Guid identity, Guid operationId, ServerCertificateActivationRequest request) =>
@@ -293,13 +293,7 @@ namespace FuseCP.Server
 				Journal journal;
 				try { journal = JsonSerializer.Deserialize<Journal>(bytes); }
 				catch (JsonException ex) { throw new InvalidDataException("The Server certificate activation journal is invalid.", ex); }
-				if (journal == null || (journal.Version != 1 && journal.Version != 2) ||
-					(journal.Version == 1 && (journal.HelperIdentity != Guid.Empty || journal.ActivationOperationId != Guid.Empty)) ||
-					(journal.Version == 2 && (journal.HelperIdentity != identity || journal.ActivationOperationId == Guid.Empty)) ||
-					journal.ServerUrl != serverUrl.AbsoluteUri ||
-					journal.CertificateFile != Path.GetFileName(certificatePath) ||
-					journal.PreviousPfx == null || journal.PreviousPfx.Length == 0 || journal.PreviousPfx.Length > MaximumPfxBytes ||
-					journal.NewPfx == null || journal.NewPfx.Length == 0 || journal.NewPfx.Length > MaximumPfxBytes)
+				if (journal == null || !HasValidJournalIdentity(journal, identity) || !HasValidJournalPayload(journal))
 					throw new InvalidDataException("The Server certificate activation journal is incomplete.");
 				using X509Certificate2 previous = LoadPfx(journal.PreviousPfx);
 				using X509Certificate2 next = LoadPfx(journal.NewPfx);
@@ -311,6 +305,19 @@ namespace FuseCP.Server
 			}
 			finally { CryptographicOperations.ZeroMemory(bytes); }
 		}
+
+		private static bool HasValidJournalIdentity(Journal journal, Guid identity) => journal.Version switch
+		{
+			1 => journal.HelperIdentity == Guid.Empty && journal.ActivationOperationId == Guid.Empty,
+			2 => journal.HelperIdentity == identity && journal.ActivationOperationId != Guid.Empty,
+			_ => false
+		};
+
+		private bool HasValidJournalPayload(Journal journal) =>
+			journal.ServerUrl == serverUrl.AbsoluteUri &&
+			journal.CertificateFile == Path.GetFileName(certificatePath) &&
+			journal.PreviousPfx is { Length: > 0 and <= MaximumPfxBytes } &&
+			journal.NewPfx is { Length: > 0 and <= MaximumPfxBytes };
 
 		private void WriteJournal(Journal journal)
 		{
@@ -345,7 +352,7 @@ namespace FuseCP.Server
 		private void WriteAtomic(string path, byte[] bytes, string expectedActiveFingerprint = null)
 		{
 			bool isCertificate = path == certificatePath;
-			string temporary = Path.Combine(directory, isCertificate
+			string temporary = Path.Join(directory, isCertificate
 				? "server-certificate-activation.pfx.tmp"
 				: "server-certificate-activation.json.tmp");
 			if (Exists(temporary))

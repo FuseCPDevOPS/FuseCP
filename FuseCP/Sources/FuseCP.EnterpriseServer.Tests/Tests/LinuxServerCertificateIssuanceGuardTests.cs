@@ -25,7 +25,7 @@ namespace FuseCP.Tests
 		public void LinuxIssuancePassesPlatformGuardBeforeRequiringAnOsService()
 		{
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-TestLinuxIssuance-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-TestLinuxIssuance-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			try
 			{

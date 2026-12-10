@@ -206,7 +206,7 @@ namespace FuseCP.Tests
 		public async Task PinnedHttpsAcceptsMatchingCertificateAndSendsCredentialsOverTls(bool useEcdsa)
 		{
 			using var serverCertificate = CreateTestCertificate("CN=127.0.0.1", useEcdsa);
-			var listener = new TcpListener(IPAddress.Loopback, 0);
+			using var listener = new TcpListener(IPAddress.Loopback, 0);
 			listener.Start();
 			var port = ((IPEndPoint)listener.LocalEndpoint).Port;
 
@@ -220,7 +220,11 @@ namespace FuseCP.Tests
 					{
 						await tls.AuthenticateAsServerAsync(serverCertificate, false, SslProtocols.Tls12, false);
 					}
-					catch (Exception ex)
+					catch (AuthenticationException ex)
+					{
+						return $"TLS handshake failed: {ex}";
+					}
+					catch (IOException ex)
 					{
 						return $"TLS handshake failed: {ex}";
 					}
@@ -264,7 +268,11 @@ namespace FuseCP.Tests
 				{
 					result = client.Probe();
 				}
-				catch (Exception ex)
+				catch (CommunicationException ex)
+				{
+					clientException = ex;
+				}
+				catch (TimeoutException ex)
 				{
 					clientException = ex;
 				}
@@ -285,7 +293,7 @@ namespace FuseCP.Tests
 		{
 			using var serverCertificate = CreateTestCertificate("CN=127.0.0.1");
 			using var otherCertificate = CreateTestCertificate("CN=other.test");
-			var listener = new TcpListener(IPAddress.Loopback, 0);
+			using var listener = new TcpListener(IPAddress.Loopback, 0);
 			listener.Start();
 			var port = ((IPEndPoint)listener.LocalEndpoint).Port;
 
@@ -361,7 +369,7 @@ namespace FuseCP.Tests
 			bool originalTrustAll = ClientBase.TrustAllCertificates;
 			ClientBase.TrustAllCertificates = unpinned;
 			using var certificate = CreateTestCertificate("CN=127.0.0.1");
-			var listener = new TcpListener(IPAddress.Loopback, 0);
+			using var listener = new TcpListener(IPAddress.Loopback, 0);
 			listener.Start();
 			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
@@ -432,7 +440,7 @@ namespace FuseCP.Tests
 			string firstFingerprint = firstCertificate.GetCertHashString(HashAlgorithmName.SHA256);
 			string secondFingerprint = secondCertificate.GetCertHashString(HashAlgorithmName.SHA256);
 			int revoked = 0;
-			var listener = new TcpListener(IPAddress.Loopback, 0);
+			using var listener = new TcpListener(IPAddress.Loopback, 0);
 			listener.Start();
 			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
 			var serverTask = Task.Run(async () =>
@@ -491,7 +499,7 @@ namespace FuseCP.Tests
 			bool originalTrustAll = ClientBase.TrustAllCertificates;
 			ClientBase.TrustAllCertificates = false;
 			using var certificate = CreateTestCertificate("CN=127.0.0.1");
-			var listener = new TcpListener(IPAddress.Loopback, 0);
+			using var listener = new TcpListener(IPAddress.Loopback, 0);
 			listener.Start();
 			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
 			int checks = 0;
@@ -536,7 +544,7 @@ namespace FuseCP.Tests
 		public async Task RevokedOrUnavailableCertificateIsRejectedBeforeSendingCredentials(string protocol, bool lookupFails)
 		{
 			using var certificate = CreateTestCertificate("CN=127.0.0.1");
-			var listener = new TcpListener(IPAddress.Loopback, 0);
+			using var listener = new TcpListener(IPAddress.Loopback, 0);
 			listener.Start();
 			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);

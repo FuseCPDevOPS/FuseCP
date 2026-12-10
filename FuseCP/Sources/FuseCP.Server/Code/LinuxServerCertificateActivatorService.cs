@@ -123,12 +123,14 @@ namespace FuseCP.Server
 				LinuxServerFileSecurity.ValidatePrivateDirectory(Path.GetDirectoryName(socketPath));
 				if (LinuxServerFileSecurity.Exists(socketPath))
 					throw new IOException("The Linux Server certificate activation socket already exists; inspect it before restarting the helper.");
-				using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-				listener.Bind(new UnixDomainSocketEndPoint(socketPath));
-				File.SetUnixFileMode(socketPath, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite);
-				listener.Listen(8);
+				bool listening = false;
 				try
 				{
+					using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+					listener.Bind(new UnixDomainSocketEndPoint(socketPath));
+					File.SetUnixFileMode(socketPath, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite);
+					listener.Listen(8);
+					listening = true;
 					while (!stoppingToken.IsCancellationRequested)
 					{
 						using Socket connection = await listener.AcceptAsync(stoppingToken);
@@ -169,11 +171,14 @@ namespace FuseCP.Server
 						}
 					}
 				}
-				catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+				catch (OperationCanceledException) when (listening && stoppingToken.IsCancellationRequested)
+				{
+					logger.LogDebug("Linux Server certificate activation listener stopped.");
+				}
 				finally
 				{
-					listener.Dispose();
-					File.Delete(socketPath);
+					if (listening)
+						File.Delete(socketPath);
 				}
 			}
 		}

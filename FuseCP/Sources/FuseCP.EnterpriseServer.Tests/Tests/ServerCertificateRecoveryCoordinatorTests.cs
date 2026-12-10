@@ -1007,7 +1007,8 @@ namespace FuseCP.Tests
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid oldOwner);
@@ -1029,10 +1030,10 @@ namespace FuseCP.Tests
 					var requests = new string[3];
 					for (int index = 0; index < requests.Length; index++)
 					{
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
-						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-						requests[index] = await ReadRequest(tls);
+						await AuthenticateServer(tls, certificate, shutdown.Token);
+						requests[index] = await ReadRequest(tls, shutdown.Token);
 						using (DataContext database = Open(path))
 						{
 							ServerCertificateOperation operation = database.Set<ServerCertificateOperation>().AsNoTracking().Single();
@@ -1045,7 +1046,7 @@ namespace FuseCP.Tests
 							Assert.AreEqual("test-os-provider", operation.TargetProviderType);
 							Assert.AreEqual(index == 0 ? null : helperIdentity, operation.TargetHelperIdentity);
 						}
-						await WriteResponse(tls, "PrepareServerCertificateHelperIdentity",
+						await WriteResponse(shutdown.Token, tls, "PrepareServerCertificateHelperIdentity",
 							new ServerCertificateIdentifiedAcknowledgement
 							{
 								Operation = "prepare-helper-identity",
@@ -1085,13 +1086,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null && !server.IsCompleted)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -1144,7 +1139,8 @@ namespace FuseCP.Tests
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid oldOwner);
@@ -1162,10 +1158,10 @@ namespace FuseCP.Tests
 				}
 				server = Task.Run(async () =>
 				{
-					using TcpClient socket = await listener.AcceptTcpClientAsync();
+					using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 					using var tls = new SslStream(socket.GetStream(), false);
-					await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-					await ReadRequest(tls);
+					await AuthenticateServer(tls, certificate, shutdown.Token);
+					await ReadRequest(tls, shutdown.Token);
 					using (DataContext database = Open(path))
 					{
 						if (failure == "password")
@@ -1184,7 +1180,7 @@ namespace FuseCP.Tests
 						if (failure != "database-error")
 							RotateConfigurationIdentity(database);
 					}
-					await WriteResponse(tls, "PrepareServerCertificateHelperIdentity",
+					await WriteResponse(shutdown.Token, tls, "PrepareServerCertificateHelperIdentity",
 						new ServerCertificateIdentifiedAcknowledgement
 						{
 							Operation = "prepare-helper-identity", OperationId = owner, HelperIdentity = Guid.NewGuid()
@@ -1204,13 +1200,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null && !server.IsCompleted)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -1219,7 +1209,8 @@ namespace FuseCP.Tests
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid oldOwner);
@@ -1238,14 +1229,14 @@ namespace FuseCP.Tests
 				}
 				server = Task.Run(async () =>
 				{
-					using TcpClient socket = await listener.AcceptTcpClientAsync();
+					using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 					using var tls = new SslStream(socket.GetStream(), false);
-					await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-					await ReadRequest(tls);
+					await AuthenticateServer(tls, certificate, shutdown.Token);
+					await ReadRequest(tls, shutdown.Token);
 					entered.Set();
 					if (!release.Wait(TimeSpan.FromSeconds(30)))
 						throw new TimeoutException("The prepared identity response was not released.");
-					await WriteResponse(tls, "PrepareServerCertificateHelperIdentity",
+					await WriteResponse(shutdown.Token, tls, "PrepareServerCertificateHelperIdentity",
 						new ServerCertificateIdentifiedAcknowledgement
 						{
 							Operation = "prepare-helper-identity", OperationId = owner, HelperIdentity = Guid.NewGuid()
@@ -1265,13 +1256,7 @@ namespace FuseCP.Tests
 			finally
 			{
 				release.Set();
-				listener.Stop();
-				if (server != null && !server.IsCompleted)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -1280,7 +1265,8 @@ namespace FuseCP.Tests
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			Guid operationId = Guid.NewGuid();
@@ -1298,16 +1284,16 @@ namespace FuseCP.Tests
 					var requests = new string[3];
 					for (int index = 0; index < requests.Length; index++)
 					{
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
-						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-						requests[index] = await ReadRequest(tls);
+						await AuthenticateServer(tls, certificate, shutdown.Token);
+						requests[index] = await ReadRequest(tls, shutdown.Token);
 						if (index == 0)
-							await WriteResponse(tls, "PrepareServerCertificateHelperIdentity", Ack("prepare-helper-identity"));
+							await WriteResponse(shutdown.Token, tls, "PrepareServerCertificateHelperIdentity", Ack("prepare-helper-identity"));
 						else if (index == 1)
-							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", Ack("fence-identified"));
+							await WriteResponse(shutdown.Token, tls, "FenceIdentifiedServerCertificateOperation", Ack("fence-identified"));
 						else
-							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							await WriteResponse(shutdown.Token, tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
 							{
 								Acknowledgement = Ack("status-identified"),
 								Status = new ServerCertificateActivationStatus { CurrentCertificateFingerprint = fingerprint }
@@ -1337,12 +1323,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null && !server.IsCompleted)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
+				await StopServerAsync(shutdown, server);
 			}
 		}
 
@@ -1366,7 +1347,8 @@ namespace FuseCP.Tests
 			using X509Certificate2 issued = CreateIpTransportCertificate();
 			string previousPin = previous.GetCertHashString(HashAlgorithmName.SHA256);
 			string issuedPin = issued.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid oldOwner);
@@ -1410,10 +1392,10 @@ namespace FuseCP.Tests
 					for (int index = 0; index < count; index++)
 					{
 						int step = retry && index >= 2 ? index - 2 : index;
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
-						await tls.AuthenticateAsServerAsync(step < 3 ? previous : issued, false, SslProtocols.Tls12, false);
-						requests[index] = await ReadRequest(tls);
+						await AuthenticateServer(tls, step < 3 ? previous : issued, shutdown.Token);
+						requests[index] = await ReadRequest(tls, shutdown.Token);
 						using (DataContext database = Open(path))
 						{
 							ServerCertificateOperation operation = database.Set<ServerCertificateOperation>().AsNoTracking().Single();
@@ -1450,19 +1432,19 @@ namespace FuseCP.Tests
 								index == 2 && scenario == "retry-wrong-helper" ? Guid.NewGuid() : helper
 						};
 						if (step == 0)
-							await WriteResponse(tls, "PrepareServerCertificateHelperIdentity", acknowledgement);
+							await WriteResponse(shutdown.Token, tls, "PrepareServerCertificateHelperIdentity", acknowledgement);
 						else if (step == 1 && (scenario == "lost-enable" || retry && index == 1))
 						{
 							if (scenario == "lost-enable")
 								break;
 						}
 						else if (step == 1)
-							await WriteResponse(tls, "EnableIdentifiedServerCertificateCoordination", acknowledgement);
+							await WriteResponse(shutdown.Token, tls, "EnableIdentifiedServerCertificateCoordination", acknowledgement);
 						else if (step == 2)
 						{
 							if (scenario == "lost-activation")
 								break;
-							await WriteResponse(tls, "ActivateIdentifiedServerCertificate", new ServerCertificateIdentifiedActivationResult
+							await WriteResponse(shutdown.Token, tls, "ActivateIdentifiedServerCertificate", new ServerCertificateIdentifiedActivationResult
 							{
 								Acknowledgement = acknowledgement,
 								Activation = new ServerCertificateActivationResult
@@ -1473,9 +1455,9 @@ namespace FuseCP.Tests
 							});
 						}
 						else if (step == 3)
-							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+							await WriteResponse(shutdown.Token, tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
 						else
-							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							await WriteResponse(shutdown.Token, tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
 							{
 								Acknowledgement = acknowledgement,
 								Status = new ServerCertificateActivationStatus
@@ -1551,13 +1533,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -1596,7 +1572,8 @@ namespace FuseCP.Tests
 			bool badHelperAck = peer == "complete-bad-helper-ack";
 			bool invalidStatus = peer == "wrong-operation" || peer == "wrong-rollback" ||
 				peer == "no-rollback" || peer == "unknown-status";
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
@@ -1641,7 +1618,7 @@ namespace FuseCP.Tests
 					var requests = new string[blocked || badHelperAck ? 1 : 2];
 					for (int index = 0; index < requests.Length; index++)
 					{
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
 						try
 						{
@@ -1651,14 +1628,15 @@ namespace FuseCP.Tests
 								database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
 									set.SetProperty(item => item.TargetIssuedFingerprint, new string('C', 64)));
 							}
-							await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
+							await AuthenticateServer(tls, certificate, shutdown.Token);
 							if (blocked)
 							{
-								int count = await tls.ReadAsync(new byte[4096].AsMemory()).AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+								int count = await tls.ReadAsync(new byte[4096].AsMemory(), shutdown.Token).AsTask()
+									.WaitAsync(TimeSpan.FromSeconds(15));
 								requests[index] = count.ToString();
 								break;
 							}
-							requests[index] = await ReadRequest(tls);
+							requests[index] = await ReadRequest(tls, shutdown.Token);
 							var acknowledgement = new ServerCertificateIdentifiedAcknowledgement
 							{
 								Operation = index == 0 ? "fence-identified" : "status-identified",
@@ -1666,7 +1644,7 @@ namespace FuseCP.Tests
 								HelperIdentity = badHelperAck ? Guid.NewGuid() : helper
 							};
 							if (index == 0)
-								await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+								await WriteResponse(shutdown.Token, tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
 							else
 							{
 								if (peer == "complete-stale-owner" || peer == "complete-revoked")
@@ -1686,7 +1664,7 @@ namespace FuseCP.Tests
 										database.SaveChanges();
 									}
 								}
-								await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+								await WriteResponse(shutdown.Token, tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
 								{
 									Acknowledgement = acknowledgement,
 									Status = new ServerCertificateActivationStatus
@@ -1763,13 +1741,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null && !server.IsCompleted)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -1828,7 +1800,8 @@ namespace FuseCP.Tests
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string pin = certificate.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
@@ -1863,10 +1836,10 @@ namespace FuseCP.Tests
 					for (int index = 0; index < count; index++)
 					{
 						int step = lostStep >= 0 && index > lostStep ? index - lostStep - 1 : index;
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
-						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-						requests[index] = await ReadRequest(tls);
+						await AuthenticateServer(tls, certificate, shutdown.Token);
+						requests[index] = await ReadRequest(tls, shutdown.Token);
 						using (DataContext database = Open(path))
 						{
 							ServerCertificateOperation record = database.Set<ServerCertificateOperation>().AsNoTracking().Single();
@@ -1886,13 +1859,13 @@ namespace FuseCP.Tests
 						if (index == lostStep)
 							continue;
 						if (step == 0)
-							await WriteResponse(tls, "PrepareServerCertificateHelperIdentity", acknowledgement);
+							await WriteResponse(shutdown.Token, tls, "PrepareServerCertificateHelperIdentity", acknowledgement);
 						else if (step == 1)
-							await WriteResponse(tls, "EnableIdentifiedServerCertificateCoordination", acknowledgement);
+							await WriteResponse(shutdown.Token, tls, "EnableIdentifiedServerCertificateCoordination", acknowledgement);
 						else if (step == 2)
-							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+							await WriteResponse(shutdown.Token, tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
 						else
-							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							await WriteResponse(shutdown.Token, tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
 							{
 								Acknowledgement = acknowledgement,
 								Status = new ServerCertificateActivationStatus
@@ -1936,13 +1909,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -1969,7 +1936,8 @@ namespace FuseCP.Tests
 			bool previousActive = scenario == "previous" || scenario == "lost-settlement";
 			string previous = previousActive ? livePin : Pin;
 			string issued = previousActive ? new string('B', 64) : livePin;
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
@@ -2003,10 +1971,10 @@ namespace FuseCP.Tests
 					var requests = new string[count];
 					for (int index = 0; index < count; index++)
 					{
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
-						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-						requests[index] = await ReadRequest(tls);
+						await AuthenticateServer(tls, certificate, shutdown.Token);
+						requests[index] = await ReadRequest(tls, shutdown.Token);
 						bool fence = index == 0 || index == 2;
 						bool settle = previousActive && index == 4;
 						var acknowledgement = new ServerCertificateIdentifiedAcknowledgement
@@ -2016,12 +1984,12 @@ namespace FuseCP.Tests
 							HelperIdentity = helper
 						};
 						if (fence)
-							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+							await WriteResponse(shutdown.Token, tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
 						else if (settle)
 						{
 							if (scenario == "lost-settlement")
 								break;
-							await WriteResponse(tls, "RollbackIdentifiedServerCertificate", new ServerCertificateIdentifiedRollbackResult
+							await WriteResponse(shutdown.Token, tls, "RollbackIdentifiedServerCertificate", new ServerCertificateIdentifiedRollbackResult
 							{
 								Acknowledgement = acknowledgement,
 								Rollback = new ServerCertificateRollbackResult
@@ -2039,7 +2007,7 @@ namespace FuseCP.Tests
 								database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
 									set.SetProperty(item => item.OperationId, replacement));
 							}
-							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							await WriteResponse(shutdown.Token, tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
 							{
 								Acknowledgement = acknowledgement,
 								Status = new ServerCertificateActivationStatus
@@ -2101,13 +2069,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -2239,7 +2201,8 @@ namespace FuseCP.Tests
 			using X509Certificate2 issuedCertificate = CreateTransportCertificate();
 			string previous = previousCertificate.GetCertHashString(HashAlgorithmName.SHA256);
 			string issued = issuedCertificate.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
@@ -2291,11 +2254,10 @@ namespace FuseCP.Tests
 						bool oldCertificate = retry || index >= 7;
 						bool fence = retry ? step == 0 || step == 2 : step == 0 || step == 2 || step == 4 || step == 7;
 						bool rollback = retry ? step == 4 : step == 6 || step == 9;
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
-						await tls.AuthenticateAsServerAsync(oldCertificate ? previousCertificate : issuedCertificate,
-							false, SslProtocols.Tls12, false);
-						requests[index] = await ReadRequest(tls);
+						await AuthenticateServer(tls, oldCertificate ? previousCertificate : issuedCertificate, shutdown.Token);
+						requests[index] = await ReadRequest(tls, shutdown.Token);
 						using (DataContext database = Open(path))
 						{
 							ServerCertificateOperation record = database.Set<ServerCertificateOperation>().AsNoTracking().Single();
@@ -2314,12 +2276,12 @@ namespace FuseCP.Tests
 							HelperIdentity = index == 6 && scenario == "bad-rollback-ack" ? Guid.NewGuid() : helper
 						};
 						if (fence)
-							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+							await WriteResponse(shutdown.Token, tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
 						else if (rollback)
 						{
 							if (index == 6 && scenario == "lost-rollback")
 								continue;
-							await WriteResponse(tls, "RollbackIdentifiedServerCertificate", new ServerCertificateIdentifiedRollbackResult
+							await WriteResponse(shutdown.Token, tls, "RollbackIdentifiedServerCertificate", new ServerCertificateIdentifiedRollbackResult
 							{
 								Acknowledgement = acknowledgement,
 								Rollback = new ServerCertificateRollbackResult
@@ -2330,7 +2292,7 @@ namespace FuseCP.Tests
 							});
 						}
 						else
-							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							await WriteResponse(shutdown.Token, tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
 							{
 								Acknowledgement = acknowledgement,
 								Status = new ServerCertificateActivationStatus
@@ -2403,13 +2365,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -2426,7 +2382,8 @@ namespace FuseCP.Tests
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string previous = certificate.GetCertHashString(HashAlgorithmName.SHA256);
 			string issued = new string('B', 64);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
@@ -2455,10 +2412,10 @@ namespace FuseCP.Tests
 					var requests = new string[scenario == "bad-ack" || scenario == "bad-result" ? 3 : 4];
 					for (int index = 0; index < requests.Length; index++)
 					{
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
-						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-						requests[index] = await ReadRequest(tls);
+						await AuthenticateServer(tls, certificate, shutdown.Token);
+						requests[index] = await ReadRequest(tls, shutdown.Token);
 						var acknowledgement = new ServerCertificateIdentifiedAcknowledgement
 						{
 							Operation = index == 0 ? "fence-identified" : index == 2 ? "rollback-identified" : "status-identified",
@@ -2466,9 +2423,9 @@ namespace FuseCP.Tests
 							HelperIdentity = index == 2 && scenario == "bad-ack" ? Guid.NewGuid() : helper
 						};
 						if (index == 0)
-							await WriteResponse(tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
+							await WriteResponse(shutdown.Token, tls, "FenceIdentifiedServerCertificateOperation", acknowledgement);
 						else if (index == 2)
-							await WriteResponse(tls, "RollbackIdentifiedServerCertificate", new ServerCertificateIdentifiedRollbackResult
+							await WriteResponse(shutdown.Token, tls, "RollbackIdentifiedServerCertificate", new ServerCertificateIdentifiedRollbackResult
 							{
 								Acknowledgement = acknowledgement,
 								Rollback = new ServerCertificateRollbackResult
@@ -2486,7 +2443,7 @@ namespace FuseCP.Tests
 								database.Set<ServerCertificateOperation>().ExecuteUpdate(set =>
 									set.SetProperty(item => item.OperationId, replacement));
 							}
-							await WriteResponse(tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
+							await WriteResponse(shutdown.Token, tls, "GetIdentifiedServerCertificateStatus", new ServerCertificateIdentifiedStatusResult
 							{
 								Acknowledgement = acknowledgement,
 								Status = new ServerCertificateActivationStatus
@@ -2520,18 +2477,11 @@ namespace FuseCP.Tests
 				using DataContext verify = Open(path);
 				bool success = scenario == "retained" || scenario == "no-journal" || scenario == "issued-pin";
 				Assert.AreEqual(success ? 0 : 1, verify.Set<ServerCertificateOperation>().Count());
-				Assert.AreEqual(success ? previous : scenario == "issued-pin" ? issued : previous,
-					verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
+				Assert.AreEqual(previous, verify.Set<ServerEntity>().AsNoTracking().Single().CertificateFingerprint);
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -2641,7 +2591,8 @@ namespace FuseCP.Tests
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
@@ -2665,15 +2616,15 @@ namespace FuseCP.Tests
 					var requests = new string[2];
 					for (int index = 0; index < requests.Length; index++)
 					{
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
-						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-						requests[index] = await ReadRequest(tls);
+						await AuthenticateServer(tls, certificate, shutdown.Token);
+						requests[index] = await ReadRequest(tls, shutdown.Token);
 						if (index == 0)
-							await WriteResponse(tls, "FenceServerCertificateOperation",
+							await WriteResponse(shutdown.Token, tls, "FenceServerCertificateOperation",
 								new ServerCertificateCoordinationAcknowledgement { Operation = "fence", OperationId = owner });
 						else
-							await WriteResponse(tls, "GetCoordinatedServerCertificateStatus",
+							await WriteResponse(shutdown.Token, tls, "GetCoordinatedServerCertificateStatus",
 								new ServerCertificateActivationStatus { CurrentCertificateFingerprint = fingerprint });
 					}
 					return requests;
@@ -2704,13 +2655,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null && !server.IsCompleted)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -2722,7 +2667,8 @@ namespace FuseCP.Tests
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
@@ -2744,12 +2690,13 @@ namespace FuseCP.Tests
 				}
 				server = Task.Run(async () =>
 				{
-					using TcpClient socket = await listener.AcceptTcpClientAsync();
+					using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 					using var tls = new SslStream(socket.GetStream(), false);
 					try
 					{
-						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-						return await tls.ReadAsync(new byte[4096].AsMemory()).AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+						await AuthenticateServer(tls, certificate, shutdown.Token);
+						return await tls.ReadAsync(new byte[4096].AsMemory(), shutdown.Token).AsTask()
+							.WaitAsync(TimeSpan.FromSeconds(15));
 					}
 					catch (AuthenticationException) { return 0; }
 					catch (IOException) { return 0; }
@@ -2772,13 +2719,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null && !server.IsCompleted)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -2791,7 +2732,8 @@ namespace FuseCP.Tests
 		{
 			using X509Certificate2 certificate = CreateTransportCertificate();
 			string fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var shutdown = new CancellationTokenSource();
 			listener.Start();
 			string url = $"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/basic";
 			string path = CreateDatabase(ServerCertificateOperationKind.Activation, out Guid owner);
@@ -2807,10 +2749,10 @@ namespace FuseCP.Tests
 					var requests = new string[failure == "wrong-ack" || failure == "server-changed" ? 1 : 2];
 					for (int index = 0; index < requests.Length; index++)
 					{
-						using TcpClient socket = await listener.AcceptTcpClientAsync();
+						using TcpClient socket = await listener.AcceptTcpClientAsync(shutdown.Token);
 						using var tls = new SslStream(socket.GetStream(), false);
-						await tls.AuthenticateAsServerAsync(certificate, false, SslProtocols.Tls12, false);
-						requests[index] = await ReadRequest(tls);
+						await AuthenticateServer(tls, certificate, shutdown.Token);
+						requests[index] = await ReadRequest(tls, shutdown.Token);
 						if (index == 0)
 						{
 							if (failure == "server-changed")
@@ -2819,7 +2761,7 @@ namespace FuseCP.Tests
 								database.Set<ServerEntity>().Where(item => item.ServerId == 9)
 									.ExecuteUpdate(set => set.SetProperty(item => item.Password, "changed-test-value"));
 							}
-							await WriteResponse(tls, "FenceServerCertificateOperation",
+							await WriteResponse(shutdown.Token, tls, "FenceServerCertificateOperation",
 								new ServerCertificateCoordinationAcknowledgement
 								{
 									Operation = "fence",
@@ -2830,11 +2772,11 @@ namespace FuseCP.Tests
 						{
 							byte[] response = Encoding.ASCII.GetBytes(
 								"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-							await tls.WriteAsync(response.AsMemory());
-							await tls.FlushAsync();
+							await tls.WriteAsync(response.AsMemory(), shutdown.Token);
+							await tls.FlushAsync(shutdown.Token);
 						}
 						else
-							await WriteResponse(tls, "GetCoordinatedServerCertificateStatus",
+							await WriteResponse(shutdown.Token, tls, "GetCoordinatedServerCertificateStatus",
 								new ServerCertificateActivationStatus
 								{
 									CurrentCertificateFingerprint = failure == "mismatch" ? new string('B', 64) : fingerprint
@@ -2864,13 +2806,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				listener.Stop();
-				if (server != null && !server.IsCompleted)
-				{
-					try { await server; }
-					catch (SocketException) { }
-				}
-				File.Delete(path);
+				await StopServerAsync(shutdown, server, path);
 			}
 		}
 
@@ -2988,7 +2924,35 @@ namespace FuseCP.Tests
 				generated.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.UserKeySet);
 		}
 
-		private static async Task<string> ReadRequest(SslStream tls)
+		private static async Task StopServerAsync(CancellationTokenSource shutdown, Task server, string path = null)
+		{
+			CancellationToken token = shutdown.Token;
+			try
+			{
+				shutdown.Cancel();
+				if (server != null)
+					await server;
+			}
+			catch (OperationCanceledException exception) when (
+				token.IsCancellationRequested && exception.CancellationToken == token)
+			{
+				return;
+			}
+			finally
+			{
+				if (path != null)
+					File.Delete(path);
+			}
+		}
+
+		private static Task AuthenticateServer(SslStream tls, X509Certificate2 certificate, CancellationToken cancellationToken) =>
+			tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+			{
+				ServerCertificate = certificate,
+				EnabledSslProtocols = SslProtocols.Tls12
+			}, cancellationToken);
+
+		private static async Task<string> ReadRequest(SslStream tls, CancellationToken cancellationToken)
 		{
 			using var data = new MemoryStream();
 			byte[] buffer = new byte[4096];
@@ -2996,7 +2960,7 @@ namespace FuseCP.Tests
 			int length = -1;
 			while (true)
 			{
-				int count = await tls.ReadAsync(buffer.AsMemory());
+				int count = await tls.ReadAsync(buffer.AsMemory(), cancellationToken);
 				if (count == 0)
 					throw new EndOfStreamException("The recovery request was incomplete.");
 				data.Write(buffer, 0, count);
@@ -3023,7 +2987,7 @@ namespace FuseCP.Tests
 			Assert.AreEqual(expected, Header(request, ServerRequestAuthentication.SignatureHeaderName));
 		}
 
-		private static async Task WriteResponse<T>(SslStream tls, string operation, T result)
+		private static async Task WriteResponse<T>(CancellationToken cancellationToken, SslStream tls, string operation, T result)
 		{
 			const string ns = "http://smbsaas/fusecp/server/";
 			using var bodyText = new StringWriter();
@@ -3040,9 +3004,9 @@ namespace FuseCP.Tests
 			byte[] body = Encoding.UTF8.GetBytes(bodyText.ToString());
 			byte[] headers = Encoding.ASCII.GetBytes(
 				$"HTTP/1.1 200 OK\r\nContent-Type: text/xml; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
-			await tls.WriteAsync(headers.AsMemory());
-			await tls.WriteAsync(body.AsMemory());
-			await tls.FlushAsync();
+			await tls.WriteAsync(headers.AsMemory(), cancellationToken);
+			await tls.WriteAsync(body.AsMemory(), cancellationToken);
+			await tls.FlushAsync(cancellationToken);
 		}
 
 		[SupportedOSPlatform("windows")]
@@ -3122,7 +3086,7 @@ namespace FuseCP.Tests
 
 		private static string CreateDatabase(ServerCertificateOperationKind kind, out Guid owner)
 		{
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-CertificateRecovery-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-CertificateRecovery-{Guid.NewGuid():N}.sqlite");
 			bool complete = false;
 			try
 			{

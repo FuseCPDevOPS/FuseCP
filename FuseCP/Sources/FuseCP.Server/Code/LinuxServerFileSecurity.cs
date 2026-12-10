@@ -22,8 +22,8 @@ namespace FuseCP.Server
 			RequireRoot();
 
 			ValidatePath(directory, isDirectory: true, privateEntry: true);
-			ValidatePath(Path.Combine(directory, "appsettings.json"), isDirectory: false, privateEntry: true);
-			ValidatePath(Path.Combine(directory, "appsettings.hardened.json"), isDirectory: false, privateEntry: true);
+			ValidatePath(Path.Join(directory, "appsettings.json"), isDirectory: false, privateEntry: true);
+			ValidatePath(Path.Join(directory, "appsettings.hardened.json"), isDirectory: false, privateEntry: true);
 			foreach (string settingsFile in Directory.EnumerateFileSystemEntries(directory, "appsettings*.json"))
 				ValidatePath(settingsFile, isDirectory: false, privateEntry: true);
 		}

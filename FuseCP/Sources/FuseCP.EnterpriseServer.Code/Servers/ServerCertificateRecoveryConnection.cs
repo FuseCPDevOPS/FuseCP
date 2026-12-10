@@ -497,11 +497,7 @@ namespace FuseCP.EnterpriseServer
 			var operation = database.Set<ServerCertificateOperationEntity>().AsNoTracking()
 				.SingleOrDefault(item => item.ServerId == snapshot.ServerId);
 			if (operation == null || operation.OperationId != operationId ||
-				(operation.Kind != IdentifiedPreflight && operation.Kind != IdentifiedEnabling &&
-				 operation.Kind != IdentifiedPreRecover) ||
-				(operation.Kind == IdentifiedEnabling && (!operation.TargetHelperIdentity.HasValue ||
-				 operation.TargetHelperIdentity == Guid.Empty)) ||
-				!string.IsNullOrEmpty(operation.TargetIssuedFingerprint))
+				!CanRecoverPreactivation(operation))
 				throw new InvalidOperationException("The pending certificate operation cannot be recovered as preactivation.");
 			EnsureCurrentTarget(database);
 			if (!MatchesRecordedTarget(operation))
@@ -512,6 +508,19 @@ namespace FuseCP.EnterpriseServer
 			if (claimed != 1)
 				throw new InvalidOperationException("The pending certificate operation could not be claimed for recovery.");
 			transaction.Commit();
+		}
+
+		private static bool CanRecoverPreactivation(ServerCertificateOperationEntity operation)
+		{
+			if (!string.IsNullOrEmpty(operation.TargetIssuedFingerprint))
+				return false;
+
+			return operation.Kind switch
+			{
+				IdentifiedPreflight or IdentifiedPreRecover => true,
+				IdentifiedEnabling => operation.TargetHelperIdentity.GetValueOrDefault() != Guid.Empty,
+				_ => false
+			};
 		}
 
 		private void EnsurePreactivationRecovery(Guid operationId, Guid? helper)
@@ -1096,8 +1105,9 @@ namespace FuseCP.EnterpriseServer
 				foreach (DictionaryEntry item in properties)
 				{
 					string key = (string)item.Key;
-					if (!other.ContainsKey(key) || other[key] == null ||
-						!ServerRequestAuthentication.FixedTimeEquals((string)item.Value, other[key]))
+					string otherValue = other[key];
+					if (otherValue == null ||
+						!ServerRequestAuthentication.FixedTimeEquals((string)item.Value, otherValue))
 						return false;
 				}
 				return true;

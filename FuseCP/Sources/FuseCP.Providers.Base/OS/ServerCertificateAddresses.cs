@@ -30,20 +30,12 @@ namespace FuseCP.Providers.OS
 		[SupportedOSPlatform("windows")]
 		public static string[] Discover()
 		{
-			var addresses = new List<string>();
-			foreach (NetworkInterface networkInterface in NetworkInterface.GetAllNetworkInterfaces())
-			{
-				if (networkInterface.OperationalStatus != OperationalStatus.Up ||
-					networkInterface.NetworkInterfaceType == NetworkInterfaceType.Loopback)
-					continue;
-
-				foreach (UnicastIPAddressInformation unicast in networkInterface.GetIPProperties().UnicastAddresses)
-				{
-					if (IsEligible(unicast.Address, unicast.DuplicateAddressDetectionState, unicast.SuffixOrigin))
-						addresses.Add(unicast.Address.ToString());
-				}
-			}
-
+			var addresses = NetworkInterface.GetAllNetworkInterfaces()
+				.Where(networkInterface => networkInterface.OperationalStatus == OperationalStatus.Up &&
+					networkInterface.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+				.SelectMany(networkInterface => networkInterface.GetIPProperties().UnicastAddresses)
+				.Where(unicast => IsEligible(unicast.Address, unicast.DuplicateAddressDetectionState, unicast.SuffixOrigin))
+				.Select(unicast => unicast.Address.ToString());
 			return Normalize(addresses);
 		}
 

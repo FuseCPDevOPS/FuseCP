@@ -36,7 +36,7 @@ namespace FuseCP.Tests
 		public void RegistrationChecksCredentialsBeforeCreatingARecord(bool hmac, bool sha256)
 		{
 			using var server = new AuthenticationServer(hmac, sha256);
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-Registration-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-Registration-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
 			try
@@ -73,7 +73,7 @@ namespace FuseCP.Tests
 		public void RegistrationFailsClosedWhenServerReportsNoAuthenticationMode()
 		{
 			using var server = new AuthenticationServer(false, true, reportUnsupported: true);
-			string path = Path.Combine(Path.GetTempPath(), $"FuseCP-Registration-{Guid.NewGuid():N}.sqlite");
+			string path = Path.Join(Path.GetTempPath(), $"FuseCP-Registration-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
 			try
@@ -125,11 +125,22 @@ namespace FuseCP.Tests
 
 			private async Task RunAsync()
 			{
-				try
+				CancellationToken shutdown = cancellation.Token;
+				while (!shutdown.IsCancellationRequested)
 				{
-					while (!cancellation.IsCancellationRequested)
+					TcpClient client;
+					try
 					{
-						using TcpClient client = await listener.AcceptTcpClientAsync(cancellation.Token);
+						client = await listener.AcceptTcpClientAsync(shutdown);
+					}
+					catch (OperationCanceledException exception) when (
+						shutdown.IsCancellationRequested && exception.CancellationToken == shutdown)
+					{
+						return;
+					}
+
+					using (client)
+					{
 						using NetworkStream stream = client.GetStream();
 						string request = await ReadRequest(stream);
 						string action = Header(request, "SOAPAction").Trim('"');
@@ -156,7 +167,6 @@ namespace FuseCP.Tests
 							throw new InvalidOperationException($"Unexpected Server operation: {operation}");
 					}
 				}
-				catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
 			}
 
 			private bool HasValidCredentials(string request, string action)
@@ -234,10 +244,16 @@ namespace FuseCP.Tests
 
 			public void Dispose()
 			{
-				cancellation.Cancel();
-				listener.Stop();
-				loop.GetAwaiter().GetResult();
-				cancellation.Dispose();
+				try
+				{
+					cancellation.Cancel();
+					loop.GetAwaiter().GetResult();
+				}
+				finally
+				{
+					listener.Dispose();
+					cancellation.Dispose();
+				}
 			}
 		}
 	}

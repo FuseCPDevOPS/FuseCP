@@ -14,7 +14,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Runtime.Versioning;
@@ -135,21 +134,17 @@ namespace FuseCP.Providers.OS
 
 		private static WindowsServerCertificateBindingSnapshot FindBinding(ServerManager manager, Uri serverUrl)
 		{
-			var matches = new List<(Site Site, Binding Binding)>();
-			foreach (string siteName in ServerSiteNames)
-			{
-				Site site = manager.Sites[siteName];
-				if (site == null)
-					continue;
-
-				matches.AddRange(site.Bindings
+			var matches = ServerSiteNames
+				.Select(siteName => manager.Sites[siteName])
+				.Where(site => site != null)
+				.SelectMany(site => site.Bindings
 					.Where(binding => MatchesUrl(binding, serverUrl))
-					.Select(binding => (site, binding)));
-			}
+					.Select(binding => (site, binding)))
+				.ToArray();
 
-			if (matches.Count != 1)
+			if (matches.Length != 1)
 				throw new InvalidOperationException(
-					matches.Count == 0
+					matches.Length == 0
 						? "No matching HTTPS binding was found on a recognized FuseCP Server IIS site."
 						: "The Server URL matches multiple FuseCP Server HTTPS bindings; activation is ambiguous.");
 

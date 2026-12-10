@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -44,11 +45,10 @@ namespace FuseCP.Server
 				throw new PlatformNotSupportedException("Linux address discovery requires Linux.");
 
 			var interfaces = new HashSet<uint>();
-			foreach (NetworkInterface network in NetworkInterface.GetAllNetworkInterfaces())
+			foreach (NetworkInterface network in NetworkInterface.GetAllNetworkInterfaces().Where(network =>
+				network.OperationalStatus == OperationalStatus.Up &&
+				network.NetworkInterfaceType != NetworkInterfaceType.Loopback))
 			{
-				if (network.OperationalStatus != OperationalStatus.Up ||
-					network.NetworkInterfaceType == NetworkInterfaceType.Loopback)
-					continue;
 				IPInterfaceProperties properties = network.GetIPProperties();
 				IPv4InterfaceProperties ipv4 = properties.GetIPv4Properties();
 				IPv6InterfaceProperties ipv6 = properties.GetIPv6Properties();

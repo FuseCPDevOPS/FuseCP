@@ -22,6 +22,8 @@ namespace FuseCP.EnterpriseServer
 {
 	public sealed class ServerCertificateCoordinatedClient
 	{
+		private const string MissingAcknowledgementMessage = "The Server returned no certificate operation acknowledgement.";
+
 		private readonly Func<ServerCertificateCoordinationRequest, ServerCertificateCoordinationAcknowledgement> enable;
 		private readonly Func<ServerCertificateCoordinatedActivationRequest, ServerCertificateCoordinatedActivationResult> activate;
 		private readonly Func<ServerCertificateCoordinationRequest, ServerCertificateCoordinatedRollbackResult> rollback;
@@ -61,8 +63,8 @@ namespace FuseCP.EnterpriseServer
 			{
 				OperationId = operationId,
 				Activation = request
-			});
-			RequireAcknowledgement(result?.Acknowledgement, "activate-fenced", operationId);
+			}) ?? throw new InvalidDataException(MissingAcknowledgementMessage);
+			RequireAcknowledgement(result.Acknowledgement, "activate-fenced", operationId);
 			return result.Activation ?? throw new InvalidDataException("The Server returned no coordinated activation result.");
 		}
 
@@ -70,8 +72,9 @@ namespace FuseCP.EnterpriseServer
 		{
 			ServerCertificateCoordinationRequest request = CreateRequest(operationId, serverUrl);
 			request.ExpectedCertificateFingerprint = expectedCertificateFingerprint;
-			ServerCertificateCoordinatedRollbackResult result = rollback(request);
-			RequireAcknowledgement(result?.Acknowledgement, "rollback-fenced", operationId);
+			ServerCertificateCoordinatedRollbackResult result = rollback(request)
+				?? throw new InvalidDataException(MissingAcknowledgementMessage);
+			RequireAcknowledgement(result.Acknowledgement, "rollback-fenced", operationId);
 			return result.Rollback ?? throw new InvalidDataException("The Server returned no coordinated rollback result.");
 		}
 
@@ -90,7 +93,7 @@ namespace FuseCP.EnterpriseServer
 		private static void RequireAcknowledgement(ServerCertificateCoordinationAcknowledgement acknowledgement, string operation, Guid operationId)
 		{
 			if (acknowledgement == null)
-				throw new InvalidDataException("The Server returned no certificate operation acknowledgement.");
+				throw new InvalidDataException(MissingAcknowledgementMessage);
 			acknowledgement.EnsureAcknowledged(operation, operationId);
 		}
 

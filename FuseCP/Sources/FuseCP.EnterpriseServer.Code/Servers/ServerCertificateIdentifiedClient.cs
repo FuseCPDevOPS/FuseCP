@@ -22,6 +22,8 @@ namespace FuseCP.EnterpriseServer
 {
 	public sealed class ServerCertificateIdentifiedClient
 	{
+		private const string MissingAcknowledgementMessage = "The Server returned no certificate operation acknowledgement.";
+
 		private readonly Func<ServerCertificateCoordinationRequest, ServerCertificateIdentifiedAcknowledgement> prepare;
 		private readonly Func<ServerCertificateIdentifiedCoordinationRequest, ServerCertificateIdentifiedAcknowledgement> enable;
 		private readonly Func<ServerCertificateIdentifiedActivationRequest, ServerCertificateIdentifiedActivationResult> activate;
@@ -63,7 +65,7 @@ namespace FuseCP.EnterpriseServer
 			{
 				OperationId = operationId,
 				ServerUrl = serverUrl
-			}) ?? throw new InvalidDataException("The Server returned no certificate operation acknowledgement.");
+			}) ?? throw new InvalidDataException(MissingAcknowledgementMessage);
 			acknowledgement.EnsureAcknowledged("prepare-helper-identity", operationId);
 			if (acknowledgement.HelperIdentity == Guid.Empty)
 				throw new InvalidDataException("The Server returned no certificate helper identity.");
@@ -86,8 +88,8 @@ namespace FuseCP.EnterpriseServer
 				HelperIdentity = helperIdentity,
 				OperationId = operationId,
 				Activation = request
-			});
-			RequireAcknowledgement(result?.Acknowledgement, "activate-identified", operationId, helperIdentity);
+			}) ?? throw new InvalidDataException(MissingAcknowledgementMessage);
+			RequireAcknowledgement(result.Acknowledgement, "activate-identified", operationId, helperIdentity);
 			return result.Activation ?? throw new InvalidDataException("The Server returned no identified activation result.");
 		}
 
@@ -106,8 +108,9 @@ namespace FuseCP.EnterpriseServer
 			request.ExpectedCertificateFingerprint = expectedFingerprint;
 			request.ExpectedPreviousCertificateFingerprint = expectedPreviousFingerprint;
 			request.RestoreActiveCertificate = restoreActiveCertificate;
-			ServerCertificateIdentifiedRollbackResult result = rollback(request);
-			RequireAcknowledgement(result?.Acknowledgement, "rollback-identified", operationId, helperIdentity);
+			ServerCertificateIdentifiedRollbackResult result = rollback(request)
+				?? throw new InvalidDataException(MissingAcknowledgementMessage);
+			RequireAcknowledgement(result.Acknowledgement, "rollback-identified", operationId, helperIdentity);
 			return result.Rollback ?? throw new InvalidDataException("The Server returned no identified rollback result.");
 		}
 
@@ -119,8 +122,9 @@ namespace FuseCP.EnterpriseServer
 
 		public ServerCertificateActivationStatus ReadStatus(Guid helperIdentity, Guid operationId, string serverUrl)
 		{
-			ServerCertificateIdentifiedStatusResult result = status(CreateRequest(helperIdentity, operationId, serverUrl));
-			RequireAcknowledgement(result?.Acknowledgement, "status-identified", operationId, helperIdentity);
+			ServerCertificateIdentifiedStatusResult result = status(CreateRequest(helperIdentity, operationId, serverUrl))
+				?? throw new InvalidDataException(MissingAcknowledgementMessage);
+			RequireAcknowledgement(result.Acknowledgement, "status-identified", operationId, helperIdentity);
 			return result.Status ?? throw new InvalidDataException("The Server returned no identified certificate status.");
 		}
 
@@ -140,7 +144,7 @@ namespace FuseCP.EnterpriseServer
 			ServerCertificateIdentifiedAcknowledgement acknowledgement, string operation, Guid operationId, Guid helperIdentity)
 		{
 			if (acknowledgement == null)
-				throw new InvalidDataException("The Server returned no certificate operation acknowledgement.");
+				throw new InvalidDataException(MissingAcknowledgementMessage);
 			acknowledgement.EnsureAcknowledgedHelper(operation, operationId, helperIdentity);
 		}
 

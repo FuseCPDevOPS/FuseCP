@@ -116,10 +116,19 @@ namespace FuseCP.EnterpriseServer
 			var transaction = database.Database.BeginTransaction(IsolationLevel.Serializable);
 			try
 			{
-				int targetServer = serverId ?? database.Set<Service>().AsNoTracking()
-					.Where(service => service.ServiceId == serviceId.Value)
-					.Select(service => (int?)service.ServerId).SingleOrDefault()
-					?? throw new InvalidOperationException("The service no longer exists.");
+				int targetServer;
+				if (serverId is int configuredServerId)
+				{
+					targetServer = configuredServerId;
+				}
+				else
+				{
+					int targetServiceId = serviceId ?? throw new InvalidOperationException("A service ID is required for a service configuration write.");
+					targetServer = database.Set<Service>().AsNoTracking()
+						.Where(service => service.ServiceId == targetServiceId)
+						.Select(service => (int?)service.ServerId).SingleOrDefault()
+						?? throw new InvalidOperationException("The service no longer exists.");
+				}
 				Guid owner = Guid.NewGuid();
 				if (!TryBegin(database, targetServer, owner, ConfigurationWriting, allowTransaction: true))
 					throw new InvalidOperationException(
@@ -199,38 +208,31 @@ namespace FuseCP.EnterpriseServer
 			ValidateIdentity(serverId, operationId);
 			RequireCleanContext(database, allowTransaction);
 
-			IDbContextTransaction ownedTransaction = allowTransaction
+			using IDbContextTransaction ownedTransaction = allowTransaction
 				? null
 				: database.Database.BeginTransaction(IsolationLevel.Serializable);
+			Guid configurationIdentity = LockConfigurationIdentity(database, serverId);
+			var operation = new ServerCertificateOperation
+			{
+				ServerId = serverId,
+				OperationId = operationId,
+				Kind = kind,
+				StartedUtc = DateTime.UtcNow,
+				TargetConfigurationIdentity = configurationIdentity
+			};
+			database.Set<ServerCertificateOperation>().Add(operation);
 			try
 			{
-				Guid configurationIdentity = LockConfigurationIdentity(database, serverId);
-				var operation = new ServerCertificateOperation
-				{
-					ServerId = serverId,
-					OperationId = operationId,
-					Kind = kind,
-					StartedUtc = DateTime.UtcNow,
-					TargetConfigurationIdentity = configurationIdentity
-				};
-				database.Set<ServerCertificateOperation>().Add(operation);
-				try
-				{
-					database.SaveChanges();
-				}
-				catch (DbUpdateException exception) when (IsDuplicateKey(exception.InnerException))
-				{
-					database.Context.Entry(operation).State = EntityState.Detached;
-					return false;
-				}
-				database.Context.Entry(operation).State = EntityState.Detached;
-				ownedTransaction?.Commit();
-				return true;
+				database.SaveChanges();
 			}
-			finally
+			catch (DbUpdateException exception) when (IsDuplicateKey(exception.InnerException))
 			{
-				ownedTransaction?.Dispose();
+				database.Context.Entry(operation).State = EntityState.Detached;
+				return false;
 			}
+			database.Context.Entry(operation).State = EntityState.Detached;
+			ownedTransaction?.Commit();
+			return true;
 		}
 
 		// Commit this transition before sending any helper request.

@@ -74,10 +74,10 @@ namespace FuseCP.EnterpriseServer
 				throw new ArgumentOutOfRangeException(nameof(userId));
 
 			return database.Set<PortalNotification>().AsNoTracking()
-				.Where(item =>
-					(item.AudienceType == (int)PortalNotificationAudience.Everyone && item.AudienceId == null) ||
-					(item.AudienceType == (int)PortalNotificationAudience.Role && item.AudienceId == roleId) ||
-					(item.AudienceType == (int)PortalNotificationAudience.User && item.AudienceId == userId))
+				.Where(item => item.AudienceId == null
+					? item.AudienceType == (int)PortalNotificationAudience.Everyone
+					: (item.AudienceType == (int)PortalNotificationAudience.Role && item.AudienceId == roleId) ||
+					  (item.AudienceType == (int)PortalNotificationAudience.User && item.AudienceId == userId))
 				.OrderByDescending(item => item.Severity).ThenBy(item => item.Id)
 				.Select(item => new PortalNotificationInfo
 				{
