@@ -79,7 +79,12 @@ The **Build** workflow (`deploy-release.yaml`) can also be run manually with
 `linux_test_only` selected to build experimental Debian and RPM Server packages
 as a separate Actions artifact. It includes SHA-256 checksums and a warning;
 these are not published release assets and are intended only for disposable
-test machines.
+test machines. The Linux build recipes are centralized in
+`FuseCP.Installer/Sources/LinuxRelease/` scripts (`build-server-packages.sh`
+and `build-embedded-portal.sh`) that the Build, Test, and Publish workflows all
+invoke, so a recipe change is made once. The legacy `FuseCP.InstallPackages`
+(`InstallPackages.proj`, WSL-based) Debian/RPM packages are no longer built by
+CI; produce them only with a local `deploy-release.bat` run.
 The **Publish release** workflow (`publish-release.yaml`) builds Linux assets
 for prereleases and merges the embedded Portal/Enterprise archives, `Setup2`,
 Server `.deb`/`.rpm` packages, and offline bundle into the release assets and
@@ -571,7 +576,9 @@ The workflow produces Windows x64 full packages and an installer archive, not
 an MSI; it skips WiX-based localization toolkit packaging as well. For
 prereleases, a separate Ubuntu job builds experimental Linux Server packages
 and the offline Portal/Enterprise bundle for publication alongside the
-platform-aware manifest. Stable releases remain Windows-only. Linux assets are
+platform-aware manifest, using the same shared `LinuxRelease/` scripts
+(`build-server-packages.sh`, `build-embedded-portal.sh`) that the Build and
+Test workflows invoke. Stable releases remain Windows-only. Linux assets are
 not production-certified. The workflow does not build the unpublished WebDAV
 and differential-update archives. The build step reports its latest output
 periodically, with full logs after completion. The Windows source selector,

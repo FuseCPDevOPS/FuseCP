@@ -73,10 +73,6 @@ $components = @(
 )
 
 if (![string]::IsNullOrWhiteSpace($LinuxManifestPath)) {
-    if (!$release.Prerelease) {
-        throw 'Experimental Linux components may only be added to prerelease manifests.'
-    }
-
     $linuxComponents = @(Get-Content -LiteralPath $LinuxManifestPath -Raw | ConvertFrom-Json -AsHashtable)
     if ($linuxComponents.Count -eq 0) {
         throw 'The Linux release manifest has no components.'

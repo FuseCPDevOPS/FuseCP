@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -ne 2 ]; then
+    echo "Usage: build-embedded-portal.sh VERSION BUNDLE_DIR" >&2
+    exit 2
+fi
+
+version=$1
+bundle=$2
+script_dir=$(cd "$(dirname "$0")" && pwd -P)
+source_root=$(cd "$script_dir/.." && pwd -P)
+repository_root=$(cd "$source_root/../.." && pwd -P)
+
+bash "$source_root/LinuxServer/package-version.sh" "$version" >/dev/null
+
+mkdir -p "$(dirname "$bundle")"
+
+work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/fusecp-linux-portal-build.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+portal="$work/portal"
+modules="$work/portal-modules"
+enterprise="$work/enterprise"
+installer="$work/installer"
+recovery="$work/recovery"
+
+dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj" \
+    --configuration Release --runtime linux-x64 --self-contained false --output "$portal" \
+    -p:FuseCPEmbeddedPortalPublish=true -p:ErrorOnDuplicatePublishOutputFiles=false
+mkdir -p "$repository_root/FuseCP/Sources/FuseCP.WebPortal/bin/wwwroot/img"
+cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/App_Themes/Default/Images/logo.png" \
+    "$repository_root/FuseCP/Sources/FuseCP.WebPortal/bin/wwwroot/img/logo.png"
+dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj" \
+    --configuration Release --runtime linux-x64 --self-contained false --output "$modules" \
+    -p:FuseCPEmbeddedPortalPublish=true -p:BuildProjectReferences=false
+cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
+mkdir -p "$portal/DesktopModules"
+cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
+cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/Core.Web.config" "$portal/Web.config"
+dotnet publish "$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj" \
+    --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise"
+dotnet publish "$repository_root/FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj" \
+    --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
+    -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
+dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj" \
+    --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
+dotnet publish "$repository_root/FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj" \
+    --configuration Release --runtime linux-x64 --self-contained false --output "$recovery" \
+    -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
+dotnet build "$repository_root/FuseCP.Installer/Sources/FuseCP.Setup/FuseCP.Setup.csproj" \
+    --configuration Release -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=true
+setup="$repository_root/FuseCP.Installer/Sources/FuseCP.Setup/bin/Release/net10.0/Setup2.dll"
+bash "$source_root/LinuxPortal/build-embedded-portal-bundle.sh" \
+    "$version" "$portal" "$enterprise" "$installer" "$recovery" "$setup" "$bundle"

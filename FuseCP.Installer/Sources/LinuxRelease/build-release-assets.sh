@@ -23,77 +23,16 @@ fi
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/fusecp-linux-release-build.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-server="$work/server"
-installer="$work/installer"
-portal="$work/portal"
-modules="$work/portal-modules"
-enterprise="$work/enterprise"
-recovery="$work/recovery"
 packages="$work/server-packages"
 bundle="$work/embedded-bundle"
 offline_archive="$work/FuseCP-Linux-x64-Embedded-Portal-Offline.zip"
 mkdir -p "$packages"
 
-dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Server/FuseCP.Server.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained true --output "$server"
-dotnet publish "$repository_root/FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
-    -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
-dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
-
-python3 "$source_root/LinuxServer/test-package-versions.py"
-bash "$source_root/LinuxServer/test-package-version-builds.sh" "$work/package-version-tests"
-sudo bash "$source_root/LinuxServer/test-live-certificate.sh" "$server/FuseCP.Server"
-bash "$source_root/LinuxServer/build-packages.sh" \
-    "$version" "$server" "$installer" "$work/package-build" "$packages"
-bash "$source_root/LinuxServer/test-package-service.sh" "$work/package-lifecycle"
-
+bash "$script_dir/build-server-packages.sh" "$version" "$packages"
 deb="$packages/fusecp-server_${version}_amd64.deb"
 rpm="$packages/fusecp-server_${version}_x86_64.rpm"
-expected_native_version=$(bash "$source_root/LinuxServer/package-version.sh" "$version")
-test "$(dpkg-deb --field "$deb" Version)" = "$expected_native_version"
-test "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$rpm")" = "$expected_native_version-1"
-dpkg-deb --contents "$deb" > "$work/deb-contents"
-rpm -qpl "$rpm" > "$work/rpm-contents"
-for contents in "$work/deb-contents" "$work/rpm-contents"; do
-    grep -q 'usr/bin/fusecp-server-setup' "$contents"
-    grep -q 'usr/lib/systemd/system/fusecp-server.service' "$contents"
-    grep -q 'usr/lib/systemd/system/fusecp-server-certificate-activator.service' "$contents"
-    if grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp/(server|certificate-authority)' "$contents"; then
-        echo "Server package unexpectedly contains Enterprise signer payload or local configuration." >&2
-        exit 1
-    fi
-done
 
-dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained false --output "$portal" \
-    -p:FuseCPEmbeddedPortalPublish=true -p:ErrorOnDuplicatePublishOutputFiles=false
-mkdir -p "$repository_root/FuseCP/Sources/FuseCP.WebPortal/bin/wwwroot/img"
-cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/App_Themes/Default/Images/logo.png" \
-    "$repository_root/FuseCP/Sources/FuseCP.WebPortal/bin/wwwroot/img/logo.png"
-dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained false --output "$modules" \
-    -p:FuseCPEmbeddedPortalPublish=true -p:BuildProjectReferences=false
-cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
-mkdir -p "$portal/DesktopModules"
-cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
-cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/Core.Web.config" "$portal/Web.config"
-dotnet publish "$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise"
-dotnet publish "$repository_root/FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
-    -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
-dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
-dotnet publish "$repository_root/FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained false --output "$recovery" \
-    -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
-dotnet build "$repository_root/FuseCP.Installer/Sources/FuseCP.Setup/FuseCP.Setup.csproj" \
-    --configuration Release -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=true
-setup="$repository_root/FuseCP.Installer/Sources/FuseCP.Setup/bin/Release/net10.0/Setup2.dll"
-bash "$source_root/LinuxPortal/build-embedded-portal-bundle.sh" \
-    "$version" "$portal" "$enterprise" "$installer" "$recovery" "$setup" "$bundle"
+bash "$script_dir/build-embedded-portal.sh" "$version" "$bundle"
 
 cp "$deb" "$bundle/"
 cp "$rpm" "$bundle/"

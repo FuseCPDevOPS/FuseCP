@@ -1,5 +1,11 @@
 # Build Setup
 
+> **Note:** These legacy Debian/RPM packages are no longer built by the
+> `deploy-release.yaml` CI workflow (the modern `FuseCP.UniversalInstaller`
+> Linux packages built by `FuseCP.Installer/Sources/LinuxRelease/` scripts are
+> the published ones). They are produced only by a local `deploy-release.bat`
+> run or the manual `msbuild` command below.
+
 For this project to fully build you need to have a WSL distro with rpmbuild installed. If not, the Fedora rpm package won't be built. This has been tested with Ubuntu & Fedora Remix.
 
 To install WSL Ubuntu run:

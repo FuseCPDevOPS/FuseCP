@@ -80,7 +80,7 @@ jobs:
       Configuration: ${{ matrix.configuration }}
       IncludeReleasePdbs: "true"
       UseAspNetPrecompile: "false"
-      BuildLinuxInstallPackages: "true"
+      BuildLinuxInstallPackages: "false"
       BuildLegacyDatabaseScript: "false"
       HighCompression: "true"
       MsBuildSwitches: "/v:n /m:1"
@@ -102,21 +102,6 @@ jobs:
     #  run: |
     #    wsl --update
     #    wsl --version
-
-    - name: Install WSL Ubuntu with rpm tools
-      shell: pwsh
-      run: |
-        wsl --set-default-version 2
-        wsl --install -d Ubuntu-24.04 --no-launch
-        if ($LASTEXITCODE -ne 0) {
-          Write-Host "wsl --install returned $LASTEXITCODE (continuing; distro may already be installed)."
-        }
-        wsl --distribution Ubuntu-24.04 --user root bash -lc "apt-get update && apt-get install -y rpm"
-
-    - name: Show WSL distro info
-      run: |
-        wsl --list --verbose
-        wsl --distribution Ubuntu-24.04 echo '"rpmbuild: $(which rpmbuild)"'
 
     - name: Checkout
       uses: actions/checkout@v5
@@ -218,7 +203,6 @@ jobs:
           FuseCP\Deploy\Release\**\*.7z
           FuseCP\Deploy\Release\**\*.msi
           FuseCP\Deploy\Release\**\*.exe
-          FuseCP\Deploy\Release\Packages
           FuseCP\Deploy\Release\Database
           !FuseCP\Deploy\Release\Install
           !FuseCP\Deploy\Release\Update
@@ -271,42 +255,9 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        server="$RUNNER_TEMP/fusecp-package-server"
-        installer="$RUNNER_TEMP/fusecp-package-installer"
-        packages="$RUNNER_TEMP/fusecp-experimental-linux"
         version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
-        mkdir "$packages"
-        dotnet publish FuseCP/Sources/FuseCP.Server/FuseCP.Server.csproj \
-          --configuration Release --runtime linux-x64 --self-contained true --output "$server"
-        dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
-          --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
-          -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
-        dotnet publish FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj \
-          --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
-        sudo bash FuseCP.Installer/Sources/LinuxServer/test-live-certificate.sh "$server/FuseCP.Server"
-        bash FuseCP.Installer/Sources/LinuxServer/build-packages.sh \
-          "$version" "$server" "$installer" "$RUNNER_TEMP/fusecp-package-build" "$packages"
-        deb="$packages/fusecp-server_${version}_amd64.deb"
-        rpm="$packages/fusecp-server_${version}_x86_64.rpm"
-        expected="$(bash FuseCP.Installer/Sources/LinuxServer/package-version.sh "$version")"
-        test "$(dpkg-deb --field "$deb" Version)" = "$expected"
-        test "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$rpm")" = "$expected-1"
-        dpkg-deb --contents "$deb" > "$RUNNER_TEMP/fusecp-deb-contents"
-        rpm -qpl "$rpm" > "$RUNNER_TEMP/fusecp-rpm-contents"
-        for contents in "$RUNNER_TEMP/fusecp-deb-contents" "$RUNNER_TEMP/fusecp-rpm-contents"; do
-          grep -q 'usr/bin/fusecp-server-setup' "$contents"
-          grep -q 'usr/lib/systemd/system/fusecp-server.service' "$contents"
-          grep -q 'usr/lib/systemd/system/fusecp-server-certificate-activator.service' "$contents"
-          if grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp/(server|certificate-authority)' "$contents"; then
-            echo 'Server package unexpectedly contains Enterprise signer payload or local configuration.' >&2
-            exit 1
-          fi
-        done
-        printf '%s\n' \
-          'EXPERIMENTAL: For disposable testing only; not a production release.' \
-          'The Linux CA signer is installed by Enterprise setup and remains disabled until an administrator enables it.' \
-          'Validate only on disposable systems.' > "$packages/WARNING.txt"
-        (cd "$packages" && sha256sum ./*.deb ./*.rpm > SHA256SUMS)
+        bash FuseCP.Installer/Sources/LinuxRelease/build-server-packages.sh \
+          "$version" "$RUNNER_TEMP/fusecp-experimental-linux"
 
     - name: Upload experimental Linux Server packages
       uses: actions/upload-artifact@v7
@@ -337,42 +288,9 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        portal="$RUNNER_TEMP/fusecp-linux-portal"
-        modules="$RUNNER_TEMP/fusecp-linux-portal-modules"
-        enterprise="$RUNNER_TEMP/fusecp-linux-enterprise"
-        installer="$RUNNER_TEMP/fusecp-linux-installer"
-        recovery="$RUNNER_TEMP/fusecp-linux-signer-recovery"
-        setup="FuseCP.Installer/Sources/FuseCP.Setup/bin/Release/net10.0/Setup2.dll"
-        bundle="$RUNNER_TEMP/fusecp-experimental-linux-embedded-portal"
         version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
-        dotnet publish FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj \
-          --configuration Release --runtime linux-x64 --self-contained false --output "$portal" \
-          -p:FuseCPEmbeddedPortalPublish=true -p:ErrorOnDuplicatePublishOutputFiles=false
-        mkdir -p FuseCP/Sources/FuseCP.WebPortal/bin/wwwroot/img
-        cp FuseCP/Sources/FuseCP.WebPortal/App_Themes/Default/Images/logo.png \
-          FuseCP/Sources/FuseCP.WebPortal/bin/wwwroot/img/logo.png
-        dotnet publish FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj \
-          --configuration Release --runtime linux-x64 --self-contained false --output "$modules" \
-          -p:FuseCPEmbeddedPortalPublish=true -p:BuildProjectReferences=false
-        cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
-        mkdir -p "$portal/DesktopModules"
-        cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
-        cp FuseCP/Sources/FuseCP.WebPortal/Core.Web.config "$portal/Web.config"
-        dotnet publish FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj \
-          --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise"
-        dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
-          --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
-          -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
-        dotnet publish FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj \
-          --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
-        dotnet publish FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj \
-          --configuration Release --runtime linux-x64 --self-contained false --output "$recovery" \
-          -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
-        dotnet build FuseCP.Installer/Sources/FuseCP.Setup/FuseCP.Setup.csproj \
-          --configuration Release -p:InstallerTargetFramework=net10.0 \
-          -p:InstallerConsoleOnly=true -p:EmbedReferences=true
-        bash FuseCP.Installer/Sources/LinuxPortal/build-embedded-portal-bundle.sh \
-          "$version" "$portal" "$enterprise" "$installer" "$recovery" "$setup" "$bundle"
+        bash FuseCP.Installer/Sources/LinuxRelease/build-embedded-portal.sh \
+          "$version" "$RUNNER_TEMP/fusecp-experimental-linux-embedded-portal"
 
     - name: Upload experimental Linux embedded Portal bundle
       uses: actions/upload-artifact@v7

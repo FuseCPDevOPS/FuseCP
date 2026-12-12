@@ -59,11 +59,15 @@ try {
     $workflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\publish-release.yaml') -Raw
     $installerWeavers = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FodyWeavers.xml') -Raw
     $linuxBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-release-assets.sh') -Raw
+    $linuxPortalBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-embedded-portal.sh') -Raw
+    $linuxServerBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-server-packages.sh') -Raw
     $linuxBundleBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxPortal\build-embedded-portal-bundle.sh') -Raw
     Assert-True ($installerWeavers -match '<PortableCostura[^>]*LoadAtModuleInit="true"') 'Installer embedded dependencies must be resolvable before Main is JIT-compiled.'
-    Assert-True ($linuxBuilder.Contains('ErrorOnDuplicatePublishOutputFiles=false')) 'Linux Portal publish must tolerate the replaced Enterprise Web.config.'
-    Assert-True ($linuxBuilder.Contains('BuildProjectReferences=false')) 'Linux Portal modules must reuse the already-published Portal build.'
-    Assert-True ($linuxBuilder.Contains('App_Themes/Default/Images/logo.png')) 'Linux Portal module publish must stage the source logo into its expected build output.'
+    Assert-True ($linuxPortalBuilder.Contains('ErrorOnDuplicatePublishOutputFiles=false')) 'Linux Portal publish must tolerate the replaced Enterprise Web.config.'
+    Assert-True ($linuxPortalBuilder.Contains('BuildProjectReferences=false')) 'Linux Portal modules must reuse the already-published Portal build.'
+    Assert-True ($linuxPortalBuilder.Contains('App_Themes/Default/Images/logo.png')) 'Linux Portal module publish must stage the source logo into its expected build output.'
+    Assert-True ($linuxServerBuilder.Contains('test-live-certificate.sh')) 'Linux Server package build must exercise the live-certificate guard.'
+    Assert-True ($linuxServerBuilder.Contains('build-packages.sh')) 'Linux Server package build must produce the Debian and RPM packages.'
     foreach ($filename in @(
         'FuseCP-Portal-Embedded-Linux-x64.zip',
         'FuseCP-EnterpriseServer-Linux-x64.zip',
@@ -74,10 +78,12 @@ try {
     Assert-True ($linuxBuilder.Contains('FuseCP-Linux-x64-Embedded-Portal-Offline.zip')) 'Linux release builder must qualify the offline bundle filename.'
     foreach ($workflowName in @('deploy-release.yaml', 'test-release.yaml')) {
         $linuxWorkflow = Get-Content -LiteralPath (Join-Path $repository ".github\workflows\$workflowName") -Raw
-        Assert-True ($linuxWorkflow.Contains('ErrorOnDuplicatePublishOutputFiles=false')) "$workflowName must handle the expected Portal/Enterprise Web.config collision."
-        Assert-True ($linuxWorkflow.Contains('BuildProjectReferences=false')) "$workflowName must reuse the already-published Portal build for modules."
-        Assert-True ($linuxWorkflow.Contains('App_Themes/Default/Images/logo.png')) "$workflowName must stage the Portal logo before publishing modules."
+        Assert-True ($linuxWorkflow.Contains('build-embedded-portal.sh')) "$workflowName must build the Linux embedded Portal bundle through the shared script."
+        Assert-True ($linuxWorkflow.Contains('build-server-packages.sh')) "$workflowName must build the Linux Server packages through the shared script."
+        Assert-True (!$linuxWorkflow.Contains('BuildLinuxInstallPackages: "true"')) "$workflowName must not build the legacy Linux install packages."
     }
+    $deployWorkflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\deploy-release.yaml') -Raw
+    Assert-True (!$deployWorkflow.Contains('wsl --install')) 'The deploy workflow must not install WSL for legacy Linux packaging.'
     Assert-True ($workflow.Contains('New-EmbeddedPortalReleasePackage.ps1')) 'Release workflow must build the embedded Portal package.'
     Assert-True ($workflow.Contains('name: Build Linux release assets')) 'Release workflow must build Linux release assets.'
     Assert-True ($workflow.Contains('linux-release-assets')) 'Release workflow must transfer Linux assets into the publish job.'
@@ -86,7 +92,7 @@ try {
     Assert-True ($workflow.Contains('$manifestArguments.LinuxManifestPath = $linuxManifestPath')) 'Prerelease manifest arguments must include the Linux manifest path.'
     Assert-True ($workflow.Contains('New-ReleaseManifest.ps1 @manifestArguments')) 'Release manifest must be generated from its named arguments.'
     Assert-True ($workflow.Contains('& $sevenZip x -y')) 'Installer startup checks must extract the complete archive with its dependency paths.'
-    Assert-True ($workflow.Contains("if: `${{ contains(inputs.version, '-') }}")) 'Linux assets must be built only for prereleases.'
+    Assert-True (!$workflow.Contains("if: `${{ contains(inputs.version, '-') }}")) 'Linux assets must be built for stable and prerelease releases alike.'
     Assert-True ($workflow.Contains("needs.linux-assets.result == 'skipped'")) 'Stable releases must proceed when the Linux prerelease job is skipped.'
     Assert-True ($workflow.Contains('would overwrite an existing Windows package')) 'Linux asset copying must not overwrite Windows packages.'
     Assert-True ($workflow -match '(?m)^permissions:\r?\n  contents: write\r?\n  id-token: write\r?\n  attestations: write\r?\n  artifact-metadata: write\r?$') 'Release workflow must grant only the permissions needed to publish and attest release assets.'
@@ -105,25 +111,18 @@ try {
     $downloadBlockMatch = [regex]::Match($workflow, '(?ms)^ {10}\$downloadLinks = @\(.*?^ {10}\$downloadSection = [^\r\n]*')
     Assert-True $downloadBlockMatch.Success 'Could not find release note download-link generation.'
     $downloadBlock = $downloadBlockMatch.Value -replace '(?m)^ {10}', ''
-    $previousPrerelease = $env:RELEASE_PRERELEASE
-    try {
-        $tag = 'v2.0.0-beta.10'
-        $releaseBaseUrl = "https://github.com/FuseCP/FuseCP/releases/download/$tag"
-        $manifest = @(
-            @{ code = 'server-deb'; fullFile = 'fusecp-server_2.0.0-beta.10_amd64.deb' },
-            @{ code = 'server-rpm'; fullFile = 'fusecp-server_2.0.0-beta.10_x86_64.rpm' }
-        )
-        $env:RELEASE_PRERELEASE = 'true'
-        Invoke-Expression $downloadBlock
-        Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/FuseCP-Installer-Windows-x64.zip')) 'Installer quick link is incorrect.'
-        Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-server_2.0.0-beta.10_amd64.deb')) 'Debian quick link did not use the upstream release and manifest filename.'
-        Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-server_2.0.0-beta.10_x86_64.rpm')) 'RPM quick link did not use the upstream release and manifest filename.'
-        $manifest = @()
-        $env:RELEASE_PRERELEASE = 'false'
-        Invoke-Expression $downloadBlock
-        Assert-True (!$downloadSection.Contains('.deb') -and !$downloadSection.Contains('.rpm')) 'Stable release notes must not list experimental Linux packages.'
-    }
-    finally { $env:RELEASE_PRERELEASE = $previousPrerelease }
+    $tag = 'v2.0.0-beta.10'
+    $releaseBaseUrl = "https://github.com/FuseCP/FuseCP/releases/download/$tag"
+    $manifest = @(
+        @{ code = 'server-deb'; fullFile = 'fusecp-server_2.0.0-beta.10_amd64.deb' },
+        @{ code = 'server-rpm'; fullFile = 'fusecp-server_2.0.0-beta.10_x86_64.rpm' }
+    )
+    Invoke-Expression $downloadBlock
+    Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/FuseCP-Installer-Windows-x64.zip')) 'Installer quick link is incorrect.'
+    Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-server_2.0.0-beta.10_amd64.deb')) 'Debian quick link did not use the upstream release and manifest filename.'
+    Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-server_2.0.0-beta.10_x86_64.rpm')) 'RPM quick link did not use the upstream release and manifest filename.'
+    $manifest = @()
+    Assert-Throws { Invoke-Expression $downloadBlock }
     foreach ($filename in @(
         'FuseCP-Portal-Embedded-Windows-x64.7z',
         'FuseCP-Portal-Embedded-Linux-x64.zip',
@@ -533,7 +532,10 @@ function git {
         Assert-True ($component.version -ceq 'v2.0.0' -and !$component.beta) 'Stable release identity was not preserved.'
     }
     Assert-True (@($stableManifest | Where-Object { $_.code -ceq 'portal-embedded' }).Count -eq 1) 'Embedded Portal must be available in stable releases.'
-    Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template -LinuxManifestPath $linuxManifestPath }
+    $path = & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template -LinuxManifestPath $linuxManifestPath
+    $stableManifest = @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable)
+    Assert-True ($stableManifest.Count -eq 12 -and
+        @($stableManifest | Where-Object { $_.code -ceq 'server-deb' -and !$_.beta }).Count -eq 1) 'Stable release manifest must include the Linux Server assets without a prerelease flag.'
 
     Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Installer-Windows-x64.zip')
     Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
