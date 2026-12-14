@@ -1437,6 +1437,11 @@
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
+    <Key>ModuleTitle.SmtpServerSettings</Key>
+    <DefaultValue>SMTP Server Settings</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
     <Key>ModuleTitle.ConfigurationAppearanceSettings</Key>
     <DefaultValue>Appearance Settings</DefaultValue>
   </Resource>
@@ -1444,6 +1449,11 @@
     <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
     <Key>ModuleTitle.SecurityPortalAuthentication</Key>
     <DefaultValue>Portal Authentication</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
+    <Key>ModuleTitle.SecurityEnterpriseCA</Key>
+    <DefaultValue>Enterprise CA</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
@@ -2312,6 +2322,16 @@
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_Pages.ascx.resx</File>
+    <Key>PageName.SmtpServerSettings</Key>
+    <DefaultValue>SMTP Server Settings</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_Pages.ascx.resx</File>
+    <Key>PageTitle.SmtpServerSettings</Key>
+    <DefaultValue>SMTP Server Settings</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_Pages.ascx.resx</File>
     <Key>PageName.ConfigurationAppearance</Key>
     <DefaultValue>Appearance Settings</DefaultValue>
   </Resource>
@@ -2324,6 +2344,16 @@
     <File>App_GlobalResources\FuseCP_Pages.ascx.resx</File>
     <Key>PageName.SecurityPortalAuthentication</Key>
     <DefaultValue>Portal Authentication</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_Pages.ascx.resx</File>
+    <Key>PageName.SecurityEnterpriseCA</Key>
+    <DefaultValue>Enterprise CA</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_Pages.ascx.resx</File>
+    <Key>PageTitle.SecurityEnterpriseCA</Key>
+    <DefaultValue>Enterprise CA</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_Pages.ascx.resx</File>
@@ -3659,6 +3689,86 @@
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>Error.SERVER_GET_SERVER</Key>
     <DefaultValue>Error getting remote server information</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_GET_ENROLLMENTS</Key>
+    <DefaultValue>Error retrieving Server certificate issuance history</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_AUTHORITY</Key>
+    <DefaultValue>Error retrieving Enterprise CA details and issued certificates</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_ISSUE</Key>
+    <DefaultValue>Error issuing or retrieving the Server TLS certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_REVOKE</Key>
+    <DefaultValue>Error recording Server certificate revocation</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_STATUS</Key>
+    <DefaultValue>Error verifying the Server certificate status</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_FINGERPRINT_INSPECT</Key>
+    <DefaultValue>Error inspecting the live Server certificate fingerprint</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_FINGERPRINT_IMPORT</Key>
+    <DefaultValue>Error importing the Server certificate fingerprint</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_ACTIVATE</Key>
+    <DefaultValue>Error activating the Server TLS certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerCertificateHeader.Text</Key>
+    <DefaultValue>Server TLS Certificates</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>lblCertificateSafetyNote.Text</Key>
+    <DefaultValue>Only public certificates and metadata are stored here; private keys remain on the Server. Issuing a certificate does not install or activate it. Activation is a separate administrator action; the restricted Server certificate helper verifies the TLS endpoint and restores the previous certificate if verification fails. Automatic renewal is handled by the Enterprise scheduler.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>btnInspectServerCertificate.Text</Key>
+    <DefaultValue>Inspect live fingerprint</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>lblConfirmServerCertificateFingerprint.Text</Key>
+    <DefaultValue>I verified that this is the intended Server and authorize importing this fingerprint.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>btnImportServerCertificateFingerprint.Text</Key>
+    <DefaultValue>Confirm and import fingerprint</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>btnIssueServerCertificate.Text</Key>
+    <DefaultValue>Issue or retrieve certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>btnActivateServerCertificate.Text</Key>
+    <DefaultValue>Activate issued certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>lblCertificateBundle.Text</Key>
+    <DefaultValue>Latest public certificate bundle (leaf followed by CA)</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -5819,6 +5929,26 @@
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>SchedulerTask.SCHEDULE_TASK_AUDIT_LOG_REPORT</Key>
     <DefaultValue>Send Audit Log Report</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>SchedulerTask.SCHEDULE_TASK_RENEW_SERVER_CERTIFICATES</Key>
+    <DefaultValue>Renew Server Certificates</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Notification.ServerCertificateExpiring</Key>
+    <DefaultValue>The certificate for Server ID {0} expires within 30 days.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Notification.ServerCertificateRenewalFailed</Key>
+    <DefaultValue>Server certificate renewal failed for Server ID {0}. Check the scheduled task log.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Notification.Unavailable</Key>
+    <DefaultValue>Portal notifications could not be loaded. Contact your administrator.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -18616,6 +18746,151 @@
     <DefaultValue>User name</DefaultValue>
   </Resource>
   <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locDetails.Text</Key>
+    <DefaultValue>Certificate authority details</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locPublicOnly.Text</Key>
+    <DefaultValue>Public certificate details only. Private keys are not displayed.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locSubject.Text</Key>
+    <DefaultValue>Subject</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locIssuer.Text</Key>
+    <DefaultValue>Issuer</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locSerial.Text</Key>
+    <DefaultValue>Serial number</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locThumbprint.Text</Key>
+    <DefaultValue>CA thumbprint (SHA-1)</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locFingerprint.Text</Key>
+    <DefaultValue>SHA-256 fingerprint</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locValidFrom.Text</Key>
+    <DefaultValue>Valid from (UTC)</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locExpires.Text</Key>
+    <DefaultValue>Expires (UTC)</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locIssued.Text</Key>
+    <DefaultValue>Issued Server certificates</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locInventory.Text</Key>
+    <DefaultValue>Recorded certificates issued by the currently configured CA, including expired certificates.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locRevocationWarning.Text</Key>
+    <DefaultValue>Do not revoke while certificate issuance, activation, or rollback may still be running. Revoking the active certificate can interrupt Server management.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locEmpty.Text</Key>
+    <DefaultValue>No certificates have been recorded for this CA.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locServer.Text</Key>
+    <DefaultValue>Server</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locServerUrl.Text</Key>
+    <DefaultValue>Server URL</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locIssuedUtc.Text</Key>
+    <DefaultValue>Issued (UTC)</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locCertificateExpires.Text</Key>
+    <DefaultValue>Expires (UTC)</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locCertificateFingerprint.Text</Key>
+    <DefaultValue>SHA-256 fingerprint</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locCertificate.Text</Key>
+    <DefaultValue>Certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locActions.Text</Key>
+    <DefaultValue>Actions</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>btnRevokeCertificate.Text</Key>
+    <DefaultValue>Revoke</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locRevoked.Text</Key>
+    <DefaultValue>Revoked</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>RevokeConfirmation.Text</Key>
+    <DefaultValue>Revoke this fingerprint? Enterprise will stop trusting every matching certificate, which can interrupt Server management. Do not revoke while issuance, activation or rollback may still be running. Older Enterprise instances may still trust it.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>RevokeCompleted.Text</Key>
+    <DefaultValue>Revocation was recorded for this fingerprint. Requests already in flight may continue.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>RevokeAlreadyRecorded.Text</Key>
+    <DefaultValue>This fingerprint was already revoked.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locViewCertificate.Text</Key>
+    <DefaultValue>View certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locAlternativeNames.Text</Key>
+    <DefaultValue>Subject alternative names</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>locPublicCertificate.Text</Key>
+    <DefaultValue>Public certificate (PEM)</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SecurityEnterpriseCA.ascx.resx</File>
+    <Key>NoAlternativeNames.Text</Key>
+    <DefaultValue>No DNS or IP subject alternative names.</DefaultValue>
+  </Resource>
+  <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\SecurityIpSecurityPolicies.ascx.resx</File>
     <Key>chkServerAdminAccess.ToolTip</Key>
     <DefaultValue>Allow this IP or subnet to reach serveradmin-only portal pages when it is whitelisted.</DefaultValue>
@@ -18802,6 +19077,11 @@
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>HttpConnectionWarning.Text</Key>
+    <DefaultValue>HTTP does not encrypt communication between Enterprise and this Server. Sensitive information may be exposed or altered. HTTPS is strongly recommended. Continue with this legacy HTTP connection?</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
     <Key>btnCancel.Text</Key>
     <DefaultValue>Cancel</DefaultValue>
   </Resource>
@@ -18812,8 +19092,48 @@
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>lblSystemProvider.Text</Key>
+    <DefaultValue>System provider:</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>SelectSystemProvider.Text</Key>
+    <DefaultValue>Select a System provider</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>cbEnrollCertificate.Text</Key>
+    <DefaultValue>Issue and activate an Enterprise CA certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>locEnrollCertificateHelp.Text</Key>
+    <DefaultValue>Windows only. Requires HTTPS, the initial certificate fingerprint obtained through a trusted channel, a configured Enterprise CA signer, and the Server certificate activator.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>locRegistrationIncomplete.Text</Key>
+    <DefaultValue>The Server was registered, but setup did not complete. Do not add it again. Open the registered Server to check its System provider and certificate status before retrying.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>lnkRegisteredServer.Text</Key>
+    <DefaultValue>Open registered Server</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
     <Key>lblServerName.Text</Key>
     <DefaultValue>Server name:</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>lblCertificateFingerprint.Text</Key>
+    <DefaultValue>Certificate fingerprint:</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>locCertificateFingerprintHelp.Text</Key>
+    <DefaultValue>Optional SHA-256 fingerprint of the server's TLS certificate, shown by the installer. When provided, the connection trusts exactly that certificate and fails on any mismatch. Obtain it through a trusted channel; requires an https:// server URL.</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
@@ -19014,6 +19334,51 @@
     <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
     <Key>ConnectionHeader.Text</Key>
     <DefaultValue>Connection Settings</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
+    <Key>ServerCertificateHeader.Text</Key>
+    <DefaultValue>Server TLS Certificates</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
+    <Key>lblCertificateSafetyNote.Text</Key>
+    <DefaultValue>Only public certificates and metadata are stored here; private keys remain on the Server. Issuing a certificate does not install or activate it. Activation is a separate administrator action; the restricted Server certificate helper verifies the TLS endpoint and restores the previous certificate if verification fails. Automatic renewal is handled by the Enterprise scheduler.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
+    <Key>btnInspectServerCertificate.Text</Key>
+    <DefaultValue>Inspect live fingerprint</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
+    <Key>lblConfirmServerCertificateFingerprint.Text</Key>
+    <DefaultValue>I verified that this is the intended Server and authorize importing this fingerprint.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
+    <Key>btnImportServerCertificateFingerprint.Text</Key>
+    <DefaultValue>Confirm and import fingerprint</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
+    <Key>btnIssueServerCertificate.Text</Key>
+    <DefaultValue>Issue or retrieve certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
+    <Key>btnActivateServerCertificate.Text</Key>
+    <DefaultValue>Activate issued certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
+    <Key>locViewCertificate.Text</Key>
+    <DefaultValue>View certificate</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
+    <Key>locCertificateBundle.Text</Key>
+    <DefaultValue>Public certificate bundle (leaf followed by CA)</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
@@ -21984,6 +22349,81 @@
     <File>DesktopModules\FuseCP\App_LocalResources\SharePointWebPartPackages.ascx.resx</File>
     <Key>btnUninstallText.Text</Key>
     <DefaultValue>Uninstall</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>HeaderSmtpSettings.Text</Key>
+    <DefaultValue>SMTP SERVER SETTINGS</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettingbtnSaveSettings.Text</Key>
+    <DefaultValue>&amp;lt;span class='bi bi-floppy' aria-hidden='true'&amp;gt;&amp;nbsp;&amp;lt;/span&amp;gt;&amp;nbsp;Save Settings</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettinglblSmtpEnableSSL.Text</Key>
+    <DefaultValue>SMTP SSL:</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettinglblSmtpPort.Text</Key>
+    <DefaultValue>SMTP Port:</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettinglblSmtpServer.Text</Key>
+    <DefaultValue>SMTP Server:</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettinglblSmtpUser.Text</Key>
+    <DefaultValue>SMTP User:</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettinglblSmtpUserPassword.Text</Key>
+    <DefaultValue>SMTP Password:</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettinglblSmtpEnableLegacySSL.Text</Key>
+    <DefaultValue>Enable Support for unsecure SSL Versions TLS1 and TLS1.1 (Not recommended):</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettingchkSmtpEnableSSL.Text</Key>
+    <DefaultValue>Enable</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettingchkSmtpEnableLegacySSL.Text</Key>
+    <DefaultValue>Enable</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettingPlcSmtpPort.placeholder</Key>
+    <DefaultValue>587</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettingPlcSmtpServer.placeholder</Key>
+    <DefaultValue>mail.yourdomain.com</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettingPlcSmtpUser.placeholder</Key>
+    <DefaultValue>User Name or YourEmail@yourdomain.com</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>SettingPlcSmtpUserPassword.placeholder</Key>
+    <DefaultValue>Password</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\SmtpServerSettings.ascx.resx</File>
+    <Key>Settingsconfiguremailtemplates.Text</Key>
+    <DefaultValue>*** Please do not forget to configure your email templates (From name/  From Email address).  They can be configured at:</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\SpaceDeleteSpace.ascx.resx</File>
