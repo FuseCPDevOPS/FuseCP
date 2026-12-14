@@ -34,11 +34,12 @@ bash "$source_root/LinuxServer/test-package-version-builds.sh" "$work/package-ve
 sudo bash "$source_root/LinuxServer/test-live-certificate.sh" "$server/FuseCP.Server"
 
 # Debug logging to help diagnose argument passing issues
-echo "DEBUG: Calling build-packages.sh with arguments:" >&2
-echo "DEBUG:   version: [$version]" >&2
-echo "DEBUG:   server: [$server]" >&2
-echo "DEBUG:   work: [$work/package-build]" >&2
-echo "DEBUG:   packages: [$packages]" >&2
+echo "DEBUG: Calling build-packages.sh with arguments:"
+echo "DEBUG:   version: [$version]"
+echo "DEBUG:   server: [$server]"
+echo "DEBUG:   work: [$work/package-build]"
+echo "DEBUG:   packages: [$packages]"
+echo "DEBUG:   arg count: $#"
 
 bash "$source_root/LinuxServer/build-packages.sh" \
     "$version" "$server" "$work/package-build" "$packages"
