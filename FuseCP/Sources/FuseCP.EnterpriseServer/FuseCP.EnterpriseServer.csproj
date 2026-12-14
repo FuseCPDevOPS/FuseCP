@@ -82,6 +82,18 @@
         </Content>
     </ItemGroup>
 
+    <ItemGroup Condition="'$(FuseCPEnterprisePublish)' == 'true'">
+        <Content Update="appsettings.json">
+            <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+        </Content>
+        <None Update="Web.config">
+            <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+        </None>
+        <None Update="WsePolicyCache.Config">
+            <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+        </None>
+    </ItemGroup>
+
     <ItemGroup>
         <Folder Include="App_Data\" />
         <Folder Include="Pages\" />

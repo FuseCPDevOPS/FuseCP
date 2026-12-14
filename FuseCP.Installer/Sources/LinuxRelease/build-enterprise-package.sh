@@ -27,7 +27,8 @@ trap 'rm -rf "$work"' EXIT
 enterprise="$work/enterprise"
 
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise"
+    --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise" \
+    -p:FuseCPEnterprisePublish=true
 
 for file in FuseCP.EnterpriseServer.dll FuseCP.EnterpriseServer.runtimeconfig.json; do
     [ -f "$enterprise/$file" ] || { echo "Enterprise publish is missing $file." >&2; exit 1; }
