@@ -25,7 +25,6 @@ namespace FuseCP.UniversalInstaller
 	public class Global
 	{
 		public const string VisualInstallerShell = "VisualInstallerShell";
-		public const string SilentInstallerShell = "SilentInstallerShell";
 		public const string DefaultInstallPathRoot = @"C:\FuseCP";
 		public const string LoopbackIPv4 = "127.0.0.1";
 		public const string InstallerProductCode = "cfg core";
