@@ -34,10 +34,6 @@ using FuseCP.UniversalInstaller.Controls;
 #if NETFRAMEWORK
 using System.Runtime.Remoting.Lifetime;
 #endif
-//using FuseCP.Installer.Common;
-//using FuseCP.Installer.Services;
-//using FuseCP.Installer.Configuration;
-//using FuseCP.Installer.Core;
 
 namespace FuseCP.UniversalInstaller
 {

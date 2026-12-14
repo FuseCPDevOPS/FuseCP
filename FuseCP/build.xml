@@ -49,15 +49,6 @@
 		<FuseCP-dSHeuristicsSrc>$(TrunkFolder)\Sources\Tools\FuseCP-dSHeuristics</FuseCP-dSHeuristicsSrc>
 		<FixDefaultPublicFolderMailboxSrc>$(TrunkFolder)\Sources\Tools\FuseCP.FixDefaultPublicFolderMailbox\bin\$(BuildConfiguration)</FixDefaultPublicFolderMailboxSrc>
 		<ProgramFiles64>$(ProgramFiles.Replace(" (x86)", ""))</ProgramFiles64>
-		<DevEnv>$(ProgramFiles64)\Microsoft Visual Studio\18\Community\Common7\IDE\devenv.com</DevEnv>
-		<DevEnv Condition="!Exists('$(DevEnv)')">$(ProgramFiles64)\Microsoft Visual Studio\18\Professional\Common7\IDE\devenv.com</DevEnv>
-		<DevEnv Condition="!Exists('$(DevEnv)')">$(ProgramFiles64)\Microsoft Visual Studio\18\Enterprise\Common7\IDE\devenv.com</DevEnv>
-		<DevEnv Condition="!Exists('$(DevEnv)')">$(ProgramFiles64)\Microsoft Visual Studio\2022\Community\Common7\IDE\devenv.com</DevEnv>
-		<DevEnv Condition="!Exists('$(DevEnv)')">$(ProgramFiles64)\Microsoft Visual Studio\2022\Professional\Common7\IDE\devenv.com</DevEnv>
-		<DevEnv Condition="!Exists('$(DevEnv)')">$(ProgramFiles64)\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\devenv.com</DevEnv>
-		<DevEnv Condition="!Exists('$(DevEnv)')">$(ProgramFiles64)\Microsoft Visual Studio\2019\Community\Common7\IDE\devenv.com</DevEnv>
-		<DevEnv Condition="!Exists('$(DevEnv)')">$(ProgramFiles64)\Microsoft Visual Studio\2019\Professional\Common7\IDE\devenv.com</DevEnv>
-		<DevEnv Condition="!Exists('$(DevEnv)')">$(ProgramFiles64)\Microsoft Visual Studio\2019\Enterprise\Common7\IDE\devenv.com</DevEnv>
 		<MsBuildExe>$(ProgramFiles64)\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MsBuild.exe</MsBuildExe>
 		<MsBuildExe Condition="!Exists('$(MsBuildExe)')">$(ProgramFiles64)\Microsoft Visual Studio\18\Enterprise\MSBuild\Current\Bin\MsBuild.exe</MsBuildExe>
 		<MsBuildExe Condition="!Exists('$(MsBuildExe)')">$(ProgramFiles64)\Microsoft Visual Studio\18\Professional\MSBuild\Current\Bin\MsBuild.exe</MsBuildExe>
@@ -85,8 +76,6 @@
 		<LocalizationToolkitBuild>$(BuildFolder)\LocalizationToolkit</LocalizationToolkitBuild>
 		<InstallerBuild>$(BuildFolder)\Installer</InstallerBuild>
 		<FixDefaultPublicFolderMailboxBuild>$(BuildFolder)\FixDefaultPublicFolderMailbox</FixDefaultPublicFolderMailboxBuild>
-        <WiXInstallerBuild>$(BuildFolder)\WiXInstaller</WiXInstallerBuild>
-		<WIX Condition=" '$(WIX)' == '' ">$(RootFolder)\tools\WIX\x86</WIX>
 
 		<!-- Include pdb's since users can send back StackTraces to ISP's, and with the pdb's the StackTraces contain
 				line numbers and the ISP's can debug FuseCP. -->
@@ -108,11 +97,6 @@
 		<BuildLegacyNet48Tools Condition="'$(BuildLegacyNet48Tools)' == ''">false</BuildLegacyNet48Tools>
 		<!-- Installer solution is still mid-migration and currently has cross-target reference failures. -->
 		<BuildInstallerSolution Condition="'$(BuildInstallerSolution)' == ''">false</BuildInstallerSolution>
-
-		<!-- Build legacy MSI package (.vdproj) with devenv.com (requires full Visual Studio + Installer Projects extension) -->
-		<BuildInstallerMsi Condition="'$(BuildInstallerMsi)' == '' and '$(BuildInstallerSolution)' == 'true' and Exists('$(DevEnv)')">true</BuildInstallerMsi>
-		<BuildInstallerMsi Condition="'$(BuildInstallerMsi)' == ''">false</BuildInstallerMsi>
-		<BuildLocalizationToolkitMsi Condition="'$(BuildLocalizationToolkitMsi)' == ''">true</BuildLocalizationToolkitMsi>
 
 		<!-- Build legacy database sql script from install_db.sql & update_db.sql -->
 		<BuildLegacyDatabaseScript Condition="'$(BuildLegacyDatabaseScript)' == ''">false</BuildLegacyDatabaseScript>
@@ -471,13 +455,6 @@
 		<!-- generate default resources -->
 		<Exec Command="dotnet &quot;$(TrunkFolder)\Sources\Tools\FuseCP.LocalizationToolkit\bin\$(BuildConfiguration)\LocalizationToolkit.dll&quot; -L &quot;$(PortalSrc)&quot;"/>
 
-		<!-- build MSI package -->
-		<MSBuild Projects="$(TrunkFolder)\Sources\Tools\FuseCP.LocalizationToolkit.Wix\FuseCP.LocalizationToolkit.Wix.sln" Properties="Configuration=$(BuildConfiguration);Platform=$(Platform);DefineSolutionProperties=false" Condition="'$(BuildLocalizationToolkitMsi)' == 'true'">
-			<Output
-                TaskParameter="TargetOutputs"
-                ItemName="LocalizationToolkitMsi" />
-		</MSBuild>
-		<Copy SourceFiles="@(LocalizationToolkitMsi)" DestinationFolder="$(LocalizationToolkitBuild)\%(RecursiveDir)" Condition="'$(BuildLocalizationToolkitMsi)' == 'true'" />
 		<Copy SourceFiles="$(TrunkFolder)\Sources\Tools\FuseCP.LocalizationToolkit\bin\$(BuildConfiguration)\Data\en-US\Resources.xml" DestinationFolder="$(RootFolder)\Languages" />
 	</Target>
 
@@ -493,12 +470,10 @@
 
 		<Exec Command="dotnet restore /p:BuildWithNetFrameworkHostedCompiler=true &quot;$(InstallerEntryProject)&quot;" Condition="'$(BuildInstallerSolution)' == 'true'" />
 		<Exec Command="dotnet restore /p:BuildWithNetFrameworkHostedCompiler=true &quot;$(SetupProject)&quot;" Condition="'$(BuildInstallerSolution)' == 'true'" />
-		<!--<Exec Command="dotnet restore /p:BuildWithNetFrameworkHostedCompiler=true $(InstallerProjectRoot)FuseCP.Installer.Legacy.sln" />-->
 
 		<!-- compile Installer in single-proc mode to avoid transient WinForms .resources file locks -->
 		<Exec Command="dotnet msbuild &quot;$(InstallerEntryProject)&quot; /m:1 /nr:false /p:&quot;Configuration=$(BuildConfiguration);Platform=$(Platform);VisualStudioVersion=$(VisualStudioVersion)&quot;" Condition="'$(BuildInstallerSolution)' == 'true'" />
 		<Exec Command="dotnet msbuild &quot;$(SetupProject)&quot; /m:1 /nr:false /p:&quot;Configuration=$(BuildConfiguration);Platform=$(Platform);VisualStudioVersion=$(VisualStudioVersion)&quot;" Condition="'$(BuildInstallerSolution)' == 'true'" />
-		<!--<MSBuild Projects="$(InstallerProjectRoot)FuseCP.Installer.Legacy.sln" Properties="Configuration=$(BuildConfiguration);Platform=$(Platform);VisualStudioVersion=17.12.4" />-->
 
 		<PropertyGroup Condition="'$(BuildInstallerSolution)' == 'true'">
 			<InstallerProjectBin Condition="Exists('$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(Platform)\$(BuildConfiguration)\$(InstallerArtifactFramework)\FuseCP.Installer.dll')">$(InstallerProjectRoot)FuseCP.UniversalInstaller\bin\$(Platform)\$(BuildConfiguration)\$(InstallerArtifactFramework)</InstallerProjectBin>
@@ -522,16 +497,6 @@
 		<Copy SourceFiles="@(InstallerBinaries)" DestinationFolder="$(InstallerBuild)\%(RecursiveDir)" Condition="'$(BuildInstallerSolution)' == 'true'" />
 		<Copy SourceFiles="@(InstallerContent)" DestinationFolder="$(InstallerBuild)\Tools\%(RecursiveDir)" Condition="'$(BuildInstallerSolution)' == 'true'" />
 		<Copy SourceFiles="@(SetupDll)" DestinationFolder="$(SetupBuildFolder)" Condition="'$(BuildInstallerSolution)' == 'true'" />
-
-        <!-- build MSI package -->
-		<Error Condition="'$(BuildInstallerMsi)' == 'true' and !Exists('$(DevEnv)')" Text="BuildInstallerMsi=true but devenv.com was not found at '$(DevEnv)'. Install full Visual Studio with the Installer Projects extension, or set /p:BuildInstallerMsi=false." />
-		<Message Importance="normal" Condition="'$(BuildInstallerMsi)' != 'true'" Text="Skipping MSI package build (.vdproj). Full Visual Studio + Installer Projects extension is required. Set /p:BuildInstallerMsi=true to force MSI packaging." />
-		<Exec Condition="'$(BuildInstallerMsi)' == 'true'" Command="&quot;$(DevEnv)&quot; &quot;$(InstallerProjectRoot)FuseCP.Installer.sln&quot; /build &quot;$(BuildConfiguration)|$(Platform)&quot; /project &quot;FuseCP.UniversalInstaller.Msi&quot;" />
-		<ItemGroup Condition="'$(BuildInstallerMsi)' == 'true'">
-			<InstallerMsi Include="$(InstallerProjectRoot)\FuseCP.UniversalInstaller.Msi\$(BuildConfiguration)\*.msi" />
-		</ItemGroup>
-		<Error Condition="'$(BuildInstallerMsi)' == 'true' and '@(InstallerMsi)' == ''" Text="BuildInstallerMsi=true but no MSI was produced under '$(InstallerProjectRoot)\FuseCP.UniversalInstaller.Msi\$(BuildConfiguration)'. Ensure the Visual Studio Installer Projects extension is installed and able to load FuseCP.UniversalInstaller.Msi.vdproj." />
-		<Copy Condition="'$(BuildInstallerMsi)' == 'true'" SourceFiles="@(InstallerMsi)" DestinationFolder="$(BuildFolder)" />
 
 	</Target>
 	
@@ -574,23 +539,6 @@
     	<Copy SourceFiles="@(FixDefaultPublicFolderMailboxBuildFiles)" DestinationFolder="$(FixDefaultPublicFolderMailboxBuild)\%(RecursiveDir)" />
 	</Target>
 
-
-    <Target Name="WiXCreateRedistFileListBuild" DependsOnTargets="CreateFixDefaultPublicFolderMailboxBuild">
-        <RemoveDir Directories="$(WiXInstallerBuild)\ComponentsFiles" />
-        <MakeDir Directories="$(WiXInstallerBuild)\ComponentsFiles" />
-        <Exec Command='"$(WIX)\bin\heat.exe" dir $(EnterpriseServerBuild) -o $(WiXInstallerBuild)\ComponentsFiles\EnterpriseServerFiles.wxs -gg -sreg -srd -var wix.BUILDESPATH -cg EnterpriseServerFiles -dr PI_ESERVER_INSTALL_DIR' />
-        <Exec Command='"$(WIX)\bin\heat.exe" dir $(ServerBuild) -o $(WiXInstallerBuild)\ComponentsFiles\ServerFiles.wxs -gg -sreg -srd -var wix.BUILDSPATH -cg ServerFiles -dr PI_SERVER_INSTALL_DIR' />
-        <Exec Command='"$(WIX)\bin\heat.exe" dir $(PortalBuild) -o $(WiXInstallerBuild)\ComponentsFiles\PortalFiles.wxs -gg -sreg -srd -var wix.BUILDPPATH -cg PortalFiles -dr PI_PORTAL_INSTALL_DIR' />
-        <Exec Command='"$(WIX)\bin\heat.exe" dir $(WebDavPortalBuild) -o $(WiXInstallerBuild)\ComponentsFiles\WebDavPortalFiles.wxs -gg -sreg -srd -var wix.BUILDWDPPATH -cg WebDavPortalFiles -dr PI_WEBDAVPORTAL_INSTALL_DIR' />
-
-		<MSBuild Projects="$(RootFolder)\FuseCP.Installer\Sources\Setup.WIX\Setup.Wix.wixproj" Properties="Configuration=$(BuildConfiguration);DefineSolutionProperties=false">
-			<Output
-                TaskParameter="TargetOutputs"
-                ItemName="FuseCPInstallerMsi" />
-		</MSBuild>
-
-		<Copy SourceFiles="@(FuseCPInstallerMsi)" DestinationFolder="$(DeployFolder)\%(RecursiveDir)" />
-	</Target>
 
     <Target Name="Build" DependsOnTargets="CreateFixDefaultPublicFolderMailboxBuild">
 		<!-- Do nothing -->
@@ -1113,7 +1061,7 @@
 			<InstallerBuildFiles Include="$(InstallerBuild)\**\*.*" />
 		</ItemGroup>
 		<Delete Files="$(DeployFolder)\FuseCP-Installer.zip" Condition="'@(InstallerBuildFiles)' == '' and Exists('$(DeployFolder)\FuseCP-Installer.zip')" />
-		<Warning Condition="'@(InstallerBuildFiles)' == ''" Text="Skipping installer archive because no installer files were produced in '$(InstallerBuild)'. Enable /p:BuildInstallerSolution=true (and optionally /p:BuildInstallerMsi=true) to package installer artifacts." />
+		<Warning Condition="'@(InstallerBuildFiles)' == ''" Text="Skipping installer archive because no installer files were produced in '$(InstallerBuild)'. Enable /p:BuildInstallerSolution=true to package installer artifacts." />
 		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Installer.zip&quot; &quot;$(InstallerBuild)\*&quot;" Condition="'@(InstallerBuildFiles)' != ''" />
 
 		<!-- zip tools
@@ -1240,8 +1188,6 @@
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Import-Enterprise$(ZipExt)" LocalFile="$(ToolsFolder)\FuseCP-Import-Enterprise$(ZipExt)" />
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-CertificateMaker$(ZipExt)" LocalFile="$(ToolsFolder)\FuseCP-CertificateMaker$(ZipExt)" />
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-AWStatsViewer$(ZipExt)" LocalFile="$(ToolsFolder)\FuseCP-AWStatsViewer$(ZipExt)" />
-	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP.LocalizationToolkit.msi" LocalFile="$(ToolsFolder)\FuseCP.LocalizationToolkit.msi" />
-	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP.Installer-$(Version).msi" LocalFile="$(DeployFolder)\FuseCP.Installer-$(Version).msi" />
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCPInstaller.exe" LocalFile="$(DeployFolder)\FuseCP.Installer.exe" />
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-HyperVUtils$(ZipExt)" LocalFile="$(ToolsFolder)\FuseCP-HyperVUtils$(ZipExt)" />
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-VMConfig$(ZipExt)" LocalFile="$(ToolsFolder)\FuseCP-VMConfig$(ZipExt)" />

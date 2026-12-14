@@ -6,7 +6,6 @@ flow faster while preserving build correctness.
 ## Phase 0 (Completed Baseline)
 
 * Ordered build (`FuseCP/build.xml`) is the integration-safe default.
-* Legacy `.vdproj` MSI packaging is gated behind full Visual Studio tooling.
 * Prerequisite checks are scriptable (`check-test-environment.ps1`).
 * A single local validation entrypoint now exists (`run-local-validation.ps1`).
 
@@ -32,7 +31,6 @@ flow faster while preserving build correctness.
 ## Guardrails
 
 * Never replace ordered integration validation for broad/shared changes.
-* Keep legacy MSI validation explicit and opt-in when `.vdproj` output changes.
 * Prefer deterministic script entrypoints over ad-hoc command sequences.
 
 ## Next Suggested Implementation Slice

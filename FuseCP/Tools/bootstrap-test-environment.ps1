@@ -6,7 +6,6 @@ param(
     [switch]$SkipSqlOdbc,
     [switch]$InstallWsl,
     [string]$WslDistroId = "Canonical.Ubuntu.2204",
-    [switch]$InstallWixToolset,
     [switch]$InstallSqlExpress,
     [switch]$InstallIIS,
     [string]$SqlExpressOverride = "/ENU /Q /IACCEPTSQLSERVERLICENSETERMS",
@@ -31,27 +30,6 @@ function Test-IsAdministrator {
 function Test-CommandExists {
     param([string]$CommandName)
     return $null -ne (Get-Command $CommandName -ErrorAction SilentlyContinue)
-}
-
-function Test-WixCaTargetsAvailable {
-    $candidatePaths = @(
-        "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\18\Professional\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\18\Enterprise\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\18\BuildTools\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets"
-    )
-
-    foreach ($path in $candidatePaths) {
-        if (Test-Path $path) {
-            return $true
-        }
-    }
-
-    return $false
 }
 
 function Invoke-WingetInstall {
@@ -229,13 +207,6 @@ if ($Install) {
         Write-Host "Skipping WSL installation. Use -InstallWsl to include Linux packaging prerequisites." -ForegroundColor DarkYellow
     }
 
-    if ($InstallWixToolset) {
-        Invoke-WingetInstall -Id "WiXToolset.WiXToolset" -Name "WiX Toolset v3" -Override "" -Locale ""
-    }
-    else {
-        Write-Host "Skipping WiX Toolset installation. Use -InstallWixToolset for installer tooling." -ForegroundColor DarkYellow
-    }
-
     if ($InstallSqlExpress) {
         Repair-Odbc17MsiSource
         Install-SqlExpressWithFallback -OverrideArgs $SqlExpressOverride
@@ -261,11 +232,6 @@ if ($Install) {
     }
 
     Write-Host "Install step completed. Restart terminal/session if tools are not immediately visible in PATH." -ForegroundColor Green
-
-    if (-not (Test-WixCaTargetsAvailable)) {
-        Write-Host "WiX v3 MSBuild targets (Wix.CA.targets) were not detected in Visual Studio MSBuild paths." -ForegroundColor Yellow
-        Write-Host "If legacy installer projects fail, install WiX Visual Studio build integration and re-run checks." -ForegroundColor Yellow
-    }
 }
 else {
     Write-Step "Install mode disabled (check-only run)"

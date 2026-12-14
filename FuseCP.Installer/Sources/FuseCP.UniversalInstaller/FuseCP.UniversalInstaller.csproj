@@ -140,11 +140,6 @@
 
     <ItemGroup>
         <None Include="FodyWeavers.xsd" />
-        <None Include="SetPathCustomAction.cs" />
-    </ItemGroup>
-
-    <ItemGroup Condition="$(TargetFramework) == 'net10.0-windows'">
-        <Compile Include="SetPathCustomAction.cs" />
     </ItemGroup>
 
     <ItemGroup>
@@ -171,10 +166,6 @@
         </EmbeddedResource>
     </ItemGroup>
 
-    <ItemGroup>
-        <Compile Remove="SetPathCustomAction.cs" />
-    </ItemGroup>
-
     <Target Name="TrackEmbeddedReferenceInputs" BeforeTargets="CoreCompile" Condition="'$(EmbedReferences)' == 'true'">
         <ItemGroup>
             <CustomAdditionalCompileInputs Include="@(ReferenceCopyLocalPaths)" />
@@ -191,7 +182,6 @@
             <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.runtimeconfig.json" />
             <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.deps.json" />
             <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.pdb" />
-            <DllsToKeep Include="$(OutputPath)\**\FuseCP.Installer.Core.deps.json" />
             <DllsToKeep Include="$(OutputPath)\Tools\**\*.*" />
             <DllsToDelete Include="$(OutputPath)\**\*.*" Exclude="@(DllsToKeep)" />
         </ItemGroup>
@@ -209,15 +199,6 @@
                        WindowsGraphicalUserInterface="false"
                        Retries="$(CopyRetryCount)"
                        RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" />
-    </Target>
-
-    <Target Name="CopyOutput" AfterTargets="Build" Condition="$(TargetFramework) == 'net10.0-windows'">
-        <ItemGroup>
-            <OutputExe Include="$(OutputPath)\**\FuseCP.Installer.deps.json" />
-            <OutputExe Include="$(OutputPath)\**\FuseCP.Installer.runtimeconfig.json" />
-            <OutputExe Include="$(OutputPath)\**\FuseCP.Installer.*" />
-        </ItemGroup>
-        <Copy SourceFiles="@(OutputExe)" DestinationFolder="..\FuseCP.UniversalInstaller.Msi" />
     </Target>
 
 </Project>

@@ -200,18 +200,17 @@ Source code is under `FuseCP/Sources/`. Build and deployment scripts are under `
 | Requirement | Notes |
 | ----------- | ----- |
 | .NET 10 SDK | Required for Core-targeted builds and EF migrations |
-| Visual Studio / MSBuild | Required for full orchestrated builds and `.vdproj` installer projects |
+| Visual Studio / MSBuild | Required for full orchestrated builds |
 | Node.js / npm | Required for portal LESS → CSS compilation (`FuseCP/Sources/FuseCP.WebPortal/App_Themes/Default/Styles/`) |
 | PowerShell (`pwsh` preferred, `powershell` supported) | Required for all tooling scripts |
 | SQL Server Express (local) | Required for integration testing |
 | IIS | Required for portal integration tests |
-| WiX Toolset v3.14 | Required for legacy installer packaging only |
 
 First-time full setup (elevated PowerShell):
 
 ```powershell
 powershell -File FuseCP/Tools/bootstrap-test-environment.ps1 `
-  -Install -RunAllProfiles -InstallSqlExpress -InstallIIS -InstallWsl -InstallWixToolset
+  -Install -RunAllProfiles -InstallSqlExpress -InstallIIS -InstallWsl
 ```
 
 Check prerequisites only:
@@ -282,10 +281,10 @@ FuseCP/                         Build, deploy, and tooling scripts
   Database/                     SQL install and update scripts
   Tools/                        PowerShell dev and CI tooling scripts
   Bin/                          Shared compiled output
-FuseCP.Installer/               Legacy MSI installer (.vdproj)
+FuseCP.Installer/               Universal installer sources and packaging
 FuseCP.WebSite/                 Standalone website package
 Languages/                      Localization resource files
-tools/                          Third-party build tools (WiX, 7-Zip, etc.)
+tools/                          Third-party build tools (7-Zip, WebDeploy, etc.)
 artifacts/                      Local build and session artifacts (gitignored)
 ```
 

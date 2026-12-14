@@ -573,8 +573,7 @@ will not overwrite an existing tag. If publishing fails after the tag is
 created, inspect the tag and any draft release before retrying.
 
 The workflow produces Windows x64 full packages and an installer archive, not
-an MSI; it skips WiX-based localization toolkit packaging as well. For
-prereleases, a separate Ubuntu job builds experimental Linux Server packages
+an MSI. For prereleases, a separate Ubuntu job builds experimental Linux Server packages
 and the offline Portal/Enterprise bundle for publication alongside the
 platform-aware manifest, using the same shared `LinuxRelease/` scripts
 (`build-server-packages.sh`, `build-embedded-portal.sh`) that the Build and

@@ -13,7 +13,7 @@ This playbook gives AI coding agents a safe, fast starting workflow for FuseCP.
 2. Confirm prerequisites:
   - If `pwsh` is missing, install it first: `winget install --id Microsoft.PowerShell -e --accept-package-agreements --accept-source-agreements`
    - `pwsh -File FuseCP/Tools/check-test-environment.ps1 -Profile Unit`
-  - First-time full setup (elevated): `powershell -File FuseCP/Tools/bootstrap-test-environment.ps1 -Install -RunAllProfiles -InstallSqlExpress -InstallIIS -InstallWsl -InstallWixToolset`
+  - First-time full setup (elevated): `powershell -File FuseCP/Tools/bootstrap-test-environment.ps1 -Install -RunAllProfiles -InstallSqlExpress -InstallIIS -InstallWsl`
 3. Run a fast local validation baseline:
    - `pwsh -File FuseCP/Tools/run-local-validation.ps1 -ChangedOnly -SkipIfNoChanges -DisableNuGetAudit`
 3.1 Run start-of-day routine before feature work:
@@ -105,7 +105,7 @@ For database schema work, include both views in PR notes and AI handoff notes:
 
 Escalate to maintainers when changes involve:
 
-- installer packaging (`.vdproj`, legacy MSI prerequisites)
+- installer packaging
 - security-sensitive defaults
 - multi-solution dependency graph changes
 - broad framework/package major upgrades
@@ -115,10 +115,6 @@ Escalate to maintainers when changes involve:
 - Common local blockers for full deploy flow:
   - missing local `(local)\SQLExpress` instance/connectivity
   - WSL installed without a distro (`wsl --list --quiet` empty)
-  - missing `Wix.CA.targets` in Visual Studio MSBuild WiX v3 path
-- Legacy installer projects now support fallback to WiX Toolset SDK targets
-  (`WiX Toolset v3.14` / `v3.11`) when VS WiX targets path is absent.
 - Always report which prerequisite is missing and the exact command used to verify it.
 - Bootstrap flags for faster onboarding:
   - `-InstallWsl [-WslDistroId <winget-id>]`
-  - `-InstallWixToolset`

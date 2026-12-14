@@ -864,7 +864,7 @@ namespace FuseCP.UniversalInstaller.WinForms
             return GetIsWebFeaturesInstalled();
 		}
         private static bool GetIsWebFeaturesInstalled()
-        {   // See FuseCP.Installer\Sources\FuseCP.WIXInstaller\Common\Tool.cs
+        {
             bool Result = false;
             var LMKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
             Result |= CheckAspNetRegValue(LMKey);

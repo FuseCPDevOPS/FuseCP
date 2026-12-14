@@ -72,7 +72,7 @@ Use this sequence when a server credential must be recovered or rotated.
 Supported host-side reset methods:
 
 - `FuseCP-Configuration.ps1`
-- `FuseCP.SilentInstaller.exe /cname:"Server" /passw:"<secret>" ...`
+- `FuseCP.Installer.exe -unattended="Server" -action=Install` (universal installer unattended mode)
 
 Those flows update the Server-side configuration. They do not provide a supported Portal-based takeover path.
 

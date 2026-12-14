@@ -1,7 +1,6 @@
 param(
     [ValidateSet("Unit", "Integration", "Package", "Full")]
-    [string]$Profile = "Unit",
-    [switch]$RequireLegacyMsi
+    [string]$Profile = "Unit"
 )
 
 $ErrorActionPreference = "Stop"
@@ -49,68 +48,6 @@ function Find-FirstExistingPath {
     return $null
 }
 
-function Test-WixCaTargetsAvailable {
-    $candidatePaths = @(
-        "C:\Program Files (x86)\WiX Toolset v3.14\SDK\wix.ca.targets",
-        "C:\Program Files (x86)\WiX Toolset v3.11\SDK\wix.ca.targets",
-        "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\18\Professional\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\18\Enterprise\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\18\BuildTools\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets",
-        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets"
-    )
-
-    foreach ($path in $candidatePaths) {
-        if (Test-Path $path) {
-            return $path
-        }
-    }
-
-    return $null
-}
-
-function Test-LegacyMsiExtensionAvailable {
-    param([string]$DevEnvPath)
-
-    if ([string]::IsNullOrWhiteSpace($DevEnvPath) -or -not (Test-Path $DevEnvPath)) {
-        return $null
-    }
-
-    $ideRoot = Split-Path -Parent $DevEnvPath
-    $vsRoot = Split-Path -Parent (Split-Path -Parent $ideRoot)
-
-    $candidatePaths = @(
-        (Join-Path $vsRoot "Common7\IDE\CommonExtensions\Microsoft\VSI\DisableOutOfProcBuild\DisableOutOfProcBuild.exe"),
-        (Join-Path $vsRoot "Common7\IDE\CommonExtensions\Microsoft\VSI\Microsoft.VisualStudio.Deployment.dll"),
-        (Join-Path $vsRoot "Common7\IDE\Extensions\Microsoft\Visual Studio Installer Projects\DisableOutOfProcBuild.exe"),
-        (Join-Path $vsRoot "Common7\IDE\Extensions\Microsoft\Visual Studio Installer Projects\Microsoft.VisualStudio.Deployment.dll")
-    )
-
-    foreach ($path in $candidatePaths) {
-        if (Test-Path $path) {
-            return $path
-        }
-    }
-
-    $userExtensionRoot = Join-Path $env:LOCALAPPDATA "Microsoft\VisualStudio"
-    if (Test-Path $userExtensionRoot) {
-        $userMarker = Get-ChildItem $userExtensionRoot -Recurse -ErrorAction SilentlyContinue |
-            Where-Object {
-                $_.Name -in @("DisableOutOfProcBuild.exe", "Microsoft.VisualStudio.Deployment.dll")
-            } |
-            Select-Object -First 1 -ExpandProperty FullName
-
-        if ($userMarker) {
-            return $userMarker
-        }
-    }
-
-    return $null
-}
-
 function Test-IsAdministrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object Security.Principal.WindowsPrincipal($identity)
@@ -122,7 +59,6 @@ $results = @()
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
 
-$wixHeat = Join-Path $repoRoot "tools\WIX\heat.exe"
 $webDeploy = Join-Path $repoRoot "tools\WebDeploy\msdeploy.exe"
 $zipExe = Join-Path $repoRoot "tools\7-Zip\7z.exe"
 $sqlCmdExe = Join-Path $repoRoot "tools\sqlcmd\SQLCMD.EXE"
@@ -260,11 +196,6 @@ if ($needIntegration) {
 }
 
 if ($needPackage) {
-    $hasWixHeat = Test-Path $wixHeat
-    $wixDetails = "Missing tools/WIX/heat.exe"
-    if ($hasWixHeat) { $wixDetails = $wixHeat }
-    $results += Add-Result -Name "Bundled WiX (heat.exe)" -Passed $hasWixHeat -Details $wixDetails
-
     $hasWebDeploy = Test-Path $webDeploy
     $webDeployDetails = "Missing tools/WebDeploy/msdeploy.exe"
     if ($hasWebDeploy) { $webDeployDetails = $webDeploy }
@@ -295,53 +226,6 @@ if ($needPackage) {
     }
     else {
         $results += Add-Result -Name "WSL availability" -Passed $false -Details "Install WSL2 if building Linux packages" -Level "warning"
-    }
-
-    $wixCaTargetsPath = Test-WixCaTargetsAvailable
-    $hasWixCaTargets = $null -ne $wixCaTargetsPath
-    $wixCaDetails = "Install WiX v3 MSBuild integration (Wix.CA.targets) for legacy installer projects"
-    if ($hasWixCaTargets) {
-        $wixCaDetails = "Found at $wixCaTargetsPath"
-    }
-
-    $wixCaLevel = if ($RequireLegacyMsi) { "error" } else { "warning" }
-    $results += Add-Result -Name "WiX MSBuild targets (Wix.CA.targets)" -Passed $hasWixCaTargets -Details $wixCaDetails -Level $wixCaLevel
-
-    $devEnvPath = Find-FirstExistingPath -CandidatePaths @(
-        "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\devenv.com",
-        "C:\Program Files\Microsoft Visual Studio\18\Professional\Common7\IDE\devenv.com",
-        "C:\Program Files\Microsoft Visual Studio\18\Enterprise\Common7\IDE\devenv.com",
-        "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\devenv.com",
-        "C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\devenv.com",
-        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\devenv.com",
-        "C:\Program Files\Microsoft Visual Studio\2019\Community\Common7\IDE\devenv.com",
-        "C:\Program Files\Microsoft Visual Studio\2019\Professional\Common7\IDE\devenv.com",
-        "C:\Program Files\Microsoft Visual Studio\2019\Enterprise\Common7\IDE\devenv.com"
-    )
-    $hasDevEnv = $null -ne $devEnvPath
-    $legacyMsiExtensionPath = Test-LegacyMsiExtensionAvailable -DevEnvPath $devEnvPath
-    $hasLegacyMsiExtension = $null -ne $legacyMsiExtensionPath
-    $hasLegacyMsiToolchain = $hasDevEnv -and $hasLegacyMsiExtension
-
-    if ($RequireLegacyMsi) {
-        $details = "Install full Visual Studio + Installer Projects extension for .vdproj MSI build"
-        if ($hasLegacyMsiToolchain) {
-            $details = "devenv.com found at $devEnvPath; Installer Projects marker found at $legacyMsiExtensionPath"
-        }
-        elseif ($hasDevEnv) {
-            $details = "devenv.com found at $devEnvPath, but no Installer Projects extension marker was found. .vdproj builds may silently no-op until that extension is installed."
-        }
-        $results += Add-Result -Name "Legacy MSI toolchain (.vdproj)" -Passed $hasLegacyMsiToolchain -Details $details
-    }
-    else {
-        $details = "Optional: full Visual Studio + Installer Projects extension needed only when forcing /p:BuildInstallerMsi=true"
-        if ($hasLegacyMsiToolchain) {
-            $details = "Optional tooling present at $devEnvPath; Installer Projects marker found at $legacyMsiExtensionPath"
-        }
-        elseif ($hasDevEnv) {
-            $details = "devenv.com found at $devEnvPath, but no Installer Projects extension marker was found"
-        }
-        $results += Add-Result -Name "Legacy MSI toolchain (.vdproj, optional)" -Passed $hasLegacyMsiToolchain -Details $details -Level "warning"
     }
 }
 

@@ -159,12 +159,8 @@ Preferred integration-safe path (ordered dependencies):
 ## Testing Environment Prerequisites
 
 See [TESTING_ENVIRONMENT.md](TESTING_ENVIRONMENT.md) for required tools and
-validation commands (WiX, SQL tooling, IIS/WebAdministration, WSL/rpmbuild,
+validation commands (SQL tooling, IIS/WebAdministration, WSL/rpmbuild,
 and packaging dependencies).
-
-If your change requires legacy `.vdproj` MSI output, verify that specifically:
-
-* `[pwsh|powershell] -File FuseCP/Tools/check-test-environment.ps1 -Profile Package -RequireLegacyMsi`
 
 ## Pull Request Expectations
 

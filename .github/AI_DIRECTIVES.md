@@ -53,10 +53,9 @@ AI-generated changes must meet the same quality standard as human-authored code:
 * Follow existing project patterns and style
 * Include documentation updates when behavior changes
 * Avoid introducing unused dependencies or broad refactors unrelated to the task
-* If changes touch legacy installer `.vdproj` packaging, explicitly validate legacy MSI prerequisites (`check-test-environment.ps1 -Profile Package -RequireLegacyMsi`)
-* When prerequisite checks fail, report each missing dependency explicitly (for example: SQLExpress instance, WSL distro, WiX MSBuild targets) and provide the concrete install/enable command used for local remediation
+* When prerequisite checks fail, report each missing dependency explicitly (for example: SQLExpress instance, WSL distro) and provide the concrete install/enable command used for local remediation
 * For local integration tooling that starts background services (IIS websites, SQLExpress, WSL), prefer documented start/stop scripts so contributors can reduce idle system usage
-* For first-time environment setup guidance, prefer the bootstrap installer workflow (`FuseCP/Tools/bootstrap-test-environment.ps1`) with explicit flags needed for the contributor scenario (integration, packaging, legacy installer)
+* For first-time environment setup guidance, prefer the bootstrap installer workflow (`FuseCP/Tools/bootstrap-test-environment.ps1`) with explicit flags needed for the contributor scenario (integration, packaging)
 * When asked to create an upstream PR, use `FuseCP/Tools/Create-Upstream-PR.ps1` so `PR_DRAFT.md` is cleared only after successful PR creation
 * For GitHub Actions artifact publishing, never use raw commit/PR text directly as `actions/upload-artifact` name; sanitize dynamic names to remove/replace invalid characters (`"`, `:`, `<`, `>`, `|`, `*`, `?`, `\r`, `\n`, `\\`, `/`) before upload
 

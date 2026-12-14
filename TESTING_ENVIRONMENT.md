@@ -16,10 +16,9 @@ reliably.
 
 Open **elevated** PowerShell in repo root and run:
 
-* `powershell -File FuseCP/Tools/bootstrap-test-environment.ps1 -Install -RunAllProfiles -InstallSqlExpress -InstallIIS -InstallWsl -InstallWixToolset`
+* `powershell -File FuseCP/Tools/bootstrap-test-environment.ps1 -Install -RunAllProfiles -InstallSqlExpress -InstallIIS -InstallWsl`
 
 If Linux package generation is not needed, omit `-InstallWsl`.
-If legacy installer packaging is not needed, omit `-InstallWixToolset`.
 
 ## 2) Required by Scenario
 
@@ -51,15 +50,11 @@ The test follows same-origin redirects and does not sign in.
 
 ### Full deploy/package build
 
-* WiX tooling (repo-bundled at `tools/WIX`)
 * Web Deploy tooling (repo-bundled at `tools/WebDeploy/msdeploy.exe`)
 * 7-Zip tooling (repo-bundled at `tools/7-Zip/7z.exe`)
 * SQL command-line tooling (repo-bundled at `tools/sqlcmd/SQLCMD.EXE`)
 * MSBuild web targets (`Microsoft.WebApplication.targets`) via Visual Studio
   Web Build Tools workload
-* Full Visual Studio + Installer Projects extension only if building legacy
-  `.vdproj` MSI output
-* WiX MSBuild targets (`Wix.CA.targets`) for legacy installer projects
 
 ### Linux package generation (optional but enabled in release build defaults)
 
@@ -92,17 +87,13 @@ Run the helper script to check common prerequisites:
 * `[pwsh|powershell] -File FuseCP/Tools/check-test-environment.ps1 -Profile Integration`
 * `[pwsh|powershell] -File FuseCP/Tools/check-test-environment.ps1 -Profile Package`
 * `[pwsh|powershell] -File FuseCP/Tools/check-test-environment.ps1 -Profile Full`
-* `[pwsh|powershell] -File FuseCP/Tools/check-test-environment.ps1 -Profile Package -RequireLegacyMsi`
 
 Profiles:
 
 * `Unit`: PowerShell + dotnet + msbuild
 * `Integration`: Unit + IIS/WebAdministration + SQLExpress reachability
-* `Package`: Unit + bundled WiX/WebDeploy/7-Zip/sqlcmd + WSL check
+* `Package`: Unit + bundled WebDeploy/7-Zip/sqlcmd + WSL check
 * `Full`: Integration + Package
-
-`-RequireLegacyMsi` adds a hard check for full Visual Studio (`devenv.com`) for
-legacy `.vdproj` MSI packaging.
 
 ## 5) Streamlined Local Validation
 
@@ -176,7 +167,6 @@ Optional flags:
 * `-SkipSqlOdbc` skips `Microsoft ODBC Driver for SQL Server`
 * `-InstallWsl` installs `Microsoft.WSL` and a distro package
 * `-WslDistroId` selects distro package ID (default: `Canonical.Ubuntu.2204`)
-* `-InstallWixToolset` installs `WiX Toolset v3` package
 * `-InstallSqlExpress` includes local SQL Server 2022 Express install
 * `-InstallIIS` enables IIS Web Server role + IIS Management Scripting Tools
 * `-SqlExpressOverride` sets custom SQL Express installer arguments
@@ -196,18 +186,6 @@ Notes:
 * If orchestrated build fails with missing
   `Microsoft.WebApplication.targets`, modify Build Tools installation to include
   `Microsoft.VisualStudio.Workload.WebBuildTools`.
-* If restore/build reports missing `Wix.CA.targets`, install Visual Studio WiX
-  build integration (WiX v3 build tools/extension) so
-  `MSBuild\Microsoft\WiX\v3.x\Wix.CA.targets` is present.
-* `-InstallWixToolset` installs the WiX toolset package, but legacy installer
-  projects may still require Visual Studio WiX MSBuild integration to provide
-  `Wix.CA.targets` in MSBuild paths.
-* Installer projects now include fallback lookup for WiX v3 SDK targets under
-  `C:\Program Files (x86)\WiX Toolset v3.14\SDK\wix.ca.targets` (and v3.11)
-  when Visual Studio WiX targets path is unavailable.
-* If you are on Build Tools only, legacy MSI packaging is skipped automatically.
-  To force MSI build, use `/p:BuildInstallerMsi=true` and ensure `devenv.com`
-  plus Installer Projects are installed.
 
 ## 7) Local Dev Service Control (Reduce Background Usage)
 

@@ -47,7 +47,7 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 - **Database**: Entity Framework Core on .NET 10, EF 6 (via packages, e.g. `EntityFramework6.Npgsql`); SqlServer/MySQL/PostgreSQL/SQLite
 - **Testing**: MSTest (`Microsoft.VisualStudio.TestTools.UnitTesting`)
 - **Build**: MSBuild orchestration (`build.xml`), `dotnet build` for individual solutions
-- **Installer**: Universal Installer with WinForms, Avalonia, and console UIs; WiX is limited to legacy tooling
+- **Installer**: Universal Installer with WinForms, Avalonia, and console UIs
 - **Frontend**: LESS/CSS, Bootstrap 5.3 (migrating from 3), jQuery, Bootstrap Icons
 
 ## C# Coding Conventions
@@ -74,7 +74,7 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 
 ## Installer and Releases
 
-- The new installer and release workflow must not depend on WiX. Existing WiX tooling elsewhere is outside this restriction.
+- The installer and release workflow must not depend on WiX; no WiX projects, targets, or bundled tooling remain in the repository.
 - Preserve the ability to migrate existing SolidCP installations; do not remove legacy migration paths before a replacement is validated.
 - Keep release sources explicitly selected, pin downloads to the selected version, and verify package checksums before extraction. Do not silently fall back to another source.
 - Follow `FuseCP.Installer/Sources/README.md` for release publishing and unvalidated installer features.
@@ -93,7 +93,6 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 - **Fast validation**: `pwsh -File FuseCP/Tools/run-local-validation.ps1 -ChangedOnly -SkipIfNoChanges -DisableNuGetAudit`
 - **Solution sync**: `pwsh -File FuseCP/Tools/check-sln-scope-sync.ps1` — also the minimum check for docs-only changes
 - **Unlock portal build**: `pwsh -File FuseCP/Tools/Unlock-WebPortal-Build.ps1`
-- **Legacy MSI packaging check**: `pwsh -File FuseCP/Tools/check-test-environment.ps1 -Profile Package -RequireLegacyMsi`
 
 ### Validation Strategy
 Use **smallest relevant scope first**:
