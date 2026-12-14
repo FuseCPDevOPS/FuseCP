@@ -77,9 +77,6 @@ packages/
 /FuseCP/msbuild.log
 /FuseCP/Sources/FuseCP.WebPortal/novnc/
 /FuseCP.Installer/Sources/packages/
-/FuseCP.Installer/Sources/Setup.WIXBootstrapper/FuseCP.msi
-/FuseCP.Installer/Sources/FuseCP.Installer/[Uu]pdater.exe
-/FuseCP.Installer/Sources/FuseCP.Installer/FuseCP.[Uu]pdater.exe
 /FuseCP/FuseCP-Auto-Upgrade.ps1
 /FuseCP/Dev_CleanRelease.ps1
 /FuseCP/CleanRelease_Marc_Dev.ps1

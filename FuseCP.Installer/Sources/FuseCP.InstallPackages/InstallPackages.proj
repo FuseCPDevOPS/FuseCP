@@ -21,7 +21,6 @@
         <PackagesFolder>$(SetupTrunkFolder)\Sources\FuseCP.InstallPackages</PackagesFolder>
         <InstallerArtifactsDir Condition="Exists('$(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0\FuseCP.Installer.dll')">$(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0</InstallerArtifactsDir>
         <InstallerArtifactsDir Condition="'$(InstallerArtifactsDir)' == '' and Exists('$(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0-windows\FuseCP.Installer.dll')">$(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0-windows</InstallerArtifactsDir>
-        <InstallerArtifactsDir Condition="'$(InstallerArtifactsDir)' == '' and Exists('$(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller.Msi\FuseCP.Installer.dll')">$(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller.Msi</InstallerArtifactsDir>
         <SkipInstallPackagesWhenArtifactsMissing Condition=" '$(SkipInstallPackagesWhenArtifactsMissing)' == '' ">true</SkipInstallPackagesWhenArtifactsMissing>
 
         <GZipCmd Condition=" '$(OS)' == 'Windows_NT' and Exists('$(RootFolder)\tools\gzip\bin\gzip.exe') ">"$(RootFolder)\tools\gzip\bin\gzip.exe"</GZipCmd>
@@ -79,8 +78,8 @@
     </Target>
 
         <Target Name="ValidateInstallerArtifacts" DependsOnTargets="Dos2Unix">
-		<Warning Condition="'$(InstallerArtifactsDir)' == '' and '$(SkipInstallPackagesWhenArtifactsMissing)' == 'true'" Text="Required installer artifacts were not found. Checked: $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0, $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0-windows, and $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller.Msi. Linux installer package build will be skipped." />
-		<Error Condition="'$(InstallerArtifactsDir)' == '' and '$(SkipInstallPackagesWhenArtifactsMissing)' != 'true'" Text="Required installer artifacts were not found. Checked: $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0, $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0-windows, and $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller.Msi." />
+		<Warning Condition="'$(InstallerArtifactsDir)' == '' and '$(SkipInstallPackagesWhenArtifactsMissing)' == 'true'" Text="Required installer artifacts were not found. Checked: $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0, $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0-windows. Linux installer package build will be skipped." />
+		<Error Condition="'$(InstallerArtifactsDir)' == '' and '$(SkipInstallPackagesWhenArtifactsMissing)' != 'true'" Text="Required installer artifacts were not found. Checked: $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0, $(SetupTrunkFolder)\Sources\FuseCP.UniversalInstaller\bin\$(Configuration)\net10.0-windows." />
         </Target>
 
         <Target Name="Debian" DependsOnTargets="ValidateInstallerArtifacts" Condition="'$(InstallerArtifactsDir)' != ''">
