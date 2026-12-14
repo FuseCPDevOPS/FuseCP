@@ -127,7 +127,7 @@ done
 chmod 755 "$deb/DEBIAN/"{preinst,postinst,prerm,postrm}
 dpkg-deb --root-owner-group -Zzstd -z6 --build "$deb" "$deb_file"
 
-spec="$top/SPEC/fusecp-portal.spec"
+spec="$top/SPECS/fusecp-portal.spec"
 cat > "$spec" <<EOF
 Name: fusecp-portal
 Version: $(bash "$source_root/LinuxServer/package-version.sh" "$version")
