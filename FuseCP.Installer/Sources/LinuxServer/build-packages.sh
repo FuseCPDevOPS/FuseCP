@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ "$#" -ne 5 ]; then
-    echo "Usage: build-packages.sh VERSION SERVER_PUBLISH INSTALLER_PUBLISH NEW_WORK_DIR OUTPUT_DIR" >&2
+if [ "$#" -ne 4 ]; then
+    echo "Usage: build-packages.sh VERSION SERVER_PUBLISH NEW_WORK_DIR OUTPUT_DIR" >&2
     exit 2
 fi
 
 version=$1
 server=$2
-installer=$3
-work=$4
-output=$5
+work=$3
+output=$4
 source_dir=$(cd "$(dirname "$0")" && pwd)
 
 native_version=$(bash "$source_dir/package-version.sh" "$version")
@@ -18,11 +17,10 @@ native_version=$(bash "$source_dir/package-version.sh" "$version")
 for command in dpkg-deb rpmbuild install find sha256sum; do
     command -v "$command" >/dev/null || { echo "Required tool is missing: $command" >&2; exit 1; }
 done
-for directory in "$server" "$installer" "$output"; do
+for directory in "$server" "$output"; do
     [ -d "$directory" ] || { echo "Required directory is missing: $directory" >&2; exit 1; }
 done
 server=$(cd "$server" && pwd -P)
-installer=$(cd "$installer" && pwd -P)
 output=$(cd "$output" && pwd -P)
 work="$(cd "$(dirname "$work")" && pwd -P)/$(basename "$work")"
 for file in FuseCP.Server FuseCP.Server.dll libcoreclr.so libhostfxr.so Mono.Unix.dll libMono.Unix.so; do
@@ -31,19 +29,12 @@ done
 for provider in OS.Unix Web.Apache FTP.VsFtp DNS.Bind DNS.PowerDNS Database.MySQL Database.MariaDB Statistics.AWStats; do
     [ -f "$server/FuseCP.Providers.$provider.dll" ] || { echo "Server payload is missing provider $provider." >&2; exit 1; }
 done
-for file in FuseCP.Installer FuseCP.Installer.dll libcoreclr.so libhostfxr.so; do
-    [ -f "$installer/$file" ] || { echo "Installer payload is missing $file." >&2; exit 1; }
-done
 if find "$server" -maxdepth 1 -type f \( -name 'appsettings*.json' -o -name Web.config -o -name Web.Net6.config -o -name WsePolicyCache.Config \) -print -quit | grep -q .; then
     echo "The Server payload contains local configuration." >&2
     exit 1
 fi
-if find "$server" "$installer" -type l -print -quit | grep -q .; then
+if find "$server" -type l -print -quit | grep -q .; then
     echo "Publish payloads must not contain symbolic links." >&2
-    exit 1
-fi
-if find "$installer" -maxdepth 1 -type f -iname '*avalonia*' -print -quit | grep -q .; then
-    echo "The console installer payload contains graphical dependencies." >&2
     exit 1
 fi
 
@@ -63,17 +54,14 @@ mkdir "$work"
 payload="$work/payload"
 deb="$work/deb"
 top="$work/rpmbuild"
-mkdir -p "$payload/usr/lib/fusecp/server" "$payload/usr/lib/fusecp/installer" \
+mkdir -p "$payload/usr/lib/fusecp/server" \
     "$payload/usr/lib/systemd/system" "$payload/usr/bin" "$deb/DEBIAN" \
     "$top/BUILD" "$top/BUILDROOT" "$top/RPMS" "$top/SOURCES" "$top/SPECS" "$top/SRPMS" "$top/tmp"
 cp -a "$server/." "$payload/usr/lib/fusecp/server/"
-cp -a "$installer/." "$payload/usr/lib/fusecp/installer/"
 find "$payload" -type d -exec chmod 755 {} +
 find "$payload" -type f -exec chmod 644 {} +
-chmod 755 "$payload/usr/lib/fusecp/server/FuseCP.Server" \
-    "$payload/usr/lib/fusecp/installer/FuseCP.Installer"
-for executable in "$payload/usr/lib/fusecp/server/createdump" \
-    "$payload/usr/lib/fusecp/installer/createdump"; do
+chmod 755 "$payload/usr/lib/fusecp/server/FuseCP.Server"
+for executable in "$payload/usr/lib/fusecp/server/createdump"; do
     if [ -f "$executable" ]; then chmod 755 "$executable"; fi
 done
 install -m 644 "$source_dir/fusecp-server.service" "$payload/usr/lib/systemd/system/fusecp-server.service"
@@ -89,7 +77,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Simon Egli <simon.jakob.egli@gmail.com>
 Homepage: https://www.fusecp.com
-Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd
+Depends: fusecp-installer (>= $native_version), libc6, libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd
 Description: FuseCP Server and console setup
  Privileged host execution service for the FuseCP hosting control panel.
 EOF
@@ -132,7 +120,7 @@ License: GPL-3.0-or-later
 URL: https://www.fusecp.com
 BuildArch: x86_64
 AutoReqProv: no
-Requires: glibc, libgcc, libstdc++, openssl-libs, zlib, libicu, systemd
+Requires: fusecp-installer >= $native_version, glibc, libgcc, libstdc++, openssl-libs, zlib, libicu, systemd
 %global __os_install_post %{nil}
 
 %description
@@ -145,7 +133,6 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 %files
 %dir /usr/lib/fusecp
 /usr/lib/fusecp/server
-/usr/lib/fusecp/installer
 /usr/lib/systemd/system/fusecp-server.service
 /usr/lib/systemd/system/fusecp-server-certificate-activator.service
 /usr/bin/fusecp-server-setup

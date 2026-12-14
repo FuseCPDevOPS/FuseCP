@@ -25,21 +25,15 @@ work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/fusecp-linux-server-build.XXXX
 trap 'rm -rf "$work"' EXIT
 
 server="$work/server"
-installer="$work/installer"
 
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Server/FuseCP.Server.csproj" \
     --configuration Release --runtime linux-x64 --self-contained true --output "$server"
-dotnet publish "$repository_root/FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
-    -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
-dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Providers.OS.Unix/FuseCP.Providers.OS.Unix.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained false --output "$installer/Providers/OS"
 
 python3 "$source_root/LinuxServer/test-package-versions.py"
 bash "$source_root/LinuxServer/test-package-version-builds.sh" "$work/package-version-tests"
 sudo bash "$source_root/LinuxServer/test-live-certificate.sh" "$server/FuseCP.Server"
 bash "$source_root/LinuxServer/build-packages.sh" \
-    "$version" "$server" "$installer" "$work/package-build" "$packages"
+    "$version" "$server" "$work/package-build" "$packages"
 bash "$source_root/LinuxServer/test-package-service.sh" "$work/package-lifecycle"
 
 deb="$packages/fusecp-server_${version}_amd64.deb"
