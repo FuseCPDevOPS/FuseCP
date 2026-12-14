@@ -416,7 +416,7 @@ jobs:
           $tag = $env:RELEASE_TAG
           $assets = Join-Path $PWD 'FuseCP\Deploy\Release'
           $manifest = @(Get-Content -LiteralPath (Join-Path $assets 'release.json') -Raw | ConvertFrom-Json)
-          $releaseBaseUrl = "https://github.com/FuseCP/FuseCP/releases/download/$tag"
+          $releaseBaseUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag"
           $downloadLinks = @(
             "- [Windows installer ZIP]($releaseBaseUrl/FuseCP-Installer-Windows-x64.zip)"
           )

@@ -102,7 +102,7 @@ try {
     Assert-True ($workflow.Contains('FuseCP/Deploy/Release/FuseCP-Installer-Windows-x64.zip')) 'The attested subject list must include the installer archive.'
     Assert-True ($workflow.Contains('FuseCP/Deploy/Release/SHA256SUMS')) 'The attested subject list must include SHA256SUMS.'
     Assert-True ($workflow.Contains('FuseCP/Deploy/Release/release.json')) 'The attested subject list must include release.json.'
-    Assert-True ($workflow.Contains('https://github.com/FuseCP/FuseCP/releases/download/$tag')) 'Release notes must link to the upstream repository.'
+    Assert-True ($workflow.Contains('https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag')) 'Release notes must derive download links from the repository running the workflow.'
     Assert-True ($workflow.Contains('[Windows installer ZIP]($releaseBaseUrl/FuseCP-Installer-Windows-x64.zip)')) 'Release notes must prominently link to the upstream installer download.'
     Assert-True ($workflow.Contains("Code = 'server-deb'")) 'Prerelease notes must select the Debian package from the release manifest.'
     Assert-True ($workflow.Contains("Code = 'server-rpm'")) 'Prerelease notes must select the RPM package from the release manifest.'
