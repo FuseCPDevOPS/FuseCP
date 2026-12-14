@@ -9,6 +9,7 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
         <ProjectReference Include="..\FuseCP.UniversalInstaller.Core\FuseCP.UniversalInstaller.Core.csproj" />
+        <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Update.Core\FuseCP.Update.Core.csproj" />
     </ItemGroup>
 
 </Project>

@@ -23,6 +23,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Web.Clients", "..\..
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.UniversalInstaller.Core", "FuseCP.UniversalInstaller.Core\FuseCP.UniversalInstaller.Core.csproj", "{B6D067C1-E5AF-4E37-8D58-92CA53445400}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Update.Core", "..\..\FuseCP\Sources\FuseCP.Update.Core\FuseCP.Update.Core.csproj", "{9003F27B-20D9-45F1-9B51-0F78BBF0042C}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Providers.OS.Unix", "..\..\FuseCP\Sources\FuseCP.Providers.OS.Unix\FuseCP.Providers.OS.Unix.csproj", "{1273D02F-6C5C-4752-86CE-99D504F6CFFA}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Providers.OS.Windows2016", "..\..\FuseCP\Sources\FuseCP.Providers.OS.Windows2016\FuseCP.Providers.OS.Windows2016.csproj", "{4396082E-EC55-4741-A183-D0E374ADC2FD}"
@@ -131,6 +133,18 @@ Global
 		{B6D067C1-E5AF-4E37-8D58-92CA53445400}.Release|Mixed Platforms.Build.0 = Release|Any CPU
 		{B6D067C1-E5AF-4E37-8D58-92CA53445400}.Release|x86.ActiveCfg = Release|Any CPU
 		{B6D067C1-E5AF-4E37-8D58-92CA53445400}.Release|x86.Build.0 = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|Mixed Platforms.ActiveCfg = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|Mixed Platforms.Build.0 = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|x86.Build.0 = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|Mixed Platforms.ActiveCfg = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|Mixed Platforms.Build.0 = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|x86.ActiveCfg = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|x86.Build.0 = Release|Any CPU
 		{1273D02F-6C5C-4752-86CE-99D504F6CFFA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{1273D02F-6C5C-4752-86CE-99D504F6CFFA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1273D02F-6C5C-4752-86CE-99D504F6CFFA}.Debug|Mixed Platforms.ActiveCfg = Debug|Any CPU

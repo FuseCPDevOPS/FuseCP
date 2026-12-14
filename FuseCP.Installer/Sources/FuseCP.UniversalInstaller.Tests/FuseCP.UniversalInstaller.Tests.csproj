@@ -12,6 +12,7 @@
     <ProjectReference Include="..\FuseCP.UniversalInstaller.Core\FuseCP.UniversalInstaller.Core.csproj" />
     <ProjectReference Include="..\FuseCP.UniversalInstaller.Runtime\FuseCP.UniversalInstaller.Runtime.csproj" />
     <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.Console\FuseCP.UniversalInstaller.UI.Console.csproj" />
+    <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Update.Core\FuseCP.Update.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="..\..\..\FuseCP\Tools\Install-ServerCertificateSigner.ps1">

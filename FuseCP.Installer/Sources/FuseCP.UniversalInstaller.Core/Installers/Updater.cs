@@ -20,6 +20,7 @@ using System.IO;
 using System.Text;
 using System.Diagnostics;
 using System.Threading.Tasks;
+using ReleaseCore = FuseCP.UniversalInstaller.Releases;
 
 namespace FuseCP.UniversalInstaller;  
 
@@ -150,9 +151,10 @@ public class Updater
 
 	private async Task DownloadAndUnzipFile(RemoteFile file, string destinationFile, string destPath)
 	{
+		var releases = Installer.Current.Releases;
 		try
 		{
-			await Releases.GetFileAndUnzipAsync(file, destinationFile, destPath, null, Progress);
+			await releases.GetFileAndUnzipAsync(file, destinationFile, destPath, null, Progress);
 		}
 		catch (Exception ex)
 		{
@@ -160,6 +162,10 @@ public class Updater
 				return;
 
 			throw;
+		}
+		finally
+		{
+			Installer.Current.Files = ReleaseCore.LastExtractedFileCount;
 		}
 	}
 

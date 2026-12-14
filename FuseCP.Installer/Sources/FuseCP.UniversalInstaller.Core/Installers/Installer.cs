@@ -539,12 +539,12 @@ public abstract partial class Installer
 	}
 	public bool RunSetup(ComponentInfo info, SetupActions action)
 	{
-		if (action == SetupActions.Install && info.IsInstalled)
+		if (action == SetupActions.Install && IsComponentInstalled(info))
 		{
 			UI.Current.ShowWarning(Global.Messages.ComponentIsAlreadyInstalled);
 			return false;
 		}
-		else if (action != SetupActions.Install && !info.IsInstalled)
+		else if (action != SetupActions.Install && !IsComponentInstalled(info))
 		{
 			UI.Current.ShowWarning(Global.Messages.ComponentIsNotInstalled);
 			return false;

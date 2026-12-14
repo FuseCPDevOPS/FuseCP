@@ -62,6 +62,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading;
 using System.Threading.Tasks;
+using ReleaseCore = FuseCP.UniversalInstaller.Releases;
 
 namespace FuseCP.UniversalInstaller.Core;
 
@@ -488,8 +489,22 @@ public class SetupLoader
 			throw new InvalidDataException("No installer package was specified.");
 		if (sourceFile.File.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) ||
 			sourceFile.File.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-			return Installer.Current.Releases.GetFileAndUnzipAsync(sourceFile, tmpFile, destPath, filter, progress, cancellationToken);
+			return DownloadAndExtractAsync(sourceFile, tmpFile, destPath, filter, progress, cancellationToken);
 		return Installer.Current.Releases.GetFileAsync(sourceFile, tmpFile, progress, cancellationToken);
+	}
+
+	private async Task DownloadAndExtractAsync(RemoteFile sourceFile, string tmpFile, string destPath,
+		Func<string, bool> filter, Action<long, long> progress, CancellationToken cancellationToken)
+	{
+		var releases = Installer.Current.Releases;
+		try
+		{
+			await releases.GetFileAndUnzipAsync(sourceFile, tmpFile, destPath, filter, progress, cancellationToken);
+		}
+		finally
+		{
+			Installer.Current.Files = ReleaseCore.LastExtractedFileCount;
+		}
 	}
 
 	private static void InitializeLocalStorage(string dataFolder, string tmpFolder)

@@ -210,7 +210,7 @@ namespace FuseCP.UniversalInstaller.Controls
                 //remove already installed components or components not available on this platform
                 foreach (var component in dsComponents.ToArray())
                 {
-                    if (component.IsInstalled || !component.IsAvailableOnPlatform) dsComponents.Remove(component);
+                    if (Installer.IsComponentInstalled(component) || !component.IsAvailableOnPlatform) dsComponents.Remove(component);
 				}
 
 				this.grdComponents.ClearSelection();

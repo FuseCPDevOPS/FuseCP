@@ -428,7 +428,7 @@ public class ReleaseRoutingTests
 		try
 		{
 			settings.Proxy = new ProxySettings { Address = "http://127.0.0.1:8123", Username = "user" };
-			using var handler = Releases.CreateHttpHandler(false);
+			using var handler = Releases.CreateHttpHandler(settings.Proxy, false);
 			Assert.IsFalse(handler.AllowAutoRedirect);
 			Assert.IsTrue(handler.UseProxy);
 			Assert.AreEqual("http://127.0.0.1:8123/", handler.Proxy.GetProxy(new Uri("https://download.fusecp.com/")).AbsoluteUri);

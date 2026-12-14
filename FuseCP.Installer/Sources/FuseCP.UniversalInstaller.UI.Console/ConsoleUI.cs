@@ -1497,7 +1497,7 @@ Password: [!ProxyPassword                           ]
 		//remove already installed components or components not available on this platform
 		foreach (var component in components.ToArray())
 		{
-			if (component.IsInstalled || !component.IsAvailableOnPlatform) components.Remove(component);
+			if (Installer.IsComponentInstalled(component) || !component.IsAvailableOnPlatform) components.Remove(component);
 			else
 			{
 				str.AppendLine($"[  {component.ComponentName}, {component.Version}  ]");

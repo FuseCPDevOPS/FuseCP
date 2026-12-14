@@ -26,22 +26,22 @@ namespace FuseCP.UniversalInstaller;
 
 public class Unzip
 {
-	public static CancellationTokenSource Cancel => Installer.Current.Cancel;
-	public static void UnzipFile(string zipFile, string destFolder, Func<string, bool> filter = null, Stream stream = null,
-		Action<long, long> progress = null)
+	public static int UnzipFile(string zipFile, string destFolder, Func<string, bool> filter = null, Stream stream = null,
+		Action<long, long> progress = null, CancellationToken cancellationToken = default)
 	{
-		if (zipFile.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)) Unzip7zFile(zipFile, destFolder, filter, stream, progress);
-		else UnzipZipFile(zipFile, destFolder, filter, stream, progress);
+		if (zipFile.EndsWith(".7z", StringComparison.OrdinalIgnoreCase))
+			return Unzip7zFile(zipFile, destFolder, filter, stream, progress, cancellationToken);
+		return UnzipZipFile(zipFile, destFolder, filter, stream, progress, cancellationToken);
 	}
-	public static void Unzip7zFile(string zipFile, string destFolder, Func<string, bool> filter = null, Stream stream = null,
-		Action<long, long> progress = null)
+	public static int Unzip7zFile(string zipFile, string destFolder, Func<string, bool> filter = null, Stream stream = null,
+		Action<long, long> progress = null, CancellationToken cancellationToken = default)
 	{
 		try
 		{
 			if (filter == null) filter = name => true;
 
-			Log.WriteStart("Unzipping file");
-			Log.WriteInfo(string.Format("Unzipping file \"{0}\" to the folder \"{1}\"", zipFile, destFolder));
+			UpdateLog.WriteStart("Unzipping file");
+			UpdateLog.WriteInfo(string.Format("Unzipping file \"{0}\" to the folder \"{1}\"", zipFile, destFolder));
 
 			using (var file = stream ?? new FileStream(zipFile, System.IO.FileMode.Open, FileAccess.Read))
 			using (var zip = SevenZipArchive.OpenArchive(file, new ReaderOptions { LeaveStreamOpen = stream != null }))
@@ -54,7 +54,7 @@ public class Unzip
 				var reader = zip.ExtractAllEntries();
 				while (reader.MoveToNextEntry())
 				{
-					if (Cancel.IsCancellationRequested) break;
+					if (cancellationToken.IsCancellationRequested) break;
 
 					if (filter(reader.Entry.Key))
 					{
@@ -78,29 +78,28 @@ public class Unzip
 					}
 				}
 
-				Installer.Current.Files = files;
-
 				progress?.Invoke(zipSize, zipSize);
-				Log.WriteEnd("Unzipped file");
+				UpdateLog.WriteEnd("Unzipped file");
+				return files;
 			}
 		}
 		catch (Exception ex)
 		{
 			if (ex is ThreadAbortException)
-				return;
+				return 0;
 
 			throw;
 		}
 	}
-	public static void UnzipZipFile(string zipFile, string destFolder, Func<string, bool> filter = null, Stream stream = null,
-		Action<long, long> progress = null)
+	public static int UnzipZipFile(string zipFile, string destFolder, Func<string, bool> filter = null, Stream stream = null,
+		Action<long, long> progress = null, CancellationToken cancellationToken = default)
 	{
 		try
 		{
 			if (filter == null) filter = name => true;
 
-			Log.WriteStart("Unzipping file");
-			Log.WriteInfo(string.Format("Unzipping file \"{0}\" to the folder \"{1}\"", zipFile, destFolder));
+			UpdateLog.WriteStart("Unzipping file");
+			UpdateLog.WriteInfo(string.Format("Unzipping file \"{0}\" to the folder \"{1}\"", zipFile, destFolder));
 
 			using (var file = stream ?? new FileStream(zipFile, System.IO.FileMode.Open, FileAccess.Read))
 			using (var zip = new ZipArchive(file))
@@ -115,7 +114,7 @@ public class Unzip
 
 				foreach (var entry in zip.Entries)
 				{
-					if (Cancel.IsCancellationRequested) break;
+					if (cancellationToken.IsCancellationRequested) break;
 
 					if (filter(entry.FullName))
 					{
@@ -140,17 +139,16 @@ public class Unzip
 					if (zipSize != 0) progress?.Invoke(unzipped, zipSize);
 				}
 
-				Installer.Current.Files = files;
-
 				progress?.Invoke(zipSize, zipSize);
 
-				Log.WriteEnd("Unzipped file");
+				UpdateLog.WriteEnd("Unzipped file");
+				return files;
 			}
 		}
 		catch (Exception ex)
 		{
 			if (ex is ThreadAbortException)
-				return;
+				return 0;
 			throw;
 		}
 	}

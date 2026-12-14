@@ -22,6 +22,7 @@ using System.Xml;
 using System.Xml.Linq;
 using FuseCP.EnterpriseServer.Data;
 using FuseCP.Providers.OS;
+using ReleaseCore = FuseCP.UniversalInstaller.Releases;
 
 namespace FuseCP.UniversalInstaller
 {
@@ -86,7 +87,9 @@ namespace FuseCP.UniversalInstaller
 		}
 
 		public const string GitHubUrl = "https://github.com/FuseCP/FuseCP";
- 		public GitHubReleases GitHub => new GitHubReleases(Settings.Installer.GitHubUrl ?? GitHubUrl);
-		public Releases Releases => new Releases();
+ 		public GitHubReleases GitHub => new GitHubReleases(Settings.Installer.GitHubUrl ?? GitHubUrl,
+ 			() => ReleaseCore.CreateHttpHandler(Settings.Installer.Proxy, true), Settings.Installer.IncludePrereleases);
+ 		public Releases Releases => new ReleaseCore(Settings.Installer, CreateReleaseSource,
+ 			ReleaseCore.LocalPackageTest, ReleaseCore.LocalPackageTest ? null : OfflineBundleDirectory, Cancel);
 	}
 }

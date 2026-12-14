@@ -13,7 +13,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-using FuseCP.Providers.OS;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -199,7 +198,7 @@ namespace FuseCP.UniversalInstaller
 	}
 	public class ComponentInfo : ComponentUpdateInfo
 	{
-		public static Platforms CurrentPlatform => OSInfo.IsWindows ? Platforms.Windows : Platforms.Unix;
+		public static Platforms CurrentPlatform => OperatingSystem.IsWindows() ? Platforms.Windows : Platforms.Unix;
 
 		public ComponentInfo(): base() { }
 	
@@ -250,32 +249,5 @@ namespace FuseCP.UniversalInstaller
 		}
 
 		public bool UsesNewInstaller => !InstallerPath.Equals("setup\\setup.dll", StringComparison.OrdinalIgnoreCase);
-		public bool IsInstalled
-		{
-			get
-			{
-				var componentCode = ComponentCode;
-				bool ret = false;
-				var installedComponents = new HashSet<string>();
-				foreach (var component in Installer.Current.Settings.Installer.InstalledComponents)
-				{
-					string code = component.ComponentCode;
-					installedComponents.Add(code);
-					if (code == componentCode)
-					{
-						ret = true;
-						break;
-					}
-				}
-				if (componentCode == "standalone")
-				{
-					if ((installedComponents.Contains("server") || installedComponents.Contains("serverunix")) &&
-						installedComponents.Contains("enterprise server") &&
-						installedComponents.Contains("portal"))
-						ret = true;
-				}
-				return ret;
-			}
-		}
 	}
 }

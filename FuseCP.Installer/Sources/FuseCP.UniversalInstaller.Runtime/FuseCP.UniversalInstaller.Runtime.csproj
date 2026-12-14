@@ -27,6 +27,7 @@
     <ItemGroup>
       <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Data\FuseCP.EnterpriseServer.Data.csproj" />
       <ProjectReference Include="..\FuseCP.UniversalInstaller.Core\FuseCP.UniversalInstaller.Core.csproj" />
+      <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Update.Core\FuseCP.Update.Core.csproj" />
     </ItemGroup>
 
     <ItemGroup>

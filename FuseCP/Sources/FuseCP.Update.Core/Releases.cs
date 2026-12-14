@@ -29,10 +29,11 @@ namespace FuseCP.UniversalInstaller;
 public class Releases
 {
 	public const string StableMirrorUrl = "https://download.fusecp.com/releases/";
-	private readonly InstallerSpecificSettings settings;
+	private readonly IReleaseSourceSettings settings;
 	private readonly Func<ReleaseSource, IReleaseSource> sourceFactory;
 	private readonly bool localPackageTest;
 	private readonly string offlineBundle;
+	private readonly CancellationTokenSource cancel;
 	private static bool offlineBundleAnnounced;
 
 	public static bool LocalPackageTest =>
@@ -43,16 +44,10 @@ public class Releases
 	public const string OfflineBundleNotice = "OFFLINE BUNDLE: packages are verified against the bundled release.json checksums only. " +
 		"Obtain the bundle from the official release and verify it against the published SHA256SUMS through a trusted channel.";
 
-	private static string InstallerDirectory => Path.GetDirectoryName(Installer.Current.GetEntryAssembly().Location);
-
 	/// <summary>
 	/// Returns the offline bundle folder selected with -offline[=&lt;path&gt;], the installer folder when
 	/// a release.json manifest sits next to the installer, or null when offline mode is not active.
 	/// </summary>
-	public static string OfflineBundleDirectory => GetOfflineBundleDirectory(Environment.GetCommandLineArgs(), InstallerDirectory);
-
-	public static bool OfflineBundleActive => !LocalPackageTest && OfflineBundleDirectory != null;
-
 	public static string GetOfflineBundleDirectory(string[] arguments, string installerDirectory)
 	{
 		ArgumentNullException.ThrowIfNull(arguments);
@@ -76,16 +71,21 @@ public class Releases
 		return OfflineBundleReleases.IsBundleDirectory(installerDirectory) ? Path.GetFullPath(installerDirectory) : null;
 	}
 
-	public Releases() : this(Installer.Current.Settings.Installer, CreateSource, LocalPackageTest,
-		LocalPackageTest ? null : OfflineBundleDirectory)
+	public Releases(IReleaseSourceSettings settings, Func<ReleaseSource, IReleaseSource> sourceFactory,
+		bool localPackageTest = false, string offlineBundle = null, CancellationTokenSource cancel = null)
 	{
+		this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+		this.sourceFactory = sourceFactory ?? throw new ArgumentNullException(nameof(sourceFactory));
+		this.localPackageTest = localPackageTest;
+		this.offlineBundle = offlineBundle;
+		this.cancel = cancel;
 		ValidateLocalTestOptions(localPackageTest, Environment.GetCommandLineArgs());
 		ValidateOfflineBundleOptions(offlineBundle, Environment.GetCommandLineArgs());
 		if (offlineBundle != null && !offlineBundleAnnounced)
 		{
 			offlineBundleAnnounced = true;
-			Log.WriteInfo($"Using offline release bundle: {offlineBundle}");
-			Log.WriteInfo(OfflineBundleNotice);
+			UpdateLog.WriteInfo($"Using offline release bundle: {offlineBundle}");
+			UpdateLog.WriteInfo(OfflineBundleNotice);
 		}
 	}
 
@@ -110,26 +110,6 @@ public class Releases
 			arg => arg.Equals("-local-setup-test", StringComparison.OrdinalIgnoreCase)))
 			throw new InvalidOperationException("The offline bundle cannot be combined with the unverified local setup option.");
 	}
-
-	public Releases(InstallerSpecificSettings settings, Func<ReleaseSource, IReleaseSource> sourceFactory,
-		bool localPackageTest = false, string offlineBundle = null)
-	{
-		this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
-		this.sourceFactory = sourceFactory ?? throw new ArgumentNullException(nameof(sourceFactory));
-		this.localPackageTest = localPackageTest;
-		this.offlineBundle = offlineBundle;
-	}
-
-	private static IReleaseSource CreateSource(ReleaseSource source) => LocalPackageTest
-		? LocalTestReleases.Create(Path.Combine(Path.GetDirectoryName(Installer.Current.GetEntryAssembly().Location), "TestRelease"))
-		: source switch
-	{
-		ReleaseSource.GitHub => Installer.Current.GitHub,
-		ReleaseSource.StableMirror => new StableMirrorReleases(new Uri(StableMirrorUrl),
-			new HttpClient(CreateHttpHandler(false)), ownsClient: true),
-		ReleaseSource.OfflineBundle => new OfflineBundleReleases(OfflineBundleDirectory ?? InstallerDirectory),
-		_ => throw new InvalidOperationException($"Unknown release source: {source}.")
-	};
 
 	private ReleaseSource SelectedReleaseSource =>
 		localPackageTest ? ReleaseSource.StableMirror :
@@ -159,7 +139,9 @@ public class Releases
 	public const int MB = 1024 * 1024;
 	public const long ChunkSize = 2 * MB;
 
-	public CancellationTokenSource Cancel => Installer.Current.Cancel;
+	public static int LastExtractedFileCount { get; private set; }
+
+	public CancellationToken Cancel => cancel?.Token ?? CancellationToken.None;
 
 	public static AsyncLock Lock = new AsyncLock();
 	public ComponentUpdateInfo GetComponentUpdate(string componentCode, string release)
@@ -206,21 +188,20 @@ public class Releases
 			return await source.GetReleaseFileInfoAsync(componentCode, version);
 		}
 	}
-	public static HttpClientHandler CreateHttpHandler(bool allowRedirects)
+	public static HttpClientHandler CreateHttpHandler(ProxySettings proxy, bool allowRedirects)
 	{
 		var handler = new HttpClientHandler { AllowAutoRedirect = allowRedirects };
-		var settings = Installer.Current.Settings.Installer.Proxy;
-		if (settings != null && !string.IsNullOrEmpty(settings.Address))
+		if (proxy != null && !string.IsNullOrEmpty(proxy.Address))
 		{
-			var proxy = new WebProxy(settings.Address, false);
-			if (!string.IsNullOrEmpty(settings.Username))
-				proxy.Credentials = new NetworkCredential(settings.Username, settings.Password);
-			handler.Proxy = proxy;
+			var webProxy = new WebProxy(proxy.Address, false);
+			if (!string.IsNullOrEmpty(proxy.Username))
+				webProxy.Credentials = new NetworkCredential(proxy.Username, proxy.Password);
+			handler.Proxy = webProxy;
 			handler.UseProxy = true;
 		}
 		return handler;
 	}
-	HttpClientHandler ProxyHandler() => CreateHttpHandler(true);
+	HttpClientHandler ProxyHandler() => CreateHttpHandler(settings.Proxy, true);
 	public async Task<long> DownloadFileChunkAsync(string url, long offset, long length, byte[] buffer)
 	{
 		if (length <= 0) return 0;
@@ -299,8 +280,7 @@ public class Releases
 		await DownloadVerifiedFileAsync(destinationFile, sha256, download);
 		if (string.IsNullOrEmpty(destinationPath)) destinationPath = Path.GetDirectoryName(Path.GetFullPath(destinationFile));
 		Directory.CreateDirectory(destinationPath);
-		Unzip.UnzipFile(destinationFile, destinationPath, filter, progress: progress);
-		Installer.Current.Cancel.Token.ThrowIfCancellationRequested();
+		LastExtractedFileCount = Unzip.UnzipFile(destinationFile, destinationPath, filter, progress: progress);
 	}
 
 	public async Task GetFileAsync(RemoteFile file, string destinationFile, Action<long, long> progress = null,
@@ -308,7 +288,7 @@ public class Releases
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Installer.Current.Cancel.Token, cancellationToken);
+			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancel?.Token ?? CancellationToken.None, cancellationToken);
 			cancellation.Token.ThrowIfCancellationRequested();
 			var selected = SelectedReleaseSource;
 			EnsureSelectedSource(file, selected);
@@ -321,7 +301,7 @@ public class Releases
 	{
 		using (var alock = await Lock.LockAsync())
 		{
-			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Installer.Current.Cancel.Token, cancellationToken);
+			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancel?.Token ?? CancellationToken.None, cancellationToken);
 			cancellation.Token.ThrowIfCancellationRequested();
 			var selected = SelectedReleaseSource;
 			EnsureSelectedSource(file, selected);
@@ -333,7 +313,7 @@ public class Releases
 			{
 				if (string.IsNullOrEmpty(destinationPath)) destinationPath = Path.GetDirectoryName(Path.GetFullPath(destinationFile));
 				Directory.CreateDirectory(destinationPath);
-				Unzip.UnzipFile(destinationFile, destinationPath, filter, progress: progress);
+				LastExtractedFileCount = Unzip.UnzipFile(destinationFile, destinationPath, filter, progress: progress, cancellationToken: cancellation.Token);
 				cancellation.Token.ThrowIfCancellationRequested();
 			}
 		}

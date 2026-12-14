@@ -338,7 +338,7 @@ public class SeekableDownloadStream : System.IO.Stream
 				var size = Buffer.Length / MB;
 				var totalTime = (DateTime.Now - Start).TotalSeconds;
 				var download = DownloadTime.TotalSeconds;
-				Log.Write($"Downloaded {size} MB at {((double)size) / download} MB/s, unpack speed {(double)size / totalTime} MB/s");
+				UpdateLog.Write($"Downloaded {size} MB at {((double)size) / download} MB/s, unpack speed {(double)size / totalTime} MB/s");
 				Buffer.Dispose();
 				try
 				{

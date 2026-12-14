@@ -291,6 +291,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.Setup.Legacy", "Fuse
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.UniversalInstaller.Core", "FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\FuseCP.UniversalInstaller.Core.csproj", "{5C0004E4-D68F-4EDE-9921-861E3D10044E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.Update.Core", "FuseCP\Sources\FuseCP.Update.Core\FuseCP.Update.Core.csproj", "{9003F27B-20D9-45F1-9B51-0F78BBF0042C}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.Installer.Core", "FuseCP.Installer\Sources\FuseCP.Installer.Core\FuseCP.Installer.Core.csproj", "{F093D4E3-F4CE-4CD6-B416-932FA3B2BA78}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.Setup", "FuseCP.Installer\Sources\FuseCP.Setup\FuseCP.Setup.csproj", "{D1F8EC32-FAE7-4DED-AF70-039F29943372}"
@@ -1691,6 +1693,18 @@ Global
 		{5C0004E4-D68F-4EDE-9921-861E3D10044E}.Release|x64.Build.0 = Release|Any CPU
 		{5C0004E4-D68F-4EDE-9921-861E3D10044E}.Release|x86.ActiveCfg = Release|Any CPU
 		{5C0004E4-D68F-4EDE-9921-861E3D10044E}.Release|x86.Build.0 = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|x64.Build.0 = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Debug|x86.Build.0 = Debug|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|x64.ActiveCfg = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|x64.Build.0 = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|x86.ActiveCfg = Release|Any CPU
+		{9003F27B-20D9-45F1-9B51-0F78BBF0042C}.Release|x86.Build.0 = Release|Any CPU
 		{F093D4E3-F4CE-4CD6-B416-932FA3B2BA78}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{F093D4E3-F4CE-4CD6-B416-932FA3B2BA78}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F093D4E3-F4CE-4CD6-B416-932FA3B2BA78}.Debug|x64.ActiveCfg = Debug|Any CPU

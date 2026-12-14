@@ -18,7 +18,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
 using FuseCP.Providers.OS;
 using FuseCP.EnterpriseServer.Data;
 
@@ -174,18 +173,7 @@ namespace FuseCP.UniversalInstaller
 		public override string ComponentCode => Global.StandaloneServer.ComponentCode;
 		public override string ComponentName => Global.StandaloneServer.ComponentName;
 	}
-	public class ProxySettings
-	{
-		public string Address { get; set; }
-		public string Username { get; set; }
-		public string Password { get; set; }
-
-	}
-
-	[JsonConverter(typeof(StringEnumConverter))]
-	public enum ReleaseSource { GitHub, StableMirror, OfflineBundle }
-
-	public class InstallerSpecificSettings
+	public class InstallerSpecificSettings : IReleaseSourceSettings
 	{
 		public List<ComponentInfo> InstalledComponents { get; set; } = new List<ComponentInfo>();
 		public bool OldConfigImported { get; set; } = false;

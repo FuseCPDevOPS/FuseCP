@@ -43,25 +43,31 @@ namespace FuseCP.UniversalInstaller
 
 		const string ApplicationId = "FuseCPInstaller";
 		private readonly Func<HttpClient> createAssetClient;
+		private readonly bool includePrereleases;
 		private readonly IDisposable ownedConnectionClient;
 		public string Url { get; set; } 
 		public string Owner => new Uri(Url).AbsolutePath.Split('/').Skip(1).FirstOrDefault();
 		public string Repo => new Uri(Url).AbsolutePath.Split('/').Skip(2).FirstOrDefault();
 		private static Platforms CurrentPlatform => ComponentInfo.CurrentPlatform;
-		public GitHubReleases(string url) : this(url,
-			new Octokit.Internal.HttpClientAdapter(() => Releases.CreateHttpHandler(true))) { }
+		public GitHubReleases(string url) : this(url, () => Releases.CreateHttpHandler(null, true), false) { }
 
-		private GitHubReleases(string url, Octokit.Internal.HttpClientAdapter adapter) : this(url,
-			new Connection(new ProductHeaderValue(ApplicationId), adapter),
-			() => new HttpClient(Releases.CreateHttpHandler(true)))
+		public GitHubReleases(string url, Func<HttpClientHandler> createHandler, bool includePrereleases) : this(url,
+			new Octokit.Internal.HttpClientAdapter(createHandler),
+			() => new HttpClient(createHandler()), includePrereleases) { }
+
+		private GitHubReleases(string url, Octokit.Internal.HttpClientAdapter adapter, Func<HttpClient> createAssetClient,
+			bool includePrereleases) : this(url, new Connection(new ProductHeaderValue(ApplicationId), adapter),
+			createAssetClient, includePrereleases)
 		{
 			ownedConnectionClient = adapter;
 		}
 
-		public GitHubReleases(string url, IConnection connection, Func<HttpClient> createAssetClient) : base(connection)
+		public GitHubReleases(string url, IConnection connection, Func<HttpClient> createAssetClient,
+			bool includePrereleases = false) : base(connection)
 		{
 			Url = url;
 			this.createAssetClient = createAssetClient ?? throw new ArgumentNullException(nameof(createAssetClient));
+			this.includePrereleases = includePrereleases;
 		}
 		public void Dispose() => ownedConnectionClient?.Dispose();
 
@@ -121,7 +127,7 @@ namespace FuseCP.UniversalInstaller
 
 		public async Task<Release> GetLatestAsync()
 		{
-			return SelectLatest(await GetAllAsync(), Installer.Current.Settings.Installer.IncludePrereleases);
+			return SelectLatest(await GetAllAsync(), includePrereleases);
 		}
 		public async Task<Release> GetReleaseAsync(string release)
 		{
