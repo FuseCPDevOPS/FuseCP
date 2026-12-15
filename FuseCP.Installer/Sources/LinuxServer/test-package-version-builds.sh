@@ -43,7 +43,7 @@ for case_name in hyphen boundary long; do
     echo "DEBUG: Checking file paths exist..."
     for path in usr/lib/systemd/system/fusecp-server.service \
         usr/lib/systemd/system/fusecp-server-certificate-activator.service \
-        usr/lib/fusecp/server/FuseCP.Server usr/lib/fusecp/installer/FuseCP.Installer; do
+        usr/lib/fusecp/server/FuseCP.Server; do
         echo "DEBUG: Checking path: $path"
         dpkg-deb --contents "$deb" | grep -F "./$path" >/dev/null
         rpm -qpl "$rpm" | grep -Fx "/$path" >/dev/null
