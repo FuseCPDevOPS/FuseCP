@@ -34,7 +34,11 @@ dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Server/FuseCP.Server.cspr
 
 python3 "$source_root/LinuxServer/test-package-versions.py"
 bash "$source_root/LinuxServer/test-package-version-builds.sh" "$work/package-version-tests"
+
+echo "DEBUG: About to run test-live-certificate.sh"
+echo "DEBUG:   server path: $server/FuseCP.Server"
 sudo bash "$source_root/LinuxServer/test-live-certificate.sh" "$server/FuseCP.Server"
+echo "DEBUG: test-live-certificate.sh completed successfully"
 
 # Debug logging to help diagnose argument passing issues
 echo "DEBUG: Calling build-packages.sh with arguments:"
