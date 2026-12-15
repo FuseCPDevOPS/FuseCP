@@ -33,7 +33,9 @@ dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Server/FuseCP.Server.cspr
     --configuration Release --runtime linux-x64 --self-contained true --output "$server"
 
 python3 "$source_root/LinuxServer/test-package-versions.py"
+echo "DEBUG: test-package-versions.py completed"
 bash "$source_root/LinuxServer/test-package-version-builds.sh" "$work/package-version-tests"
+echo "DEBUG: test-package-version-builds.sh completed"
 
 echo "DEBUG: About to run test-live-certificate.sh"
 echo "DEBUG:   server path: $server/FuseCP.Server"
