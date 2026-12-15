@@ -34,14 +34,23 @@ for case_name in hyphen boundary long; do
     deb="$fixture/packages/fusecp-server_${filename_version}_amd64.deb"
     rpm="$fixture/packages/fusecp-server_${filename_version}_x86_64.rpm"
     expected=$(bash "$source_dir/package-version.sh" "$version")
+    
+    echo "DEBUG: Checking version fields..."
     test "$(dpkg-deb --field "$deb" Version)" = "$expected"
     test "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$rpm")" = "$expected-1"
+    echo "DEBUG: Version fields OK"
+    
+    echo "DEBUG: Checking file paths exist..."
     for path in usr/lib/systemd/system/fusecp-server.service \
         usr/lib/systemd/system/fusecp-server-certificate-activator.service \
         usr/lib/fusecp/server/FuseCP.Server usr/lib/fusecp/installer/FuseCP.Installer; do
+        echo "DEBUG: Checking path: $path"
         dpkg-deb --contents "$deb" | grep -F "./$path" >/dev/null
         rpm -qpl "$rpm" | grep -Fx "/$path" >/dev/null
     done
+    echo "DEBUG: File paths OK"
+    
+    echo "DEBUG: Checking no Enterprise files present..."
     if dpkg-deb --contents "$deb" | grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp'; then
         echo "Server package contains Enterprise signer or configuration files." >&2
         exit 1
@@ -50,10 +59,14 @@ for case_name in hyphen boundary long; do
         echo "Server RPM contains Enterprise signer or configuration files." >&2
         exit 1
     fi
+    echo "DEBUG: No Enterprise files OK"
+    
+    echo "DEBUG: Checking file permissions..."
     dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rw-r--r-- .* ./usr/lib/systemd/system/fusecp-server-certificate-activator.service$'
     dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rwxr-xr-x .* ./usr/lib/fusecp/server/FuseCP.Server$'
     rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rw-r--r-- /usr/lib/systemd/system/fusecp-server-certificate-activator.service' >/dev/null
     rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rwxr-xr-x /usr/lib/fusecp/server/FuseCP.Server' >/dev/null
+    echo "DEBUG: File permissions OK"
 done
 
 echo "Verified native package metadata, Enterprise signer exclusion, and prerelease filename boundaries."
