@@ -86,12 +86,12 @@
         <Content Update="appsettings.json">
             <CopyToPublishDirectory>Never</CopyToPublishDirectory>
         </Content>
-        <None Update="Web.config">
+        <Content Update="Web.config">
             <CopyToPublishDirectory>Never</CopyToPublishDirectory>
-        </None>
-        <None Update="WsePolicyCache.Config">
+        </Content>
+        <Content Update="WsePolicyCache.Config">
             <CopyToPublishDirectory>Never</CopyToPublishDirectory>
-        </None>
+        </Content>
     </ItemGroup>
 
     <ItemGroup>
