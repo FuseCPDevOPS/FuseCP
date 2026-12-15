@@ -29,7 +29,7 @@ for case_name in hyphen boundary long; do
         filename_version=$(printf '%s' "$version" | sha256sum)
         filename_version=${filename_version%% *}
     fi
-    bash "$source_dir/build-packages.sh" "$version" "$fixture/server" "$fixture/installer" \
+    bash "$source_dir/build-packages.sh" "$version" "$fixture/server" \
         "$fixture/build-$case_name" "$fixture/packages"
     deb="$fixture/packages/fusecp-server_${filename_version}_amd64.deb"
     rpm="$fixture/packages/fusecp-server_${filename_version}_x86_64.rpm"
