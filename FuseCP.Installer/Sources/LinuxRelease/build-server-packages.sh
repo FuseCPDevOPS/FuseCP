@@ -34,6 +34,7 @@ dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Server/FuseCP.Server.cspr
 
 python3 "$source_root/LinuxServer/test-package-versions.py"
 echo "DEBUG: test-package-versions.py completed"
+echo "DEBUG: Starting test-package-version-builds.sh"
 bash "$source_root/LinuxServer/test-package-version-builds.sh" "$work/package-version-tests"
 echo "DEBUG: test-package-version-builds.sh completed"
 
