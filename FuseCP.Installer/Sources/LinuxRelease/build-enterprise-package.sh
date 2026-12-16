@@ -83,6 +83,18 @@ for executable in \
     if [ -f "$executable" ]; then chmod 755 "$executable"; fi
 done
 
+# Bundle the provisioning script and the idempotent PostgreSQL schema script so
+# the maintainer scripts can fully provision a fresh host. The schema script is
+# the canonical generated copy; fail the build if it drifted from the copy that
+# the EF migrations tooling regenerates.
+sql_src="$repository_root/FuseCP/Database/install.postgresql.sql"
+sql_mig="$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/PostgreSql/install.postgresql.sql"
+[ -f "$sql_src" ] || { echo "Missing $sql_src." >&2; exit 1; }
+[ -f "$sql_mig" ] || { echo "Missing $sql_mig." >&2; exit 1; }
+cmp -s "$sql_src" "$sql_mig" || { echo "install.postgresql.sql copies differ; regenerate the migration script." >&2; exit 1; }
+install -m 644 "$sql_src" "$payload/usr/lib/fusecp/enterprise/install.postgresql.sql"
+install -m 755 "$script_dir/provision-enterprise.sh" "$payload/usr/lib/fusecp/enterprise/provision-enterprise.sh"
+
 cat > "$payload/usr/lib/systemd/system/fusecp-enterpriseserver.service" <<'EOF'
 [Unit]
 Description=FuseCP Enterprise Server
@@ -122,9 +134,59 @@ Description: FuseCP Enterprise Server
  Core business logic and management server for FuseCP hosting control panel.
 EOF
 
-for hook in preinst postinst prerm postrm; do
-    printf '#!/bin/sh\nset -eu\n' > "$deb/DEBIAN/$hook"
-done
+cat > "$deb/DEBIAN/preinst" <<'EOF'
+#!/bin/sh
+set -eu
+# Provisioning happens in postinst, after the new payload is unpacked in place.
+exit 0
+EOF
+
+cat > "$deb/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -eu
+case "$1" in
+    configure)
+        # $2 is the previously installed version; empty on a first install.
+        if [ -z "${2:-}" ]; then
+            /usr/lib/fusecp/enterprise/provision-enterprise.sh configure fresh
+        else
+            /usr/lib/fusecp/enterprise/provision-enterprise.sh configure upgrade
+        fi
+        ;;
+    abort-upgrade|abort-install|disappear)
+        # Provisioning is additive and idempotent; nothing to roll back.
+        ;;
+    *)
+        echo "postinst: unknown action '$1'" >&2
+        exit 1
+        ;;
+esac
+exit 0
+EOF
+
+cat > "$deb/DEBIAN/prerm" <<'EOF'
+#!/bin/sh
+set -eu
+case "$1" in
+    remove)
+        # Best effort: stop and disable the service so removed files are not
+        # kept in use. The database, role, account, and drop-ins are kept.
+        /usr/lib/fusecp/enterprise/provision-enterprise.sh remove || true
+        ;;
+    *)
+        ;;
+esac
+exit 0
+EOF
+
+cat > "$deb/DEBIAN/postrm" <<'EOF'
+#!/bin/sh
+set -eu
+# Data (database, role, service account, configuration drop-ins) is intentionally
+# kept after removal or purge so nothing is lost; removing it is an explicit
+# administrative decision.
+exit 0
+EOF
 chmod 755 "$deb/DEBIAN/"{preinst,postinst,prerm,postrm}
 dpkg-deb --root-owner-group -Zzstd -z6 --build "$deb" "$deb_file"
 
@@ -152,11 +214,25 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 %dir /usr/lib/fusecp
 %dir /usr/lib/fusecp/enterprise
 /usr/lib/fusecp/enterprise/bin_dotnet
+/usr/lib/fusecp/enterprise/provision-enterprise.sh
+/usr/lib/fusecp/enterprise/install.postgresql.sql
 /usr/lib/systemd/system/fusecp-enterpriseserver.service
 /usr/local/sbin/fusecp-certificate-signer-setup
 %dir /var/lib/fusecp
 %dir /var/lib/fusecp/enterprise
 %dir /var/lib/fusecp/certificate-authority
+
+%post
+if [ "\$1" = "1" ]; then
+    /usr/lib/fusecp/enterprise/provision-enterprise.sh configure fresh
+else
+    /usr/lib/fusecp/enterprise/provision-enterprise.sh configure upgrade
+fi
+
+%preun
+if [ "\$1" = "0" ]; then
+    /usr/lib/fusecp/enterprise/provision-enterprise.sh remove
+fi
 EOF
 
 rpmbuild --define "_topdir $top" --define "_fusecp_payload $payload" \

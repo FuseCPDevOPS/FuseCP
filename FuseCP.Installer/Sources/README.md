@@ -106,6 +106,21 @@ the signer unit and root-required setup command at
 `/usr/local/sbin/fusecp-certificate-signer-setup`. The signer unit is disabled
 and stopped; setup does not create CA state or start/enable the signer.
 
+The Linux Enterprise deb/rpm packages are self-provisioning from their package
+hooks: `postinst` runs the bundled `LinuxRelease/provision-enterprise.sh`
+(`configure fresh` on a first install, `configure upgrade` otherwise) and `prerm`
+runs `remove`. `configure` is idempotent — it creates the `fusecp-enterprise`
+system account and group and the runtime directories, creates the PostgreSQL role
+and `FuseCP` database when absent, loads the bundled `install.postgresql.sql` only
+into an empty database (pending migrations belong to the installer upgrade flow,
+never to this script), writes default systemd drop-ins only when missing, then
+enables `fusecp-enterpriseserver.service`, starting it only on a fresh install so
+an upgrade leaves a running service untouched. `remove` stops and disables the
+service but preserves the database, role, account, and drop-ins. Re-running
+install, upgrade, or repair is safe. The default `EnterpriseServer__EncryptionEnabled=false`
+drop-in is a bootstrap convenience; production hosts should enable encryption and
+set a `CryptoKey`.
+
 The signer and Enterprise service must run on the same Linux host. The installer
 source now stages signer and recovery code from the selected, checksum-verified
 full package into separate protected runtimes. Fresh Enterprise/embedded Portal
