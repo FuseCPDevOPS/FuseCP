@@ -109,7 +109,9 @@ Description=FuseCP Enterprise Server
 After=network.target postgresql.service
 
 [Service]
-Type=notify
+# Type=simple: the Enterprise binary does not send an sd_notify READY
+# message, so Type=notify would time out every start.
+Type=simple
 User=fusecp-enterprise
 Group=fusecp-enterprise
 WorkingDirectory=/usr/lib/fusecp/enterprise/bin_dotnet
