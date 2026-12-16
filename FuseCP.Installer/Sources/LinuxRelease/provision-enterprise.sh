@@ -198,14 +198,86 @@ load_schema() {
     return 0
 }
 
+# Generates a CryptoKey with the length and alphabet the Windows installer
+# uses (Cryptor.GetRandomString(20)).
+generate_crypto_key() {
+    tr -dc 'abcdefghjklmnpqrstwxyz0123456789' < /dev/urandom 2>/dev/null | head -c 20
+}
+
+# Derives the AES-256 key and IV the way Cryptor.Encryptor() does.
+# PasswordDeriveBytes is not PBKDF2; it is the legacy PKCS#5-style derivation:
+#   base = SHA1^99(password || salt)          (salt = ASCII decimal length)
+#   b0   = SHA1(base)                         (block prefix 0 writes no digits)
+#   b1   = SHA1("1" || base)
+#   b2   = SHA1("2" || base)
+#   key  = b0[0:20] || b1[0:12]
+#   iv   = b0[8:16] || b2[0:8]                (historical GetBytes quirk)
+# Emits 96 hex characters (64 key + 32 IV). Requires OpenSSL; always call in
+# an if-condition so a failing derivation is reported, not fatal.
+derive_aes_key_iv() {
+    command -v openssl >/dev/null 2>&1 || return 1
+    (
+        tmpdir=
+        trap 'if [ -n "${tmpdir:-}" ]; then rm -rf "$tmpdir"; fi' EXIT
+        tmpdir=$(mktemp -d) || exit 1
+
+        key=$1
+        # salt is the ASCII decimal length of the key, e.g. "20".
+        printf '%s%s' "$key" "${#key}" > "$tmpdir/in"
+        openssl dgst -sha1 -binary "$tmpdir/in" > "$tmpdir/base" || exit 1
+        # ComputeBaseValue then applies SHA1 98 more times (iterations=100).
+        i=1
+        while [ "$i" -lt 99 ]; do
+            openssl dgst -sha1 -binary "$tmpdir/base" > "$tmpdir/new" || exit 1
+            mv "$tmpdir/new" "$tmpdir/base"
+            i=$((i + 1))
+        done
+
+        openssl dgst -sha1 -binary "$tmpdir/base" > "$tmpdir/b0" || exit 1
+        printf '1' > "$tmpdir/in"
+        cat "$tmpdir/base" >> "$tmpdir/in"
+        openssl dgst -sha1 -binary "$tmpdir/in" > "$tmpdir/b1" || exit 1
+        printf '2' > "$tmpdir/in"
+        cat "$tmpdir/base" >> "$tmpdir/in"
+        openssl dgst -sha1 -binary "$tmpdir/in" > "$tmpdir/b2" || exit 1
+
+        { head -c 20 "$tmpdir/b0"; head -c 12 "$tmpdir/b1"; } > "$tmpdir/key"
+        { tail -c +9 "$tmpdir/b0" | head -c 8; head -c 8 "$tmpdir/b2"; } > "$tmpdir/iv"
+
+        key_hex=$(od -An -tx1 -v "$tmpdir/key" | tr -d ' \n')
+        iv_hex=$(od -An -tx1 -v "$tmpdir/iv" | tr -d ' \n')
+        printf '%s%s' "$key_hex" "$iv_hex"
+    )
+}
+
+# Reproduces Cryptor.Encrypt(): AES-256-CBC/PKCS7 over the UTF-8 value with
+# the derived key/IV, emitted as "!" + Base64. Sets encrypt_out on success;
+# returns non-zero when the tooling is unavailable or derivation fails.
+encrypt_password() {
+    key=$1
+    value=$2
+    derived=$(derive_aes_key_iv "$key") || return 1
+    [ ${#derived} -eq 96 ] || return 1
+    key_hex=$(printf '%s' "$derived" | cut -c1-64)
+    iv_hex=$(printf '%s' "$derived" | cut -c65-96)
+    cipher=$(printf '%s' "$value" | openssl enc -aes-256-cbc \
+        -K "$key_hex" -iv "$iv_hex" -base64 -A 2>/dev/null)
+    [ -n "$cipher" ] || return 1
+    encrypt_out="!$cipher"
+}
+
 # Generates a random password for the built-in serveradmin account on a fresh
 # install. The schema seed leaves the password empty and the portal accepts an
 # empty password while the stored one is empty, so a password must be set
-# before the service is reachable. The generated password is stored in the
-# database (plaintext, consistent with EncryptionEnabled=false), written to a
-# root-only file, and echoed to the install console. It is never stored in
-# debconf. The update is guarded on the stored password being empty, so a
-# re-run or an administrator-set password is never overwritten.
+# before the service is reachable. A CryptoKey is generated and the password
+# is encrypted the same way Cryptor.Encrypt does, so the portal decrypts it at
+# login; the key is written to the configuration drop-in by the caller and to
+# /etc/fusecp/crypto-key for backup. When the encryption tooling is unavailable
+# the password is stored unencrypted and crypto_key is left empty, which keeps
+# EncryptionEnabled=false. The password itself is written to a root-only file
+# and echoed to the install console; it is never stored in debconf. The update
+# is guarded on the stored password being empty, so a re-run or an
+# administrator-set password is never overwritten.
 bootstrap_serveradmin_password() {
     [ "$mode" = fresh ] || return 0
 
@@ -272,15 +344,31 @@ bootstrap_serveradmin_password() {
         return 0
     fi
 
+    # Encrypt the password with a generated CryptoKey the same way
+    # Cryptor.Encrypt does. crypto_key is consumed by the configuration
+    # drop-in writer below; an empty value keeps EncryptionEnabled=false.
+    crypto_key=$(generate_crypto_key)
+    stored_password=
+    if [ -n "$crypto_key" ] && command -v openssl >/dev/null 2>&1; then
+        if encrypt_password "$crypto_key" "$password"; then
+            stored_password=$encrypt_out
+        fi
+    fi
+    if [ -z "$stored_password" ]; then
+        crypto_key=
+        stored_password=$password
+        log "warning: encryption tooling unavailable; storing the serveradmin password unencrypted"
+    fi
+
     case "$DB_TYPE" in
         postgresql-local|postgresql-remote)
-            sql="UPDATE \"Users\" SET \"Password\" = '$password' WHERE \"UserID\" = 1 AND (\"Password\" IS NULL OR \"Password\" = '');"
+            sql="UPDATE \"Users\" SET \"Password\" = '$stored_password' WHERE \"UserID\" = 1 AND (\"Password\" IS NULL OR \"Password\" = '');"
             ;;
         mysql|mariadb|sqlite)
-            sql="UPDATE Users SET Password = '$password' WHERE UserID = 1 AND (Password IS NULL OR Password = '');"
+            sql="UPDATE Users SET Password = '$stored_password' WHERE UserID = 1 AND (Password IS NULL OR Password = '');"
             ;;
         sqlserver)
-            sql="UPDATE [dbo].[Users] SET [Password] = '$password' WHERE [UserID] = 1 AND ([Password] IS NULL OR [Password] = '');"
+            sql="UPDATE [dbo].[Users] SET [Password] = '$stored_password' WHERE [UserID] = 1 AND ([Password] IS NULL OR [Password] = '');"
             ;;
     esac
 
@@ -322,6 +410,11 @@ bootstrap_serveradmin_password() {
     chmod 600 /etc/fusecp/serveradmin-password
     log "serveradmin password written to /etc/fusecp/serveradmin-password"
     log "serveradmin password: $password"
+    if [ -n "$crypto_key" ]; then
+        printf '%s\n' "$crypto_key" > /etc/fusecp/crypto-key
+        chmod 600 /etc/fusecp/crypto-key
+        log "CryptoKey stored in the configuration drop-in and /etc/fusecp/crypto-key; back it up, encrypted data is unrecoverable without it"
+    fi
 }
 
 configure() {
@@ -384,12 +477,22 @@ configure() {
         log "warning: continuing despite the failed schema load"
     fi
 
-    # 4. serveradmin password (fresh installs only; never overwrites a set one).
-    bootstrap_serveradmin_password
+    # 4. serveradmin password (fresh installs only; never overwrites a set
+    #    one). Encryption is only used when this run also writes the
+    #    configuration drop-in, so the CryptoKey and the stored password
+    #    always agree.
+    crypto_key=
+    if [ "$mode" = fresh ]; then
+        if [ -f "$DROPIN_DIR/50-configuration.conf" ]; then
+            log "warning: configuration drop-in already exists; serveradmin password bootstrap skipped (set the password manually if the account is still empty)"
+        else
+            bootstrap_serveradmin_password
+        fi
+    fi
 
     # 5. Default configuration drop-ins. Only written when absent, so existing
     #    administrator configuration is never overwritten. The connection string
-    #    may embed a password, so the drop-in is restricted to root.
+    #    and the CryptoKey may embed secrets, so the drop-ins are root-only.
     conn_string=$(build_connection_string)
     if [ ! -f "$DROPIN_DIR/50-connectionstring.conf" ]; then
         mkdir -p "$DROPIN_DIR"
@@ -399,12 +502,23 @@ configure() {
     fi
     if [ ! -f "$DROPIN_DIR/50-configuration.conf" ]; then
         mkdir -p "$DROPIN_DIR"
-        cat > "$DROPIN_DIR/50-configuration.conf" <<'CONF'
+        if [ -n "$crypto_key" ]; then
+            cat > "$DROPIN_DIR/50-configuration.conf" <<CONF
+[Service]
+Environment=EnterpriseServer__EncryptionEnabled=true
+Environment=EnterpriseServer__CryptoKey=$crypto_key
+Environment=EnterpriseServer__WebApplicationPath=/usr/lib/fusecp/enterprise/WebApplications
+Environment=EnterpriseServer__ServerRequestTimeout=3600
+CONF
+        else
+            cat > "$DROPIN_DIR/50-configuration.conf" <<'CONF'
 [Service]
 Environment=EnterpriseServer__EncryptionEnabled=false
 Environment=EnterpriseServer__WebApplicationPath=/usr/lib/fusecp/enterprise/WebApplications
 Environment=EnterpriseServer__ServerRequestTimeout=3600
 CONF
+        fi
+        chmod 600 "$DROPIN_DIR/50-configuration.conf"
         log "wrote default configuration drop-in 50-configuration.conf"
     fi
 

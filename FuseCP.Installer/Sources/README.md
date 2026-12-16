@@ -120,16 +120,20 @@ group and the runtime directories, bootstraps the local PostgreSQL role and
 database when that engine is selected (managed engines are only probed), loads
 the matching bundled `install.<engine>.sql` schema only into an empty database
 (the SQLite bootstrap refuses to overwrite an existing database file), generates
-a random password for the built-in `serveradmin` account on a fresh install
-(stored in the database and written to `/etc/fusecp/serveradmin-password`,
-root-only, and echoed to the install console; an existing password is never
-overwritten), writes default systemd drop-ins only when missing, then enables
-`fusecp-enterpriseserver.service`, starting it only on a fresh install so an
-upgrade leaves a running service untouched. `remove` stops and disables the
-service but preserves the database, role, account, and drop-ins. Re-running
-install, upgrade, or repair is safe. The default `EnterpriseServer__EncryptionEnabled=false`
-drop-in is a bootstrap convenience; production hosts should enable encryption and
-set a `CryptoKey`.
+a random password for the built-in `serveradmin` account on a fresh install and
+encrypts it the same way `Cryptor.Encrypt` does with a newly generated
+`CryptoKey` (the password is written to `/etc/fusecp/serveradmin-password`, the
+`CryptoKey` to `/etc/fusecp/crypto-key`, both root-only; the plaintext password
+is echoed to the install console; an existing password is never overwritten).
+The configuration drop-in then enables `EnterpriseServer__EncryptionEnabled`
+and carries the `CryptoKey`, so the portal decrypts the stored password at
+login; when the OpenSSL tooling is unavailable the password is stored
+unencrypted and encryption stays disabled. It writes default systemd drop-ins
+only when missing, then enables `fusecp-enterpriseserver.service`, starting it
+only on a fresh install so an upgrade leaves a running service untouched.
+`remove` stops and disables the service but preserves the database, role,
+account, and drop-ins. Re-running install, upgrade, or repair is safe. Back up
+`/etc/fusecp/crypto-key`: encrypted data is unrecoverable without it.
 
 The signer and Enterprise service must run on the same Linux host. The installer
 source now stages signer and recovery code from the selected, checksum-verified
