@@ -135,6 +135,16 @@ only on a fresh install so an upgrade leaves a running service untouched.
 account, and drop-ins. Re-running install, upgrade, or repair is safe. Back up
 `/etc/fusecp/crypto-key`: encrypted data is unrecoverable without it.
 
+Secret isolation is enforced at every layer: the Enterprise and Portal builds
+fail if secret-bearing config files (`appsettings*.json`, `Web.config`,
+`WsePolicyCache.Config`) or credential-looking values land in the publish
+output (the Server package has an equivalent guard); Enterprise runtime
+secrets live in root-only systemd drop-ins (600) and `/etc/fusecp/*` (600);
+`/var/lib/fusecp/enterprise` (DataProtection keys) is 750, private to the
+service account; and the Server configuration root `/etc/fusecp/server` is
+written 600 by `LinuxServerSetup`. Unprivileged accounts — including the
+Portal's `fusecp-portal` — cannot read Enterprise or Server configuration.
+
 The signer and Enterprise service must run on the same Linux host. The installer
 source now stages signer and recovery code from the selected, checksum-verified
 full package into separate protected runtimes. Fresh Enterprise/embedded Portal
@@ -327,6 +337,21 @@ The standard Portal installer expects an existing Enterprise installation when
 embedding. A separate experimental fresh-install path provisions an embedded
 Enterprise database on SQL Server, without creating an Enterprise IIS site.
 The scheduler runs in the embedded Portal process.
+
+The standalone `fusecp-portal` deb/rpm (`build-portal-package.sh`) installs the
+Portal under `/usr/lib/fusecp/portal` and is provisioned by the bundled
+`provision-portal.sh`: on a first deb install `postinst` asks via debconf for
+the Enterprise server location (default `http://localhost:9002`, matching the
+installer fallback) and stores the answer in `/etc/fusecp/portal.conf`
+(root-only, 600); the provisioning script then creates the unprivileged
+`fusecp-portal` service account, makes `/var/lib/fusecp/portal` private (750),
+and rewrites the active `<EnterpriseServer>` element of the deployed
+`App_Data/SiteSettings.config` — re-applied on every configure because dpkg
+replaces the file on upgrade. `SiteSettings.config` may hold SMTP credentials
+set after install, so it is owned by the Portal account with mode 640
+(readable by the service only). The unit is `Type=simple` (the Portal binary
+sends no sd_notify READY). `remove` stops and disables the service but
+preserves the account, runtime directory, and configuration.
 
 The **Build** and **Test** workflows are configured to build an experimental Linux
 embedded-Portal offline bundle, including the Portal modules and the existing

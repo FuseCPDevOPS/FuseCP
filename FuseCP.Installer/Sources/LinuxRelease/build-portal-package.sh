@@ -89,6 +89,7 @@ cp -a "$portal/." "$payload/usr/lib/fusecp/portal/bin_dotnet/"
 find "$payload" -type d -exec chmod 755 {} +
 find "$payload" -type f -exec chmod 644 {} +
 chmod 755 "$payload/usr/lib/fusecp/portal/bin_dotnet/FuseCP.WebPortal"
+install -m 755 "$script_dir/provision-portal.sh" "$payload/usr/lib/fusecp/portal/provision-portal.sh"
 
 cat > "$payload/usr/lib/systemd/system/fusecp-portal.service" <<'EOF'
 [Unit]
@@ -96,7 +97,9 @@ Description=FuseCP Portal
 After=network.target
 
 [Service]
-Type=notify
+# Type=simple: the Portal binary does not send an sd_notify READY
+# message, so Type=notify would time out every start.
+Type=simple
 User=fusecp-portal
 Group=fusecp-portal
 WorkingDirectory=/usr/lib/fusecp/portal/bin_dotnet
@@ -122,9 +125,114 @@ Description: FuseCP Portal
  Web-based control panel for FuseCP hosting control panel.
 EOF
 
-for hook in preinst postinst prerm postrm; do
-    printf '#!/bin/sh\nset -eu\n' > "$deb/DEBIAN/$hook"
-done
+cat > "$deb/DEBIAN/preinst" <<'EOF'
+#!/bin/sh
+set -eu
+# Provisioning happens in postinst, after the new payload is unpacked in place.
+exit 0
+EOF
+
+cat > "$deb/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -eu
+
+# Source confmodule at the top level, before any function or case statement.
+# When no debconf frontend is running yet, sourcing confmodule re-execs this
+# script through the frontend; that re-exec must see this script's real
+# positional parameters ($1 = action, $2 = previously installed version). If we
+# sourced confmodule inside configure_enterprise_url below, "$@" there would be
+# the function's own empty argument list and the re-exec would lose the action.
+if [ -r /usr/share/debconf/confmodule ]; then
+    # shellcheck disable=SC1091
+    . /usr/share/debconf/confmodule
+fi
+
+action=${1:-}
+previous=${2:-}
+
+# On a first install, ask the administrator where the Enterprise server lives.
+# The answer is stored in /etc/fusecp/portal.conf and consumed by
+# provision-portal.sh. Non-interactive installs (or systems without debconf)
+# fall back to the installer's default, http://localhost:9002.
+configure_enterprise_url() {
+    conf=/etc/fusecp/portal.conf
+    [ -f "$conf" ] && return 0
+
+    enterprise_url=http://localhost:9002
+
+    if command -v db_input >/dev/null 2>&1; then
+        db_input high fusecp-portal/enterprise-server-url || true
+        db_go || true
+
+        RET=
+        db_get fusecp-portal/enterprise-server-url || true
+        enterprise_url=${RET:-$enterprise_url}
+    fi
+
+    mkdir -p /etc/fusecp
+    cat > "$conf" <<CONF
+FUSECP_ENTERPRISE_SERVER_URL=$enterprise_url
+CONF
+    chmod 600 "$conf"
+}
+
+case "$action" in
+    configure)
+        # $previous is the previously installed version; empty on a first install.
+        if [ -z "$previous" ]; then
+            configure_enterprise_url
+            /usr/lib/fusecp/portal/provision-portal.sh configure fresh
+        else
+            /usr/lib/fusecp/portal/provision-portal.sh configure upgrade
+        fi
+        ;;
+    abort-upgrade|abort-install|disappear)
+        # Provisioning is additive and idempotent; nothing to roll back.
+        ;;
+    *)
+        echo "postinst: unknown action '$action'" >&2
+        exit 1
+        ;;
+esac
+exit 0
+EOF
+
+cat > "$deb/DEBIAN/prerm" <<'EOF'
+#!/bin/sh
+set -eu
+case "$1" in
+    remove)
+        # Best effort: stop and disable the service so removed files are not
+        # kept in use. The account, runtime directory, and configuration are
+        # kept.
+        /usr/lib/fusecp/portal/provision-portal.sh remove || true
+        ;;
+    *)
+        ;;
+esac
+exit 0
+EOF
+
+cat > "$deb/DEBIAN/postrm" <<'EOF'
+#!/bin/sh
+set -eu
+# Data (service account, runtime directory, configuration) is intentionally
+# kept after removal or purge so nothing is lost; removing it is an explicit
+# administrative decision.
+exit 0
+EOF
+
+# debconf question asked on a first install. The answer is written to
+# /etc/fusecp/portal.conf by the postinst.
+cat > "$deb/DEBIAN/templates" <<'EOF'
+Template: fusecp-portal/enterprise-server-url
+Type: string
+Default: http://localhost:9002
+Description: Enterprise server location.
+ The base URL of the FuseCP Enterprise Server this Portal connects to, for
+ example http://enterprise.example.com:9002. The Portal reads this location
+ from App_Data/SiteSettings.config.
+EOF
 chmod 755 "$deb/DEBIAN/"{preinst,postinst,prerm,postrm}
 dpkg-deb --root-owner-group -Zzstd -z6 --build "$deb" "$deb_file"
 
@@ -152,9 +260,22 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 %dir /usr/lib/fusecp
 %dir /usr/lib/fusecp/portal
 /usr/lib/fusecp/portal/bin_dotnet
+/usr/lib/fusecp/portal/provision-portal.sh
 /usr/lib/systemd/system/fusecp-portal.service
 %dir /var/lib/fusecp
 %dir /var/lib/fusecp/portal
+
+%post
+if [ "\$1" = "1" ]; then
+    /usr/lib/fusecp/portal/provision-portal.sh configure fresh
+else
+    /usr/lib/fusecp/portal/provision-portal.sh configure upgrade
+fi
+
+%preun
+if [ "\$1" = "0" ]; then
+    /usr/lib/fusecp/portal/provision-portal.sh remove
+fi
 EOF
 
 rpmbuild --define "_topdir $top" --define "_fusecp_payload $payload" \

@@ -1,0 +1,146 @@
+#!/bin/sh
+# FuseCP Portal package provisioning.
+#
+# Idempotent: safe to re-run during install, upgrade, or repair. Creates the
+# service account and runtime directory, applies the configured Enterprise
+# server location to the deployed SiteSettings.config, and enables (and on a
+# fresh install, starts) the systemd service.
+#
+# The Enterprise server location is read from /etc/fusecp/portal.conf, written
+# by the package postinst from the administrator's debconf answer. With no
+# configuration file the installer's fallback default (http://localhost:9002)
+# is used. The location is re-applied on every configure because dpkg replaces
+# SiteSettings.config on upgrade.
+#
+# Usage:
+#   provision-portal.sh configure [fresh|upgrade]
+#   provision-portal.sh remove
+#
+# "fresh"   - first install: enable and start the service.
+# "upgrade" - package update: a running service is left untouched so an active
+#             panel session is not interrupted; restart it manually (or through
+#             the installer) to apply the new binaries.
+
+set -eu
+
+SERVICE=fusecp-portal
+ACCOUNT=fusecp-portal
+BASE_DIR=/usr/lib/fusecp/portal
+DATA_DIR=/var/lib/fusecp/portal
+SETTINGS_FILE=$BASE_DIR/bin_dotnet/App_Data/SiteSettings.config
+PORTAL_CONFIG=/etc/fusecp/portal.conf
+
+log() {
+    printf 'fusecp-portal: %s\n' "$*"
+}
+
+# Reads the portal configuration produced by the postinst. Keys are parsed
+# manually (never sourced) so a value containing '=' is preserved verbatim.
+read_portal_config() {
+    ENTERPRISE_URL=http://localhost:9002
+    if [ -f "$PORTAL_CONFIG" ]; then
+        while IFS= read -r line; do
+            case "$line" in
+                *=*) ;;
+                *) continue ;;
+            esac
+            key=${line%%=*}
+            value=${line#*=}
+            case "$key" in
+                FUSECP_ENTERPRISE_SERVER_URL) ENTERPRISE_URL=$value ;;
+            esac
+        done < "$PORTAL_CONFIG"
+    fi
+    [ -n "$ENTERPRISE_URL" ] || ENTERPRISE_URL=http://localhost:9002
+}
+
+# Rewrites the active <EnterpriseServer> element of the deployed
+# SiteSettings.config. Commented example lines (which begin with <!--) are
+# never matched. SiteSettings.config may hold SMTP credentials set by the
+# administrator after install, so it is made readable by the portal service
+# only.
+apply_enterprise_url() {
+    if [ ! -f "$SETTINGS_FILE" ]; then
+        log "warning: $SETTINGS_FILE not found; skipping EnterpriseServer configuration"
+        return 0
+    fi
+    url=$(printf '%s' "$ENTERPRISE_URL" | sed 's/[&|]/\\&/g')
+    sed -i "s|^\([[:space:]]*\)<EnterpriseServer>.*</EnterpriseServer>|\1<EnterpriseServer>$url</EnterpriseServer>|" "$SETTINGS_FILE"
+    chown "$ACCOUNT:$ACCOUNT" "$SETTINGS_FILE"
+    chmod 640 "$SETTINGS_FILE"
+    log "EnterpriseServer location set to $ENTERPRISE_URL"
+}
+
+configure() {
+    mode=${1:-}
+
+    read_portal_config
+
+    # 1. Service account: system user, no home directory, no login shell.
+    if ! getent group "$ACCOUNT" >/dev/null 2>&1; then
+        groupadd --system "$ACCOUNT"
+        log "created system group $ACCOUNT"
+    fi
+    if ! getent passwd "$ACCOUNT" >/dev/null 2>&1; then
+        useradd --system --no-create-home --gid "$ACCOUNT" --shell /bin/false "$ACCOUNT"
+        log "created system user $ACCOUNT"
+    fi
+
+    # 2. Runtime directory: private to the service account and root.
+    mkdir -p "$DATA_DIR"
+    chown "$ACCOUNT:$ACCOUNT" "$DATA_DIR"
+    chmod 750 "$DATA_DIR"
+
+    # 3. Enterprise server location (re-applied on every configure).
+    apply_enterprise_url
+
+    # 4. Enable and (on a fresh install) start the service.
+    if ! command -v systemctl >/dev/null 2>&1; then
+        log "warning: systemctl not found; skipping service enable/start"
+        return 0
+    fi
+    systemctl daemon-reload
+    if systemctl enable "$SERVICE" >/dev/null 2>&1; then
+        log "enabled $SERVICE"
+    else
+        log "warning: could not enable $SERVICE"
+    fi
+    if [ "$mode" = fresh ]; then
+        if systemctl is-active --quiet "$SERVICE"; then
+            log "service is already running"
+        elif systemctl start "$SERVICE"; then
+            log "started $SERVICE"
+        else
+            log "warning: $SERVICE failed to start; inspect with: journalctl -u $SERVICE -n 50"
+        fi
+    else
+        log "upgrade mode: service left as-is; restart it to apply the new binaries"
+    fi
+}
+
+remove() {
+    if command -v systemctl >/dev/null 2>&1; then
+        if systemctl is-enabled --quiet "$SERVICE" 2>/dev/null; then
+            systemctl disable "$SERVICE" >/dev/null 2>&1 || true
+            log "disabled $SERVICE"
+        fi
+        if systemctl is-active --quiet "$SERVICE"; then
+            systemctl stop "$SERVICE" >/dev/null 2>&1 || log "warning: could not stop $SERVICE"
+            log "stopped $SERVICE"
+        fi
+    fi
+    log "the service account, runtime directory, and configuration are kept; remove them manually if intended"
+}
+
+case ${1:-} in
+    configure)
+        configure "${2:-}"
+        ;;
+    remove)
+        remove
+        ;;
+    *)
+        printf 'usage: %s {configure [fresh|upgrade] | remove}\n' "$0" >&2
+        exit 2
+        ;;
+esac

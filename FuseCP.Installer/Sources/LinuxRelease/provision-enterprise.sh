@@ -432,9 +432,13 @@ configure() {
         log "created system user $ACCOUNT"
     fi
 
-    # 2. Runtime directories owned by the service account.
+    # 2. Runtime directories owned by the service account. DATA_DIR holds
+    #    DataProtection keys and other secret state: 750 keeps it private to
+    #    the service account and root (the portal and other accounts must not
+    #    traverse it).
     mkdir -p "$DATA_DIR" "$CA_DIR" "$WEBAPPS_DIR"
     chown "$ACCOUNT:$ACCOUNT" "$DATA_DIR" "$WEBAPPS_DIR"
+    chmod 750 "$DATA_DIR"
 
     # 3. Database provisioning. The local PostgreSQL engine is bootstrapped in
     #    place (role + database + schema); every other engine is assumed to be
