@@ -76,6 +76,12 @@ mkdir -p "$payload/usr/lib/fusecp/enterprise/bin_dotnet" \
 cp -a "$enterprise/." "$payload/usr/lib/fusecp/enterprise/bin_dotnet/"
 find "$payload" -type d -exec chmod 755 {} +
 find "$payload" -type f -exec chmod 644 {} +
+for executable in \
+    "$payload/usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.EnterpriseServer" \
+    "$payload/usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.EnterpriseServer.Data.NetCore" \
+    "$payload/usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.Server"; do
+    if [ -f "$executable" ]; then chmod 755 "$executable"; fi
+done
 
 cat > "$payload/usr/lib/systemd/system/fusecp-enterpriseserver.service" <<'EOF'
 [Unit]
@@ -87,7 +93,7 @@ Type=notify
 User=fusecp-enterprise
 Group=fusecp-enterprise
 WorkingDirectory=/usr/lib/fusecp/enterprise/bin_dotnet
-ExecStart=/usr/lib/fusecp/installer/FuseCP.Installer --enterprise
+ExecStart=/usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.EnterpriseServer
 Restart=on-failure
 
 [Install]

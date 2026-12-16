@@ -88,6 +88,7 @@ mkdir -p "$payload/usr/lib/fusecp/portal/bin_dotnet" \
 cp -a "$portal/." "$payload/usr/lib/fusecp/portal/bin_dotnet/"
 find "$payload" -type d -exec chmod 755 {} +
 find "$payload" -type f -exec chmod 644 {} +
+chmod 755 "$payload/usr/lib/fusecp/portal/bin_dotnet/FuseCP.WebPortal"
 
 cat > "$payload/usr/lib/systemd/system/fusecp-portal.service" <<'EOF'
 [Unit]
@@ -99,7 +100,7 @@ Type=notify
 User=fusecp-portal
 Group=fusecp-portal
 WorkingDirectory=/usr/lib/fusecp/portal/bin_dotnet
-ExecStart=/usr/lib/fusecp/installer/FuseCP.Installer --portal
+ExecStart=/usr/lib/fusecp/portal/bin_dotnet/FuseCP.WebPortal
 Restart=on-failure
 
 [Install]

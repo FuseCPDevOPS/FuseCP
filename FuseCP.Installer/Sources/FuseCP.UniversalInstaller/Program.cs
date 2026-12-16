@@ -94,7 +94,13 @@ public class Program
 
 	public static void EndWaitCursor()
 	{
-		File.WriteAllText(CancelFile, "");
+		try
+		{
+			File.WriteAllText(CancelFile, "");
+		}
+		catch
+		{
+		}
 		CancelWaitCursor.Cancel();
 	}
 
