@@ -25,7 +25,7 @@ offline installation, Linux packaging, and publish workflow specifics — see
 | `Sources/FuseCP.UniversalInstaller.DotnetHost/` | Helper executable extracted and run in a separate `dotnet` process to enumerate and verify installed certificates in certificate stores (used under Mono/non-Windows runtimes) |
 | `Sources/FuseCP.UniversalInstaller.Tests/` | Installer test project (MSTest) |
 | `Sources/FuseCP.InstallPackages/` | Legacy installer-service packaging (Debian/RPM recipes). No longer built by CI; see its own README |
-| `Sources/LinuxRelease/` | Linux release scripts (`build-server-packages.sh`, `build-embedded-portal.sh`, `build-release-assets.sh`) shared by the Build, Test, and Publish workflows |
+| `Sources/LinuxRelease/` | Linux release scripts (`build-enterprise-package.sh`, `build-portal-package.sh`, `build-server-packages.sh`, `build-embedded-portal.sh`, `build-installer-package.sh`, `build-release-assets.sh`) called by the Build, Test, and Publish workflows |
 | `Sources/LinuxServer/` | Linux Server packaging support: systemd units, setup scripts, package tests |
 | `Sources/LinuxPortal/` | Linux embedded-Portal bundle script |
 | `Sources/Release.json` | Component catalog (codes, filenames, `Setup2.dll` entry types) embedded in the release manifest |
