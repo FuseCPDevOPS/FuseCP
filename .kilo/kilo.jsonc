@@ -20,7 +20,8 @@
       "**/web.config": "ask",
       "**/appsettings.json": "ask",
       "**/*ModelSnapshot*.cs": "deny",
-      "**/Migrations/**/*.cs": "ask"
+      "**/Migrations/**/*.cs": "ask",
+      "**Release/**": "allow"
     },
     "read": "allow",
     "glob": "allow",
