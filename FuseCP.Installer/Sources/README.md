@@ -109,13 +109,20 @@ and stopped; setup does not create CA state or start/enable the signer.
 The Linux Enterprise deb/rpm packages are self-provisioning from their package
 hooks: `postinst` runs the bundled `LinuxRelease/provision-enterprise.sh`
 (`configure fresh` on a first install, `configure upgrade` otherwise) and `prerm`
-runs `remove`. `configure` is idempotent — it creates the `fusecp-enterprise`
-system account and group and the runtime directories, creates the PostgreSQL role
-and `FuseCP` database when absent, loads the bundled `install.postgresql.sql` only
-into an empty database (pending migrations belong to the installer upgrade flow,
-never to this script), writes default systemd drop-ins only when missing, then
-enables `fusecp-enterpriseserver.service`, starting it only on a fresh install so
-an upgrade leaves a running service untouched. `remove` stops and disables the
+runs `remove`. On a fresh deb install `postinst` first asks the administrator via
+debconf which database engine to use (local PostgreSQL, remote PostgreSQL, MySQL,
+MariaDB, SQL Server, or SQLite) and how to reach it; the answers are stored in
+`/etc/fusecp/enterprise-db.conf` (root-only, mode 600) and consumed by the
+provisioning script. Non-interactive installs and rpm fall back to local
+PostgreSQL over the peer-auth socket unless that file is edited beforehand.
+`configure` is idempotent — it creates the `fusecp-enterprise` system account and
+group and the runtime directories, bootstraps the local PostgreSQL role and
+database when that engine is selected (managed engines are only probed), loads
+the matching bundled `install.<engine>.sql` schema only into an empty database
+(the SQLite bootstrap refuses to overwrite an existing database file), writes
+default systemd drop-ins only when missing, then enables
+`fusecp-enterpriseserver.service`, starting it only on a fresh install so an
+upgrade leaves a running service untouched. `remove` stops and disables the
 service but preserves the database, role, account, and drop-ins. Re-running
 install, upgrade, or repair is safe. The default `EnterpriseServer__EncryptionEnabled=false`
 drop-in is a bootstrap convenience; production hosts should enable encryption and

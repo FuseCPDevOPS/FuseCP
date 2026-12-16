@@ -83,16 +83,24 @@ for executable in \
     if [ -f "$executable" ]; then chmod 755 "$executable"; fi
 done
 
-# Bundle the provisioning script and the idempotent PostgreSQL schema script so
-# the maintainer scripts can fully provision a fresh host. The schema script is
-# the canonical generated copy; fail the build if it drifted from the copy that
-# the EF migrations tooling regenerates.
-sql_src="$repository_root/FuseCP/Database/install.postgresql.sql"
-sql_mig="$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/PostgreSql/install.postgresql.sql"
-[ -f "$sql_src" ] || { echo "Missing $sql_src." >&2; exit 1; }
-[ -f "$sql_mig" ] || { echo "Missing $sql_mig." >&2; exit 1; }
-cmp -s "$sql_src" "$sql_mig" || { echo "install.postgresql.sql copies differ; regenerate the migration script." >&2; exit 1; }
-install -m 644 "$sql_src" "$payload/usr/lib/fusecp/enterprise/install.postgresql.sql"
+# Bundle the provisioning script and the idempotent schema scripts for every
+# supported database engine so the maintainer scripts can fully provision a
+# fresh host. Each schema script is the canonical generated copy; fail the build
+# if it drifted from the copy that the EF migrations tooling regenerates.
+for sql_type in postgresql mysql sqlserver sqlite; do
+    case "$sql_type" in
+        postgresql) sql_mig_dir=PostgreSql ;;
+        mysql) sql_mig_dir=MySql ;;
+        sqlserver) sql_mig_dir=SqlServer ;;
+        sqlite) sql_mig_dir=Sqlite ;;
+    esac
+    sql_src="$repository_root/FuseCP/Database/install.$sql_type.sql"
+    sql_mig="$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/$sql_mig_dir/install.$sql_type.sql"
+    [ -f "$sql_src" ] || { echo "Missing $sql_src." >&2; exit 1; }
+    [ -f "$sql_mig" ] || { echo "Missing $sql_mig." >&2; exit 1; }
+    cmp -s "$sql_src" "$sql_mig" || { echo "install.$sql_type.sql copies differ; regenerate the migration script." >&2; exit 1; }
+    install -m 644 "$sql_src" "$payload/usr/lib/fusecp/enterprise/install.$sql_type.sql"
+done
 install -m 755 "$script_dir/provision-enterprise.sh" "$payload/usr/lib/fusecp/enterprise/provision-enterprise.sh"
 
 cat > "$payload/usr/lib/systemd/system/fusecp-enterpriseserver.service" <<'EOF'
@@ -144,10 +152,82 @@ EOF
 cat > "$deb/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -eu
-case "$1" in
+
+# Source confmodule at the top level, before any function or case statement.
+# When no debconf frontend is running yet, sourcing confmodule re-execs this
+# script through the frontend; that re-exec must see this script's real
+# positional parameters ($1 = action, $2 = previously installed version). If we
+# sourced confmodule inside configure_database below, "$@" there would be the
+# function's own empty argument list and the re-exec would lose the action.
+if [ -r /usr/share/debconf/confmodule ]; then
+    # shellcheck disable=SC1091
+    . /usr/share/debconf/confmodule
+fi
+
+action=${1:-}
+previous=${2:-}
+
+# On a first install, ask the administrator which database engine to use and
+# how to reach it. The answers are stored in /etc/fusecp/enterprise-db.conf and
+# consumed by provision-enterprise.sh. Non-interactive installs (or systems
+# without debconf) fall back to the local PostgreSQL defaults.
+configure_database() {
+    conf=/etc/fusecp/enterprise-db.conf
+    [ -f "$conf" ] && return 0
+
+    db_type=postgresql-local
+    db_host=
+    db_port=
+    db_name=FuseCP
+    db_user=
+    db_password=
+
+    if command -v db_input >/dev/null 2>&1; then
+        db_input high fusecp-enterprise/database-type || true
+        db_input high fusecp-enterprise/database-host || true
+        db_input medium fusecp-enterprise/database-port || true
+        db_input medium fusecp-enterprise/database-name || true
+        db_input medium fusecp-enterprise/database-user || true
+        db_input medium fusecp-enterprise/database-password || true
+        db_go || true
+
+        RET=
+        db_get fusecp-enterprise/database-type || true
+        db_type=${RET:-$db_type}
+        RET=
+        db_get fusecp-enterprise/database-host || true
+        db_host=${RET:-}
+        RET=
+        db_get fusecp-enterprise/database-port || true
+        db_port=${RET:-}
+        RET=
+        db_get fusecp-enterprise/database-name || true
+        db_name=${RET:-$db_name}
+        RET=
+        db_get fusecp-enterprise/database-user || true
+        db_user=${RET:-}
+        RET=
+        db_get fusecp-enterprise/database-password || true
+        db_password=${RET:-}
+    fi
+
+    mkdir -p /etc/fusecp
+    cat > "$conf" <<CONF
+FUSECP_DB_TYPE=$db_type
+FUSECP_DB_HOST=$db_host
+FUSECP_DB_PORT=$db_port
+FUSECP_DB_NAME=$db_name
+FUSECP_DB_USER=$db_user
+FUSECP_DB_PASSWORD=$db_password
+CONF
+    chmod 600 "$conf"
+}
+
+case "$action" in
     configure)
-        # $2 is the previously installed version; empty on a first install.
-        if [ -z "${2:-}" ]; then
+        # $previous is the previously installed version; empty on a first install.
+        if [ -z "$previous" ]; then
+            configure_database
             /usr/lib/fusecp/enterprise/provision-enterprise.sh configure fresh
         else
             /usr/lib/fusecp/enterprise/provision-enterprise.sh configure upgrade
@@ -157,7 +237,7 @@ case "$1" in
         # Provisioning is additive and idempotent; nothing to roll back.
         ;;
     *)
-        echo "postinst: unknown action '$1'" >&2
+        echo "postinst: unknown action '$action'" >&2
         exit 1
         ;;
 esac
@@ -186,6 +266,52 @@ set -eu
 # kept after removal or purge so nothing is lost; removing it is an explicit
 # administrative decision.
 exit 0
+EOF
+
+# debconf questions asked on a first install. They let the administrator choose
+# the database engine and, for remote engines, the connection details. The
+# answers are written to /etc/fusecp/enterprise-db.conf by the postinst.
+cat > "$deb/DEBIAN/templates" <<'EOF'
+Template: fusecp-enterprise/database-type
+Type: select
+Choices: postgresql-local, postgresql-remote, mysql, mariadb, sqlserver, sqlite
+Default: postgresql-local
+Description: Database engine for the FuseCP Enterprise Server.
+ Select the database that will store the FuseCP configuration and hosting
+ data. "postgresql-local" provisions a local PostgreSQL server; the other
+ options connect to a database you manage.
+
+Template: fusecp-enterprise/database-host
+Type: string
+Default:
+Description: Database server host.
+ Hostname or IP address of the database server. Leave empty for a local
+ PostgreSQL server or a SQLite file.
+
+Template: fusecp-enterprise/database-port
+Type: string
+Default:
+Description: Database server port.
+ Port of the database server. Leave empty to use the engine default.
+
+Template: fusecp-enterprise/database-name
+Type: string
+Default: FuseCP
+Description: Database name.
+ Name of the database, or the SQLite database file path, used by FuseCP.
+
+Template: fusecp-enterprise/database-user
+Type: string
+Default:
+Description: Database user.
+ Account used to connect to the database. Leave empty for local PostgreSQL
+ peer authentication.
+
+Template: fusecp-enterprise/database-password
+Type: password
+Description: Database password.
+ Password for the database user. Leave empty for local PostgreSQL peer
+ authentication or when no password is required.
 EOF
 chmod 755 "$deb/DEBIAN/"{preinst,postinst,prerm,postrm}
 dpkg-deb --root-owner-group -Zzstd -z6 --build "$deb" "$deb_file"
@@ -216,6 +342,9 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 /usr/lib/fusecp/enterprise/bin_dotnet
 /usr/lib/fusecp/enterprise/provision-enterprise.sh
 /usr/lib/fusecp/enterprise/install.postgresql.sql
+/usr/lib/fusecp/enterprise/install.mysql.sql
+/usr/lib/fusecp/enterprise/install.sqlserver.sql
+/usr/lib/fusecp/enterprise/install.sqlite.sql
 /usr/lib/systemd/system/fusecp-enterpriseserver.service
 /usr/local/sbin/fusecp-certificate-signer-setup
 %dir /var/lib/fusecp
