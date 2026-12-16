@@ -905,7 +905,7 @@ namespace FuseCP.EnterpriseServer
             {
                 // start time stay intact
                 // we only disable this task for the next time
-                schedule.NextRun = schedule.StartTime;
+                schedule.NextRun = schedule.StartTime.ToUniversalTime();
             }
             else if (schedule.ScheduleType == ScheduleType.Interval)
             {
@@ -936,7 +936,7 @@ namespace FuseCP.EnterpriseServer
                     // run task in the start of the interval, but only tomorrow
                     nextStart = fromTime.AddDays(1);
                 }
-                schedule.NextRun = nextStart;
+                schedule.NextRun = nextStart.ToUniversalTime();
             }
             else if (schedule.ScheduleType == ScheduleType.Daily)
             {
@@ -946,7 +946,7 @@ namespace FuseCP.EnterpriseServer
                     startTime.Hour, startTime.Minute, startTime.Second);
                 if (nextStart < now) // start time is in the past
                     nextStart = nextStart.AddDays(1); // run tomorrow
-                schedule.NextRun = nextStart;
+                schedule.NextRun = nextStart.ToUniversalTime();
             }
             else if (schedule.ScheduleType == ScheduleType.Weekly)
             {
@@ -959,7 +959,7 @@ namespace FuseCP.EnterpriseServer
 
                 if (nextStart < now) // start time is in the past
                     nextStart = nextStart.AddDays(7); // run next week
-                schedule.NextRun = nextStart;
+                schedule.NextRun = nextStart.ToUniversalTime();
             }
             else if (schedule.ScheduleType == ScheduleType.Monthly)
             {
@@ -972,7 +972,7 @@ namespace FuseCP.EnterpriseServer
 
                 if (nextStart < now) // start time is in the past
                     nextStart = nextStart.AddMonths(1); // run next month
-                schedule.NextRun = nextStart;
+                schedule.NextRun = nextStart.ToUniversalTime();
             }
         }
 
@@ -1023,7 +1023,9 @@ namespace FuseCP.EnterpriseServer
                 (!schedule.Enabled || !string.Equals(schedule.ScheduleTypeId, "Daily", StringComparison.OrdinalIgnoreCase) ||
                  !string.Equals(schedule.TaskId, original.TaskId, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("Server certificate renewal must remain enabled and run daily.");
-            schedule.LastRun = original?.LastRun ?? schedule.LastRun;
+            if (schedule.LastRun == DateTime.MinValue && original != null)
+                // preserve the server-managed last run when the caller did not set one
+                schedule.LastRun = original.LastRun;
             CalculateNextStartTime(schedule);
             if (original != null && string.Equals(original.TaskId, ServerCertificateRenewalSchedule.TaskId, StringComparison.OrdinalIgnoreCase))
                 ServerCertificateRenewalSchedule.NormalizeSchedulerTimes(schedule);

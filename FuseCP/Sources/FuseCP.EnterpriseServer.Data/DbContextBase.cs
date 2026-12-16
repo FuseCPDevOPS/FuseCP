@@ -475,12 +475,20 @@ namespace FuseCP.EnterpriseServer.Context
 			if (IsPostgreSql)
 			{
 				var dateTimeUtcConverter = new DateTimeUtcValueConverter();
+				var nullableDateTimeUtcConverter = new NullableDateTimeUtcValueConverter();
 
 				foreach (var entityType in model.Model.GetEntityTypes())
 				{
-					foreach (var property in entityType.GetProperties().Where(property => property.ClrType == typeof(DateTime)))
+					foreach (var property in entityType.GetProperties())
 					{
+						if (property.ClrType == typeof(DateTime))
+						{
 							property.SetValueConverter(dateTimeUtcConverter);
+						}
+						else if (Nullable.GetUnderlyingType(property.ClrType) == typeof(DateTime))
+						{
+							property.SetValueConverter(nullableDateTimeUtcConverter);
+						}
 					}
 				}
 			}
