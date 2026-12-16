@@ -58,9 +58,13 @@ hard-linked files, and group- or world-writable ancestors are rejected. The
 experimental console command `FuseCP.Installer -linux-server-setup` requires an
 interactive root terminal and an already-installed Server payload. It creates a
 new `/etc/fusecp/server` configuration, never overwrites an existing one, and
-offers self-signed HTTPS, an existing PFX, or explicitly confirmed HTTP. For a
-self-signed certificate, transfer `server.crt` securely to Enterprise and
-verify the displayed SHA-256 fingerprint. A failed setup may leave a private
+offers self-signed HTTPS, an existing PFX, or explicitly confirmed HTTP. The
+Server password is generated automatically (24 cryptographically random
+characters from an unambiguous alphabet) and printed once after provisioning;
+it is stored only as a SHA hash with no plaintext copy on disk, so it must be
+copied into the Enterprise configuration during setup — there is no recovery
+path if it is lost. For a self-signed certificate, transfer `server.crt`
+securely to Enterprise and verify the displayed SHA-256 fingerprint. A failed setup may leave a private
 partial configuration for an administrator to inspect; it does not start or
 enable the service. Installed package ownership is not yet validated. The
 Server listener binds all interfaces even when a hostname is specified; enforce

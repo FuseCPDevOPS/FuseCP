@@ -39,6 +39,10 @@ public static class LinuxServerSetup
 	private const string ConfigurationDirectory = "/etc/fusecp/server";
 	private const string ServerExecutable = "/usr/lib/fusecp/server/FuseCP.Server";
 	private const int MinimumPasswordLength = 16;
+	private const int GeneratedPasswordLength = 24;
+	// Unambiguous alphabet (no 0/O, 1/l/I) so the one-time printed password
+	// is easy to transcribe into the Enterprise configuration.
+	private const string PasswordAlphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 	public static void RunInteractive()
 	{
@@ -56,7 +60,9 @@ public static class LinuxServerSetup
 		{
 			Host = ReadRequired("Server DNS name or IP address used by Enterprise: "),
 			Port = ReadPort(),
-			ServerPassword = ReadConfirmedPassword()
+			// Generated, not typed: the password is entered once into the
+			// Enterprise configuration and never touched again afterwards.
+			ServerPassword = GenerateServerPassword()
 		};
 
 		Console.WriteLine("Transport: [1] self-signed HTTPS (default), [2] existing PFX, [3] unencrypted HTTP");
@@ -98,6 +104,12 @@ public static class LinuxServerSetup
 
 		string fingerprint = Provision(ConfigurationDirectory, options);
 		Console.WriteLine($"Configuration created in {ConfigurationDirectory}.");
+		Console.WriteLine();
+		Console.WriteLine("Generated Server password (printed once; stored only as a SHA hash and not recoverable):");
+		Console.WriteLine($"    {options.ServerPassword}");
+		Console.WriteLine("Enter this password in Enterprise when adding this Server. It is required once;");
+		Console.WriteLine("Enterprise then authenticates automatically and the password is never needed again.");
+		Console.WriteLine();
 		if (fingerprint != null)
 		{
 			Console.WriteLine($"Server certificate SHA-256 fingerprint: {fingerprint}");
@@ -243,13 +255,14 @@ public static class LinuxServerSetup
 		return port;
 	}
 
-	private static string ReadConfirmedPassword()
+	private static string GenerateServerPassword()
 	{
-		string password = ReadSecret($"Server password (at least {MinimumPasswordLength} characters): ");
-		string confirmation = ReadSecret("Confirm Server password: ");
-		if (!string.Equals(password, confirmation, StringComparison.Ordinal))
-			throw new InvalidOperationException("The Server passwords do not match.");
-		return password;
+		// 24 characters from a 54-character alphabet (~138 bits of entropy),
+		// comfortably above the minimum length Provision enforces.
+		var password = new StringBuilder(GeneratedPasswordLength);
+		for (int i = 0; i < GeneratedPasswordLength; i++)
+			password.Append(PasswordAlphabet[RandomNumberGenerator.GetInt32(PasswordAlphabet.Length)]);
+		return password.ToString();
 	}
 
 	private static string ReadSecret(string prompt)
