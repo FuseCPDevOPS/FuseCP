@@ -119,8 +119,11 @@ PostgreSQL over the peer-auth socket unless that file is edited beforehand.
 group and the runtime directories, bootstraps the local PostgreSQL role and
 database when that engine is selected (managed engines are only probed), loads
 the matching bundled `install.<engine>.sql` schema only into an empty database
-(the SQLite bootstrap refuses to overwrite an existing database file), writes
-default systemd drop-ins only when missing, then enables
+(the SQLite bootstrap refuses to overwrite an existing database file), generates
+a random password for the built-in `serveradmin` account on a fresh install
+(stored in the database and written to `/etc/fusecp/serveradmin-password`,
+root-only, and echoed to the install console; an existing password is never
+overwritten), writes default systemd drop-ins only when missing, then enables
 `fusecp-enterpriseserver.service`, starting it only on a fresh install so an
 upgrade leaves a running service untouched. `remove` stops and disables the
 service but preserves the database, role, account, and drop-ins. Re-running

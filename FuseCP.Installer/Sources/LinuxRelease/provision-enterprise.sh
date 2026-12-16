@@ -5,7 +5,8 @@
 # service account and runtime directories, provisions the configured database
 # (bootstrapping the local PostgreSQL role/database, or wiring an externally
 # managed database of any supported engine), loads the schema into an empty
-# database when the client tooling is present, writes default configuration
+# database when the client tooling is present, generates and stores the
+# serveradmin password on a fresh install, writes default configuration
 # drop-ins when absent, and enables (and on a fresh install, starts) the
 # systemd service.
 #
@@ -197,6 +198,132 @@ load_schema() {
     return 0
 }
 
+# Generates a random password for the built-in serveradmin account on a fresh
+# install. The schema seed leaves the password empty and the portal accepts an
+# empty password while the stored one is empty, so a password must be set
+# before the service is reachable. The generated password is stored in the
+# database (plaintext, consistent with EncryptionEnabled=false), written to a
+# root-only file, and echoed to the install console. It is never stored in
+# debconf. The update is guarded on the stored password being empty, so a
+# re-run or an administrator-set password is never overwritten.
+bootstrap_serveradmin_password() {
+    [ "$mode" = fresh ] || return 0
+
+    case "$DB_TYPE" in
+        postgresql-local|postgresql-remote) client=psql ;;
+        mysql|mariadb) client=mysql ;;
+        sqlserver) client=sqlcmd ;;
+        sqlite) client=sqlite3 ;;
+        *) return 0 ;;
+    esac
+    if ! command -v "$client" >/dev/null 2>&1; then
+        log "warning: $client not found; skipping serveradmin password bootstrap"
+        return 0
+    fi
+
+    # Probe first: only bootstrap while the account still carries the empty
+    # seed password, so a re-run never replaces an administrator-set password
+    # (and never writes a file entry that no longer matches the database).
+    empty_probe=
+    case "$DB_TYPE" in
+        postgresql-local|postgresql-remote)
+            empty_probe="SELECT 'yes' FROM \"Users\" WHERE \"UserID\" = 1 AND (\"Password\" IS NULL OR \"Password\" = '') LIMIT 1"
+            ;;
+        mysql|mariadb|sqlite)
+            empty_probe="SELECT 'yes' FROM Users WHERE UserID = 1 AND (Password IS NULL OR Password = '') LIMIT 1"
+            ;;
+        sqlserver)
+            empty_probe="SET NOCOUNT ON; SELECT CASE WHEN EXISTS (SELECT 1 FROM [dbo].[Users] WHERE [UserID] = 1 AND ([Password] IS NULL OR [Password] = '')) THEN 'yes' ELSE 'no' END"
+            ;;
+    esac
+
+    probe_out=
+    case "$DB_TYPE" in
+        postgresql-local)
+            probe_out=$(printf '%s\n' "$empty_probe" | su -s /bin/sh "$ACCOUNT" -c "psql -tAq -d '$DB_NAME'" 2>/dev/null) || probe_out=
+            ;;
+        postgresql-remote)
+            probe_out=$(printf '%s\n' "$empty_probe" | PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -tAq 2>/dev/null) || probe_out=
+            ;;
+        mysql|mariadb)
+            probe_out=$(MYSQL_PWD="$DB_PASSWORD" mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -NBe "$empty_probe" "$DB_NAME" 2>/dev/null) || probe_out=
+            ;;
+        sqlserver)
+            probe_out=$(sqlcmd -S "$DB_HOST" -U "$DB_USER" -P "$DB_PASSWORD" -d "$DB_NAME" -h -1 -W -Q "$empty_probe" 2>/dev/null) || probe_out=
+            ;;
+        sqlite)
+            if [ -f "$DB_NAME" ]; then
+                probe_out=$(printf '%s\n' "$empty_probe" | sqlite3 "$DB_NAME" 2>/dev/null) || probe_out=
+            fi
+            ;;
+    esac
+    case "$probe_out" in
+        *yes*) ;;
+        *)
+            log "serveradmin password already set; leaving it as-is"
+            return 0
+            ;;
+    esac
+
+    # Alphanumeric only, so the value is safe to embed in single-quoted SQL.
+    password=$(tr -dc 'A-Za-z0-9' < /dev/urandom 2>/dev/null | head -c 20)
+    if [ -z "$password" ]; then
+        log "warning: could not generate a serveradmin password; set it manually"
+        return 0
+    fi
+
+    case "$DB_TYPE" in
+        postgresql-local|postgresql-remote)
+            sql="UPDATE \"Users\" SET \"Password\" = '$password' WHERE \"UserID\" = 1 AND (\"Password\" IS NULL OR \"Password\" = '');"
+            ;;
+        mysql|mariadb|sqlite)
+            sql="UPDATE Users SET Password = '$password' WHERE UserID = 1 AND (Password IS NULL OR Password = '');"
+            ;;
+        sqlserver)
+            sql="UPDATE [dbo].[Users] SET [Password] = '$password' WHERE [UserID] = 1 AND ([Password] IS NULL OR [Password] = '');"
+            ;;
+    esac
+
+    ok=1
+    case "$DB_TYPE" in
+        postgresql-local)
+            printf '%s\n' "$sql" | su -s /bin/sh "$ACCOUNT" -c "psql -v ON_ERROR_STOP=1 -q -d '$DB_NAME'" || ok=0
+            ;;
+        postgresql-remote)
+            printf '%s\n' "$sql" | PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -q || ok=0
+            ;;
+        mysql|mariadb)
+            printf '%s\n' "$sql" | MYSQL_PWD="$DB_PASSWORD" mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" || ok=0
+            ;;
+        sqlserver)
+            # sqlcmd requires an input file; keep it owner-only and remove it.
+            sql_file=$(mktemp) || { log "warning: could not create a temporary file; skipping serveradmin password bootstrap"; return 0; }
+            chmod 600 "$sql_file"
+            printf '%s\n' "$sql" > "$sql_file"
+            sqlcmd -S "$DB_HOST" -U "$DB_USER" -P "$DB_PASSWORD" -d "$DB_NAME" -i "$sql_file" || ok=0
+            rm -f "$sql_file"
+            ;;
+        sqlite)
+            if [ -f "$DB_NAME" ]; then
+                printf '%s\n' "$sql" | sqlite3 "$DB_NAME" || ok=0
+            else
+                ok=0
+            fi
+            ;;
+    esac
+
+    if [ "$ok" != 1 ]; then
+        log "warning: could not set the serveradmin password; the account keeps its empty password until one is set manually"
+        return 0
+    fi
+
+    mkdir -p /etc/fusecp
+    printf '%s\n' "$password" > /etc/fusecp/serveradmin-password
+    chmod 600 /etc/fusecp/serveradmin-password
+    log "serveradmin password written to /etc/fusecp/serveradmin-password"
+    log "serveradmin password: $password"
+}
+
 configure() {
     mode=${1:-}
 
@@ -257,7 +384,10 @@ configure() {
         log "warning: continuing despite the failed schema load"
     fi
 
-    # 4. Default configuration drop-ins. Only written when absent, so existing
+    # 4. serveradmin password (fresh installs only; never overwrites a set one).
+    bootstrap_serveradmin_password
+
+    # 5. Default configuration drop-ins. Only written when absent, so existing
     #    administrator configuration is never overwritten. The connection string
     #    may embed a password, so the drop-in is restricted to root.
     conn_string=$(build_connection_string)
@@ -278,7 +408,7 @@ CONF
         log "wrote default configuration drop-in 50-configuration.conf"
     fi
 
-    # 5. Enable and (on a fresh install) start the service.
+    # 6. Enable and (on a fresh install) start the service.
     if ! command -v systemctl >/dev/null 2>&1; then
         log "warning: systemctl not found; skipping service enable/start"
         return 0
