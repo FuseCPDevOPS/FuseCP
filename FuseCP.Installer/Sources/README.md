@@ -91,10 +91,11 @@ invoke, so a recipe change is made once. The legacy `FuseCP.InstallPackages`
 CI; produce them only with a local `deploy-release.bat` run.
 The **Publish release** workflow (`publish-release.yaml`) builds Linux assets
 for prereleases and merges the embedded Portal/Enterprise archives, `Setup2`,
-Server `.deb`/`.rpm` packages, and offline bundle into the release assets and
-platform-aware `release.json`. Stable releases remain Windows-only. Linux
-assets are experimental and not production-certified; the release workflow
-must pass its package and attestation checks before any prerelease is published.
+the Installer, Enterprise, Portal, and Server `.deb`/`.rpm` packages, and
+offline bundle into the release assets and platform-aware `release.json`.
+Stable releases remain Windows-only. Linux assets are experimental and not
+production-certified; the release workflow must pass its package and
+attestation checks before any prerelease is published.
 Package metadata encodes prerelease identifiers to preserve SemVer ordering in
 both package managers. Artifact filenames use the release version, except that
 versions longer than 200 characters use its SHA-256 digest instead.
@@ -138,6 +139,10 @@ only on a fresh install so an upgrade leaves a running service untouched.
 `remove` stops and disables the service but preserves the database, role,
 account, and drop-ins. Re-running install, upgrade, or repair is safe. Back up
 `/etc/fusecp/crypto-key`: encrypted data is unrecoverable without it.
+The `fusecp-enterprise` deb/rpm is published as an experimental prerelease
+release asset. It depends on `fusecp-installer`, which no apt/dnf repository
+provides, so install the Installer package first or pass all local packages to
+apt/dnf together.
 
 Secret isolation is enforced at every layer: the Enterprise and Portal builds
 fail if secret-bearing config files (`appsettings*.json`, `Web.config`,
@@ -356,6 +361,10 @@ set after install, so it is owned by the Portal account with mode 640
 (readable by the service only). The unit is `Type=simple` (the Portal binary
 sends no sd_notify READY). `remove` stops and disables the service but
 preserves the account, runtime directory, and configuration.
+The `fusecp-portal` deb/rpm is published as an experimental prerelease release
+asset. It depends on `fusecp-installer`, which no apt/dnf repository provides,
+so install the Installer package first or pass all local packages to apt/dnf
+together.
 
 The **Build** and **Test** workflows are configured to build an experimental Linux
 embedded-Portal offline bundle, including the Portal modules and the existing
@@ -631,12 +640,16 @@ will not overwrite an existing tag. If publishing fails after the tag is
 created, inspect the tag and any draft release before retrying.
 
 The workflow produces Windows x64 full packages and an installer archive, not
-an MSI. For prereleases, a separate Ubuntu job builds experimental Linux Server packages
-and the offline Portal/Enterprise bundle for publication alongside the
-platform-aware manifest, using the same shared `LinuxRelease/` scripts
-(`build-server-packages.sh`, `build-embedded-portal.sh`) that the Build and
-Test workflows invoke. Stable releases remain Windows-only. Linux assets are
-not production-certified. The workflow does not build the unpublished WebDAV
+an MSI. For prereleases, a separate Ubuntu job builds experimental Linux
+Installer, Enterprise, Portal, and Server packages and the offline
+Portal/Enterprise bundle for publication alongside the platform-aware
+manifest, using the same shared `LinuxRelease/` scripts
+(`build-installer-package.sh`, `build-enterprise-package.sh`,
+`build-portal-package.sh`, `build-server-packages.sh`, `build-embedded-portal.sh`)
+that the Build and Test workflows invoke. The Enterprise and Portal packages
+depend on `fusecp-installer`; install the Installer package first or pass all
+local packages to apt/dnf together. Stable releases remain Windows-only.
+Linux assets are not production-certified. The workflow does not build the unpublished WebDAV
 and differential-update archives. The build step reports its latest output
 periodically, with full logs after completion. The Windows source selector,
 live mirror deployment, and installer self-update verification remain

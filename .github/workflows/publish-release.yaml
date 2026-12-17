@@ -421,6 +421,12 @@ jobs:
             "- [Windows installer ZIP]($releaseBaseUrl/FuseCP-Installer-Windows-x64.zip)"
           )
           foreach ($package in @(
+            @{ Code = 'installer-deb'; Label = 'Linux Installer for Debian/Ubuntu (.deb, amd64)' },
+            @{ Code = 'installer-rpm'; Label = 'Linux Installer for RPM-based systems (.rpm, x86_64)' },
+            @{ Code = 'enterprise-deb'; Label = 'Linux Enterprise Server for Debian/Ubuntu (.deb, amd64)' },
+            @{ Code = 'enterprise-rpm'; Label = 'Linux Enterprise Server for RPM-based systems (.rpm, x86_64)' },
+            @{ Code = 'portal-deb'; Label = 'Linux Portal for Debian/Ubuntu (.deb, amd64)' },
+            @{ Code = 'portal-rpm'; Label = 'Linux Portal for RPM-based systems (.rpm, x86_64)' },
             @{ Code = 'server-deb'; Label = 'Linux Server for Debian/Ubuntu (.deb, amd64)' },
             @{ Code = 'server-rpm'; Label = 'Linux Server for RPM-based systems (.rpm, x86_64)' }
           )) {
@@ -436,7 +442,7 @@ jobs:
           git push origin "refs/tags/${tag}:refs/tags/${tag}"
           if ($LASTEXITCODE -ne 0) { throw "Could not push tag $tag; it may already exist." }
 
-          $notes = "$downloadSection`n`nWindows x64 packages plus experimental Linux assets: Debian/RPM Server packages and a Linux embedded Portal/Enterprise offline bundle. Linux components are not production-certified; the embedded bundle is for disposable systemd test hosts. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. For command-line use, run FuseCP.Installer.Console.exe. Linux package updates, interrupted-upgrade recovery on an installed system, and production deployment remain unvalidated."
+          $notes = "$downloadSection`n`nWindows x64 packages plus experimental Linux assets: Debian/RPM packages for the Installer, Enterprise Server, Portal, and Server components, plus a Linux embedded Portal/Enterprise offline bundle. The Enterprise and Portal packages depend on the Installer package: install fusecp-installer first, or pass all local packages to apt/dnf together. Linux components are not production-certified; the embedded bundle is for disposable systemd test hosts. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. For command-line use, run FuseCP.Installer.Console.exe. Linux package updates, interrupted-upgrade recovery on an installed system, third-party-notice review, target-distribution validation, and production deployment remain unvalidated."
           $releaseArgs = @('release', 'create', $tag, '--verify-tag', '--draft', '--title', "FuseCP $tag", '--notes', $notes)
           if ($env:RELEASE_PRERELEASE -eq 'true') { $releaseArgs += '--prerelease' }
           & gh @releaseArgs

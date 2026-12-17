@@ -106,19 +106,48 @@ try {
     Assert-True ($workflow.Contains('[Windows installer ZIP]($releaseBaseUrl/FuseCP-Installer-Windows-x64.zip)')) 'Release notes must prominently link to the upstream installer download.'
     Assert-True ($workflow.Contains("Code = 'server-deb'")) 'Prerelease notes must select the Debian package from the release manifest.'
     Assert-True ($workflow.Contains("Code = 'server-rpm'")) 'Prerelease notes must select the RPM package from the release manifest.'
+    foreach ($packageCode in @('installer-deb', 'installer-rpm', 'enterprise-deb', 'enterprise-rpm', 'portal-deb', 'portal-rpm')) {
+        Assert-True ($workflow.Contains("Code = '$packageCode'")) "Prerelease notes must select the $packageCode package from the release manifest."
+    }
     Assert-True ($workflow.Contains('Linux Server for Debian/Ubuntu (.deb, amd64)')) 'Prerelease notes must label the Debian package for its target distributions and architecture.'
     Assert-True ($workflow.Contains('Linux Server for RPM-based systems (.rpm, x86_64)')) 'Prerelease notes must label the RPM package for its target architecture.'
+    foreach ($packageLabel in @(
+        'Linux Installer for Debian/Ubuntu (.deb, amd64)',
+        'Linux Installer for RPM-based systems (.rpm, x86_64)',
+        'Linux Enterprise Server for Debian/Ubuntu (.deb, amd64)',
+        'Linux Enterprise Server for RPM-based systems (.rpm, x86_64)',
+        'Linux Portal for Debian/Ubuntu (.deb, amd64)',
+        'Linux Portal for RPM-based systems (.rpm, x86_64)'
+    )) {
+        Assert-True ($workflow.Contains($packageLabel)) "Prerelease notes must label the $packageLabel download."
+    }
     $downloadBlockMatch = [regex]::Match($workflow, '(?ms)^ {10}\$downloadLinks = @\(.*?^ {10}\$downloadSection = [^\r\n]*')
     Assert-True $downloadBlockMatch.Success 'Could not find release note download-link generation.'
     $downloadBlock = $downloadBlockMatch.Value -replace '(?m)^ {10}', ''
     $tag = 'v2.0.0-beta.10'
     $releaseBaseUrl = "https://github.com/FuseCP/FuseCP/releases/download/$tag"
     $manifest = @(
+        @{ code = 'installer-deb'; fullFile = 'fusecp-installer_2.0.0-beta.10_amd64.deb' },
+        @{ code = 'installer-rpm'; fullFile = 'fusecp-installer_2.0.0-beta.10_x86_64.rpm' },
+        @{ code = 'enterprise-deb'; fullFile = 'fusecp-enterprise_2.0.0-beta.10_amd64.deb' },
+        @{ code = 'enterprise-rpm'; fullFile = 'fusecp-enterprise_2.0.0-beta.10_x86_64.rpm' },
+        @{ code = 'portal-deb'; fullFile = 'fusecp-portal_2.0.0-beta.10_amd64.deb' },
+        @{ code = 'portal-rpm'; fullFile = 'fusecp-portal_2.0.0-beta.10_x86_64.rpm' },
         @{ code = 'server-deb'; fullFile = 'fusecp-server_2.0.0-beta.10_amd64.deb' },
         @{ code = 'server-rpm'; fullFile = 'fusecp-server_2.0.0-beta.10_x86_64.rpm' }
     )
     Invoke-Expression $downloadBlock
     Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/FuseCP-Installer-Windows-x64.zip')) 'Installer quick link is incorrect.'
+    foreach ($filename in @(
+        'fusecp-installer_2.0.0-beta.10_amd64.deb',
+        'fusecp-installer_2.0.0-beta.10_x86_64.rpm',
+        'fusecp-enterprise_2.0.0-beta.10_amd64.deb',
+        'fusecp-enterprise_2.0.0-beta.10_x86_64.rpm',
+        'fusecp-portal_2.0.0-beta.10_amd64.deb',
+        'fusecp-portal_2.0.0-beta.10_x86_64.rpm'
+    )) {
+        Assert-True ($downloadSection.Contains("https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/$filename")) "Quick link did not use the upstream release and manifest filename: $filename"
+    }
     Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-server_2.0.0-beta.10_amd64.deb')) 'Debian quick link did not use the upstream release and manifest filename.'
     Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-server_2.0.0-beta.10_x86_64.rpm')) 'RPM quick link did not use the upstream release and manifest filename.'
     $manifest = @()

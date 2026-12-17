@@ -36,14 +36,22 @@ bash "$script_dir/build-embedded-portal.sh" "$version" "$bundle"
 
 cp "$deb" "$bundle/"
 cp "$rpm" "$bundle/"
-python3 - "$bundle" "$version" "$offline_archive" "$output/linux-release.json" <<'PY'
+
+bash "$script_dir/build-installer-package.sh" "$version" "$work/installer-packages"
+bash "$script_dir/build-enterprise-package.sh" "$version" "$work/enterprise-packages"
+bash "$script_dir/build-portal-package.sh" "$version" "$work/portal-packages"
+
+python3 - "$bundle" "$version" "$offline_archive" "$output/linux-release.json" \
+    "$work/installer-packages" "$work/enterprise-packages" "$work/portal-packages" <<'PY'
+import glob
 import hashlib
 import json
 import os
 import sys
 import zipfile
 
-bundle, version, offline_archive, release_manifest = sys.argv[1:]
+bundle, version, offline_archive, release_manifest = sys.argv[1:5]
+installer_packages, enterprise_packages, portal_packages = sys.argv[5:]
 manifest_path = os.path.join(bundle, "release.json")
 with open(manifest_path, encoding="utf-8") as manifest_file:
     components = json.load(manifest_file)
@@ -114,6 +122,40 @@ components.append({
     "beta": True,
     "assetOnly": True,
 })
+
+package_dirs = {}
+for code, name, directory, pattern, description in (
+    ("installer-deb", "Linux Installer Debian package", installer_packages, "*.deb",
+     "Experimental Linux Installer package for Debian and Ubuntu (amd64)."),
+    ("installer-rpm", "Linux Installer RPM package", installer_packages, "*.rpm",
+     "Experimental Linux Installer package for Fedora and compatible distributions (x86_64)."),
+    ("enterprise-deb", "Linux Enterprise Server Debian package", enterprise_packages, "*.deb",
+     "Experimental Linux Enterprise Server package for Debian and Ubuntu (amd64)."),
+    ("enterprise-rpm", "Linux Enterprise Server RPM package", enterprise_packages, "*.rpm",
+     "Experimental Linux Enterprise Server package for Fedora and compatible distributions (x86_64)."),
+    ("portal-deb", "Linux Portal Debian package", portal_packages, "*.deb",
+     "Experimental Linux Portal package for Debian and Ubuntu (amd64)."),
+    ("portal-rpm", "Linux Portal RPM package", portal_packages, "*.rpm",
+     "Experimental Linux Portal package for Fedora and compatible distributions (x86_64)."),
+):
+    matches = glob.glob(os.path.join(directory, pattern))
+    if len(matches) != 1:
+        raise SystemExit(f"Expected exactly one Linux release package matching {pattern} in {directory}.")
+    path = matches[0]
+    package_dirs[code] = directory
+    components.append({
+        "application": "FuseCP",
+        "name": name,
+        "code": code,
+        "platforms": "unix",
+        "description": description,
+        "fullFile": os.path.basename(path),
+        "fullSha256": sha256(path),
+        "version": "v" + version,
+        "beta": True,
+        "assetOnly": True,
+    })
+
 with open(release_manifest, "w", encoding="utf-8") as manifest_file:
     json.dump(components, manifest_file, indent=2)
     manifest_file.write("\n")
@@ -123,7 +165,8 @@ for component in components:
     if not filename or os.path.basename(filename) != filename:
         raise SystemExit(f"Linux release manifest contains an invalid filename: {filename}")
     if component["fullSha256"] != sha256(
-        offline_archive if filename == os.path.basename(offline_archive) else os.path.join(bundle, filename)
+        offline_archive if filename == os.path.basename(offline_archive)
+        else os.path.join(package_dirs.get(component["code"], bundle), filename)
     ):
         raise SystemExit(f"Linux release package checksum mismatch: {filename}")
 PY
@@ -132,6 +175,15 @@ while IFS= read -r filename; do
     case "$filename" in
         FuseCP-Linux-x64-Embedded-Portal-Offline.zip)
             cp "$offline_archive" "$output/$filename"
+            ;;
+        fusecp-installer_*)
+            cp "$work/installer-packages/$filename" "$output/$filename"
+            ;;
+        fusecp-enterprise_*)
+            cp "$work/enterprise-packages/$filename" "$output/$filename"
+            ;;
+        fusecp-portal_*)
+            cp "$work/portal-packages/$filename" "$output/$filename"
             ;;
         *)
             cp "$bundle/$filename" "$output/$filename"
