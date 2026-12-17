@@ -38,14 +38,43 @@ cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
 mkdir -p "$portal/DesktopModules"
 cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
 cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/Core.Web.config" "$portal/Web.config"
+# Secret hygiene: replace the published development appsettings.json (dev
+# CryptoKey, connection string with a password) with a secret-free version.
+cat > "$portal/appsettings.json" <<'APPSETTINGS'
+{
+    "applicationUrls": "http://localhost:9005",
+    "exposeWebServices": "all",
+    "TraceLevel": "Off",
+    "EnterpriseServer": {
+        "CryptoKey": "",
+        "EncryptionEnabled": false,
+        "ServerRequestTimeout": 3600,
+        "ConnectionString": "",
+        "WebApplicationsPath": "~/WebApplications"
+    },
+    "Scheduler": {
+        "Enabled": true
+    }
+}
+APPSETTINGS
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise" \
     -p:FuseCPEnterprisePublish=true
-# Secret-hygiene guard: the embedded Enterprise is configured by the installer,
-# so the publish must not carry the repo's secret-bearing config files.
+# Secret-hygiene guard: a fresh-checkout project graph can pull referenced
+# projects' config content files into the publish output. The embedded
+# Enterprise is configured by the installer, so strip them and re-assert.
+strip_publish_configs() {
+    dir=$1
+    found=$(find "$dir" -maxdepth 1 -type f \( -name 'appsettings*.json' -o -name Web.config -o -name Web.Net6.config -o -name WsePolicyCache.Config \) -print)
+    [ -z "$found" ] && return 0
+    echo "Removing config file(s) from the publish output (configured by the installer):"
+    printf '%s\n' "$found"
+    printf '%s\n' "$found" | while IFS= read -r f; do rm -f "$f"; done
+}
+strip_publish_configs "$enterprise"
 leaked_configs=$(find "$enterprise" -maxdepth 1 -type f \( -name 'appsettings*.json' -o -name Web.config -o -name Web.Net6.config -o -name WsePolicyCache.Config \) -print)
 if [ -n "$leaked_configs" ]; then
-    echo "Embedded Enterprise publish unexpectedly contains config file(s):" >&2
+    echo "Embedded Enterprise publish still contains config file(s) after sanitization:" >&2
     printf '%s\n' "$leaked_configs" >&2
     exit 1
 fi

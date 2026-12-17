@@ -41,6 +41,29 @@ mkdir -p "$portal/DesktopModules"
 cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
 cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/Core.Web.config" "$portal/Web.config"
 
+# Secret hygiene: the portal project publishes its development appsettings.json,
+# which carries a development CryptoKey and a connection string containing a
+# password. The package must not ship those values; replace the published file
+# with a secret-free version. Production configuration (Enterprise location,
+# listen URL, crypto) is provisioned separately, not through this file.
+cat > "$portal/appsettings.json" <<'APPSETTINGS'
+{
+    "applicationUrls": "http://localhost:9005",
+    "exposeWebServices": "all",
+    "TraceLevel": "Off",
+    "EnterpriseServer": {
+        "CryptoKey": "",
+        "EncryptionEnabled": false,
+        "ServerRequestTimeout": 3600,
+        "ConnectionString": "",
+        "WebApplicationsPath": "~/WebApplications"
+    },
+    "Scheduler": {
+        "Enabled": true
+    }
+}
+APPSETTINGS
+
 for file in FuseCP.WebPortal.dll FuseCP.WebPortal.runtimeconfig.json FuseCP.Portal.Modules.dll Web.config; do
     [ -f "$portal/$file" ] || { echo "Portal publish is missing $file." >&2; exit 1; }
 done

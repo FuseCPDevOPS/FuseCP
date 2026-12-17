@@ -62,6 +62,27 @@ if [ -e "$deb_file" ] || [ -e "$rpm_file" ]; then
     exit 1
 fi
 
+# Secret-hygiene guard. A fresh-checkout project graph can pull referenced
+# projects' config content files into the publish output (appsettings.json
+# with dev credentials, Web.Net6.config, WsePolicyCache.Config). The Linux
+# Enterprise service is configured through root-only environment drop-ins and
+# runs without config files, so strip them before packaging and re-assert.
+strip_publish_configs() {
+    dir=$1
+    found=$(find "$dir" -maxdepth 1 -type f \( -name 'appsettings*.json' -o -name Web.config -o -name Web.Net6.config -o -name WsePolicyCache.Config \) -print)
+    [ -z "$found" ] && return 0
+    echo "Removing config file(s) from the publish output (the service is configured via environment drop-ins):"
+    printf '%s\n' "$found"
+    printf '%s\n' "$found" | while IFS= read -r f; do rm -f "$f"; done
+}
+strip_publish_configs "$enterprise"
+leaked_configs=$(find "$enterprise" -maxdepth 1 -type f \( -name 'appsettings*.json' -o -name Web.config -o -name Web.Net6.config -o -name WsePolicyCache.Config \) -print)
+if [ -n "$leaked_configs" ]; then
+    echo "Enterprise publish still contains config file(s) after sanitization:" >&2
+    printf '%s\n' "$leaked_configs" >&2
+    exit 1
+fi
+
 payload="$work/payload"
 deb="$work/deb"
 top="$work/rpmbuild"
@@ -83,16 +104,8 @@ for executable in \
     if [ -f "$executable" ]; then chmod 755 "$executable"; fi
 done
 
-# Secret-hygiene guards. The Linux Enterprise service is configured through
-# root-only environment drop-ins, so the publish output must never carry the
-# repo's secret-bearing config files (appsettings.json / Web.config hold dev
-# credentials) and no shipped text file may contain credential-looking values.
-leaked_configs=$(find "$enterprise" -maxdepth 1 -type f \( -name 'appsettings*.json' -o -name Web.config -o -name Web.Net6.config -o -name WsePolicyCache.Config \) -print)
-if [ -n "$leaked_configs" ]; then
-    echo "Enterprise publish unexpectedly contains config file(s); the Linux payload must be configured via environment drop-ins:" >&2
-    printf '%s\n' "$leaked_configs" >&2
-    exit 1
-fi
+# Secret-hygiene guard: no shipped text file may contain credential-looking
+# values (the config-file strip above runs before the payload copy).
 if grep -rIlE 'pwd=[^ ;]|Password=[^ ;]|"CryptoKey"[[:space:]]*:[[:space:]]*"[^"]' "$payload/usr/lib/fusecp/enterprise" 2>/dev/null | grep -q .; then
     echo "Enterprise payload contains secret-bearing configuration; refusing to build." >&2
     grep -rIlE 'pwd=[^ ;]|Password=[^ ;]|"CryptoKey"[[:space:]]*:[[:space:]]*"[^"]' "$payload/usr/lib/fusecp/enterprise" 2>/dev/null >&2
