@@ -60,12 +60,17 @@ try {
     $installerWeavers = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FodyWeavers.xml') -Raw
     $linuxBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-release-assets.sh') -Raw
     $linuxPortalBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-embedded-portal.sh') -Raw
+    $linuxPortalPackageBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-portal-package.sh') -Raw
+    $webPortalProject = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.WebPortal\FuseCP.WebPortal.csproj') -Raw
     $linuxServerBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-server-packages.sh') -Raw
     $linuxBundleBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxPortal\build-embedded-portal-bundle.sh') -Raw
     Assert-True ($installerWeavers -match '<PortableCostura[^>]*LoadAtModuleInit="true"') 'Installer embedded dependencies must be resolvable before Main is JIT-compiled.'
     Assert-True ($linuxPortalBuilder.Contains('ErrorOnDuplicatePublishOutputFiles=false')) 'Linux Portal publish must tolerate the replaced Enterprise Web.config.'
     Assert-True ($linuxPortalBuilder.Contains('BuildProjectReferences=false')) 'Linux Portal modules must reuse the already-published Portal build.'
-    Assert-True ($linuxPortalBuilder.Contains('App_Themes/Default/Images/logo.png')) 'Linux Portal module publish must stage the source logo into its expected build output.'
+    Assert-True (!$linuxPortalBuilder.Contains('bin/wwwroot')) 'Linux Portal publish must not stage build outputs into the repository; stale files under bin are picked up by the Portal content globs and break later publishes.'
+    Assert-True (!$linuxPortalPackageBuilder.Contains('bin/wwwroot')) 'Linux Portal package publish must not stage build outputs into the repository; stale files under bin are picked up by the Portal content globs and break later publishes.'
+    Assert-True ($webPortalProject.Contains('<Content Remove="bin\**\*.*"')) 'Portal publish content must exclude bin so stale build outputs cannot leak into publish output.'
+    Assert-True ($webPortalProject.Contains('<Content Remove="obj\**\*.*"')) 'Portal publish content must exclude obj so stale build outputs cannot leak into publish output.'
     Assert-True ($linuxServerBuilder.Contains('test-live-certificate.sh')) 'Linux Server package build must exercise the live-certificate guard.'
     Assert-True ($linuxServerBuilder.Contains('build-packages.sh')) 'Linux Server package build must produce the Debian and RPM packages.'
     foreach ($filename in @(

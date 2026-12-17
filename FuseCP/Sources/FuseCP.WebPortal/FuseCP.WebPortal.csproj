@@ -187,6 +187,8 @@
         <AspNetControls Remove="Default.aspx" />
         <Compile Remove="Properties\PublishProfiles\**" />
         <Content Remove="Properties\PublishProfiles\**" />
+        <Content Remove="bin\**\*.*" />
+        <Content Remove="obj\**\*.*" />
     </ItemGroup>
 
     <Target Name="ChangeAliasesOfNugetRefs" BeforeTargets="FindReferenceAssembliesForReferences;ResolveReferences">
