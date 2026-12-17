@@ -87,8 +87,10 @@ done
 # root-only environment drop-ins, so the publish output must never carry the
 # repo's secret-bearing config files (appsettings.json / Web.config hold dev
 # credentials) and no shipped text file may contain credential-looking values.
-if find "$enterprise" -maxdepth 1 -type f \( -name 'appsettings*.json' -o -name Web.config -o -name Web.Net6.config -o -name WsePolicyCache.Config \) -print -quit | grep -q .; then
-    echo "Enterprise publish unexpectedly contains a config file; the Linux payload must be configured via environment drop-ins." >&2
+leaked_configs=$(find "$enterprise" -maxdepth 1 -type f \( -name 'appsettings*.json' -o -name Web.config -o -name Web.Net6.config -o -name WsePolicyCache.Config \) -print)
+if [ -n "$leaked_configs" ]; then
+    echo "Enterprise publish unexpectedly contains config file(s); the Linux payload must be configured via environment drop-ins:" >&2
+    printf '%s\n' "$leaked_configs" >&2
     exit 1
 fi
 if grep -rIlE 'pwd=[^ ;]|Password=[^ ;]|"CryptoKey"[[:space:]]*:[[:space:]]*"[^"]' "$payload/usr/lib/fusecp/enterprise" 2>/dev/null | grep -q .; then

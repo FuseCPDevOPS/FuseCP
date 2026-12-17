@@ -39,7 +39,16 @@ mkdir -p "$portal/DesktopModules"
 cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
 cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/Core.Web.config" "$portal/Web.config"
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise"
+    --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise" \
+    -p:FuseCPEnterprisePublish=true
+# Secret-hygiene guard: the embedded Enterprise is configured by the installer,
+# so the publish must not carry the repo's secret-bearing config files.
+leaked_configs=$(find "$enterprise" -maxdepth 1 -type f \( -name 'appsettings*.json' -o -name Web.config -o -name Web.Net6.config -o -name WsePolicyCache.Config \) -print)
+if [ -n "$leaked_configs" ]; then
+    echo "Embedded Enterprise publish unexpectedly contains config file(s):" >&2
+    printf '%s\n' "$leaked_configs" >&2
+    exit 1
+fi
 dotnet publish "$repository_root/FuseCP.Installer/Sources/FuseCP.UniversalInstaller/FuseCP.UniversalInstaller.csproj" \
     --configuration Release --runtime linux-x64 --self-contained true --output "$installer" \
     -p:InstallerTargetFramework=net10.0 -p:InstallerConsoleOnly=true -p:EmbedReferences=false
