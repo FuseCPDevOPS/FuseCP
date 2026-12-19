@@ -125,6 +125,12 @@ Group=fusecp-portal
 WorkingDirectory=/usr/lib/fusecp/portal/bin_dotnet
 ExecStart=/usr/lib/fusecp/portal/bin_dotnet/FuseCP.WebPortal
 Restart=on-failure
+# .NET named mutexes on Linux need a writable XDG runtime directory; service
+# accounts have no /run/user/<uid>, so WebForms page compilation fails with
+# "The system cannot open the device or file specified" without this.
+RuntimeDirectory=fusecp-portal
+RuntimeDirectoryMode=0700
+Environment=XDG_RUNTIME_DIR=/run/fusecp-portal
 
 [Install]
 WantedBy=multi-user.target

@@ -513,6 +513,7 @@ Environment=EnterpriseServer__EncryptionEnabled=true
 Environment=EnterpriseServer__CryptoKey=$crypto_key
 Environment=EnterpriseServer__WebApplicationPath=/usr/lib/fusecp/enterprise/WebApplications
 Environment=EnterpriseServer__ServerRequestTimeout=3600
+Environment=ASPNETCORE_URLS=http://localhost:9002
 CONF
         else
             cat > "$DROPIN_DIR/50-configuration.conf" <<'CONF'
@@ -520,6 +521,7 @@ CONF
 Environment=EnterpriseServer__EncryptionEnabled=false
 Environment=EnterpriseServer__WebApplicationPath=/usr/lib/fusecp/enterprise/WebApplications
 Environment=EnterpriseServer__ServerRequestTimeout=3600
+Environment=ASPNETCORE_URLS=http://localhost:9002
 CONF
         fi
         chmod 600 "$DROPIN_DIR/50-configuration.conf"
