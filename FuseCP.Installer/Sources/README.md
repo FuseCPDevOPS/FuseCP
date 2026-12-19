@@ -336,6 +336,26 @@ delete an existing database or login merely because installation failed.
 Uninstall has separate database-removal behavior. Installer logs and configuration may contain
 sensitive information and must be protected and sanitized before sharing.
 
+## Linux prerequisites
+
+The Linux `.deb`/`.rpm` component packages (`fusecp-installer`,
+`fusecp-enterprise`, `fusecp-portal`, and `fusecp-server`) and the embedded
+Portal/Enterprise offline bundle are framework-dependent `linux-x64` builds.
+Before installing them, install the x64 **ASP.NET Core Runtime 10** from the
+[.NET 10 downloads page](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+(for example with the official `dotnet-install.sh` script); the packages do not
+declare or install the runtime for you, and services fail to start without it.
+The ASP.NET Core Runtime includes the .NET Runtime; the SDK is not required.
+Verify that `Microsoft.AspNetCore.App` 10.x appears in `dotnet --list-runtimes`
+before installing the packages.
+
+The `dotnet` CLI must also be resolvable on the `PATH` seen by the service
+accounts: the Portal page-compilation launcher looks up `dotnet` there and
+fails with an unhelpful `NullReferenceException` when it is missing.
+Distribution runtime packages provide `/usr/bin/dotnet` automatically; a
+`dotnet-install.sh` install into `/usr/share/dotnet` needs a symlink such as
+`ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet`.
+
 ## Portal deployment and certificates
 
 The experimental fresh-install package combines the .NET 10 Portal with
