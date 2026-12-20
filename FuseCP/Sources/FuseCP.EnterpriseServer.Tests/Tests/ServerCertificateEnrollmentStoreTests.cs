@@ -601,7 +601,10 @@ namespace FuseCP.Tests
 					IsDemo = failure == "demo"
 				});
 				if (failure == "unauthenticated")
+				{
+					SecurityContext.ResetThreadPrincipal();
 					Thread.CurrentPrincipal = new GenericPrincipal(new GenericIdentity(string.Empty), Array.Empty<string>());
+				}
 				using var root = new ControllerBase(new DataProvider(connectionString));
 				using var controller = new ServerController(root);
 				if (failure == "unconfirmed")

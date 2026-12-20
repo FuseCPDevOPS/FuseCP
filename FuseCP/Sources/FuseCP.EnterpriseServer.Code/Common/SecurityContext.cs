@@ -41,6 +41,19 @@ namespace FuseCP.EnterpriseServer
 
         public const string CONTEXT_USER_INFO = "CONTEXT_USER_INFO";
 
+        // Thread.CurrentPrincipal does not flow across async continuations, and CoreWCF may
+        // dispatch an operation on a different thread than the one that ran the message
+        // inspector (which can also leave a default ClaimsPrincipal on the dispatch thread).
+        // This copy carries the validated principal through those continuations and is
+        // consulted whenever the executing thread has no EnterpriseServerPrincipal of its own.
+        static readonly AsyncLocal<EnterpriseServerPrincipal> asyncPrincipal = new AsyncLocal<EnterpriseServerPrincipal>();
+
+        public static void ResetThreadPrincipal()
+        {
+            Thread.CurrentPrincipal = null;
+            asyncPrincipal.Value = null;
+        }
+
         public SecurityContext(ControllerBase provider) : base(provider) { }
         public SecurityContext() : this(null) { }
 
@@ -92,6 +105,7 @@ namespace FuseCP.EnterpriseServer
             principal.Status = user.Status;
 
             Thread.CurrentPrincipal = principal;
+            asyncPrincipal.Value = principal;
         }
 
         public void SetThreadSupervisorPrincipal()
@@ -112,6 +126,8 @@ namespace FuseCP.EnterpriseServer
             get
             {
                 EnterpriseServerPrincipal principal = Thread.CurrentPrincipal as EnterpriseServerPrincipal;
+                if (principal == null)
+                    principal = asyncPrincipal.Value;
                 if(principal != null)
                     return principal;
 
