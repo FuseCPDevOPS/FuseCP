@@ -379,7 +379,15 @@ and rewrites the active `<EnterpriseServer>` element of the deployed
 replaces the file on upgrade. `SiteSettings.config` may hold SMTP credentials
 set after install, so it is owned by the Portal account with mode 640
 (readable by the service only). The unit is `Type=simple` (the Portal binary
-sends no sd_notify READY). `remove` stops and disables the service but
+sends no sd_notify READY). On a fresh install the provisioning also writes a
+`49-listen.conf` drop-in (`Environment=ASPNETCORE_URLS=http://0.0.0.0:9005`) so
+the panel listens on all interfaces by default and is reachable from other
+hosts, matching Enterprise; it is written only once, so an administrator who
+edits or removes it keeps their choice. Restrict access with a firewall when
+the host is internet-facing. When `dotnet` is not on the service PATH (for
+example after a `dotnet-install.sh` install), provisioning links
+`/usr/local/bin/dotnet` to the installed CLI because the Portal page-compilation
+launcher requires it. `remove` stops and disables the service but
 preserves the account, runtime directory, and configuration.
 The `fusecp-portal` deb/rpm is published as an experimental prerelease release
 asset. It depends on `fusecp-installer`, which no apt/dnf repository provides,

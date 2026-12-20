@@ -76,6 +76,21 @@ configure() {
 
     read_portal_config
 
+    # 0. dotnet CLI lookup: the Portal page-compilation launcher requires a
+    # "dotnet" executable on the service PATH. Distribution runtime packages
+    # provide /usr/bin/dotnet; a dotnet-install.sh install into
+    # /usr/share/dotnet needs this symlink or every .aspx request fails with
+    # an unhelpful NullReferenceException during compilation.
+    if ! command -v dotnet >/dev/null 2>&1; then
+        for candidate in /usr/share/dotnet/dotnet /usr/lib/dotnet/dotnet /usr/local/bin/dotnet; do
+            if [ -x "$candidate" ]; then
+                ln -sf "$candidate" /usr/local/bin/dotnet
+                log "linked /usr/local/bin/dotnet -> $candidate for the page-compilation PATH lookup"
+                break
+            fi
+        done
+    fi
+
     # 1. Service account: system user, no home directory, no login shell.
     if ! getent group "$ACCOUNT" >/dev/null 2>&1; then
         groupadd --system "$ACCOUNT"
@@ -94,7 +109,18 @@ configure() {
     # 3. Enterprise server location (re-applied on every configure).
     apply_enterprise_url
 
-    # 4. Enable and (on a fresh install) start the service.
+    # 4. Listen address: bind all interfaces by default so the panel is
+    # reachable from other hosts, matching the Enterprise package. Written
+    # only on a fresh install; an administrator who edits or removes it keeps
+    # their choice (later configures never re-create it).
+    BIND_DIR=/etc/systemd/system/$SERVICE.service.d
+    if [ "$mode" = fresh ] && [ ! -f "$BIND_DIR/49-listen.conf" ]; then
+        mkdir -p "$BIND_DIR"
+        printf '[Service]\nEnvironment=ASPNETCORE_URLS=http://0.0.0.0:9005\n' > "$BIND_DIR/49-listen.conf"
+        log "portal will listen on all interfaces (http://0.0.0.0:9005)"
+    fi
+
+    # 5. Enable and (on a fresh install) start the service.
     if ! command -v systemctl >/dev/null 2>&1; then
         log "warning: systemctl not found; skipping service enable/start"
         return 0
