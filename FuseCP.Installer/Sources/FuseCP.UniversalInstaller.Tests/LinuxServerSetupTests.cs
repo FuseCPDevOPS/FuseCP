@@ -6,7 +6,9 @@
 // (at your option) any later version.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
 using FuseCP.Server;
@@ -132,6 +134,46 @@ public class LinuxServerSetupTests
 			if (host != null) { await host.StopAsync(); host.Dispose(); }
 			Directory.Delete(root, recursive: true);
 		}
+	}
+
+	[TestMethod]
+	public void ServiceStartReloadsDaemonThenEnablesUnitInOrder()
+	{
+		var calls = new List<string[]>();
+		LinuxServerSetup.StartStatus status = LinuxServerSetup.StartFuseCPService(true, arguments =>
+		{
+			calls.Add(arguments.ToArray());
+			return string.Empty;
+		});
+		Assert.AreEqual(LinuxServerSetup.StartStatus.Started, status);
+		Assert.AreEqual(2, calls.Count);
+		CollectionAssert.AreEqual(new[] { "daemon-reload" }, calls[0]);
+		CollectionAssert.AreEqual(new[] { "enable", "--now", "fusecp-server.service" }, calls[1]);
+	}
+
+	[TestMethod]
+	public void ServiceStartFailureOnEitherCommandMapsToFailed()
+	{
+		foreach (int failingCall in new[] { 1, 2 })
+		{
+			int call = 0;
+			LinuxServerSetup.StartStatus status = LinuxServerSetup.StartFuseCPService(true, arguments =>
+				++call == failingCall ? throw new InvalidOperationException("systemctl failed") : string.Empty);
+			Assert.AreEqual(LinuxServerSetup.StartStatus.Failed, status, $"Failure at systemctl call {failingCall} must map to Failed.");
+		}
+	}
+
+	[TestMethod]
+	public void ServiceStartSkipsSystemctlWhenSystemdNotRunning()
+	{
+		bool invoked = false;
+		LinuxServerSetup.StartStatus status = LinuxServerSetup.StartFuseCPService(false, arguments =>
+		{
+			invoked = true;
+			return string.Empty;
+		});
+		Assert.AreEqual(LinuxServerSetup.StartStatus.SkippedNoSystemd, status);
+		Assert.IsFalse(invoked, "No systemctl command may run when systemd is not active.");
 	}
 
 	private static LinuxServerSetupOptions Options(LinuxServerCertificateMode mode) => new()

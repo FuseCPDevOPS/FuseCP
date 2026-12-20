@@ -64,12 +64,14 @@ characters from an unambiguous alphabet) and printed once after provisioning;
 it is stored only as a SHA hash with no plaintext copy on disk, so it must be
 copied into the Enterprise configuration during setup — there is no recovery
 path if it is lost. For a self-signed certificate, transfer `server.crt`
-securely to Enterprise and verify the displayed SHA-256 fingerprint. A failed setup may leave a private
-partial configuration for an administrator to inspect; it does not start or
-enable the service. Installed package ownership is not yet validated. The
+securely to Enterprise and verify the displayed SHA-256 fingerprint. On success,
+setup enables and starts `fusecp-server.service` (daemon-reload, then
+`enable --now`); if systemd is not running the step is skipped with manual
+instructions, and a failed start retains the written configuration while exiting
+with code 1. A failed setup may still leave a private partial configuration for
+an administrator to inspect. Installed package ownership is not yet validated. The
 Server listener binds all interfaces even when a hostname is specified; enforce
-access limits with a firewall. Prototype Debian and RPM packages leave all services stopped on first
-installation. On upgrade, they restart Server and activator services only if
+access limits with a firewall. Prototype Debian and RPM packages still leave all services stopped on first installation (package hooks start nothing); the Server's `fusecp-server-setup` run then enables and starts the service. On upgrade, they restart Server and activator services only if
 each was running. The Server package no longer installs or owns the certificate
 signer. Its upgrade hooks stop and disable only the legacy signer unit when
 systemd reports that the unit came from the old Server package; they never

@@ -6,12 +6,17 @@
 // (at your option) any later version.
 
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json;
 using FuseCP.Server;
+
+[assembly: InternalsVisibleTo("FuseCP.UniversalInstaller.Tests")]
 
 namespace FuseCP.UniversalInstaller;
 
@@ -38,6 +43,7 @@ public static class LinuxServerSetup
 {
 	private const string ConfigurationDirectory = "/etc/fusecp/server";
 	private const string ServerExecutable = "/usr/lib/fusecp/server/FuseCP.Server";
+	private const string ServerServiceUnit = "fusecp-server.service";
 	private const int MinimumPasswordLength = 16;
 	private const int GeneratedPasswordLength = 24;
 	// Unambiguous alphabet (no 0/O, 1/l/I) so the one-time printed password
@@ -117,10 +123,76 @@ public static class LinuxServerSetup
 			if (options.CertificateMode == LinuxServerCertificateMode.SelfSigned)
 				Console.WriteLine($"Transfer {ConfigurationDirectory}/server.crt through a trusted channel and configure Enterprise to trust it.");
 		}
-		Console.WriteLine("Review the configuration and firewall, then run: systemctl daemon-reload");
-		Console.WriteLine("To enable and start the Server: systemctl enable --now fusecp-server");
+		Console.WriteLine();
+		if (!Directory.Exists("/run/systemd/system"))
+		{
+			Console.WriteLine("systemd is not running on this system, so the FuseCP Server service was not enabled or started.");
+			Console.WriteLine("After booting with systemd, review the configuration and firewall, then run:");
+			Console.WriteLine($"    systemctl daemon-reload && systemctl enable --now {ServerServiceUnit}");
+		}
+		else if (StartFuseCPService(true, RunSystemctlForSetup) == LinuxServerSetup.StartStatus.Started)
+		{
+			Console.WriteLine($"FuseCP Server enabled and started ({ServerServiceUnit}).");
+		}
+		else
+		{
+			Console.WriteLine();
+			Console.WriteLine("WARNING: the FuseCP Server service could NOT be enabled or started.");
+			Console.WriteLine($"The configuration in {ConfigurationDirectory} was written successfully and retained, but the Server is not running.");
+			Console.WriteLine("Review the configuration and firewall, then start it manually:");
+			Console.WriteLine($"    systemctl daemon-reload && systemctl enable --now {ServerServiceUnit}");
+			Environment.ExitCode = 1;
+		}
 		if (options.EnableExperimentalCertificateActivator)
 			Console.WriteLine("The experimental root-only activator must be reviewed and started separately; managed enrollment remains disabled.");
+	}
+
+	internal enum StartStatus
+	{
+		Started,
+		SkippedNoSystemd,
+		Failed
+	}
+
+	// Pure-logic wrapper around the systemctl start sequence so unit tests can run
+	// on any OS without root or systemd. daemon-reload runs first because the package
+	// postinst skips it when systemd was not running at install time.
+	internal static StartStatus StartFuseCPService(bool systemdRunning, Func<IReadOnlyList<string>, string> runSystemctl)
+	{
+		if (!systemdRunning)
+			return StartStatus.SkippedNoSystemd;
+		try
+		{
+			runSystemctl(new[] { "daemon-reload" });
+			runSystemctl(new[] { "enable", "--now", ServerServiceUnit });
+			return StartStatus.Started;
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+		{
+			return StartStatus.Failed;
+		}
+	}
+
+	private static string RunSystemctlForSetup(IReadOnlyList<string> arguments)
+	{
+		const string systemctl = "/usr/bin/systemctl";
+		var start = new ProcessStartInfo(systemctl)
+		{
+			UseShellExecute = false,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true
+		};
+		foreach (string argument in arguments)
+			start.ArgumentList.Add(argument);
+		using var process = Process.Start(start)
+			?? throw new InvalidOperationException("Could not start systemctl to enable and start the FuseCP Server service.");
+		var stdout = process.StandardOutput.ReadToEndAsync();
+		var stderr = process.StandardError.ReadToEndAsync();
+		process.WaitForExit();
+		string output = (stdout.GetAwaiter().GetResult() + Environment.NewLine + stderr.GetAwaiter().GetResult()).Trim();
+		if (process.ExitCode != 0)
+			throw new InvalidOperationException($"systemctl {string.Join(' ', arguments)} failed (exit {process.ExitCode}): {output}");
+		return output;
 	}
 
 	public static string Provision(string directory, LinuxServerSetupOptions options)
