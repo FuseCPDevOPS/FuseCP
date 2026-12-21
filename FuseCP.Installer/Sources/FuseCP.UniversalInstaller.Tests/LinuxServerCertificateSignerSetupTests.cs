@@ -206,6 +206,120 @@ public class LinuxServerCertificateSignerSetupTests
 		}
 	}
 
+	[TestMethod]
+	[SupportedOSPlatform("linux")]
+	public void GuidedSignerStartConfirmedRestartsEnterpriseAndEnablesSigner()
+	{
+		var commands = new RecordingSystemctl();
+		var prompts = new List<string>();
+		var output = new List<string>();
+		LinuxCertificateSignerSetup.OfferGuidedSignerStart(
+			"fusecp-enterpriseserver.service",
+			runSystemctl: commands.Run,
+			queryActiveState: unit => "active",
+			delay: _ => { },
+			confirm: prompt =>
+			{
+				prompts.Add(prompt);
+				return true;
+			},
+			writeLine: message => output.Add(message));
+
+		CollectionAssert.AreEqual(new[]
+		{
+			"restart fusecp-enterpriseserver.service",
+			"enable --now fusecp-certificate-signer.service"
+		}, commands.Calls.Select(call => string.Join(" ", call)).ToArray());
+		StringAssert.Contains(prompts.Single(), "fusecp-enterpriseserver.service");
+		StringAssert.Contains(prompts.Single(), "fusecp-certificate-signer.service");
+		Assert.IsTrue(output.Any(line => line.StartsWith(
+			"Restarted 'fusecp-enterpriseserver.service' and enabled+started 'fusecp-certificate-signer.service'.",
+			StringComparison.Ordinal)));
+		Assert.IsFalse(output.Any(line => line.Contains("warning", StringComparison.OrdinalIgnoreCase)),
+			"No warning is expected when every guided-start step succeeds.");
+	}
+
+	[TestMethod]
+	[SupportedOSPlatform("linux")]
+	public void GuidedSignerStartDeclinedLeavesServicesUntouched()
+	{
+		var commands = new RecordingSystemctl();
+		var output = new List<string>();
+		LinuxCertificateSignerSetup.OfferGuidedSignerStart(
+			"fusecp-enterpriseserver.service",
+			runSystemctl: commands.Run,
+			queryActiveState: unit => throw new InvalidOperationException("Declined guidance must not poll units."),
+			delay: _ => { },
+			confirm: _ => false,
+			writeLine: message => output.Add(message));
+
+		Assert.AreEqual(0, commands.Calls.Count);
+		string transcript = string.Join(Environment.NewLine, output);
+		StringAssert.Contains(transcript, "systemctl restart fusecp-enterpriseserver.service");
+		StringAssert.Contains(transcript, "systemctl enable --now fusecp-certificate-signer.service");
+	}
+
+	[TestMethod]
+	[SupportedOSPlatform("linux")]
+	public void GuidedSignerStartRestartFailureDoesNotBlockSignerStart()
+	{
+		var commands = new RecordingSystemctl();
+		commands.Failures["restart fusecp-enterpriseserver.service"] =
+			new InvalidOperationException("transaction was not allowed");
+		var output = new List<string>();
+		LinuxCertificateSignerSetup.OfferGuidedSignerStart(
+			"fusecp-enterpriseserver.service",
+			runSystemctl: commands.Run,
+			queryActiveState: unit => "active",
+			delay: _ => { },
+			confirm: _ => true,
+			writeLine: message => output.Add(message));
+
+		CollectionAssert.Contains(commands.Calls.Select(call => string.Join(" ", call)).ToArray(),
+			"enable --now fusecp-certificate-signer.service");
+		string transcript = string.Join(Environment.NewLine, output);
+		StringAssert.Contains(transcript, "warning: restarting 'fusecp-enterpriseserver.service' failed");
+		StringAssert.Contains(transcript,
+			"The signer 'fusecp-certificate-signer.service' is enabled and running, but 'fusecp-enterpriseserver.service' still needs the restart above to use it.");
+		Assert.IsFalse(output.Any(line => line.StartsWith("Restarted ", StringComparison.Ordinal)),
+			"A failed Enterprise restart must not be reported as success.");
+	}
+
+	[TestMethod]
+	[SupportedOSPlatform("linux")]
+	public void GuidedSignerStartWarnsWhenSignerDoesNotBecomeActive()
+	{
+		var commands = new RecordingSystemctl();
+		var output = new List<string>();
+		LinuxCertificateSignerSetup.OfferGuidedSignerStart(
+			"fusecp-enterpriseserver.service",
+			runSystemctl: commands.Run,
+			queryActiveState: unit => unit == "fusecp-certificate-signer.service" ? "failed" : "active",
+			delay: _ => { },
+			confirm: _ => true,
+			writeLine: message => output.Add(message));
+
+		string transcript = string.Join(Environment.NewLine, output);
+		StringAssert.Contains(transcript,
+			"warning: 'fusecp-certificate-signer.service' did not stay running after start; inspect with: journalctl -u fusecp-certificate-signer.service -n 50");
+		Assert.IsFalse(output.Any(line => line.Contains("enabled+started", StringComparison.Ordinal)),
+			"A dead unit must never be reported as started.");
+	}
+
+	private sealed class RecordingSystemctl
+	{
+		internal List<string[]> Calls { get; } = new();
+		internal Dictionary<string, Exception> Failures { get; } = new(StringComparer.Ordinal);
+
+		internal string Run(string[] arguments)
+		{
+			Calls.Add(arguments);
+			if (Failures.TryGetValue(string.Join(" ", arguments), out Exception failure))
+				throw failure;
+			return string.Empty;
+		}
+	}
+
 	private static string CreateFixture()
 	{
 		string root = Path.Combine(Path.GetTempPath(), $"fusecp-signer-setup-{Guid.NewGuid():N}");

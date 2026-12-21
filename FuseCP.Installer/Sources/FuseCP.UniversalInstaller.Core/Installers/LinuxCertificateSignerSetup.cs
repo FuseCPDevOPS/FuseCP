@@ -13,6 +13,7 @@ using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using FuseCP.Server;
 
@@ -300,6 +301,94 @@ public static class LinuxCertificateSignerSetup
 		{
 			CryptographicOperations.ZeroMemory(passphrase);
 		}
+
+		OfferGuidedSignerStart(processUnit);
+	}
+
+	// Separate, human-confirmed follow-up to successful interactive provisioning:
+	// restarts the Enterprise unit so it picks up the provisioned drop-in
+	// (supplementary groups, signer UID and thumbprint), then enables and starts
+	// the signer unit. Provisioning itself still never enables or starts anything;
+	// the default answer is No, and every failure is reported without rollback.
+	// The injected delegates keep the core testable off Linux and off root.
+	internal static void OfferGuidedSignerStart(
+		string processUnit,
+		Func<string[], string> runSystemctl = null,
+		Func<string, string> queryActiveState = null,
+		Action<int> delay = null,
+		Func<string, bool> confirm = null,
+		Action<string> writeLine = null)
+	{
+		runSystemctl ??= arguments => RunSystemctl(arguments);
+		queryActiveState ??= unit => RunSystemctl("show", "--property=ActiveState", "--value", unit).Trim();
+		delay ??= milliseconds => Thread.Sleep(milliseconds);
+		confirm ??= PromptYesNo;
+		writeLine ??= message => Console.WriteLine(message);
+
+		string signerUnit = LinuxEnterpriseCertificateSignerService.ServiceId + ".service";
+		if (!confirm($"Restart '{processUnit}' and enable+start {signerUnit} now?"))
+		{
+			writeLine("Left the Enterprise certificate signer disabled and stopped.");
+			writeLine($"To apply the provisioning later, restart Enterprise so it receives the new environment: systemctl restart {processUnit}");
+			writeLine($"Then enable the signer when ready: systemctl enable --now {signerUnit}");
+			return;
+		}
+
+		bool restarted = true;
+		try
+		{
+			runSystemctl(new[] { "restart", processUnit });
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+		{
+			restarted = false;
+			writeLine($"warning: restarting '{processUnit}' failed: {ex.Message}");
+			writeLine($"The signer configuration applies when '{processUnit}' starts; retry later with: systemctl restart {processUnit}");
+		}
+
+		bool started = true;
+		try
+		{
+			runSystemctl(new[] { "enable", "--now", signerUnit });
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+		{
+			started = false;
+			writeLine($"warning: enabling/starting '{signerUnit}' failed: {ex.Message}");
+			writeLine($"Inspect with: journalctl -u {signerUnit} -n 50");
+			writeLine($"If the unit is blocked after repeated crashes ('start request repeated too quickly'), clear it with: systemctl reset-failed {signerUnit}");
+			writeLine($"Then retry with: systemctl enable --now {signerUnit}");
+		}
+
+		bool processActive = !restarted || WaitForUnitActive(processUnit, queryActiveState, delay, writeLine);
+		bool signerActive = !started || WaitForUnitActive(signerUnit, queryActiveState, delay, writeLine);
+		if (restarted && started && processActive && signerActive)
+			writeLine($"Restarted '{processUnit}' and enabled+started '{signerUnit}'.");
+		else if (!restarted && started && signerActive)
+			writeLine($"The signer '{signerUnit}' is enabled and running, but '{processUnit}' still needs the restart above to use it.");
+	}
+
+	private static bool WaitForUnitActive(
+		string unit, Func<string, string> queryActiveState, Action<int> delay, Action<string> writeLine)
+	{
+		for (int attempt = 1; attempt <= 5; attempt++)
+		{
+			string state = null;
+			try
+			{
+				state = queryActiveState(unit);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// Keep polling; a failing probe is not final proof of a dead unit.
+			}
+			if (state is "active" or "reloading" or "refreshing")
+				return true;
+			if (attempt < 5)
+				delay(1000);
+		}
+		writeLine($"warning: '{unit}' did not stay running after start; inspect with: journalctl -u {unit} -n 50");
+		return false;
 	}
 
 	private static bool PromptYesNo(string prompt)

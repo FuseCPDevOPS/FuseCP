@@ -114,8 +114,10 @@ the signer unit and root-required setup command at
 additionally offers to provision the Enterprise CA right there — interactively
 on a console, or automatically only when the explicit
 `-linux-ca-provision=<absolute-backup-path>` opt-in is given (see "Provisioning
-the Enterprise CA on Linux" below). The signer unit is disabled and stopped in
-every case; none of these paths enables or starts the signer.
+the Enterprise CA on Linux" below). Interactive provisioning additionally offers
+a separate, default-No confirmation to restart Enterprise and enable+start the
+signer right after provisioning succeeds; the unattended opt-in path still
+enables and starts nothing, leaving the signer unit disabled and stopped.
 
 The Linux Enterprise deb/rpm packages are self-provisioning from their package
 hooks: `postinst` runs the bundled `LinuxRelease/provision-enterprise.sh`
@@ -190,7 +192,10 @@ into an Enterprise unit drop-in. It configures the Enterprise process with the
 socket group without changing global group membership. Setup requires systemd
 250 or newer and `systemd-creds`; it does not enable or start the signer.
 Review the result, restart Enterprise so it receives the new environment and
-group, then enable/start `fusecp-certificate-signer.service` when ready.
+group, then enable/start `fusecp-certificate-signer.service` when ready. The
+installer's own interactive provisioning flow offers that restart/enable step as
+a confirmed follow-up prompt; the standalone CLI does not (see "Provisioning the
+Enterprise CA on Linux" below).
 
 Setup prompts for a confirmed CA passphrase (32-1024 UTF-8 bytes). The CA key
 is stored only as encrypted PKCS#8 (PBES2/PBKDF2-HMAC-SHA384/AES-256-CBC);
@@ -215,8 +220,16 @@ state (provisioning refuses to overwrite or rotate an existing or partial CA):
   and signer assets are installed, the installer offers to provision the CA.
   Confirming prompts for a double-entered masked passphrase (32–1024 UTF-8
   bytes) and provisions through the staged assembly; skipping logs the command
-  to run later. Unattended or non-interactive runs skip with guidance unless
-  the opt-in flag below is given.
+  to run later. After interactive provisioning succeeds, a separate default-No
+  confirmation offers to restart Enterprise (so it receives the provisioned
+  drop-in: supplementary groups, signer UID and CA thumbprint) and
+  `enable --now fusecp-certificate-signer.service` immediately; confirming
+  runs both steps in that order and verifies each unit stays active with brief
+  polling, warning with a `journalctl -u <unit>` hint instead of reporting a
+  false "started" when a unit dies. Failures are reported individually with the
+  remaining manual commands and never roll back the provisioning; declining or
+  skipping keeps the manual steps. Unattended or non-interactive runs skip with
+  guidance unless the opt-in flag below is given.
 - **Standalone CLI**: `/usr/local/sbin/fusecp-certificate-signer-setup` stages
   the isolated signer runtime from the locally installed Enterprise publish
   (`/usr/lib/fusecp/enterprise/bin_dotnet`; no download) and installs the signer
@@ -232,10 +245,13 @@ Provisioning itself runs inside the Enterprise assembly through
 `{"processUnit": "...", "passphraseBase64": "..."}` from stdin so the passphrase
 never appears in command-line arguments or logs, and reuses every gate of the
 interactive setup (root, systemd-creds ≥ 250, loaded non-root Enterprise unit,
-fresh state). It prints the CA thumbprint and the backup/enable guidance; as
-with all paths it enables and starts nothing — restart Enterprise afterwards so
-it receives the new environment, then enable `fusecp-certificate-signer.service`
-when ready.
+fresh state). It prints the CA thumbprint and the backup/enable guidance;
+provisioning itself enables and starts nothing in every path — after interactive
+installer provisioning the separate confirmed guided start described above can
+restart Enterprise and enable the signer for you, while declined confirmations,
+the standalone CLI and the non-interactive opt-in leave the manual steps: restart
+Enterprise so it receives the new environment, then enable
+`fusecp-certificate-signer.service` when ready.
 
 Signer provisioning on a disposable Ubuntu VM created distinct non-root
 identities and a host-encrypted credential, but the signer could not traverse

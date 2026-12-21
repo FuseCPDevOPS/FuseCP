@@ -2708,3 +2708,68 @@ permission to enable managed Linux certificates.
 - Security review flag per AGENTS.md: certificate-infrastructure surface; only
   public CA material crosses the already peer-verified channel and every
   validation step fails closed.
+
+## Linux CA guided signer start after interactive provisioning (2026-12-21)
+
+- After successful *interactive* provisioning during Enterprise setup/update on
+  systemd Linux, the installer now offers a separate guided-start step
+  (`LinuxCertificateSignerSetup.OfferGuidedSignerStart` in
+  `FuseCP.UniversalInstaller.Core`): an explicit `[y/N]` confirmation (default
+  No) to `systemctl restart <processUnit>` — required so Enterprise picks up
+  the provisioned drop-in (`SupplementaryGroups`, signer UID and thumbprint
+  environment entries, applied only at unit start) — followed by
+  `systemctl enable --now fusecp-certificate-signer.service`. Both units are
+  then verified with a short ActiveState poll (~5 s, `systemctl show
+  --property=ActiveState --value`); a command failure or a unit that does not
+  become active is reported as a warning with a `journalctl -u <unit> -n 50`
+  hint and never as a false "started" (beta.17 lesson, mirroring the
+  provision-enterprise.sh polling pattern). Failures are caught individually
+  with the remaining manual commands and there is no rollback; a failed
+  Enterprise restart does not block the signer start attempt. Declining prints
+  the manual restart/enable commands so the console outcome is unambiguous.
+- Scope is strictly the installer flow: provisioning itself
+  (`LinuxServerCertificateSignerSetup.Provision`, Enterprise assembly), the
+  unattended `-linux-ca-provision=` opt-in, the standalone CLI handoff
+  (`/usr/local/sbin/fusecp-certificate-signer-setup` → Enterprise
+  `RunInteractive`) and all Windows behavior are unchanged and still enable or
+  start nothing. The existing invariant that Enterprise-side provisioning never
+  issues systemctl start/enable/restart is untouched — the guided start lives
+  only in the installer layer, so
+  `ProvisionsProtectedSignerWithoutStartingOrRestartingServices` remains valid.
+- The guided-start core is an `internal static` method with injected delegates
+  (systemctl executor, state poller, delay, confirmation prompt, output writer)
+  and production defaults (`RunSystemctl`, console `PromptYesNo`), exercised on
+  any OS without root through the existing
+  `InternalsVisibleTo("FuseCP.UniversalInstaller.Tests")`. The passphrase
+  zeroization, stdin provisioning contract, unattended skip messages, and the
+  `UnixInstaller` running-state preservation logic are unchanged.
+- Docs synced in the same change: the three posture statements in
+  `FuseCP.Installer/Sources/README.md` (installer overview, standalone setup
+  command cross-reference, "Provisioning the Enterprise CA on Linux"). Portal
+  guidance strings (`FuseCP.CA.NotProvisioned`, `FuseCP.CA.SignerUnavailable`)
+  remain accurate for declined/skipped/failed cases — no resource changes.
+- Validation (Windows dev machine): `dotnet build FuseCP.Installer.sln` with 0
+  errors (pre-existing warnings only; the first run hit a transient CS2012
+  output lock on the UI.WinForms obj DLL, cleared via `dotnet build-server
+  shutdown`). Targeted test filter
+  `FullyQualifiedName~LinuxServerCertificateSignerSetupTests`: passed 6,
+  failed 0, skipped 2 — the four new OS-independent guided-start tests
+  (confirm → exact systemctl sequence and success line; decline → zero service
+  calls plus printed guidance; restart failure → signer start still attempted,
+  no false success; poll timeout → warning with journalctl hint, never "started")
+  plus the two existing contract tests; the root-gated provisioning tests stay
+  Inconclusive on Windows and remain covered by the Ubuntu CI filter.
+  `run-local-validation.ps1 -ChangedOnly -SkipIfNoChanges -DisableNuGetAudit`
+  PASSED (first attempt was blocked only by the local
+  `FuseCP.ServerCertificateActivator` service locking Server bin DLLs; with
+  operator authorization both it and `FuseCP.CertificateSigner` were stopped,
+  validation passed, and both services were restarted and confirmed Running).
+- Not validated here: real-host end-to-end behavior of the guided start (fresh
+  install confirm path, update-path restart interaction, dead-unit warning
+  path) — a disposable Ubuntu VM pass is still strongly advised before release
+  confidence. No manual test pass was run, so
+  `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md` is unchanged.
+- Security review flag per AGENTS.md: starting the CA signing service is
+  security-sensitive; mitigated by the explicit default-No console confirmation,
+  the unattended and standalone paths still enabling/starting nothing, and
+  warn-only verification instead of false success reporting.
