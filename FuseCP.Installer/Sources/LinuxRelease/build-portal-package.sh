@@ -50,10 +50,12 @@ sed -i 's/requireSSL="true"/requireSSL="false"/' "$portal/Web.config"
 # which carries a development CryptoKey and a connection string containing a
 # password. The package must not ship those values; replace the published file
 # with a secret-free version. Production configuration (Enterprise location,
-# listen URL, crypto) is provisioned separately, not through this file.
+# listen URL, crypto) is provisioned separately, not through this file. The
+# fallback port matches the Windows installer's Portal WebSitePort default
+# (9001); provisioning overrides it via the 49-listen.conf drop-in.
 cat > "$portal/appsettings.json" <<'APPSETTINGS'
 {
-    "applicationUrls": "http://localhost:9005",
+    "applicationUrls": "http://localhost:9001",
     "exposeWebServices": "all",
     "TraceLevel": "Off",
     "EnterpriseServer": {

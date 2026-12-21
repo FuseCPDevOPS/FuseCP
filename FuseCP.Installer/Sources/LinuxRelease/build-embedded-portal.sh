@@ -44,7 +44,7 @@ sed -i 's/requireSSL="true"/requireSSL="false"/' "$portal/Web.config"
 # CryptoKey, connection string with a password) with a secret-free version.
 cat > "$portal/appsettings.json" <<'APPSETTINGS'
 {
-    "applicationUrls": "http://localhost:9005",
+    "applicationUrls": "http://localhost:9001",
     "exposeWebServices": "all",
     "TraceLevel": "Off",
     "EnterpriseServer": {

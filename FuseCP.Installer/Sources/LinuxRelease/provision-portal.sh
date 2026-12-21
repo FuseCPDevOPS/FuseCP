@@ -303,11 +303,11 @@ configure() {
     if [ "$mode" = fresh ] && [ ! -f "$BIND_DIR/49-listen.conf" ]; then
         mkdir -p "$BIND_DIR"
         if [ -f "$CERT_FILE" ]; then
-            printf '[Service]\nEnvironment=ASPNETCORE_URLS=https://0.0.0.0:9005\n' > "$BIND_DIR/49-listen.conf"
-            log "portal will listen on all interfaces (https://0.0.0.0:9005)"
+            printf '[Service]\nEnvironment=ASPNETCORE_URLS=https://0.0.0.0:9001\n' > "$BIND_DIR/49-listen.conf"
+            log "portal will listen on all interfaces (https://0.0.0.0:9001)"
         else
-            printf '[Service]\nEnvironment=ASPNETCORE_URLS=http://0.0.0.0:9005\n' > "$BIND_DIR/49-listen.conf"
-            log "portal will listen on all interfaces (http://0.0.0.0:9005)"
+            printf '[Service]\nEnvironment=ASPNETCORE_URLS=http://0.0.0.0:9001\n' > "$BIND_DIR/49-listen.conf"
+            log "portal will listen on all interfaces (http://0.0.0.0:9001)"
         fi
     fi
 

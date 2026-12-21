@@ -388,7 +388,7 @@ replaces the file on upgrade. `SiteSettings.config` may hold SMTP credentials
 set after install, so it is owned by the Portal account with mode 640
 (readable by the service only). The unit is `Type=simple` (the Portal binary
 sends no sd_notify READY). On a fresh install the provisioning also writes a
-`49-listen.conf` drop-in (`Environment=ASPNETCORE_URLS=https://0.0.0.0:9005`) so
+`49-listen.conf` drop-in (`Environment=ASPNETCORE_URLS=https://0.0.0.0:9001`) so
 the panel listens on all interfaces by default and is reachable from other
 hosts, matching Enterprise; it is written only once, so an administrator who
 edits or removes it keeps their choice. When no certificate is configured,
@@ -517,7 +517,7 @@ a "valid ticket over non-SSL connection", trapping remote sign-ins in a login
 loop. The Linux packages therefore ship their packaged `Web.config` with
 `requireSSL="false"`, and transport secrecy comes from the binding itself:
 fresh standalone Portal installs generate a self-signed certificate
-(`/etc/fusecp/portal.pfx`) and listen on `https://0.0.0.0:9005`. Replace the
+(`/etc/fusecp/portal.pfx`) and listen on `https://0.0.0.0:9001`. Replace the
 self-signed certificate with a trusted one for production (swap in the PFX and
 update `ServerCertificate:Password` in `bin_dotnet/appsettings.hardened.json`,
 mode 640). The Portal does not enable forwarded-headers middleware, so
