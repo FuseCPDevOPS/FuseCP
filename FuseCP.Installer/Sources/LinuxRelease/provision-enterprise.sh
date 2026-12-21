@@ -30,7 +30,6 @@ SERVICE=fusecp-enterpriseserver
 ACCOUNT=fusecp-enterprise
 BASE_DIR=/usr/lib/fusecp/enterprise
 DATA_DIR=/var/lib/fusecp/enterprise
-CA_DIR=/var/lib/fusecp/certificate-authority
 WEBAPPS_DIR=$BASE_DIR/WebApplications
 DB_CONFIG=/etc/fusecp/enterprise-db.conf
 DROPIN_DIR=/etc/systemd/system/$SERVICE.service.d
@@ -464,7 +463,7 @@ configure() {
     #    DataProtection keys and other secret state: 750 keeps it private to
     #    the service account and root (the portal and other accounts must not
     #    traverse it).
-    mkdir -p "$DATA_DIR" "$CA_DIR" "$WEBAPPS_DIR"
+    mkdir -p "$DATA_DIR" "$WEBAPPS_DIR"
     chown "$ACCOUNT:$ACCOUNT" "$DATA_DIR" "$WEBAPPS_DIR"
     chmod 750 "$DATA_DIR"
 

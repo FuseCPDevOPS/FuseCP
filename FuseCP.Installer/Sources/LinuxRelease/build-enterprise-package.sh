@@ -90,7 +90,6 @@ mkdir -p "$payload/usr/lib/fusecp/enterprise/bin_dotnet" \
     "$payload/usr/lib/systemd/system" \
     "$payload/usr/local/sbin" \
     "$payload/var/lib/fusecp/enterprise" \
-    "$payload/var/lib/fusecp/certificate-authority" \
     "$deb/DEBIAN" \
     "$top/BUILD" "$top/BUILDROOT" "$top/RPMS" "$top/SOURCES" "$top/SPECS" "$top/SRPMS" "$top/tmp"
 
@@ -380,7 +379,6 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 /usr/local/sbin/fusecp-certificate-signer-setup
 %dir /var/lib/fusecp
 %dir /var/lib/fusecp/enterprise
-%dir /var/lib/fusecp/certificate-authority
 
 %post
 if [ "\$1" = "1" ]; then

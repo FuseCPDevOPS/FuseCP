@@ -110,8 +110,12 @@ hosting Enterprise in the shared ASP.NET Core service. A prior `root` account
 selection is migrated to the dedicated account; removal preserves that account
 until an administrator confirms it is unused. Enterprise setup also installs
 the signer unit and root-required setup command at
-`/usr/local/sbin/fusecp-certificate-signer-setup`. The signer unit is disabled
-and stopped; setup does not create CA state or start/enable the signer.
+`/usr/local/sbin/fusecp-certificate-signer-setup`. On Linux, Enterprise setup
+additionally offers to provision the Enterprise CA right there — interactively
+on a console, or automatically only when the explicit
+`-linux-ca-provision=<absolute-backup-path>` opt-in is given (see "Provisioning
+the Enterprise CA on Linux" below). The signer unit is disabled and stopped in
+every case; none of these paths enables or starts the signer.
 
 The Linux Enterprise deb/rpm packages are self-provisioning from their package
 hooks: `postinst` runs the bundled `LinuxRelease/provision-enterprise.sh`
@@ -173,9 +177,13 @@ experimental Linux package builder now includes the `SignerRecovery/` payload
 in both embedded and standalone Enterprise full archives.
 
 These are implementation and packaging-fixture results, not release readiness.
-Do not run the existing installed signer setup command: it predates the
-isolated runtime and may still invoke Enterprise code from an application
-directory writable by Portal or Enterprise. The installer-managed setup
+Do not run a signer setup command installed by a release older than the
+isolated-runtime design: it predates the isolated runtime and may still invoke
+Enterprise code from an application directory writable by Portal or Enterprise.
+Setup/updates with the current source replace that command with the guarded
+version, and standalone-package hosts can now use
+`/usr/local/sbin/fusecp-certificate-signer-setup` directly (see "Provisioning
+the Enterprise CA on Linux" below). The installer-managed setup
 requires an explicit non-root Enterprise account, creates a dedicated non-root
 signer account and socket group, and writes the signer UID and CA thumbprint
 into an Enterprise unit drop-in. It configures the Enterprise process with the
@@ -196,6 +204,38 @@ verify the CA material, recreate the host-encrypted credential, confirm the
 Enterprise UID and thumbprint, and review pending certificate operations before
 resuming service. Setup refuses to overwrite existing or partial state; inspect
 and recover such state manually rather than rerunning setup blindly.
+
+### Provisioning the Enterprise CA on Linux
+
+The CA is created only through one of these explicit entry points — never by a
+package hook or a silent installer step — and every path preserves existing
+state (provisioning refuses to overwrite or rotate an existing or partial CA):
+
+- **During Enterprise setup/update** (Linux console): after the Enterprise unit
+  and signer assets are installed, the installer offers to provision the CA.
+  Confirming prompts for a double-entered masked passphrase (32–1024 UTF-8
+  bytes) and provisions through the staged assembly; skipping logs the command
+  to run later. Unattended or non-interactive runs skip with guidance unless
+  the opt-in flag below is given.
+- **Standalone CLI**: `/usr/local/sbin/fusecp-certificate-signer-setup` stages
+  the isolated signer runtime from the locally installed Enterprise publish
+  (`/usr/lib/fusecp/enterprise/bin_dotnet`; no download) and installs the signer
+  unit when missing, then runs the interactive provisioning described above.
+- **Non-interactive opt-in**: pass `-linux-ca-provision=<absolute-backup-path>`
+  to the installer (or `--auto-passphrase-file=<path>` to the standalone CLI)
+  to generate a 64-character passphrase, provision automatically, and write a
+  root-owned mode-600 copy of the passphrase to that path. Treat the file as the
+  only portable backup; the flag is explicit — nothing provisions silently.
+
+Provisioning itself runs inside the Enterprise assembly through
+`--linux-certificate-signer-provision`, which reads
+`{"processUnit": "...", "passphraseBase64": "..."}` from stdin so the passphrase
+never appears in command-line arguments or logs, and reuses every gate of the
+interactive setup (root, systemd-creds ≥ 250, loaded non-root Enterprise unit,
+fresh state). It prints the CA thumbprint and the backup/enable guidance; as
+with all paths it enables and starts nothing — restart Enterprise afterwards so
+it receives the new environment, then enable `fusecp-certificate-signer.service`
+when ready.
 
 Signer provisioning on a disposable Ubuntu VM created distinct non-root
 identities and a host-encrypted credential, but the signer could not traverse
