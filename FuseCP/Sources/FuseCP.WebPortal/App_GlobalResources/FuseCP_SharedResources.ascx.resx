@@ -909,6 +909,12 @@
   <data name="Error.SERVER_CERTIFICATE_AUTHORITY" xml:space="preserve">
     <value>Error retrieving Enterprise CA details and issued certificates</value>
   </data>
+  <data name="Error.SERVER_CERTIFICATE_AUTHORITY_NOT_PROVISIONED" xml:space="preserve">
+    <value>The Enterprise Server CA is not provisioned on this host. Run the FuseCP certificate signer setup as root on the Enterprise host, then restart the Enterprise service.</value>
+  </data>
+  <data name="Error.SERVER_CERTIFICATE_AUTHORITY_SIGNER_UNAVAILABLE" xml:space="preserve">
+    <value>The Linux certificate signer service is not running or not reachable on the Enterprise host. Start fusecp-certificate-signer.service and retry.</value>
+  </data>
   <data name="Error.SERVER_CERTIFICATE_ISSUE" xml:space="preserve">
     <value>Error issuing or retrieving the Server TLS certificate</value>
   </data>

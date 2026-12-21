@@ -10,6 +10,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
 
 namespace FuseCP.EnterpriseServer
 {
@@ -27,6 +28,25 @@ namespace FuseCP.EnterpriseServer
 		public string AuthorityThumbprint { get; set; }
 		public DateTime NotAfterUtc { get; set; }
 		public string Error { get; set; }
+	}
+
+	internal sealed class ServerCertificateAuthorityInfoRequest
+	{
+		public string Operation => "GetAuthorityInfo";
+	}
+
+	internal sealed class ServerCertificateAuthorityInfoResponse
+	{
+		public byte[] AuthorityCertificate { get; set; }
+		public string AuthorityThumbprint { get; set; }
+		public string Error { get; set; }
+	}
+
+	internal enum ServerCertificateSignerRequestKind
+	{
+		Sign,
+		GetAuthorityInfo,
+		Unsupported
 	}
 
 	internal static class ServerCertificateSignerProtocol
@@ -56,6 +76,60 @@ namespace FuseCP.EnterpriseServer
 			byte[] message = new byte[length];
 			stream.ReadExactly(message);
 			return message;
+		}
+
+		internal static ServerCertificateSignerRequestKind ClassifyRequest(byte[] message)
+		{
+			ArgumentNullException.ThrowIfNull(message);
+			JsonDocument document;
+			try
+			{
+				document = JsonDocument.Parse(message);
+			}
+			catch (JsonException)
+			{
+				// Malformed or legacy payloads keep the historical path so the sign
+				// deserializer reports them as invalid requests, exactly as before.
+				return ServerCertificateSignerRequestKind.Sign;
+			}
+			using (document)
+			{
+				if (document.RootElement.ValueKind != JsonValueKind.Object)
+					return ServerCertificateSignerRequestKind.Sign;
+				foreach (JsonProperty property in document.RootElement.EnumerateObject())
+				{
+					if (!string.Equals(property.Name, "operation", StringComparison.OrdinalIgnoreCase))
+						continue;
+					if (property.Value.ValueKind != JsonValueKind.String)
+						return ServerCertificateSignerRequestKind.Unsupported;
+					string operation = property.Value.GetString();
+					if (string.IsNullOrWhiteSpace(operation) ||
+						string.Equals(operation, "sign", StringComparison.OrdinalIgnoreCase))
+						return ServerCertificateSignerRequestKind.Sign;
+					if (string.Equals(operation, "getauthorityinfo", StringComparison.OrdinalIgnoreCase))
+						return ServerCertificateSignerRequestKind.GetAuthorityInfo;
+					return ServerCertificateSignerRequestKind.Unsupported;
+				}
+				return ServerCertificateSignerRequestKind.Sign;
+			}
+		}
+
+		internal static void ValidateAuthorityInfoResponse(
+			ServerCertificateAuthorityInfoResponse response,
+			string expectedAuthorityThumbprint)
+		{
+			if (response.AuthorityCertificate == null || response.AuthorityCertificate.Length == 0 ||
+				string.IsNullOrWhiteSpace(response.AuthorityThumbprint))
+				throw new InvalidDataException("The certificate signer returned an incomplete CA authority response.");
+
+			using X509Certificate2 authority = X509CertificateLoader.LoadCertificate(response.AuthorityCertificate);
+			if (!string.Equals(authority.Thumbprint, expectedAuthorityThumbprint, StringComparison.OrdinalIgnoreCase) ||
+				!string.Equals(response.AuthorityThumbprint, expectedAuthorityThumbprint, StringComparison.OrdinalIgnoreCase))
+				throw new CryptographicException("The certificate signer returned an unexpected CA certificate.");
+
+			X509BasicConstraintsExtension constraints = authority.Extensions["2.5.29.19"] as X509BasicConstraintsExtension;
+			if (constraints?.CertificateAuthority != true)
+				throw new CryptographicException("The certificate signer returned a certificate that is not a certificate authority.");
 		}
 
 		internal static void ValidateResponse(

@@ -2625,3 +2625,86 @@ permission to enable managed Linux certificates.
   MariaDB populated upgrades, Linux signer provisioning or the Enterprise
   certificate lifecycle. The temporary server, database, runner and build
   output were removed after validation.
+
+## Linux Enterprise CA page via signer RPC (2026-12-21)
+
+- The Enterprise CA page failed deterministically on Linux:
+  `ServerController.GetServerCertificateAuthority` called the Windows-only
+  `ServerCertificateAuthorityStore`, whose thumbprint lookup throws
+  `PlatformNotSupportedException` off Windows. The Linux CA design keeps private
+  material root-only behind `fusecp-certificate-signer.service` and reaches
+  Enterprise only through the provisioning environment variables, so the page
+  never learned about the signer socket.
+- Fix: extended the existing signer socket protocol with a read-only
+  `GetAuthorityInfo` operation. The sign wire format is unchanged (no new field
+  on `ServerCertificateSignRequest`); messages without an `operation` property
+  still take the historical sign path, so old Enterprise and old signer runtimes
+  keep interoperating during upgrades. Unknown `operation` values receive an
+  error response, and the signer returns only the public CA DER plus thumbprint
+  over the existing SO_PEERCRED-verified channel; private material never leaves
+  the signer.
+- `ServeAsync` dispatches per operation after the unchanged peer check.
+  Enterprise reads authority information through a new
+  `LinuxServerCertificateAuthorityReader` mirroring the proven sign-client
+  pattern (5-second connect timeout, signer-UID peer check, length-prefixed
+  JSON) and validates fail-closed: the loaded certificate thumbprint and the
+  reported thumbprint must equal the provisioned pin, and BasicConstraints
+  CA=true is required (parity with the Windows store). Socket, peer, timeout
+  failures and error responses from an old signer map to a marked signer-
+  unavailable state; missing or invalid provisioning settings map to a marked
+  not-provisioned state. Both markers (`FuseCP.CA.NotProvisioned`,
+  `FuseCP.CA.SignerUnavailable`) are defined once in
+  `FuseCP.EnterpriseServer.Base` and prepended by the exception constructors so
+  Portal matching cannot drift; the messages stay human-readable for logs.
+- The controller now branches on host OS: Windows keeps the existing store path
+  unchanged, Linux uses the reader, other platforms throw
+  `PlatformNotSupportedException`. Issued-certificate lookup and revocation
+  remain DB-only and platform-neutral as before.
+- Portal maps the two marked expected states to actionable guidance without
+  reference-ID noise (string-only `ShowErrorMessage`): not provisioned → run
+  the certificate signer setup as root and restart Enterprise; signer
+  unavailable → start `fusecp-certificate-signer.service` and retry. The new
+  resource keys are mirrored in `FuseCP_SharedResources.ascx.resx` and
+  `Languages/Resources.xml`. Unmatched exceptions keep today's generic error
+  with reference ID. Cross-wire mapping relies on exception message text
+  surviving the CoreWCF fault stack (the host sets
+  `IncludeExceptionDetailInFaults`, and the Portal already matches server-side
+  message text elsewhere, e.g. `FuseCPModuleBase.ProcessException`); matching
+  walks the inner-exception chain, and if text does not survive, behavior
+  degrades to today's generic error while Enterprise logs retain the full
+  actionable text.
+- Validation (Windows dev machine; .NET SDK 10.0.405 was installed via winget
+  for this run because the `global.json`-pinned 10.0.200 SDK was missing from
+  the machine): `FuseCP.EnterpriseServer.sln` and
+  `FuseCP.WebPortalAndEnterpriseServer.sln` built with 0 errors (the first runs
+  showed one transient MSB3231 output-directory lock warning from another local
+  FuseCP service; a rebuild was clean at 0 warnings/0 errors); Portal Modules
+  built with 0 warnings/0 errors; the targeted test filter passed 24, failed 0,
+  skipped 1 (the Linux-branch controller test skips on Windows by design),
+  covering the new protocol dispatch/validation tests, reader configuration
+  mapping tests and the adjacent signer-configuration and issuance-guard
+  regressions; `run-local-validation.ps1 -ChangedOnly` PASSED (29/0/0). The new
+  Ubuntu socket fixture
+  (`LinuxServerCertificateSignerTests.ServesAuthorityInfoAndLegacySignRequestsToConfiguredPeer`,
+  covering authority-info delivery, legacy-format sign requests still signing,
+  and unknown-operation rejection) compiles in the installer test project but
+  executes only on the Ubuntu CI runner via the existing class filter;
+  wrong-peer rejection stays covered by the existing peer test because the peer
+  check precedes operation dispatch.
+- Not validated here: live Linux end-to-end behavior on the 172.20.0.61 beta VM
+  (maintainer deployment required — before provisioning expect the
+  not-provisioned guidance; after signer setup plus
+  `systemctl enable --now fusecp-certificate-signer.service` and an Enterprise
+  restart, expect CA details with an empty issued list; with the signer stopped,
+  expect the unavailable guidance); cross-wire marker survival under a real
+  fault; and the full Windows CA page against a provisioned store. No manual
+  test pass was run, so `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md` is
+  unchanged.
+- Operational note: viewing Enterprise CA details on Linux now requires the
+  signer service running (inherent to the chosen approach); provisioning still
+  explicitly does not enable or start it. The local dev machine's
+  `FuseCP.CertificateSigner` service was stopped with operator authorization to
+  release build-output locks and was restarted afterwards (confirmed Running).
+- Security review flag per AGENTS.md: certificate-infrastructure surface; only
+  public CA material crosses the already peer-verified channel and every
+  validation step fails closed.

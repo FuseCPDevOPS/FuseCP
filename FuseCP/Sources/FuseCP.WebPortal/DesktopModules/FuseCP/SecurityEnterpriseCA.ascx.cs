@@ -65,7 +65,12 @@ namespace FuseCP.Portal
 			catch (Exception ex) when (!(ex is OutOfMemoryException) &&
 				!(ex is StackOverflowException) && !(ex is AccessViolationException))
 			{
-				ShowErrorMessage("SERVER_CERTIFICATE_AUTHORITY", ex);
+				if (ServerCertificateAuthorityErrorMarkers.IsNotProvisioned(ex))
+					ShowErrorMessage("SERVER_CERTIFICATE_AUTHORITY_NOT_PROVISIONED");
+				else if (ServerCertificateAuthorityErrorMarkers.IsSignerUnavailable(ex))
+					ShowErrorMessage("SERVER_CERTIFICATE_AUTHORITY_SIGNER_UNAVAILABLE");
+				else
+					ShowErrorMessage("SERVER_CERTIFICATE_AUTHORITY", ex);
 			}
 		}
 

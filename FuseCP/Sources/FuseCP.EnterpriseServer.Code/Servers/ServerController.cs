@@ -672,7 +672,14 @@ namespace FuseCP.EnterpriseServer
 			if (accountCheck < 0)
 				return null;
 
-			ServerCertificateAuthorityInfo authority = ServerCertificateAuthorityStore.GetPublicInformation();
+			ServerCertificateAuthorityInfo authority;
+			if (System.OperatingSystem.IsWindows())
+				authority = ServerCertificateAuthorityStore.GetPublicInformation();
+			else if (System.OperatingSystem.IsLinux())
+				authority = LinuxServerCertificateAuthorityReader.GetPublicInformation();
+			else
+				throw new PlatformNotSupportedException("Server certificate issuance requires a supported Enterprise host.");
+
 			using DataProvider database = Database.Context;
 			authority.Certificates = ServerCertificateEnrollmentStore.GetIssuedByAuthority(database, authority.Thumbprint);
 			return authority;

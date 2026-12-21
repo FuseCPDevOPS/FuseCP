@@ -3702,6 +3702,16 @@
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_AUTHORITY_NOT_PROVISIONED</Key>
+    <DefaultValue>The Enterprise Server CA is not provisioned on this host. Run the FuseCP certificate signer setup as root on the Enterprise host, then restart the Enterprise service.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>Error.SERVER_CERTIFICATE_AUTHORITY_SIGNER_UNAVAILABLE</Key>
+    <DefaultValue>The Linux certificate signer service is not running or not reachable on the Enterprise host. Start fusecp-certificate-signer.service and retry.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>Error.SERVER_CERTIFICATE_ISSUE</Key>
     <DefaultValue>Error issuing or retrieving the Server TLS certificate</DefaultValue>
   </Resource>

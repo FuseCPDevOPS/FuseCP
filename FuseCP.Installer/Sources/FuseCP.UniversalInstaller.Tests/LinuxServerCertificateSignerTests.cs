@@ -307,4 +307,86 @@ public class LinuxServerCertificateSignerTests
 		ServerCertificateSignerProtocol.WriteMessage(stream, JsonSerializer.SerializeToUtf8Bytes(request));
 		return JsonSerializer.Deserialize<ServerCertificateSignResponse>(ServerCertificateSignerProtocol.ReadMessage(stream));
 	}
+
+	[TestMethod]
+	public async Task ServesAuthorityInfoAndLegacySignRequestsToConfiguredPeer()
+	{
+		if (!OperatingSystem.IsLinux() || Syscall.geteuid() != 0)
+		{
+			Assert.Inconclusive("Linux root is required for the isolated signer socket test.");
+			return;
+		}
+		await VerifyAuthorityInfo();
+	}
+
+	[SupportedOSPlatform("linux")]
+	private static async Task VerifyAuthorityInfo()
+	{
+		string root = LinuxServerCertificateKeysTests.CreateFixture();
+		string path = Path.Combine(root, "etc", "server", "signer.sock");
+		byte[] password = RandomNumberGenerator.GetBytes(32);
+		using var cancellation = new CancellationTokenSource();
+		try
+		{
+			LinuxServerCertificateAuthority.Create(password, out byte[] publicCertificate, out byte[] encryptedKey);
+			using X509Certificate2 authority = LinuxServerCertificateAuthority.Open(publicCertificate, encryptedKey, password);
+			using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+			listener.Bind(new UnixDomainSocketEndPoint(path));
+			listener.Listen(8);
+			Task server = LinuxServerCertificateSigner.ServeAsync(listener, authority, 0, cancellation.Token);
+			try
+			{
+				ServerCertificateAuthorityInfoResponse authorityInfo = RequestAuthorityInfo(path);
+				Assert.IsTrue(string.IsNullOrEmpty(authorityInfo.Error));
+				CollectionAssert.AreEqual(authority.RawData, authorityInfo.AuthorityCertificate);
+				Assert.AreEqual(authority.Thumbprint, authorityInfo.AuthorityThumbprint);
+
+				using ECDsa serverKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+				byte[] csr = new CertificateRequest("CN=ignored", serverKey, HashAlgorithmName.SHA384).CreateSigningRequest();
+				var url = new Uri("https://server.example.test:9003");
+				string[] addresses = { "192.0.2.42" };
+				ServerCertificateSignResponse response = Request(path, new ServerCertificateSignRequest
+				{
+					ServerUrl = url.AbsoluteUri,
+					CertificateSigningRequest = csr,
+					DiscoveredAddresses = addresses
+				});
+				Assert.IsNull(response.Error);
+				ServerCertificateSignerProtocol.ValidateResponse(response, csr, url, addresses, authority.Thumbprint);
+
+				ServerCertificateSignResponse unsupported = RequestRaw(path, "{\"operation\":\"RevokeEverything\"}");
+				Assert.IsFalse(string.IsNullOrEmpty(unsupported.Error));
+			}
+			finally
+			{
+				cancellation.Cancel();
+				await server;
+			}
+		}
+		finally
+		{
+			CryptographicOperations.ZeroMemory(password);
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	private static ServerCertificateAuthorityInfoResponse RequestAuthorityInfo(string path)
+	{
+		using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+		socket.Connect(new UnixDomainSocketEndPoint(path));
+		using var stream = new NetworkStream(socket, ownsSocket: false) { ReadTimeout = 10000, WriteTimeout = 10000 };
+		ServerCertificateSignerProtocol.WriteMessage(stream, JsonSerializer.SerializeToUtf8Bytes(
+			new ServerCertificateAuthorityInfoRequest()));
+		return JsonSerializer.Deserialize<ServerCertificateAuthorityInfoResponse>(
+			ServerCertificateSignerProtocol.ReadMessage(stream));
+	}
+
+	private static ServerCertificateSignResponse RequestRaw(string path, string json)
+	{
+		using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+		socket.Connect(new UnixDomainSocketEndPoint(path));
+		using var stream = new NetworkStream(socket, ownsSocket: false) { ReadTimeout = 10000, WriteTimeout = 10000 };
+		ServerCertificateSignerProtocol.WriteMessage(stream, System.Text.Encoding.UTF8.GetBytes(json));
+		return JsonSerializer.Deserialize<ServerCertificateSignResponse>(ServerCertificateSignerProtocol.ReadMessage(stream));
+	}
 }

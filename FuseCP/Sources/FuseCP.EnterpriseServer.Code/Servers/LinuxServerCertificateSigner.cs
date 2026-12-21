@@ -29,10 +29,10 @@ namespace FuseCP.EnterpriseServer
 	{
 		private const string CredentialsDirectory = "/run/credentials/fusecp-certificate-signer.service";
 		private const string SocketDirectory = "/run/fusecp-certificate-signer";
-		private const string SocketPath = SocketDirectory + "/signer.sock";
+		internal const string SocketPath = SocketDirectory + "/signer.sock";
 		private const string DistinctUsersRequired = "The Linux signer requires distinct non-root signer and Enterprise user identities.";
 		private const int MaximumCredentialBytes = 65536;
-		private const int IoTimeoutMilliseconds = 10000;
+		internal const int IoTimeoutMilliseconds = 10000;
 		private const int AtCurrentWorkingDirectory = -100;
 		private const int AtEmptyPath = 0x1000;
 		private const int OpenDirectory = 0x10000;
@@ -269,11 +269,32 @@ namespace FuseCP.EnterpriseServer
 						};
 						try
 						{
-							ServerCertificateSignRequest request = JsonSerializer.Deserialize<ServerCertificateSignRequest>(
-								ServerCertificateSignerProtocol.ReadMessage(stream))
-								?? throw new InvalidDataException("The certificate signer request was empty.");
-							ServerCertificateSignResponse response = Sign(authority, request);
-							ServerCertificateSignerProtocol.WriteMessage(stream, JsonSerializer.SerializeToUtf8Bytes(response));
+							byte[] message = ServerCertificateSignerProtocol.ReadMessage(stream);
+							switch (ServerCertificateSignerProtocol.ClassifyRequest(message))
+							{
+								case ServerCertificateSignerRequestKind.GetAuthorityInfo:
+									ServerCertificateSignerProtocol.WriteMessage(stream, JsonSerializer.SerializeToUtf8Bytes(
+										new ServerCertificateAuthorityInfoResponse
+										{
+											AuthorityCertificate = authority.RawData,
+											AuthorityThumbprint = authority.Thumbprint
+										}));
+									break;
+								case ServerCertificateSignerRequestKind.Unsupported:
+									Console.Error.WriteLine("Certificate signer received an unsupported operation.");
+									ServerCertificateSignerProtocol.WriteMessage(stream, JsonSerializer.SerializeToUtf8Bytes(
+										new ServerCertificateSignResponse
+										{
+											Error = "The certificate signer request is not supported; inspect the signer service log."
+										}));
+									break;
+								default:
+									ServerCertificateSignRequest request = JsonSerializer.Deserialize<ServerCertificateSignRequest>(message)
+										?? throw new InvalidDataException("The certificate signer request was empty.");
+									ServerCertificateSignResponse response = Sign(authority, request);
+									ServerCertificateSignerProtocol.WriteMessage(stream, JsonSerializer.SerializeToUtf8Bytes(response));
+									break;
+							}
 						}
 						catch (Exception exception) when (!IsFatal(exception))
 						{
