@@ -37,6 +37,14 @@ cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
 mkdir -p "$portal/DesktopModules"
 cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
 cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/Core.Web.config" "$portal/Web.config"
+# Forms Authentication must not require SSL in the Linux payload: WebFormsForCore
+# cannot report IsSecureConnection on Kestrel (no IsHttps handling anywhere in
+# the library; the base WorkerRequest.IsSecure() is false), so its "valid ticket
+# over non-SSL" rejection would fail every login even behind real TLS. The
+# package therefore ships requireSSL="false" and gets transport secrecy from the
+# provisioned HTTPS binding (self-signed by default, replaceable - see README).
+# Windows/IIS keeps requireSSL="true": IIS reports the secure connection natively.
+sed -i 's/requireSSL="true"/requireSSL="false"/' "$portal/Web.config"
 
 # Secret hygiene: the portal project publishes its development appsettings.json,
 # which carries a development CryptoKey and a connection string containing a

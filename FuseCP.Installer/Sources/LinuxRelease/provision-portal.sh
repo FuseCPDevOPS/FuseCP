@@ -2,7 +2,8 @@
 # FuseCP Portal package provisioning.
 #
 # Idempotent: safe to re-run during install, upgrade, or repair. Creates the
-# service account and runtime directory, applies the configured Enterprise
+# service account and runtime directory, provisions a self-signed TLS
+# certificate when none is configured, applies the configured Enterprise
 # server location to the deployed SiteSettings.config, and enables (and on a
 # fresh install, starts) the systemd service.
 #
@@ -29,6 +30,8 @@ BASE_DIR=/usr/lib/fusecp/portal
 DATA_DIR=/var/lib/fusecp/portal
 SETTINGS_FILE=$BASE_DIR/bin_dotnet/App_Data/SiteSettings.config
 PORTAL_CONFIG=/etc/fusecp/portal.conf
+CERT_FILE=/etc/fusecp/portal.pfx
+HARDENED_OVERLAY=$BASE_DIR/bin_dotnet/appsettings.hardened.json
 
 log() {
     printf 'fusecp-portal: %s\n' "$*"
@@ -71,6 +74,107 @@ apply_enterprise_url() {
     log "EnterpriseServer location set to $ENTERPRISE_URL"
 }
 
+# Provisions a self-signed certificate (and the hardened-overlay entry that
+# points Kestrel at it) when no certificate is configured, so fresh installs
+# can serve HTTPS out of the box. Browsers will show a trust warning until an
+# administrator replaces /etc/fusecp/portal.pfx with a trusted certificate -
+# that replacement is the documented production path (README). Idempotent: an
+# existing certificate file or an overlay that already configures
+# ServerCertificate is never touched. Requires openssl; without it the step
+# logs a warning and provisioning continues over HTTP (the plain-HTTP binding
+# warning then reports the exposure). The overlay carries the PFX password, so
+# certificate file and overlay are restricted to root + the portal service
+# account (640); Kestrel fails at startup with an opaque file-open error when
+# it cannot read them.
+ensure_tls_certificate() {
+    if [ -f "$CERT_FILE" ]; then
+        log "TLS certificate already present at $CERT_FILE; leaving it as-is"
+        return 0
+    fi
+    if grep -q "ServerCertificate" "$HARDENED_OVERLAY" 2>/dev/null; then
+        log "TLS certificate already configured in $HARDENED_OVERLAY; leaving it as-is"
+        return 0
+    fi
+    if ! command -v openssl >/dev/null 2>&1; then
+        log "warning: openssl not found; skipping self-signed certificate provisioning (the portal will serve HTTP only)"
+        return 0
+    fi
+
+    cert_password=$(tr -dc 'A-Za-z0-9' < /dev/urandom 2>/dev/null | head -c 24)
+    if [ -z "$cert_password" ]; then
+        log "warning: could not generate a certificate password; skipping self-signed certificate provisioning"
+        return 0
+    fi
+
+    cert_cn=$(hostname 2>/dev/null || echo localhost)
+    san_list="DNS:localhost,IP:127.0.0.1"
+    if [ -n "$cert_cn" ] && [ "$cert_cn" != "localhost" ]; then
+        san_list="$san_list,DNS:$cert_cn"
+        cert_fqdn=$(hostname -f 2>/dev/null || true)
+        if [ -n "$cert_fqdn" ] && [ "$cert_fqdn" != "$cert_cn" ]; then
+            san_list="$san_list,DNS:$cert_fqdn"
+        fi
+    fi
+    cert_ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+    if [ -z "$cert_ip" ]; then
+        cert_ip=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
+    fi
+    if [ -n "$cert_ip" ]; then
+        san_list="$san_list,IP:$cert_ip"
+    fi
+
+    mkdir -p /etc/fusecp
+    (
+        tmpdir=
+        trap 'if [ -n "${tmpdir:-}" ]; then rm -rf "$tmpdir"; fi' EXIT
+        tmpdir=$(mktemp -d) || exit 1
+        cat > "$tmpdir/openssl.cnf" <<EOF
+[req]
+distinguished_name = dn
+x509_extensions = v3_req
+prompt = no
+[dn]
+CN = $cert_cn
+[v3_req]
+basicConstraints = CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = $san_list
+EOF
+        openssl req -x509 -newkey rsa:2048 -nodes \
+            -keyout "$tmpdir/key.pem" -out "$tmpdir/cert.pem" \
+            -days 730 -config "$tmpdir/openssl.cnf" >/dev/null 2>&1 || exit 1
+        openssl pkcs12 -export -out "$tmpdir/portal.pfx" \
+            -inkey "$tmpdir/key.pem" -in "$tmpdir/cert.pem" \
+            -passout "pass:$cert_password" >/dev/null 2>&1 || exit 1
+        install -m 640 -o root -g "$ACCOUNT" "$tmpdir/portal.pfx" "$CERT_FILE" || exit 1
+    ) || {
+        log "warning: self-signed certificate generation failed; the portal will serve HTTP only"
+        return 0
+    }
+
+    if [ ! -f "$HARDENED_OVERLAY" ]; then
+        cat > "$HARDENED_OVERLAY" <<EOF
+{
+    "ServerCertificate": {
+        "File": "$CERT_FILE",
+        "Password": "$cert_password"
+    }
+}
+EOF
+        chown root:"$ACCOUNT" "$HARDENED_OVERLAY"
+        chmod 640 "$HARDENED_OVERLAY"
+        log "wrote TLS overlay $HARDENED_OVERLAY (ServerCertificate -> $CERT_FILE, mode 640)"
+    else
+        log "warning: $HARDENED_OVERLAY exists without a ServerCertificate entry; point it at $CERT_FILE with its password to enable HTTPS"
+    fi
+
+    # -nokeys (not -clcerts -noout): OpenSSL 3.x prints nothing for the latter.
+    cert_expiry=$(openssl pkcs12 -in "$CERT_FILE" -passin "pass:$cert_password" -nokeys 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | sed 's/^notAfter=//')
+    log "generated a self-signed certificate at $CERT_FILE${cert_expiry:+ (valid until $cert_expiry)}; browsers will warn until it is replaced with a trusted certificate"
+    return 0
+}
+
 # Warns (never fails) when the ASP.NET Core Runtime 10 is missing, so a
 # service that cannot start does not log a false "started". Detection uses the
 # dotnet CLI when present, otherwise scans the standard install roots for the
@@ -97,6 +201,54 @@ warn_if_runtime_missing() {
     log "hint: Debian/Ubuntu: apt-get install -y aspnetcore-runtime-10.0"
     log "hint: RHEL/Fedora: dnf install -y aspnetcore-runtime-10.0"
     log "hint: or anywhere: curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --runtime aspnetcore --channel 10.0"
+}
+
+# Reports (never fails) when the portal listens on plain HTTP on a non-loopback
+# address: credentials and session cookies then travel unencrypted, and older
+# payloads whose Forms Authentication still requires SSL would loop remote
+# sign-ins back to the login page. Effective listen URLs follow systemd
+# precedence: drop-ins and the unit override the packaged appsettings.json
+# applicationUrls. See README "Portal deployment and certificates".
+warn_if_plain_http_binding() {
+    urls=
+    for f in /etc/systemd/system/$SERVICE.service.d/*.conf /etc/systemd/system/$SERVICE.service /lib/systemd/system/$SERVICE.service; do
+        [ -f "$f" ] || continue
+        val=$(sed -n 's/^[[:space:]]*Environment=ASPNETCORE_URLS=//p' "$f" 2>/dev/null | tail -1)
+        if [ -n "$val" ]; then
+            urls=$val
+        fi
+    done
+    if [ -z "$urls" ] && [ -f "$BASE_DIR/bin_dotnet/appsettings.json" ]; then
+        urls=$(sed -n 's/.*"applicationUrls"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$BASE_DIR/bin_dotnet/appsettings.json" 2>/dev/null | head -1)
+    fi
+    [ -n "$urls" ] || return 0
+
+    exposed=0
+    for url in $urls; do
+        case "$url" in
+            http://*) ;;
+            *) continue ;;
+        esac
+        rest=${url#*://}
+        hostport=${rest%%/*}
+        case "$hostport" in
+            \[*) host=${hostport#\[}; host=${host%%\]*} ;;
+            *:*) host=${hostport%%:*} ;;
+            *)   host=$hostport ;;
+        esac
+        case "$host" in
+            localhost|127.*|::1) ;;
+            *) exposed=1 ;;
+        esac
+    done
+
+    if [ "$exposed" = 1 ]; then
+        log "warning: the portal listens on plain HTTP on a non-loopback address; credentials and session cookies travel unencrypted."
+        log "hint: serve HTTPS instead - set ASPNETCORE_URLS=https://0.0.0.0:<port> in a systemd drop-in"
+        log "hint: (a self-signed certificate is provisioned at /etc/fusecp/portal.pfx; replace it with a"
+        log "hint: trusted certificate for production - see README, Portal deployment and certificates)."
+    fi
+    return 0
 }
 
 configure() {
@@ -137,15 +289,26 @@ configure() {
     # 3. Enterprise server location (re-applied on every configure).
     apply_enterprise_url
 
-    # 4. Listen address: bind all interfaces by default so the panel is
-    # reachable from other hosts, matching the Enterprise package. Written
-    # only on a fresh install; an administrator who edits or removes it keeps
-    # their choice (later configures never re-create it).
+    # 4. Transport security: provision the self-signed certificate and the TLS
+    # overlay when none is configured, so a fresh install can serve HTTPS.
+    ensure_tls_certificate
+
+    # 5. Listen address: bind all interfaces by default so the panel is
+    # reachable from other hosts, matching the Enterprise package. Uses HTTPS
+    # when a certificate is available (browsers warn until the self-signed
+    # certificate is replaced); falls back to HTTP otherwise. Written only on
+    # a fresh install; an administrator who edits or removes it keeps their
+    # choice (later configures never re-create it).
     BIND_DIR=/etc/systemd/system/$SERVICE.service.d
     if [ "$mode" = fresh ] && [ ! -f "$BIND_DIR/49-listen.conf" ]; then
         mkdir -p "$BIND_DIR"
-        printf '[Service]\nEnvironment=ASPNETCORE_URLS=http://0.0.0.0:9005\n' > "$BIND_DIR/49-listen.conf"
-        log "portal will listen on all interfaces (http://0.0.0.0:9005)"
+        if [ -f "$CERT_FILE" ]; then
+            printf '[Service]\nEnvironment=ASPNETCORE_URLS=https://0.0.0.0:9005\n' > "$BIND_DIR/49-listen.conf"
+            log "portal will listen on all interfaces (https://0.0.0.0:9005)"
+        else
+            printf '[Service]\nEnvironment=ASPNETCORE_URLS=http://0.0.0.0:9005\n' > "$BIND_DIR/49-listen.conf"
+            log "portal will listen on all interfaces (http://0.0.0.0:9005)"
+        fi
     fi
 
     # Runtime pre-check: report a missing ASP.NET Core Runtime 10 explicitly
@@ -153,7 +316,13 @@ configure() {
     # output. Non-fatal: provisioning stays idempotent and re-runnable.
     warn_if_runtime_missing
 
-    # 5. Enable and (on a fresh install) start the service.
+    # Report a plain-HTTP non-loopback bind before starting: credentials and
+    # session cookies would travel unencrypted (and legacy payloads whose
+    # Forms Authentication still requires SSL would loop remote sign-ins back
+    # to the login page).
+    warn_if_plain_http_binding
+
+    # 6. Enable and (on a fresh install) start the service.
     if ! command -v systemctl >/dev/null 2>&1; then
         log "warning: systemctl not found; skipping service enable/start"
         return 0

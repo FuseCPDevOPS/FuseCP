@@ -388,11 +388,19 @@ replaces the file on upgrade. `SiteSettings.config` may hold SMTP credentials
 set after install, so it is owned by the Portal account with mode 640
 (readable by the service only). The unit is `Type=simple` (the Portal binary
 sends no sd_notify READY). On a fresh install the provisioning also writes a
-`49-listen.conf` drop-in (`Environment=ASPNETCORE_URLS=http://0.0.0.0:9005`) so
+`49-listen.conf` drop-in (`Environment=ASPNETCORE_URLS=https://0.0.0.0:9005`) so
 the panel listens on all interfaces by default and is reachable from other
 hosts, matching Enterprise; it is written only once, so an administrator who
-edits or removes it keeps their choice. Restrict access with a firewall when
-the host is internet-facing. When `dotnet` is not on the service PATH (for
+edits or removes it keeps their choice. When no certificate is configured,
+provisioning generates a self-signed PFX at `/etc/fusecp/portal.pfx`
+(mode 640, root + the portal account) and records its location and password in
+`bin_dotnet/appsettings.hardened.json` (`ServerCertificate:File`/`Password`,
+mode 640); browsers warn about the self-signed certificate until an
+administrator replaces it with a trusted one (see "Portal deployment and
+certificates" below). Without `openssl` the binding falls back to plain HTTP
+on the same port and provisioning logs a plain-HTTP exposure warning.
+Restrict access with a firewall when the host is internet-facing. When
+`dotnet` is not on the service PATH (for
 example after a `dotnet-install.sh` install), provisioning links
 `/usr/local/bin/dotnet` to the installed CLI because the Portal page-compilation
 launcher requires it. Provisioning also pre-checks that the ASP.NET Core Runtime
@@ -499,6 +507,24 @@ Authentication requires secure cookies and does not put tickets in URLs.
 Disable the public HTTP binding or redirect it to the HTTPS endpoint at IIS or
 the reverse proxy. On upgrade, check that any retained Portal configuration
 sets `requireSSL="true"` and `cookieless="UseCookies"` for Forms Authentication.
+
+Linux deployments are an exception to the `requireSSL="true"` guidance above:
+WebFormsForCore does not report a secure connection for requests served by
+Kestrel (the library has no `IsHttps` handling and only the IIS-native worker
+requests override `IsSecure()`), so Forms Authentication with
+`requireSSL="true"` rejects every valid ticket - over HTTP **and** HTTPS - as
+a "valid ticket over non-SSL connection", trapping remote sign-ins in a login
+loop. The Linux packages therefore ship their packaged `Web.config` with
+`requireSSL="false"`, and transport secrecy comes from the binding itself:
+fresh standalone Portal installs generate a self-signed certificate
+(`/etc/fusecp/portal.pfx`) and listen on `https://0.0.0.0:9005`. Replace the
+self-signed certificate with a trusted one for production (swap in the PFX and
+update `ServerCertificate:Password` in `bin_dotnet/appsettings.hardened.json`,
+mode 640). The Portal does not enable forwarded-headers middleware, so
+terminating TLS at a reverse proxy in front of Kestrel does not make the
+portal see a secure connection either. Do not re-enable `requireSSL="true"` on
+Linux until WebFormsForCore reports the request scheme correctly.
+
 The Enterprise HTTPS certificate is distinct from the private CA
 signing certificate used to issue managed Server certificates. Separate-site
 HTTPS installation and validation remain untested end to end.

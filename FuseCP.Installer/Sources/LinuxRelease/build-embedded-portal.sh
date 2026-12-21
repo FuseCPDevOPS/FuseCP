@@ -35,6 +35,11 @@ cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
 mkdir -p "$portal/DesktopModules"
 cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
 cp "$repository_root/FuseCP/Sources/FuseCP.WebPortal/Core.Web.config" "$portal/Web.config"
+# Same Linux constraint as build-portal-package.sh: WebFormsForCore cannot report
+# IsSecureConnection on Kestrel, so requireSSL="true" would reject every login
+# even behind TLS. Ship requireSSL="false"; transport secrecy comes from the
+# HTTPS binding. See README "Portal deployment and certificates".
+sed -i 's/requireSSL="true"/requireSSL="false"/' "$portal/Web.config"
 # Secret hygiene: replace the published development appsettings.json (dev
 # CryptoKey, connection string with a password) with a secret-free version.
 cat > "$portal/appsettings.json" <<'APPSETTINGS'
