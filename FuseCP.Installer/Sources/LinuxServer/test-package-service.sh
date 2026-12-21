@@ -140,4 +140,19 @@ if grep -Eq '^(stop|start|disable|enable) fusecp-certificate-signer.service$' "$
     echo "Server package removal unexpectedly changed the Enterprise-owned signer." >&2
     exit 1
 fi
+
+export FUSECP_TEST_SERVER_CONFIG="$fixture/appsettings.json"
+if ! fusecp_post_install_hint no | grep -q 'fusecp-server-setup'; then
+    echo "A fresh Server installation did not print the setup hint." >&2
+    exit 1
+fi
+if fusecp_post_install_hint yes | grep -q 'fusecp-server-setup'; then
+    echo "A Server package upgrade unexpectedly printed the setup hint." >&2
+    exit 1
+fi
+: > "$fixture/appsettings.json"
+if fusecp_post_install_hint no | grep -q 'fusecp-server-setup'; then
+    echo "The setup hint was printed although Server configuration exists." >&2
+    exit 1
+fi
 echo "Linux package service lifecycle checks passed."

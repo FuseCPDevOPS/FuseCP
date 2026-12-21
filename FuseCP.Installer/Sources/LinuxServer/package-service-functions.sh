@@ -150,6 +150,18 @@ fusecp_finish_package() {
     fi
 }
 
+fusecp_post_install_hint() {
+    if [ "${1-}" != no ]; then
+        return 0
+    fi
+    fusecp_server_config=${FUSECP_TEST_SERVER_CONFIG:-/etc/fusecp/server/appsettings.json}
+    if [ -e "$fusecp_server_config" ]; then
+        return 0
+    fi
+    echo "FuseCP Server is installed but not configured yet."
+    echo "Run 'sudo fusecp-server-setup' from an interactive root terminal to generate the one-time password and start fusecp-server.service."
+}
+
 fusecp_restore_legacy_signer() {
     fusecp_systemd_dir=$1
     fusecp_run_dir=$2

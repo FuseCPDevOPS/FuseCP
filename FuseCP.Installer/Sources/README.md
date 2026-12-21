@@ -71,7 +71,7 @@ instructions, and a failed start retains the written configuration while exiting
 with code 1. A failed setup may still leave a private partial configuration for
 an administrator to inspect. Installed package ownership is not yet validated. The
 Server listener binds all interfaces even when a hostname is specified; enforce
-access limits with a firewall. Prototype Debian and RPM packages still leave all services stopped on first installation (package hooks start nothing); the Server's `fusecp-server-setup` run then enables and starts the service. On upgrade, they restart Server and activator services only if
+access limits with a firewall. Prototype Debian and RPM packages still leave all services stopped on first installation (package hooks start nothing); a fresh install prints a console hint pointing at the Server's `fusecp-server-setup`, whose run then enables and starts the service. On upgrade, they restart Server and activator services only if
 each was running. The Server package no longer installs or owns the certificate
 signer. Its upgrade hooks stop and disable only the legacy signer unit when
 systemd reports that the unit came from the old Server package; they never

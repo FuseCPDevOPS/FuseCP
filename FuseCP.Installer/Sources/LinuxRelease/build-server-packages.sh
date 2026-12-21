@@ -71,6 +71,9 @@ for contents in "$work/deb-contents" "$work/rpm-contents"; do
         exit 1
     fi
 done
+dpkg-deb -e "$deb" "$work/deb-ctrl"
+grep -q 'fusecp_post_install_hint' "$work/deb-ctrl/postinst"
+rpm -qp --scripts "$rpm" | grep -q 'fusecp_post_install_hint'
 
 printf '%s\n' \
     'EXPERIMENTAL: For disposable testing only; not a production release.' \
