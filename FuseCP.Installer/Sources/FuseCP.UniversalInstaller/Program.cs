@@ -137,6 +137,8 @@ public class Program
 			}
 			if (args.Length >= 1 && args[0].Equals("--certificate-signer-setup", StringComparison.OrdinalIgnoreCase))
 			{
+				if (!OperatingSystem.IsLinux())
+					throw new PlatformNotSupportedException("Linux certificate signer setup requires Linux.");
 				string autoPassphraseFile = null;
 				const string autoPrefix = "--auto-passphrase-file=";
 				if (args.Length > 2 || (args.Length == 2 && !args[1].StartsWith(autoPrefix, StringComparison.OrdinalIgnoreCase)))

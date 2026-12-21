@@ -861,8 +861,9 @@ public abstract class UnixInstaller : Installer
 			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found."));
 		RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
 		InstallService(service);
-		LinuxCertificateSignerSetup.OfferProvisioningDuringInstall(
-			UnixEnterpriseServerServiceId + ".service");
+		if (OperatingSystem.IsLinux())
+			LinuxCertificateSignerSetup.OfferProvisioningDuringInstall(
+				UnixEnterpriseServerServiceId + ".service");
 	}
 
 	public override void DisableEnterpriseServerWebsite()
@@ -913,8 +914,9 @@ public abstract class UnixInstaller : Installer
 			ServiceController[LinuxEnterpriseCertificateSignerService.ServiceId].Start();
 		_enterpriseWasRunningForUpdate = false;
 		_signerWasRunningForUpdate = false;
-		LinuxCertificateSignerSetup.OfferProvisioningDuringInstall(
-			UnixEnterpriseServerServiceId + ".service");
+		if (OperatingSystem.IsLinux())
+			LinuxCertificateSignerSetup.OfferProvisioningDuringInstall(
+				UnixEnterpriseServerServiceId + ".service");
 	}
 
 	private SystemdServiceDescription CreateEnterpriseServerService()
