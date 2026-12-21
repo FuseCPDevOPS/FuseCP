@@ -135,6 +135,22 @@ public class Program
 				LinuxServerSetup.RunInteractive();
 				return;
 			}
+			if (args.Length >= 1 && args[0].Equals("--certificate-signer-setup", StringComparison.OrdinalIgnoreCase))
+			{
+				string autoPassphraseFile = null;
+				const string autoPrefix = "--auto-passphrase-file=";
+				if (args.Length > 2 || (args.Length == 2 && !args[1].StartsWith(autoPrefix, StringComparison.OrdinalIgnoreCase)))
+					throw new ArgumentException(
+						"Linux certificate signer setup accepts only --auto-passphrase-file=<path> as an optional argument.");
+				if (args.Length == 2)
+				{
+					autoPassphraseFile = args[1][autoPrefix.Length..];
+					if (string.IsNullOrWhiteSpace(autoPassphraseFile))
+						throw new ArgumentException("The automatic passphrase backup path must not be empty.");
+				}
+				LinuxCertificateSignerSetup.Run(autoPassphraseFile);
+				return;
+			}
 			ShowWaitCursor();
 			Loader = AssemblyLoader.Init();
 			ImportDlls();
@@ -380,6 +396,13 @@ public class Program
 			.Select(match => match.Value)
 			.FirstOrDefault()
 			?? "Install";
+
+		var linuxCaProvisionBackup = args.Select(arg => Regex.Match(arg, @"(?<=-linux-ca-provision=).*$"))
+			.Where(match => match.Success)
+			.Select(match => match.Value)
+			.FirstOrDefault();
+		if (linuxCaProvisionBackup != null)
+			Installer.Current.Settings.Installer.LinuxCaProvisionBackupPath = linuxCaProvisionBackup;
 
 		if (unattendedInstallPackages != null)
 		{

@@ -13,6 +13,7 @@ using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
@@ -64,6 +65,117 @@ namespace FuseCP.EnterpriseServer
 			{
 				CryptographicOperations.ZeroMemory(password);
 			}
+		}
+
+		internal const int MaxProvisionRequestBytes = 16 * 1024;
+
+		// Non-interactive provisioning entry point for installer/automation callers.
+		// Reads {"processUnit":"<unit>.service","passphraseBase64":"<b64>"} from stdin so the
+		// passphrase never appears in command-line arguments, and delegates to Provision()
+		// with all of its gates and preserve-never-rotate semantics unchanged. The decoded
+		// password is owned by Provision(), which zeroizes it on every exit path.
+		public static void ProvisionFromStandardInput()
+		{
+			RequireRoot();
+
+			byte[] password = null;
+			try
+			{
+				string requestJson = ReadStandardInputWithLimit();
+				(string processUnit, byte[] parsed) = ParseProvisionRequest(requestJson);
+				password = parsed;
+
+				string thumbprint = Provision(processUnit, password);
+				Console.WriteLine($"CA_THUMBPRINT={thumbprint}");
+				Console.WriteLine($"Signer credentials and CA created. CA thumbprint: {thumbprint}");
+				Console.WriteLine($"Back up {AuthorityDirectory}/authority.crt and authority.pk8 offline, and store the CA passphrase separately.");
+				Console.WriteLine("password.cred is host-key encrypted and is not a portable CA backup.");
+				Console.WriteLine("No service was enabled, started, or restarted.");
+				Console.WriteLine($"After reviewing the configuration, restart the Enterprise host with: systemctl restart {processUnit}");
+				Console.WriteLine($"Then enable the signer when ready: systemctl enable --now {SignerService}");
+			}
+			finally
+			{
+				// Provision() zeroizes the password itself once entered; this guard only covers
+				// failures between parsing and that hand-off (ZeroMemory on zeros is harmless).
+				if (password != null)
+					CryptographicOperations.ZeroMemory(password);
+			}
+		}
+
+		internal static (string ProcessUnit, byte[] Password) ParseProvisionRequest(string requestJson)
+		{
+			JsonDocument document;
+			try
+			{
+				document = JsonDocument.Parse(requestJson);
+			}
+			catch (JsonException ex)
+			{
+				throw new InvalidOperationException($"The provisioning request is not valid JSON: {ex.Message}", ex);
+			}
+			using (document)
+			{
+				if (document.RootElement.ValueKind != JsonValueKind.Object)
+					throw new InvalidOperationException("The provisioning request must be a JSON object.");
+
+				string processUnit = null;
+				string passphraseBase64 = null;
+				foreach (JsonProperty property in document.RootElement.EnumerateObject())
+				{
+					if (property.NameEquals("processUnit"))
+					{
+						if (processUnit != null || property.Value.ValueKind != JsonValueKind.String)
+							throw new InvalidOperationException("The provisioning request needs exactly one string 'processUnit'.");
+						processUnit = property.Value.GetString();
+					}
+					else if (property.NameEquals("passphraseBase64"))
+					{
+						if (passphraseBase64 != null || property.Value.ValueKind != JsonValueKind.String)
+							throw new InvalidOperationException("The provisioning request needs exactly one string 'passphraseBase64'.");
+						passphraseBase64 = property.Value.GetString();
+					}
+					else
+					{
+						throw new InvalidOperationException($"The provisioning request contains an unsupported property '{property.Name}'.");
+					}
+				}
+				if (string.IsNullOrEmpty(processUnit))
+					throw new InvalidOperationException("The provisioning request needs a 'processUnit'.");
+				if (passphraseBase64 == null)
+					throw new InvalidOperationException("The provisioning request needs a 'passphraseBase64'.");
+
+				byte[] password;
+				try
+				{
+					password = Convert.FromBase64String(passphraseBase64);
+				}
+				catch (FormatException ex)
+				{
+					throw new InvalidOperationException("The provisioning request passphrase is not valid Base64.", ex);
+				}
+				if (password.Length < 32 || password.Length > 1024)
+				{
+					CryptographicOperations.ZeroMemory(password);
+					throw new InvalidOperationException("The CA passphrase must contain 32 to 1024 UTF-8 bytes.");
+				}
+				return (processUnit, password);
+			}
+		}
+
+		private static string ReadStandardInputWithLimit()
+		{
+			Stream input = Console.OpenStandardInput();
+			using var buffer = new MemoryStream();
+			var chunk = new byte[4096];
+			int read;
+			while ((read = input.Read(chunk, 0, chunk.Length)) > 0)
+			{
+				buffer.Write(chunk, 0, read);
+				if (buffer.Length > MaxProvisionRequestBytes)
+					throw new InvalidOperationException("The provisioning request exceeds the supported size.");
+			}
+			return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, checked((int)buffer.Length));
 		}
 
 		internal static string Provision(

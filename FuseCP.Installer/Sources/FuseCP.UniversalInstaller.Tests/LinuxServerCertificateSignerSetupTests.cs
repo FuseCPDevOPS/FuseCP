@@ -145,6 +145,67 @@ public class LinuxServerCertificateSignerSetupTests
 		}
 	}
 
+	[TestMethod]
+	[SupportedOSPlatform("linux")]
+	public void ParseProvisionRequestAcceptsValidContract()
+	{
+		byte[] password = RandomNumberGenerator.GetBytes(48);
+		string request = $"{{\"processUnit\":\"fusecp-enterpriseserver.service\",\"passphraseBase64\":\"{Convert.ToBase64String(password)}\"}}";
+		try
+		{
+			(string processUnit, byte[] parsed) = LinuxServerCertificateSignerSetup.ParseProvisionRequest(request);
+			Assert.AreEqual("fusecp-enterpriseserver.service", processUnit);
+			CollectionAssert.AreEqual(password, parsed);
+			CryptographicOperations.ZeroMemory(parsed);
+		}
+		finally
+		{
+			CryptographicOperations.ZeroMemory(password);
+		}
+	}
+
+	[TestMethod]
+	[SupportedOSPlatform("linux")]
+	public void ParseProvisionRequestRejectsMalformedRequests()
+	{
+		byte[] password = RandomNumberGenerator.GetBytes(32);
+		string base64 = Convert.ToBase64String(password);
+		try
+		{
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest("not json"));
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest(string.Empty));
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest("[1,2]"));
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest(
+					$@"{{""processUnit"":""a.service"",""passphraseBase64"":""{base64}"",""extra"":1}}"));
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest(
+					$@"{{""processUnit"":""a.service"",""processUnit"":""b.service"",""passphraseBase64"":""{base64}""}}"));
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest("{\"processUnit\":\"a.service\"}"));
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest($"{{\"passphraseBase64\":\"{base64}\"}}"));
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest(
+					"{\"processUnit\":\"a.service\",\"passphraseBase64\":\"not-base64!!\"}"));
+			string shortBase64 = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest(
+					$@"{{""processUnit"":""a.service"",""passphraseBase64"":""{shortBase64}""}}"));
+			string longBase64 = Convert.ToBase64String(RandomNumberGenerator.GetBytes(1025));
+			Assert.Throws<InvalidOperationException>(() =>
+				LinuxServerCertificateSignerSetup.ParseProvisionRequest(
+					$@"{{""processUnit"":""a.service"",""passphraseBase64"":""{longBase64}""}}"));
+		}
+		finally
+		{
+			CryptographicOperations.ZeroMemory(password);
+		}
+	}
+
 	private static string CreateFixture()
 	{
 		string root = Path.Combine(Path.GetTempPath(), $"fusecp-signer-setup-{Guid.NewGuid():N}");

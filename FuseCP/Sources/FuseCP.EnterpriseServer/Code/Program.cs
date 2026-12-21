@@ -41,6 +41,16 @@ namespace FuseCP.EnterpriseServer
 				return;
 			}
 			if (args.Length > 0 &&
+				string.Equals(args[0], "--linux-certificate-signer-provision", System.StringComparison.OrdinalIgnoreCase))
+			{
+				if (!System.OperatingSystem.IsLinux())
+					throw new System.PlatformNotSupportedException("Linux certificate signer provisioning can only run on Linux.");
+				if (args.Length != 1)
+					throw new System.InvalidOperationException("Linux certificate signer provisioning does not accept command-line arguments.");
+				LinuxServerCertificateSignerSetup.ProvisionFromStandardInput();
+				return;
+			}
+			if (args.Length > 0 &&
 				string.Equals(args[0], "--certificate-signer-service", System.StringComparison.OrdinalIgnoreCase))
 			{
 				if (!System.OperatingSystem.IsWindows())

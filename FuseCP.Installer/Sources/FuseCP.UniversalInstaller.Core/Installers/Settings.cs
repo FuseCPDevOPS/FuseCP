@@ -185,6 +185,8 @@ namespace FuseCP.UniversalInstaller
 		[JsonIgnore]
 		public bool IsUnattended => !string.IsNullOrWhiteSpace(UnattendedInstallPackages);
 		public string UnattendedInstallPackages { get; set; }
+		// Opt-in automatic Linux CA provisioning backup path (-linux-ca-provision=).
+		public string LinuxCaProvisionBackupPath { get; set; }
 		public Version Version { get; set; }
 		public string WebServiceUrl { get; set; }
 		public string GitHubUrl { get; set; }
