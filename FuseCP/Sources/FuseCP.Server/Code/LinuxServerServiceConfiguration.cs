@@ -44,7 +44,7 @@ namespace FuseCP.Server
 			{
 				if (!Path.IsPathFullyQualified(certificateKeyFile))
 					throw new InvalidOperationException("The certificate password file path must be absolute.");
-				certificatePassword = File.ReadAllText(certificateKeyFile);
+				certificatePassword = File.ReadAllText(certificateKeyFile).Trim();
 			}
 
 			try

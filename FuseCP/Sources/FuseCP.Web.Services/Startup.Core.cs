@@ -110,6 +110,18 @@ namespace FuseCP.Web.Services
 
 		static X509Certificate2 GetCertificate()
 		{
+			// Resolve a configured key file before the file/store branch: the PFX
+			// password may live only in ServerCertificate:KeyFile, and the branch
+			// below requires a non-empty CertificatePassword to take the file path
+			// at all (KeyFile-only configuration otherwise reported "No certificate
+			// specified" and crashed Kestrel with a null server certificate). The
+			// password is trimmed so echo-style key files with a trailing newline
+			// do not fail PFX loading with "password may be incorrect".
+			if (!string.IsNullOrEmpty(CertificateFile) && string.IsNullOrEmpty(CertificatePassword) && !string.IsNullOrEmpty(KeyFile))
+			{
+				var keyFile = new FileInfo(KeyFile).FullName;
+				if (File.Exists(keyFile)) CertificatePassword = File.ReadAllText(keyFile).Trim();
+			}
 			if (string.IsNullOrEmpty(CertificateFile) || string.IsNullOrEmpty(CertificatePassword))
 			{
 				if (!string.IsNullOrEmpty(CertificateName))
@@ -130,7 +142,7 @@ namespace FuseCP.Web.Services
 					if (!string.IsNullOrEmpty(KeyFile))
 					{
 						var keyFile = new FileInfo(KeyFile).FullName;
-						if (File.Exists(keyFile)) CertificatePassword = File.ReadAllText(keyFile);
+						if (File.Exists(keyFile)) CertificatePassword = File.ReadAllText(keyFile).Trim();
 					}
 					Certificate = X509CertificateLoader.LoadPkcs12FromFile(file, CertificatePassword, X509KeyStorageFlags.DefaultKeySet);
 					if (Certificate != null) Log($"Use certificate {Certificate.SubjectName.Name} from {file}.");
