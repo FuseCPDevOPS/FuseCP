@@ -71,6 +71,34 @@ apply_enterprise_url() {
     log "EnterpriseServer location set to $ENTERPRISE_URL"
 }
 
+# Warns (never fails) when the ASP.NET Core Runtime 10 is missing, so a
+# service that cannot start does not log a false "started". Detection uses the
+# dotnet CLI when present, otherwise scans the standard install roots for the
+# shared framework (the apphost needs the runtime files even without a CLI).
+# Sets runtime_missing=1 when absent so the start reporting can repeat the hint.
+warn_if_runtime_missing() {
+    runtime_missing=0
+    if command -v dotnet >/dev/null 2>&1; then
+        if dotnet --list-runtimes 2>/dev/null | grep -q '^Microsoft\.AspNetCore\.App 10\.'; then
+            return 0
+        fi
+    else
+        for root in "${DOTNET_ROOT:-}" /usr/share/dotnet /usr/lib/dotnet /usr/local/share/dotnet; do
+            [ -n "$root" ] || continue
+            for dir in "$root"/shared/Microsoft.AspNetCore.App/10.*/; do
+                if [ -d "$dir" ]; then
+                    return 0
+                fi
+            done
+        done
+    fi
+    runtime_missing=1
+    log "error: ASP.NET Core Runtime 10 (Microsoft.AspNetCore.App) was not found; the service cannot start."
+    log "hint: Debian/Ubuntu: apt-get install -y aspnetcore-runtime-10.0"
+    log "hint: RHEL/Fedora: dnf install -y aspnetcore-runtime-10.0"
+    log "hint: or anywhere: curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --runtime aspnetcore --channel 10.0"
+}
+
 configure() {
     mode=${1:-}
 
@@ -120,6 +148,11 @@ configure() {
         log "portal will listen on all interfaces (http://0.0.0.0:9005)"
     fi
 
+    # Runtime pre-check: report a missing ASP.NET Core Runtime 10 explicitly
+    # before enabling/starting, so the failure has an explanation in the install
+    # output. Non-fatal: provisioning stays idempotent and re-runnable.
+    warn_if_runtime_missing
+
     # 5. Enable and (on a fresh install) start the service.
     if ! command -v systemctl >/dev/null 2>&1; then
         log "warning: systemctl not found; skipping service enable/start"
@@ -135,9 +168,28 @@ configure() {
         if systemctl is-active --quiet "$SERVICE"; then
             log "service is already running"
         elif systemctl start "$SERVICE"; then
-            log "started $SERVICE"
+            # The unit is Type=simple, so start returns success at fork time.
+            # Poll briefly so a process that dies right after start (missing
+            # runtime, bad configuration) is reported honestly instead of as
+            # "started". Reporting only; never stops or restarts anything.
+            started=0
+            i=0
+            while [ "$i" -lt 10 ]; do
+                if systemctl is-active --quiet "$SERVICE"; then started=1; break; fi
+                sleep 1
+                i=$((i + 1))
+            done
+            if [ "$started" = 1 ]; then
+                log "started $SERVICE"
+            else
+                log "warning: $SERVICE did not stay running after start; inspect with: journalctl -u $SERVICE -n 50"
+                if [ "$runtime_missing" = 1 ]; then
+                    log "hint: the ASP.NET Core Runtime 10 was reported missing above; install it, then restart $SERVICE"
+                fi
+            fi
         else
             log "warning: $SERVICE failed to start; inspect with: journalctl -u $SERVICE -n 50"
+            log "if the unit is blocked after repeated crashes ('start request repeated too quickly'), clear it with: sudo systemctl reset-failed $SERVICE"
         fi
     else
         log "upgrade mode: service left as-is; restart it to apply the new binaries"

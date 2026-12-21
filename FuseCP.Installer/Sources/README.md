@@ -138,9 +138,15 @@ login; when the OpenSSL tooling is unavailable the password is stored
 unencrypted and encryption stays disabled. It writes default systemd drop-ins
 only when missing, then enables `fusecp-enterpriseserver.service`, starting it
 only on a fresh install so an upgrade leaves a running service untouched.
-`remove` stops and disables the service but preserves the database, role,
-account, and drop-ins. Re-running install, upgrade, or repair is safe. Back up
-`/etc/fusecp/crypto-key`: encrypted data is unrecoverable without it.
+Before enabling the service, provisioning pre-checks that the ASP.NET Core
+Runtime 10 is present (`dotnet --list-runtimes` or the standard install roots)
+and logs an explicit error with install hints when it is missing; after a
+fresh-install start it polls briefly to confirm the unit stays active and logs
+a warning (with a `journalctl` hint) instead of a false "started" when the
+service dies right away. `remove` stops and disables the service but preserves
+the database, role, account, and drop-ins. Re-running install, upgrade, or
+repair is safe. Back up `/etc/fusecp/crypto-key`: encrypted data is
+unrecoverable without it.
 The `fusecp-enterprise` deb/rpm is published as an experimental prerelease
 release asset. It depends on `fusecp-installer`, which no apt/dnf repository
 provides, so install the Installer package first or pass all local packages to
@@ -389,7 +395,11 @@ edits or removes it keeps their choice. Restrict access with a firewall when
 the host is internet-facing. When `dotnet` is not on the service PATH (for
 example after a `dotnet-install.sh` install), provisioning links
 `/usr/local/bin/dotnet` to the installed CLI because the Portal page-compilation
-launcher requires it. `remove` stops and disables the service but
+launcher requires it. Provisioning also pre-checks that the ASP.NET Core Runtime
+10 is present before enabling the service (logging an explicit error with
+install hints when missing) and, after a fresh-install start, polls briefly to
+confirm the unit stays active — logging a warning instead of a false "started"
+when it does not. `remove` stops and disables the service but
 preserves the account, runtime directory, and configuration.
 The `fusecp-portal` deb/rpm is published as an experimental prerelease release
 asset. It depends on `fusecp-installer`, which no apt/dnf repository provides,
