@@ -2773,3 +2773,152 @@ permission to enable managed Linux certificates.
   security-sensitive; mitigated by the explicit default-No console confirmation,
   the unattended and standalone paths still enabling/starting nothing, and
   warn-only verification instead of false success reporting.
+
+## Package bootstrap stub vs installer-managed signer setup command (2026-12-21)
+
+- Bug (first real E2E failure of the CA-provisioning flows): on a host with the
+  `fusecp-enterprise` deb installed (beta.19, `fcp-ubuntu01`),
+  `sudo /usr/local/sbin/fusecp-certificate-signer-setup` threw
+  `InvalidOperationException: Refusing to overwrite an unmanaged signer service
+  file`. Root cause: the enterprise package shipped a three-line bootstrap stub
+  (`#!/bin/sh` / `set -eu` / `exec /usr/lib/fusecp/installer/FuseCP.Installer
+  --certificate-signer-setup`) at exactly the path the installer manages, while
+  `LinuxEnterpriseCertificateSignerService.IsManagedFile()` only accepted files
+  carrying the `# Managed by the FuseCP Enterprise installer.` marker — so every
+  validation of that path threw on any package-installed host: the standalone
+  CLI (`Run` → `EnsureSignerAssets` → `Install`), the installer flow
+  (`UnixInstaller.ValidateLinuxSignerInstallation()` at the start of
+  install/setup/update), and even Enterprise removal
+  (`ValidateRemoval()` on a fresh package host with only the stub present).
+- Secondary defects in the same family: (a) the stub was a package-owned regular
+  file with no `conffiles` entry, so after a successful first CLI run replaced it
+  with the managed command, any later `apt upgrade fusecp-enterprise` silently
+  clobbered it back to the stub while `EnsureSignerAssets()` early-returned on
+  mere unit-file existence — leaving the unit's `ExecStartPre` validation pointed
+  at a stub that ignores arguments; (b) `LinuxCertificateSignerSetup.Run()`
+  checked CA-provisioned state *before* `EnsureSignerAssets()`, so a provisioned
+  host could never self-repair a clobbered or missing setup command.
+- Fix (no sign-protocol, guard-content, or gate changes — root, systemd-creds
+  ≥ 250, loaded non-root unit, fresh state, preserve-never-rotate all unchanged;
+  nothing provisions silently and provisioning still never enables or starts):
+  - `LinuxEnterpriseCertificateSignerService` gained the stub text as
+    `internal const string PackageSetupCommandStub` (single source of truth) and
+    accepts an exact three-line match of it — in addition to the managed-marker
+    shapes — for both overwrite and removal validation. Content-based,
+    path-agnostic, EOL-agnostic (`File.ReadAllLines` + ordinal join); near-misses
+    (extra lines, different exec target) and all prior rejections (foreign
+    content, symlinks, non-regular files, FIFOs) are unchanged. New
+    `internal static AreSignerServiceAssetsInPlace(unitDirectory, setupCommand)`
+    reports unit-present AND marker-managed setup command (stub/missing/foreign
+    → false) so repair can be triggered off a pure helper.
+  - Packaging: `build-enterprise-package.sh` no longer ships the stub in the deb
+    payload or lists it in the RPM `%files`; the package no longer owns the path,
+    eliminating upgrade clobbers at the source. `provision-enterprise.sh
+    configure` creates the stub only when neither a file nor a symlink exists at
+    `/usr/local/sbin/fusecp-certificate-signer-setup` (mkdir -p guard for minimal
+    systems, mode 755, one log line), mirroring the existing create-drop-ins-only-
+    when-absent idempotent pattern; an existing file is never modified. Fresh
+    installs without CA state also log a guidance line pointing at the entry
+    point (informational only).
+  - Self-heal: `Run()` now calls `EnsureSignerAssets()` before the
+    already-provisioned early return, and `EnsureSignerAssets()` keeps the
+    "unit present but isolated runtime missing → investigate" gate while
+    replacing the bare `File.Exists(unitPath)` early return with the
+    assets-in-place helper — unit present plus stub/missing sbin falls through to
+    the idempotent `Install()` + `daemon-reload` from the already-published
+    runtime (repair message; no re-staging). The "already provisioned; leaving it
+    as-is" semantics are otherwise unchanged.
+- Transitional-upgrade notes: hosts moving from beta.17–19 packages (which owned
+  the path) to a build that no longer lists it may see dpkg/rpm delete the file
+  or leave the old stub behind — provisioning recreates the stub when absent and
+  the next CLI run heals managed→stub/missing drift. Between such an upgrade and
+  the next CLI invocation `ExecStartPre` can hit a stub: it ignores
+  `--validate-signer-runtime` and execs the full setup path, which runs as the
+  unit's non-root user and fails closed at `RequireRoot()` (exit 1, signer
+  restart refused, systemd retry logged) — validated on fcp-ubuntu01; a root CLI
+  re-run heals it. Removal now deletes an
+  exact-stub file even when it was package-owned on transitional hosts, leaving a
+  stale dpkg file list until the next package operation — both acceptable.
+- Immediate host unblock without a new build (operational): move the stub aside
+  (`sudo mv /usr/local/sbin/fusecp-certificate-signer-setup /root/…bak`) and run
+  `sudo /usr/lib/fusecp/installer/FuseCP.Installer --certificate-signer-setup`
+  directly — the same code path the stub execs.
+- Tests: `InstallReplacesPackageBootstrapStubWithManagedSetupCommand` (stub →
+  managed marker command, 0755, idempotent re-install, `Remove()` deletes),
+  `NearMissBootstrapStubIsStillRejected` (extra line / different exec target
+  throw for `Install` and `ValidateRemoval`, file untouched, no unit created),
+  `SignerServiceAssetsInPlaceRequireUnitAndManagedSetupCommand` (OS-independent
+  matrix: no unit / missing sbin / stub / foreign → false; unit + managed →
+  true), and the drift guard
+  `ProvisioningScriptCarriesTheExactBootstrapStub` (walks up to `FuseCP.sln`,
+  asserts `provision-enterprise.sh` contains the exact C# constant, CRLF-
+  normalized; Inconclusive without a checkout). Existing rejection tests pass
+  unchanged.
+- Validation (Windows dev machine): `dotnet build FuseCP.Installer/Sources/
+  FuseCP.Installer.sln` 0 errors (first attempt hit the known transient CS2012
+  output lock on the WinForms obj DLL, cleared via `dotnet build-server
+  shutdown`). Signer filters: `~LinuxEnterpriseCertificateSignerService|
+  ~LinuxCertificateSignerSetup` passed 6 / failed 0 / skipped 8 (Linux-only
+  inconclusive on Windows), `~LinuxServerCertificateSignerSetupTests` passed 6 /
+  failed 0 / skipped 2. Full `FuseCP.UniversalInstaller.Tests` suite: 268 passed,
+  57 skipped, 0 failed. Not validated here: the Linux-only stub-acceptance tests
+  (need Ubuntu/root), and the full VM E2E (fresh-install stub creation, CLI
+  provisioning through the entry point, clobber-and-heal, in-place package
+  upgrade) — still pending the disposable-Ubuntu pass / next beta.
+- Validation (Ubuntu host, 2026-12-21/22 UTC): run on **fcp-ubuntu01**
+  (172.20.0.64, Ubuntu 26.04.1 LTS) — *not* a disposable VM: the operator
+  authorized validating on this live beta.19 host instead (plan premise
+  deviation; DB backed up first to `/root/fusecp-backups/
+  FuseCP-pre-beta20-20261221.dump`). Code = shallow clone of `f093ac37f` +
+  the same working-tree patch, .NET SDK 10.0.405, PowerShell 7.7.1 (needed by
+  the Server.Client web-services normalization post-build step).
+  - Unit tests: signer filters **14 passed / 0 failed / 0 skipped** — the
+    Linux-only stub accept/reject and assets-in-place tests execute for real
+    here. Full suite: 269 passed / 47 skipped / **9 failed**; the same 9 fail on
+    a pristine `f093ac37f` rebuild (portal-setup/GitHub-routing/mirror/bundle
+    tests) — pre-existing Linux-environment failures, unrelated to this change.
+  - Packages: built `fusecp-installer` + `fusecp-enterprise` deb/rpm for
+    `2.0.0-beta.20` (dpkg version `2.0.0~bhdhgifhcaabbadba`; installed beta.19
+    confirmed as `...caabbacka` via `package-version.sh` — new sorts higher,
+    clean apt upgrade). New enterprise deb lists **no** `/usr/local/sbin/` file
+    (directory entry only); RPM `%files` lists none either.
+  - Pre-upgrade repro: `sudo /usr/local/sbin/fusecp-certificate-signer-setup`
+    threw the original `InvalidOperationException: Refusing to overwrite an
+    unmanaged signer service file` (exit 1, no side effects) on the package-
+    owned stub — the documented beta.19 failure reproduced verbatim.
+  - Transitional upgrade: dpkg **deleted** the unmodified package-owned stub;
+    `configure`'s create-only-if-absent logic **recreated it byte-identical**
+    ("created the Enterprise certificate signer entry point…" line); afterwards
+    `dpkg -S` → *no path found* (core regression check). Services stayed active;
+    needrestart rebooted Enterprise onto the new binaries cleanly. Re-running
+    `provision-enterprise.sh configure fresh`: no "created" line, stub sha
+    unchanged, password bootstrap skipped ("drop-in already exists"), "service
+    is already running", and the new CA-guidance lines printed (no CA state).
+  - CLI provisioning: exit 0 — unit installed, isolated runtime staged from
+    `bin_dotnet`, CA created (thumbprint `3D1A20C4…`), offline passphrase backup
+    written mode 600, CA files 600 / dir 700, **nothing enabled or started**.
+    Idempotent re-run: "Signer service assets are already installed." +
+    "The Enterprise certificate authority is already provisioned; leaving it
+    as-is." `systemctl enable --now fusecp-certificate-signer` → active;
+    `systemctl restart fusecp-enterpriseserver` → active.
+  - Clobber & heal: overwriting sbin with the exact stub and re-running the CLI
+    as root printed "Repaired the signer service unit and setup command from the
+    published isolated runtime."; sbin restored byte-identical to the managed
+    backup; **all CA hashes unchanged** (never rotated). Overwriting with
+    foreign content (`#!/bin/sh` + `exit 1`) → CLI refused with the existing
+    `InvalidOperationException`, file untouched. Signer restarts active after
+    the heal. Transitional-gap observation confirmed the corrected note above:
+    with sbin = stub, a signer restart **fails closed** at `RequireRoot()`
+    (ExecStartPre runs as the unit's non-root user; systemd logs the failure and
+    retries) rather than silently skipping validation.
+  - Reinstall safety: `apt-get install --reinstall` of the enterprise deb left
+    sbin untouched (same sha, still unowned); all three services active.
+  - Not validated on this host: RPM install path (Ubuntu), Portal UI CA page
+    (no browser access — service health verified via systemd/journal instead),
+    true fresh-install E2E on an empty host (existing data present), the
+    installer upgrade flow for the "pending migrations" configure hint, and
+    published beta.20 artifacts (locally built, no attestations until release).
+  - Observation (out of scope): each Enterprise start logs one swallowed
+    `Could not load file or assembly 'FuseCP.Server'` probe (deterministic,
+    benign; `FuseCP.Server.dll` is not in the enterprise payload) — predates
+    this change's concerns; worth a separate look if it ever matters.

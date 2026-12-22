@@ -144,7 +144,11 @@ The configuration drop-in then enables `Core__EncryptionEnabled`
 and carries the `CryptoKey`, so the portal decrypts the stored password at
 login; when the OpenSSL tooling is unavailable the password is stored
 unencrypted and encryption stays disabled. It writes default systemd drop-ins
-only when missing, then enables `fusecp-core.service`, starting it
+only when missing, creates the standalone CA entry point
+`/usr/local/sbin/fusecp-certificate-signer-setup` only when no file exists at
+that path (the package no longer owns it, so an installer-managed replacement
+survives package upgrades; an existing file — stub or managed — is never
+modified), then enables `fusecp-core.service`, starting it
 only on a fresh install so an upgrade leaves a running service untouched.
 Before enabling the service, provisioning pre-checks that the ASP.NET Core
 Runtime 10 is present (`dotnet --list-runtimes` or the standard install roots)
@@ -182,7 +186,9 @@ Do not run a signer setup command installed by a release older than the
 isolated-runtime design: it predates the isolated runtime and may still invoke
 Enterprise code from an application directory writable by Portal or Enterprise.
 Setup/updates with the current source replace that command with the guarded
-version, and standalone-package hosts can now use
+version — validation also accepts the exact documented three-line provisioning
+bootstrap stub at that path, so package-created hosts are never blocked — and
+standalone-package hosts can now use
 `/usr/local/sbin/fusecp-certificate-signer-setup` directly (see "Provisioning
 the Enterprise CA on Linux" below). The installer-managed setup
 requires an explicit non-root Enterprise account, creates a dedicated non-root
@@ -229,10 +235,14 @@ state (provisioning refuses to overwrite or rotate an existing or partial CA):
   remaining manual commands and never roll back the provisioning; declining or
   skipping keeps the manual steps. Unattended or non-interactive runs skip with
   guidance unless the opt-in flag below is given.
-- **Standalone CLI**: `/usr/local/sbin/fusecp-certificate-signer-setup` stages
-  the isolated signer runtime from the locally installed Enterprise publish
-  (`/usr/lib/fusecp/core/bin_dotnet`; no download) and installs the signer
-  unit when missing, then runs the interactive provisioning described above.
+- **Standalone CLI**: `/usr/local/sbin/fusecp-certificate-signer-setup` — the
+  entry point is created by provisioning only when no file exists at
+  that path (never package-owned; an existing file, stub or managed, is never
+  modified) — stages the isolated signer runtime from the locally installed
+  Enterprise publish (`/usr/lib/fusecp/core/bin_dotnet`; no download),
+  installs or repairs the signer assets (a bootstrap stub or a missing/clobbered
+  setup command is replaced with the installer-managed one, even on an already
+  provisioned host), then runs the interactive provisioning described above.
 - **Non-interactive opt-in**: pass `-linux-ca-provision=<absolute-backup-path>`
   to the installer (or `--auto-passphrase-file=<path>` to the standalone CLI)
   to generate a 64-character passphrase, provision automatically, and write a

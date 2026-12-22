@@ -46,14 +46,17 @@ public static partial class LinuxCertificateSignerSetup
 			throw new PlatformNotSupportedException("Linux certificate signer setup requires Linux.");
 		LinuxServerFileSecurity.RequireRoot();
 
+		// Heal clobbered or removed signer assets first: a package upgrade may
+		// have replaced the managed setup command with the bootstrap stub, and a
+		// provisioned host must be able to repair that on the next run.
+		EnsureSignerAssets();
+
 		if (Directory.Exists(AuthorityDirectory) || File.Exists(SignerConfiguration))
 		{
 			Console.WriteLine("The Enterprise certificate authority is already provisioned; leaving it as-is.");
 			Console.WriteLine($"Inspect '{AuthorityDirectory}' and '{SignerConfiguration}'.");
 			return;
 		}
-
-		EnsureSignerAssets();
 
 		if (autoPassphraseFile != null)
 			RunAutomaticProvisioning(autoPassphraseFile);
@@ -65,13 +68,21 @@ public static partial class LinuxCertificateSignerSetup
 	{
 		string unitPath = LinuxEnterpriseCertificateSignerService.UnitPath();
 		bool runtimePublished = LinuxEnterpriseCertificateSignerRuntime.HasPublishedRuntime();
+		bool repair = false;
 		if (File.Exists(unitPath))
 		{
 			if (!runtimePublished)
 				throw new InvalidOperationException(
 					$"The signer service unit '{unitPath}' is installed but the isolated signer runtime is missing; investigate before re-running.");
-			Console.WriteLine("Signer service assets are already installed.");
-			return;
+			if (LinuxEnterpriseCertificateSignerService.AreSignerServiceAssetsInPlace())
+			{
+				Console.WriteLine("Signer service assets are already installed.");
+				return;
+			}
+			// The unit exists but the setup command was clobbered or removed after
+			// installation (for example a package upgrade restored the bootstrap
+			// stub): reinstall both assets from the already-published runtime.
+			repair = true;
 		}
 		string dotnet = FindDotnet();
 		if (!runtimePublished)
@@ -85,7 +96,10 @@ public static partial class LinuxCertificateSignerSetup
 		LinuxEnterpriseCertificateSignerService.Install(
 			LinuxEnterpriseCertificateSignerRuntime.CurrentAssembly(), dotnet);
 		LinuxEnterpriseCertificateSignerService.ReloadSystemd();
-		Console.WriteLine($"Installed the signer service unit and staged the isolated runtime from '{LocalEnterpriseDirectory}'.");
+		if (repair)
+			Console.WriteLine("Repaired the signer service unit and setup command from the published isolated runtime.");
+		else
+			Console.WriteLine($"Installed the signer service unit and staged the isolated runtime from '{LocalEnterpriseDirectory}'.");
 	}
 
 	private static string FindDotnet()

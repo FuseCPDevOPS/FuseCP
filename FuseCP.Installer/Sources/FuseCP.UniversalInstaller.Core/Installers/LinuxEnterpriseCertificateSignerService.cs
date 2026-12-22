@@ -21,6 +21,16 @@ namespace FuseCP.UniversalInstaller;
 public static class LinuxEnterpriseCertificateSignerService
 {
 	private const string ManagedMarker = "# Managed by the FuseCP Enterprise installer.";
+	// Bootstrap stub created by the enterprise provisioning script at SetupCommand so
+	// the CA entry point exists before the installer stages managed assets. Install()
+	// replaces it with the marker-managed command; accepting only this exact content
+	// keeps package/provisioning-created files replaceable and removable without a
+	// marker, while every other foreign file is still rejected. The provisioning
+	// script heredoc must stay byte-identical (drift-guarded by a unit test).
+	internal const string PackageSetupCommandStub =
+		"#!/bin/sh\n" +
+		"set -eu\n" +
+		"exec /usr/lib/fusecp/installer/FuseCP.Installer --certificate-signer-setup\n";
 	public const string ServiceId = "fusecp-certificate-signer";
 	public const string SetupCommand = "/usr/local/sbin/fusecp-certificate-signer-setup";
 	public const string RecoveryServiceId = "fusecp-certificate-signer-recovery";
@@ -139,6 +149,12 @@ public static class LinuxEnterpriseCertificateSignerService
 
 	public static string UnitPath(string unitDirectory = UnitDirectory) =>
 		Path.Join(unitDirectory, ServiceId + ".service");
+
+	// True when the signer unit exists AND the setup command is a managed-marker file
+	// (the bootstrap stub or a missing/foreign command does not count). A false result
+	// with the unit present means EnsureSignerAssets should repair the assets.
+	internal static bool AreSignerServiceAssetsInPlace(string unitDirectory = UnitDirectory, string setupCommand = SetupCommand) =>
+		File.Exists(UnitPath(unitDirectory)) && File.Exists(setupCommand) && HasManagedMarker(File.ReadAllLines(setupCommand));
 
 	public static void Install(
 		string enterpriseAssembly,
@@ -465,7 +481,14 @@ public static class LinuxEnterpriseCertificateSignerService
 	private static bool IsManagedFile(string path)
 	{
 		string[] lines = File.ReadAllLines(path);
-		return lines.Length > 0 && (lines[0] == ManagedMarker ||
-			(lines.Length > 2 && lines[0] == "#!/bin/sh" && lines[1] == "set -eu" && lines[2] == ManagedMarker));
+		return HasManagedMarker(lines) || IsKnownBootstrapStub(lines);
 	}
+
+	private static bool HasManagedMarker(string[] lines) =>
+		lines.Length > 0 && (lines[0] == ManagedMarker ||
+			(lines.Length > 2 && lines[0] == "#!/bin/sh" && lines[1] == "set -eu" && lines[2] == ManagedMarker));
+
+	private static bool IsKnownBootstrapStub(string[] lines) =>
+		lines.Length == 3 && string.Equals(
+			string.Join("\n", lines) + "\n", PackageSetupCommandStub, StringComparison.Ordinal);
 }

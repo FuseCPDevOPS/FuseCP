@@ -204,6 +204,122 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 	}
 
 	[TestMethod]
+	public void InstallReplacesPackageBootstrapStubWithManagedSetupCommand()
+	{
+		if (!OperatingSystem.IsLinux())
+		{
+			Assert.Inconclusive("Linux is required to validate systemd asset installation.");
+			return;
+		}
+
+		string root = Path.Combine(Path.GetTempPath(), $"fusecp-enterprise-signer-{Guid.NewGuid():N}");
+		string unitDirectory = Path.Combine(root, "etc", "systemd", "system");
+		string commandPath = Path.Combine(root, "usr", "local", "sbin", "fusecp-certificate-signer-setup");
+		string assembly = Path.Combine(root, "Enterprise Install", "FuseCP.EnterpriseServer.dll");
+		string dotnet = Path.Combine(root, "runtime", "dotnet");
+		try
+		{
+			Directory.CreateDirectory(Path.GetDirectoryName(commandPath));
+			File.WriteAllText(commandPath, LinuxEnterpriseCertificateSignerService.PackageSetupCommandStub);
+			File.SetUnixFileMode(commandPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+				UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+
+			LinuxEnterpriseCertificateSignerService.Install(assembly, dotnet, unitDirectory, commandPath);
+			string[] lines = File.ReadAllLines(commandPath);
+			string command = File.ReadAllText(commandPath);
+			Assert.AreEqual("#!/bin/sh", lines[0]);
+			Assert.AreEqual("set -eu", lines[1]);
+			Assert.AreEqual("# Managed by the FuseCP Enterprise installer.", lines[2]);
+			StringAssert.Contains(command, "--linux-certificate-signer-setup");
+			Assert.IsFalse(command.Contains('\r'));
+			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+				UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+				UnixFileMode.OtherRead | UnixFileMode.OtherExecute, File.GetUnixFileMode(commandPath));
+
+			string updatedAssembly = assembly + ".updated";
+			LinuxEnterpriseCertificateSignerService.Install(updatedAssembly, dotnet, unitDirectory, commandPath);
+			StringAssert.Contains(File.ReadAllText(commandPath), updatedAssembly);
+
+			LinuxEnterpriseCertificateSignerService.Remove(unitDirectory, commandPath);
+			Assert.IsFalse(File.Exists(LinuxEnterpriseCertificateSignerService.UnitPath(unitDirectory)));
+			Assert.IsFalse(File.Exists(commandPath));
+		}
+		finally
+		{
+			if (Directory.Exists(root))
+				Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[TestMethod]
+	public void NearMissBootstrapStubIsStillRejected()
+	{
+		if (!OperatingSystem.IsLinux())
+		{
+			Assert.Inconclusive("Linux is required to validate systemd asset installation.");
+			return;
+		}
+
+		string root = Path.Combine(Path.GetTempPath(), $"fusecp-enterprise-signer-{Guid.NewGuid():N}");
+		string unitDirectory = Path.Combine(root, "units");
+		string commandPath = Path.Combine(root, "setup");
+		try
+		{
+			string[] nearMisses =
+			{
+				LinuxEnterpriseCertificateSignerService.PackageSetupCommandStub + "echo extra\n",
+				"#!/bin/sh\nset -eu\nexec /usr/lib/fusecp/installer/FuseCP.Installer --certificate-signer-setup-other\n"
+			};
+			foreach (string content in nearMisses)
+			{
+				Directory.CreateDirectory(unitDirectory);
+				File.WriteAllText(commandPath, content);
+
+				Assert.Throws<InvalidOperationException>(() =>
+					LinuxEnterpriseCertificateSignerService.Install(
+						Path.Combine(root, "FuseCP.EnterpriseServer.dll"), "/usr/bin/dotnet", unitDirectory, commandPath));
+				Assert.Throws<InvalidOperationException>(() =>
+					LinuxEnterpriseCertificateSignerService.ValidateRemoval(unitDirectory, commandPath));
+				Assert.AreEqual(content, File.ReadAllText(commandPath));
+				Assert.IsFalse(File.Exists(LinuxEnterpriseCertificateSignerService.UnitPath(unitDirectory)),
+					"A rejected install must not create the signer unit.");
+				File.Delete(commandPath);
+			}
+		}
+		finally
+		{
+			if (Directory.Exists(root))
+				Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[TestMethod]
+	public void ProvisioningScriptCarriesTheExactBootstrapStub()
+	{
+		string repositoryRoot = FindRepositoryRoot();
+		if (repositoryRoot == null)
+		{
+			Assert.Inconclusive("The repository checkout was not found; the provisioning script drift guard needs the source tree.");
+			return;
+		}
+		string scriptPath = Path.Combine(repositoryRoot, "FuseCP.Installer", "Sources", "LinuxRelease", "provision-enterprise.sh");
+		Assert.IsTrue(File.Exists(scriptPath), $"Expected the provisioning script at '{scriptPath}'.");
+		string script = File.ReadAllText(scriptPath).Replace("\r\n", "\n", StringComparison.Ordinal);
+		StringAssert.Contains(script, LinuxEnterpriseCertificateSignerService.PackageSetupCommandStub);
+	}
+
+	private static string FindRepositoryRoot()
+	{
+		var directory = new DirectoryInfo(AppContext.BaseDirectory);
+		for (; directory != null; directory = directory.Parent)
+		{
+			if (File.Exists(Path.Combine(directory.FullName, "FuseCP.sln")))
+				return directory.FullName;
+		}
+		return null;
+	}
+
+	[TestMethod]
 	public void SetupAndServiceGuardRejectApplicationWritableRuntime()
 	{
 		if (!OperatingSystem.IsLinux() || Syscall.geteuid() != 0)

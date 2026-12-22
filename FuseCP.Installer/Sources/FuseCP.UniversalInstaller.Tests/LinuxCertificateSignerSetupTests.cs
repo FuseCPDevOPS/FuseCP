@@ -6,6 +6,7 @@
 // (at your option) any later version.
 
 using System;
+using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
@@ -54,6 +55,46 @@ public class LinuxCertificateSignerSetupTests
 		{
 			CryptographicOperations.ZeroMemory(first);
 			CryptographicOperations.ZeroMemory(second);
+		}
+	}
+
+	[TestMethod]
+	public void SignerServiceAssetsInPlaceRequireUnitAndManagedSetupCommand()
+	{
+		string root = Path.Combine(Path.GetTempPath(), $"fusecp-signer-assets-{Guid.NewGuid():N}");
+		try
+		{
+			string unitDirectory = Path.Combine(root, "units");
+			string commandPath = Path.Combine(root, "sbin", "fusecp-certificate-signer-setup");
+			string unitPath = LinuxEnterpriseCertificateSignerService.UnitPath(unitDirectory);
+
+			Assert.IsFalse(LinuxEnterpriseCertificateSignerService.AreSignerServiceAssetsInPlace(unitDirectory, commandPath),
+				"A missing signer unit means the assets are not in place.");
+
+			Directory.CreateDirectory(unitDirectory);
+			Directory.CreateDirectory(Path.GetDirectoryName(commandPath));
+			File.WriteAllText(unitPath, "# Managed by the FuseCP Enterprise installer.\n[Unit]\n");
+
+			Assert.IsFalse(LinuxEnterpriseCertificateSignerService.AreSignerServiceAssetsInPlace(unitDirectory, commandPath),
+				"A missing setup command means the assets are not in place.");
+
+			File.WriteAllText(commandPath, LinuxEnterpriseCertificateSignerService.PackageSetupCommandStub);
+			Assert.IsFalse(LinuxEnterpriseCertificateSignerService.AreSignerServiceAssetsInPlace(unitDirectory, commandPath),
+				"The package bootstrap stub still needs replacement by the managed command.");
+
+			File.WriteAllText(commandPath, "#!/bin/sh\nexit 1\n");
+			Assert.IsFalse(LinuxEnterpriseCertificateSignerService.AreSignerServiceAssetsInPlace(unitDirectory, commandPath),
+				"A foreign setup command means the assets are not in place.");
+
+			File.WriteAllText(commandPath,
+				"#!/bin/sh\nset -eu\n# Managed by the FuseCP Enterprise installer.\nexec dotnet signer --linux-certificate-signer-setup\n");
+			Assert.IsTrue(LinuxEnterpriseCertificateSignerService.AreSignerServiceAssetsInPlace(unitDirectory, commandPath),
+				"A unit plus a marker-managed setup command is in place.");
+		}
+		finally
+		{
+			if (Directory.Exists(root))
+				Directory.Delete(root, recursive: true);
 		}
 	}
 }

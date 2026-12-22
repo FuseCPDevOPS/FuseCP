@@ -150,14 +150,6 @@ Restart=on-failure
 WantedBy=multi-user.target
 EOF
 
-cat > "$payload/usr/local/sbin/fusecp-certificate-signer-setup" <<'EOF'
-#!/bin/sh
-set -eu
-# Managed by the FuseCP Core installer.
-exec /usr/lib/fusecp/core/bin_dotnet/FuseCP.Core --linux-certificate-signer-standalone-setup "$@"
-EOF
-chmod 755 "$payload/usr/local/sbin/fusecp-certificate-signer-setup"
-
 cp -a "$payload/." "$deb/"
 
 cat > "$deb/DEBIAN/control" <<EOF
@@ -383,7 +375,6 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 /usr/lib/fusecp/core/install.sqlserver.sql
 /usr/lib/fusecp/core/install.sqlite.sql
 /usr/lib/systemd/system/fusecp-core.service
-/usr/local/sbin/fusecp-certificate-signer-setup
 %dir /var/lib/fusecp
 %dir /var/lib/fusecp/enterprise
 

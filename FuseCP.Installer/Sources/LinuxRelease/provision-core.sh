@@ -33,6 +33,9 @@ DATA_DIR=/var/lib/fusecp/enterprise
 WEBAPPS_DIR=$BASE_DIR/WebApplications
 DB_CONFIG=/etc/fusecp/enterprise-db.conf
 DROPIN_DIR=/etc/systemd/system/$SERVICE.service.d
+SIGNER_SETUP_COMMAND=/usr/local/sbin/fusecp-certificate-signer-setup
+CA_DIR=/etc/fusecp/certificate-authority
+SIGNER_CONF=/etc/fusecp/certificate-signer.conf
 
 log() {
     printf 'fusecp-core: %s\n' "$*"
@@ -473,6 +476,23 @@ configure() {
     chown "$ACCOUNT:$ACCOUNT" "$DATA_DIR" "$WEBAPPS_DIR"
     chmod 750 "$DATA_DIR"
 
+    # The standalone CA entry point is NOT package-owned: the installer replaces
+    # this file with its marker-managed command on first setup, and package
+    # upgrades must never clobber that managed content. Create it only when no
+    # file exists at the path (stub or managed); never modify an existing one.
+    # The stub text is byte-identical to LinuxEnterpriseCertificateSignerService.
+    # PackageSetupCommandStub in the installer source (drift-guarded by a test).
+    if [ ! -e "$SIGNER_SETUP_COMMAND" ] && [ ! -L "$SIGNER_SETUP_COMMAND" ]; then
+        mkdir -p /usr/local/sbin
+        cat > "$SIGNER_SETUP_COMMAND" <<'EOF'
+#!/bin/sh
+set -eu
+exec /usr/lib/fusecp/installer/FuseCP.Installer --certificate-signer-setup
+EOF
+        chmod 755 "$SIGNER_SETUP_COMMAND"
+        log "created the Enterprise certificate signer entry point $SIGNER_SETUP_COMMAND"
+    fi
+
     # 3. Database provisioning. The local PostgreSQL engine is bootstrapped in
     #    place (role + database + schema); every other engine is assumed to be
     #    managed by the administrator, so only the schema is bootstrapped.
@@ -610,6 +630,14 @@ CONF
         fi
     else
         log "upgrade mode: service left as-is; restart it to apply the new binaries"
+    fi
+
+    # CA provisioning is a separate explicit step that package hooks never run.
+    # On a fresh install without CA state yet, report the entry point so the
+    # administrator knows what to do next. Informational only — never fails.
+    if [ "$mode" = fresh ] && [ ! -d "$CA_DIR" ] && [ ! -f "$SIGNER_CONF" ]; then
+        log "the Enterprise certificate authority is not provisioned yet"
+        log "run: sudo $SIGNER_SETUP_COMMAND   (or re-run the installer with -linux-ca-provision=<absolute-backup-path>)"
     fi
 }
 
