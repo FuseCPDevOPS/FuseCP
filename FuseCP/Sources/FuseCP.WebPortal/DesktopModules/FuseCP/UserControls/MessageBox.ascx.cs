@@ -114,7 +114,7 @@ namespace FuseCP.Portal
 					{
 						litStackTrace.Text = HttpUtility.HtmlEncode(detailsForAdmin)
 							.Replace("\r\n", "<br/>").Replace("\n", "<br/>");
-						TechnicalDetailsPanel.Height = String.Empty;
+						TechnicalDetailsPanel.Height = Unit.Empty;
 						secTechnicalDetails.IsCollapsed = false;
 						secTechnicalDetails.Visible = true;
 						TechnicalDetailsPanel.Visible = true;
