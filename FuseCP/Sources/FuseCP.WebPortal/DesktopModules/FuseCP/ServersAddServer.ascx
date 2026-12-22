@@ -18,7 +18,7 @@
             </div>
             <asp:Label ID="lblServerUrl" runat="server" CssClass="form-label col-sm-2 fw-bold" meta:resourcekey="lblServerUrl" ></asp:Label>
             <div class="col-sm-10">
-                <asp:TextBox ID="txtUrl" runat="server" CssClass="form-control" Text="http://127.0.0.1:9003"></asp:TextBox>
+                <asp:TextBox ID="txtUrl" runat="server" CssClass="form-control" Text="https://127.0.0.1:9003"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="valServerUrl" runat="server" ErrorMessage="*" ControlToValidate="txtUrl"></asp:RequiredFieldValidator>
             </div>
             <asp:Label ID="lblServerPassword" runat="server" CssClass="form-label col-sm-2 fw-bold" meta:resourcekey="lblServerPassword" ></asp:Label>
