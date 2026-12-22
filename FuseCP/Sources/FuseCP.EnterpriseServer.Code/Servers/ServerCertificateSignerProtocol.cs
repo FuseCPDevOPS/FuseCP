@@ -8,6 +8,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
@@ -96,10 +97,9 @@ namespace FuseCP.EnterpriseServer
 			{
 				if (document.RootElement.ValueKind != JsonValueKind.Object)
 					return ServerCertificateSignerRequestKind.Sign;
-				foreach (JsonProperty property in document.RootElement.EnumerateObject())
+				foreach (JsonProperty property in document.RootElement.EnumerateObject()
+					.Where(prop => string.Equals(prop.Name, "operation", StringComparison.OrdinalIgnoreCase)))
 				{
-					if (!string.Equals(property.Name, "operation", StringComparison.OrdinalIgnoreCase))
-						continue;
 					if (property.Value.ValueKind != JsonValueKind.String)
 						return ServerCertificateSignerRequestKind.Unsupported;
 					string operation = property.Value.GetString();

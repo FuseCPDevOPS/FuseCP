@@ -93,10 +93,10 @@ namespace FuseCP.EnterpriseServer
 				subjectAlternativeNames.AddDnsName(host);
 			else
 				subjectAlternativeNames.AddIpAddress(ipAddress);
-			foreach (NetIPAddress discoveredAddress in addresses.Select(NetIPAddress.Parse))
+			foreach (NetIPAddress discoveredAddress in addresses.Select(NetIPAddress.Parse)
+				.Where(discovered => !discovered.Equals(ipAddress)))
 			{
-				if (!discoveredAddress.Equals(ipAddress))
-					subjectAlternativeNames.AddIpAddress(discoveredAddress);
+				subjectAlternativeNames.AddIpAddress(discoveredAddress);
 			}
 
 			leafRequest.CertificateExtensions.Add(subjectAlternativeNames.Build());
