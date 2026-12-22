@@ -542,27 +542,6 @@ Add-AppxPackage ""{tmpFile}""");
 		return certificate;
 	}
 
-	public static X509Certificate2 CreateSelfSignedCertificate(string host)
-	{
-		var hostType = Uri.CheckHostName(host);
-		if (hostType == UriHostNameType.Unknown)
-			throw new ArgumentException("A valid website hostname or IP address is required for the certificate.", nameof(host));
-
-		using var key = RSA.Create(2048);
-		var request = new CertificateRequest($"CN={host}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-		var names = new SubjectAlternativeNameBuilder();
-		if (IPAddress.TryParse(host, out var ip)) names.AddIpAddress(ip);
-		else names.AddDnsName(host);
-		request.CertificateExtensions.Add(names.Build());
-		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
-		request.CertificateExtensions.Add(new X509KeyUsageExtension(
-			X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, true));
-		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
-			new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, false));
-		request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
-		return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddYears(1));
-	}
-
 	public const string ServerCertificateFingerprintFileName = "server-certificate-fingerprint.txt";
 	public const string ServerCertificateFingerprintDirectoryName = "ServerCertificateFingerprint";
 
@@ -702,7 +681,7 @@ Add-AppxPackage ""{tmpFile}""");
 				try
 				{
 					var host = new Uri(GetUrls(setting).Split(';', ',')[0].Trim()).IdnHost;
-					using var certificate = CreateSelfSignedCertificate(host);
+					using var certificate = global::FuseCP.Server.ServerSelfSignedCertificate.Create(host);
 					var password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 					using var imported = X509CertificateLoader.LoadPkcs12(
 						certificate.Export(X509ContentType.Pfx, password), password,

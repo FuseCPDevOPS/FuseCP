@@ -51,6 +51,25 @@ namespace FuseCP.EnterpriseServer
 				return;
 			}
 			if (args.Length > 0 &&
+				string.Equals(args[0], "--linux-certificate-signer-standalone-setup", System.StringComparison.OrdinalIgnoreCase))
+			{
+				if (!System.OperatingSystem.IsLinux())
+					throw new System.PlatformNotSupportedException("Linux certificate signer standalone setup can only run on Linux.");
+				string autoPassphraseFile = null;
+				const string autoPrefix = "--auto-passphrase-file=";
+				if (args.Length > 2 || (args.Length == 2 && !args[1].StartsWith(autoPrefix, System.StringComparison.OrdinalIgnoreCase)))
+					throw new System.InvalidOperationException(
+						"Linux certificate signer standalone setup accepts only --auto-passphrase-file=<path> as an optional argument.");
+				if (args.Length == 2)
+				{
+					autoPassphraseFile = args[1][autoPrefix.Length..];
+					if (string.IsNullOrWhiteSpace(autoPassphraseFile))
+						throw new System.InvalidOperationException("The automatic passphrase backup path must not be empty.");
+				}
+				FuseCP.UniversalInstaller.LinuxCertificateSignerSetup.Run(autoPassphraseFile);
+				return;
+			}
+			if (args.Length > 0 &&
 				string.Equals(args[0], "--certificate-signer-service", System.StringComparison.OrdinalIgnoreCase))
 			{
 				if (!System.OperatingSystem.IsWindows())

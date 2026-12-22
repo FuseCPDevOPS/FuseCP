@@ -156,7 +156,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Simon Egli <simon.jakob.egli@gmail.com>
 Homepage: https://www.fusecp.com
-Depends: fusecp-installer (>= $(bash "$source_root/LinuxServer/package-version.sh" "$version")), libc6, libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd
+Depends: libc6, libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd
 Description: FuseCP Portal
  Web-based control panel for FuseCP hosting control panel.
 EOF
@@ -282,7 +282,7 @@ License: GPL-3.0-or-later
 URL: https://www.fusecp.com
 BuildArch: x86_64
 AutoReqProv: no
-Requires: fusecp-installer >= $(bash "$source_root/LinuxServer/package-version.sh" "$version"), glibc, libgcc, libstdc++, libicu, systemd
+Requires: glibc, libgcc, libstdc++, libicu, systemd
 %global __os_install_post %{nil}
 
 %description

@@ -28,6 +28,8 @@ namespace FuseCP.Tests
 		[AssemblyInitialize]
 		public static void Init(TestContext context)
 		{
+			if (!OperatingSystem.IsWindows())
+				return; // The LocalMachine certificate store and the sibling Windows bin layout are unavailable on Unix.
 			Certificate.TrustAll();
 			Server.Init();			
 		}

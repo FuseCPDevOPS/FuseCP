@@ -90,13 +90,12 @@ sudo dnf install ./fusecp-server_<version>_x86_64.rpm
 
 On a fresh installation the services remain stopped and no Server password
 exists yet. Run `sudo fusecp-server-setup` from an interactive root terminal to
-configure Server; setup writes the `/etc/fusecp/server` configuration, generates
+configure Server; the command runs the setup wizard shipped inside the installed
+Server component (`/usr/lib/fusecp/server/FuseCP.Server --linux-server-setup`).
+Setup writes the `/etc/fusecp/server` configuration, generates
 and prints the one-time Server password once, then enables and starts
 `fusecp-server.service` when systemd is running. The Linux Server runs with
 root privileges, so a compromise can give an attacker full host control.
-Prerelease bundles also include an experimental embedded Portal/Enterprise
-offline package for disposable systemd hosts; see its release notes and the
-[installer documentation](FuseCP.Installer/Sources/README.md).
 
 ### Supported platforms
 

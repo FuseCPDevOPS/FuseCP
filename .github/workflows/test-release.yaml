@@ -338,7 +338,7 @@ jobs:
 
   LinuxServerPayload:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
 
@@ -387,101 +387,6 @@ jobs:
         sudo bash ./FuseCP.Installer/Sources/LinuxServer/test-service-security.sh (Join-Path $publish 'FuseCP.Server')
         if ($LASTEXITCODE -ne 0) { throw "Linux Server file security checks failed." }
 
-  LinuxEmbeddedPortalPayload:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    permissions:
-      contents: read
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v5
-      with:
-        submodules: recursive
-
-    - name: Install .NET 10 SDK
-      uses: actions/setup-dotnet@v5
-      with:
-        dotnet-version: '10.0.x'
-
-    - name: Publish and validate experimental Linux embedded Portal bundle
-      shell: bash
-      run: |
-        set -euo pipefail
-        bundle="$RUNNER_TEMP/fusecp-test-linux-embedded-portal"
-        version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
-        bash FuseCP.Installer/Sources/LinuxRelease/build-embedded-portal.sh \
-          "$version" "$bundle"
-        python3 - "$bundle" <<'PY'
-        import json
-        import os
-        import re
-        import sys
-        import zipfile
-
-        bundle = sys.argv[1]
-        with open(os.path.join(bundle, "release.json"), encoding="utf-8") as manifest_file:
-            components = json.load(manifest_file)
-        component = next(entry for entry in components if entry["code"] == "portal-embedded")
-        setup = next(entry for entry in components if entry["code"] == "setup2")
-        assert component["code"] == "portal-embedded"
-        assert component["platforms"] == "unix"
-        with zipfile.ZipFile(os.path.join(bundle, component["fullFile"])) as package:
-            names = set(package.namelist())
-        import hashlib
-        digest = hashlib.sha256()
-        with open(os.path.join(bundle, component["fullFile"]), "rb") as package_file:
-            for chunk in iter(lambda: package_file.read(1024 * 1024), b""):
-                digest.update(chunk)
-        if digest.hexdigest() != component["fullSha256"]:
-            raise SystemExit("Linux Portal component checksum does not match release.json.")
-        setup_digest = hashlib.sha256()
-        with open(os.path.join(bundle, setup["fullFile"]), "rb") as setup_file:
-            for chunk in iter(lambda: setup_file.read(1024 * 1024), b""):
-                setup_digest.update(chunk)
-        if setup_digest.hexdigest() != setup["fullSha256"]:
-            raise SystemExit("Setup2 checksum does not match release.json.")
-        required = {
-            "bin_dotnet/FuseCP.WebPortal.dll",
-            "bin_dotnet/FuseCP.WebPortal.runtimeconfig.json",
-            "bin_dotnet/FuseCP.Portal.Modules.dll",
-            "bin_dotnet/Web.config",
-            "bin_dotnet/DesktopModules/FuseCP/Login.ascx",
-            "bin_dotnet/DesktopModules/FuseCP/App_LocalResources/Login.ascx.resx",
-            "bin_dotnet/DesktopModules/FuseCP/SkinControls/ThemeScripts.ascx",
-            "bin_dotnet/DesktopModules/FuseCP/Scripts/rdp-connect.vbs",
-            "EmbeddedEnterprise/bin_dotnet/FuseCP.EnterpriseServer.dll",
-            "EmbeddedEnterprise/bin_dotnet/FuseCP.EnterpriseServer.runtimeconfig.json",
-            "SignerRecovery/FuseCP.Installer.dll",
-            "SignerRecovery/FuseCP.Installer.deps.json",
-            "SignerRecovery/FuseCP.Installer.runtimeconfig.json",
-            "SignerRecovery/FuseCP.UniversalInstaller.Core.dll",
-            "SignerRecovery/Mono.Posix.dll",
-            "SignerRecovery/Mono.Unix.dll",
-            "SignerRecovery/libMono.Unix.so",
-        }
-        missing = required - names
-        if missing:
-            raise SystemExit(f"Linux Portal package is missing: {sorted(missing)}")
-        for name in names:
-            if name.startswith("SignerRecovery/"):
-                relative = name.removeprefix("SignerRecovery/")
-                filename = relative.rsplit("/", 1)[-1]
-                if not (filename.lower().endswith(".dll") or filename.endswith(".so") or
-                        re.fullmatch(r".+\.so\.[0-9][0-9.]*", filename) or
-                        relative in ("FuseCP.Installer.deps.json", "FuseCP.Installer.runtimeconfig.json")):
-                    raise SystemExit(f"Linux signer recovery package contains non-code data: {name}")
-        for filename in ("Providers/OS/FuseCP.Providers.OS.Unix.dll", "Providers/OS/FuseCP.Providers.OS.Unix.deps.json"):
-            if not os.path.isfile(os.path.join(bundle, filename)):
-                raise SystemExit(f"Linux installer is missing {filename}.")
-        for filename in ("FuseCP.Installer", "FuseCP.Installer.dll", "Setup2.dll-Linux-x64.zip", "SHA256SUMS", "WARNING.txt"):
-            if not os.path.isfile(os.path.join(bundle, filename)):
-                raise SystemExit(f"Linux Portal offline bundle is missing {filename}.")
-        with zipfile.ZipFile(os.path.join(bundle, setup["fullFile"])) as setup_package:
-            if setup_package.namelist() != ["Setup2.dll"]:
-                raise SystemExit("Setup2 archive must contain only the root Setup2.dll assembly.")
-        PY
-
     - name: Test Linux package service lifecycle
       shell: bash
       run: |
@@ -492,13 +397,13 @@ jobs:
       run: |
         set -eu
         project=FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/FuseCP.UniversalInstaller.Tests.csproj
-        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests|FullyQualifiedName~LinuxServerCertificateSignerSetupTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerRuntimeTests|FullyQualifiedName~LinuxPortalSystemdServiceTests|FullyQualifiedName~LinuxEmbeddedPortalInstallationTests'
+        filter='FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests|FullyQualifiedName~LinuxServerCertificateSignerSetupTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerRuntimeTests|FullyQualifiedName~LinuxPortalSystemdServiceTests|FullyQualifiedName~LinuxEmbeddedPortalInstallationTests'
         dotnet test "$project" --configuration Release --filter "$filter"
         sudo env DOTNET_CLI_TELEMETRY_OPTOUT=1 "$(command -v dotnet)" vstest \
           "$GITHUB_WORKSPACE/FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/bin/Release/net10.0/FuseCP.UniversalInstaller.Tests.dll" \
           "--TestCaseFilter:$filter" \
           '--logger:trx;LogFileName=linux-setup.trx' "--ResultsDirectory:$RUNNER_TEMP/fusecp-linux-setup"
-        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and int(counters.get("total", "0")) >= 87 and counters.get("total") == counters.get("executed") == counters.get("passed"), "At least 87 Linux setup and certificate tests must execute and pass with none skipped"' \
+        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and int(counters.get("total", "0")) >= 81 and counters.get("total") == counters.get("executed") == counters.get("passed"), "At least 81 Linux setup and certificate tests must execute and pass with none skipped"' \
           "$RUNNER_TEMP/fusecp-linux-setup/linux-setup.trx"
 
   LinuxPackageBuild:

@@ -11,13 +11,14 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
+using FuseCP.Providers;
 using FuseCP.Server;
 using FuseCP.UniversalInstaller;
 using Microsoft.Extensions.Hosting;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
 
-namespace FuseCP.UniversalInstaller.Tests;
+namespace FuseCP.Server.Tests;
 
 [TestClass]
 public class LinuxServerSetupTests
@@ -27,7 +28,7 @@ public class LinuxServerSetupTests
 	[TestMethod]
 	public void SelfSignedSetupCreatesPrivateConfigurationAndPreservesExistingFiles()
 	{
-		if (!OperatingSystem.IsLinux()) { Assert.Inconclusive("Linux-only provisioning test."); return; }
+		if (!System.OperatingSystem.IsLinux()) { Assert.Inconclusive("Linux-only provisioning test."); return; }
 		RequireLinuxRoot();
 		string root = CreateFixture();
 		string directory = Path.Combine(root, "etc", "server");
@@ -39,7 +40,7 @@ public class LinuxServerSetupTests
 			string settingsText = File.ReadAllText(settingsPath);
 			var settings = JObject.Parse(settingsText);
 			Assert.AreEqual("https://server.example.test:9003/", (string)settings["applicationUrls"]);
-			Assert.AreEqual(CryptoUtils.ComputeSHAServerPassword(Password), (string)settings["Server"]["Password"]);
+			Assert.AreEqual(Cryptor.SHA256(Password), (string)settings["Server"]["Password"]);
 			Assert.IsFalse((bool)settings["LinuxServer"]["LiveCertificateReload"]);
 			Assert.IsFalse(settingsText.Contains(Password));
 			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(directory));
@@ -62,13 +63,13 @@ public class LinuxServerSetupTests
 	[TestMethod]
 	public void ExistingCertificateMustMatchAndHttpRequiresExplicitConsent()
 	{
-		if (!OperatingSystem.IsLinux()) { Assert.Inconclusive("Linux-only provisioning test."); return; }
+		if (!System.OperatingSystem.IsLinux()) { Assert.Inconclusive("Linux-only provisioning test."); return; }
 		RequireLinuxRoot();
 		string root = CreateFixture();
 		string directory = Path.Combine(root, "etc", "server");
 		try
 		{
-			using var certificate = WindowsInstaller.CreateSelfSignedCertificate("different.example.test");
+			using var certificate = ServerSelfSignedCertificate.Create("different.example.test");
 			var options = Options(LinuxServerCertificateMode.Existing);
 			options.CertificatePassword = "fixture-pfx-password";
 			options.CertificateBytes = certificate.Export(X509ContentType.Pkcs12, options.CertificatePassword);
@@ -103,7 +104,7 @@ public class LinuxServerSetupTests
 	[TestMethod]
 	public async Task ExperimentalSetupProducesUsableActivatorConfigurationWithoutOverwriting()
 	{
-		if (!OperatingSystem.IsLinux()) { Assert.Inconclusive("Linux-only provisioning test."); return; }
+		if (!System.OperatingSystem.IsLinux()) { Assert.Inconclusive("Linux-only provisioning test."); return; }
 		RequireLinuxRoot();
 		string root = CreateFixture();
 		string directory = Path.Combine(root, "etc", "server");
@@ -185,7 +186,7 @@ public class LinuxServerSetupTests
 
 	private static void RequireLinuxRoot()
 	{
-		if (!OperatingSystem.IsLinux() || Mono.Unix.Native.Syscall.geteuid() != 0)
+		if (!System.OperatingSystem.IsLinux() || Mono.Unix.Native.Syscall.geteuid() != 0)
 			Assert.Inconclusive("Linux Server provisioning tests require a disposable Linux root environment.");
 	}
 

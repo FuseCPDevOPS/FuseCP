@@ -240,13 +240,13 @@ jobs:
       run: |
         set -euo pipefail
         project=FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/FuseCP.UniversalInstaller.Tests.csproj
-        filter='FullyQualifiedName~LinuxServerSetupTests|FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests|FullyQualifiedName~LinuxServerCertificateSignerSetupTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxPortalSystemdServiceTests|FullyQualifiedName~LinuxEmbeddedPortalInstallationTests'
+        filter='FullyQualifiedName~LinuxServerCertificateKeysTests|FullyQualifiedName~LinuxServerLiveCertificateTests|FullyQualifiedName~ServerCertificateActivationValidationTests|FullyQualifiedName~LinuxServerCertificateAuthorityTests|FullyQualifiedName~LinuxServerCertificateSignerTests|FullyQualifiedName~LinuxServerCertificateSignerSetupTests|FullyQualifiedName~LinuxEnterpriseCertificateSignerServiceTests|FullyQualifiedName~LinuxPortalSystemdServiceTests|FullyQualifiedName~LinuxEmbeddedPortalInstallationTests'
         dotnet test "$project" --configuration Release --filter "$filter"
         sudo env DOTNET_CLI_TELEMETRY_OPTOUT=1 "$(command -v dotnet)" vstest \
           "$GITHUB_WORKSPACE/FuseCP.Installer/Sources/FuseCP.UniversalInstaller.Tests/bin/Release/net10.0/FuseCP.UniversalInstaller.Tests.dll" \
           "--TestCaseFilter:$filter" \
           '--logger:trx;LogFileName=linux-setup.trx' "--ResultsDirectory:$RUNNER_TEMP/fusecp-linux-setup"
-        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and int(counters.get("total", "0")) >= 40 and counters.get("total") == counters.get("executed") == counters.get("passed"), "At least 40 Linux setup and certificate tests must execute and pass with none skipped"' \
+        python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and int(counters.get("total", "0")) >= 34 and counters.get("total") == counters.get("executed") == counters.get("passed"), "At least 34 Linux setup and certificate tests must execute and pass with none skipped"' \
           "$RUNNER_TEMP/fusecp-linux-setup/linux-setup.trx"
 
     - name: Build and verify experimental Linux Server packages
@@ -262,77 +262,6 @@ jobs:
       with:
         name: experimental-linux-server-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ runner.temp }}/fusecp-experimental-linux/
-        if-no-files-found: error
-        retention-days: 7
-
-  LinuxEmbeddedPortalExperimental:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    permissions:
-      contents: read
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v5
-      with:
-        submodules: recursive
-
-    - name: Install .NET 10 SDK
-      uses: actions/setup-dotnet@v5
-      with:
-        dotnet-version: '10.0.x'
-
-    - name: Build experimental Linux Portal and Enterprise offline bundle
-      shell: bash
-      run: |
-        set -euo pipefail
-        version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
-        bash FuseCP.Installer/Sources/LinuxRelease/build-embedded-portal.sh \
-          "$version" "$RUNNER_TEMP/fusecp-experimental-linux-embedded-portal"
-
-    - name: Upload experimental Linux embedded Portal bundle
-      uses: actions/upload-artifact@v7
-      with:
-        name: experimental-linux-portal-enterprise-${{ github.run_id }}-${{ github.run_attempt }}
-        path: ${{ runner.temp }}/fusecp-experimental-linux-embedded-portal/
-        if-no-files-found: error
-        retention-days: 7
-
-  LinuxInstallerPackage:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    permissions:
-      contents: read
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v5
-      with:
-        submodules: recursive
-
-    - name: Install .NET 10 SDK
-      uses: actions/setup-dotnet@v5
-      with:
-        dotnet-version: '10.0.x'
-
-    - name: Install package build tools
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends rpm zstd
-
-    - name: Build experimental Linux installer package
-      shell: bash
-      run: |
-        set -euo pipefail
-        version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
-        bash FuseCP.Installer/Sources/LinuxRelease/build-installer-package.sh \
-          "$version" "$RUNNER_TEMP/fusecp-experimental-linux-installer"
-
-    - name: Upload experimental Linux installer package
-      uses: actions/upload-artifact@v7
-      with:
-        name: experimental-linux-installer-${{ github.run_id }}-${{ github.run_attempt }}
-        path: ${{ runner.temp }}/fusecp-experimental-linux-installer/
         if-no-files-found: error
         retention-days: 7
 

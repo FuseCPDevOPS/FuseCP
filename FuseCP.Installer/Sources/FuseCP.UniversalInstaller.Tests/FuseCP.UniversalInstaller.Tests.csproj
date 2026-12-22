@@ -31,6 +31,7 @@
   <ItemGroup>
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Web.Services\PortalEndpointBinding.cs" Link="PortalEndpointBinding.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\ServerSelfSignedCertificate.cs" Link="ServerSelfSignedCertificate.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerCertificateKeys.cs" Link="LinuxServerCertificateKeys.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerCertificateAddresses.cs" Link="LinuxServerCertificateAddresses.cs" />
     <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\ServerCertificateActivationValidation.cs" Link="ServerCertificateActivationValidation.cs" />

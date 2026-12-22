@@ -77,7 +77,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Simon Egli <simon.jakob.egli@gmail.com>
 Homepage: https://www.fusecp.com
-Depends: fusecp-installer (>= $native_version), libc6, libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd
+Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd
 Description: FuseCP Server and console setup
  Privileged host execution service for the FuseCP hosting control panel.
 EOF
@@ -121,7 +121,7 @@ License: GPL-3.0-or-later
 URL: https://www.fusecp.com
 BuildArch: x86_64
 AutoReqProv: no
-Requires: fusecp-installer >= $native_version, glibc, libgcc, libstdc++, openssl-libs, zlib, libicu, systemd
+Requires: glibc, libgcc, libstdc++, openssl-libs, zlib, libicu, systemd
 %global __os_install_post %{nil}
 
 %description

@@ -69,6 +69,14 @@
         <Compile Include="..\VersionInfo.cs">
             <Link>Properties\VersionInfo.cs</Link>
         </Compile>
+        <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\LinuxEnterpriseCertificateSignerRuntime.cs" Link="LinuxEnterpriseCertificateSignerRuntime.cs" />
+        <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\LinuxEnterpriseCertificateSignerService.cs" Link="LinuxEnterpriseCertificateSignerService.cs" />
+        <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\LinuxCertificateSignerSetup.cs" Link="LinuxCertificateSignerSetup.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Mono.Unix" Version="7.1.0-final.1.21458.1" />
     </ItemGroup>
 
     <ItemGroup>

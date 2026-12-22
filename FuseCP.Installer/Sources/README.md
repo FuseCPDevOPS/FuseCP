@@ -56,7 +56,9 @@ development only. In service mode, the configuration directory and its
 certificate and password files must also be root-owned and private. Symlinks,
 hard-linked files, and group- or world-writable ancestors are rejected. The
 experimental console command `FuseCP.Installer -linux-server-setup` requires an
-interactive root terminal and an already-installed Server payload. It creates a
+interactive root terminal and an already-installed Server payload. The shipped
+entry point is `sudo fusecp-server-setup`, which runs the same wizard inside the
+Server binary (`/usr/lib/fusecp/server/FuseCP.Server --linux-server-setup`). It creates a
 new `/etc/fusecp/server` configuration, never overwrites an existing one, and
 offers self-signed HTTPS, an existing PFX, or explicitly confirmed HTTP. The
 Server password is generated automatically (24 cryptographically random
@@ -86,15 +88,14 @@ The **Build** workflow (`deploy-release.yaml`) can also be run manually with
 as a separate Actions artifact. It includes SHA-256 checksums and a warning;
 these are not published release assets and are intended only for disposable
 test machines. The Linux build recipes are centralized in
-`FuseCP.Installer/Sources/LinuxRelease/` scripts (`build-server-packages.sh`
-and `build-embedded-portal.sh`) that the Build, Test, and Publish workflows all
+`FuseCP.Installer/Sources/LinuxRelease/` scripts (`build-server-packages.sh`,
+`build-enterprise-package.sh`, and `build-portal-package.sh`) that the Build, Test, and Publish workflows all
 invoke, so a recipe change is made once. The legacy `FuseCP.InstallPackages`
 (`InstallPackages.proj`, WSL-based) Debian/RPM packages are no longer built by
 CI; produce them only with a local `deploy-release.bat` run.
 The **Publish release** workflow (`publish-release.yaml`) builds Linux assets
-for prereleases and merges the embedded Portal/Enterprise archives, `Setup2`,
-the Installer, Enterprise, Portal, and Server `.deb`/`.rpm` packages, and
-offline bundle into the release assets and platform-aware `release.json`.
+for prereleases and merges the Enterprise, Portal, and Server `.deb`/`.rpm`
+component packages into the release assets and platform-aware `release.json`.
 Stable releases remain Windows-only. Linux assets are experimental and not
 production-certified; the release workflow must pass its package and
 attestation checks before any prerelease is published.
@@ -154,9 +155,8 @@ the database, role, account, and drop-ins. Re-running install, upgrade, or
 repair is safe. Back up `/etc/fusecp/crypto-key`: encrypted data is
 unrecoverable without it.
 The `fusecp-enterprise` deb/rpm is published as an experimental prerelease
-release asset. It depends on `fusecp-installer`, which no apt/dnf repository
-provides, so install the Installer package first or pass all local packages to
-apt/dnf together.
+release asset. It is self-provisioning from its package hooks and installs
+independently of the other component packages.
 
 Secret isolation is enforced at every layer: the Enterprise and Portal builds
 fail if secret-bearing config files (`appsettings*.json`, `Web.config`,
@@ -174,9 +174,7 @@ full package into separate protected runtimes. Fresh Enterprise/embedded Portal
 install and setup/update paths install a root-owned recovery service; setup and
 updates use the runtime transaction to preserve the signer enabled state and
 restart it only if it was running. Explicit Enterprise removal removes managed
-service assets while preserving CA data and protected runtime files. The
-experimental Linux package builder now includes the `SignerRecovery/` payload
-in both embedded and standalone Enterprise full archives.
+service assets while preserving CA data and protected runtime files.
 
 These are implementation and packaging-fixture results, not release readiness.
 Do not run a signer setup command installed by a release older than the
@@ -402,9 +400,8 @@ sensitive information and must be protected and sanitized before sharing.
 
 ## Linux prerequisites
 
-The Linux `.deb`/`.rpm` component packages (`fusecp-installer`,
-`fusecp-enterprise`, `fusecp-portal`, and `fusecp-server`) and the embedded
-Portal/Enterprise offline bundle are framework-dependent `linux-x64` builds.
+The Linux `.deb`/`.rpm` component packages (`fusecp-enterprise`,
+`fusecp-portal`, and `fusecp-server`) are framework-dependent `linux-x64` builds.
 Before installing them, install the x64 **ASP.NET Core Runtime 10** from the
 [.NET 10 downloads page](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 (for example with the official `dotnet-install.sh` script); the packages do not
@@ -475,23 +472,16 @@ stopped — WebFormsForCore recreates it owned by the portal account on the
 first request. Fresh provisioning now removes such stale trees automatically
 when the service is not running.
 The `fusecp-portal` deb/rpm is published as an experimental prerelease release
-asset. It depends on `fusecp-installer`, which no apt/dnf repository provides,
-so install the Installer package first or pass all local packages to apt/dnf
-together.
+asset. It is self-provisioning from its package hooks and installs independently
+of the other component packages.
 
-The **Build** and **Test** workflows are configured to build an experimental Linux
-embedded-Portal offline bundle, including the Portal modules and the existing
-Core WebForms configuration. Do not use earlier incomplete Linux
-embedded-Portal bundles for deployment. A completed bundle contains the console installer,
-the Unix OS provider plugin under `Providers/OS`, the embedded-dependency
-`Setup2.dll` loader archive, and a Linux Portal/Enterprise component archive.
-Nested installer payload files are included in `SHA256SUMS`. The bundle is
-delivered only as a short-lived Actions artifact; it is not included in
-published releases.
-The bundle uses the `portal-embedded` component entry and runs the installer
-with `-offline` from the extracted bundle directory. Linux supports the
-systemd fresh-install path and the listed Enterprise database providers in
-code, but provider migrations and actual installations are not certified.
+The experimental Linux embedded-Portal offline bundle has been removed from the
+Build, Test, and Publish workflows and from published releases; the component
+`.deb`/`.rpm` packages above are the supported Linux artifacts. The universal
+installer's Linux offline install code path remains in the engine for local
+experimentation only. Linux supports the systemd fresh-install path and the
+listed Enterprise database providers in code, but provider migrations and
+actual installations are not certified.
 Button-only console menus with two to nine options display number shortcuts
 when they fit the terminal: press a displayed number to select that option.
 Forms containing text fields or checkboxes continue to use Tab, arrow keys,
@@ -499,7 +489,7 @@ Space, and Enter so that typing numbers into fields is unaffected. On Linux,
 fields and focused buttons use a dark-blue background for readability on
 eight-color terminals such as `TERM=xterm`. Enter in a text field advances
 with Next when that button is available and no other default is specified.
-The bundle builder and installer reject publishes missing the Portal module
+The Linux embedded install path rejects publishes missing the Portal module
 assembly, login markup and resources, skin control, `Web.config`,
 `App_Data/SiteSettings.config`, or `Default.aspx`. These presence checks do not
 validate session configuration or sign-in. A private VM probe using an assembled
@@ -772,14 +762,11 @@ created, inspect the tag and any draft release before retrying.
 
 The workflow produces Windows x64 full packages and an installer archive, not
 an MSI. For prereleases, a separate Ubuntu job builds experimental Linux
-Installer, Enterprise, Portal, and Server packages and the offline
-Portal/Enterprise bundle for publication alongside the platform-aware
-manifest, using the same shared `LinuxRelease/` scripts
-(`build-installer-package.sh`, `build-enterprise-package.sh`,
-`build-portal-package.sh`, `build-server-packages.sh`, `build-embedded-portal.sh`)
-that the Build and Test workflows invoke. The Enterprise and Portal packages
-depend on `fusecp-installer`; install the Installer package first or pass all
-local packages to apt/dnf together. Stable releases remain Windows-only.
+Enterprise, Portal, and Server component packages for publication alongside the
+platform-aware manifest, using the same shared `LinuxRelease/` scripts
+(`build-enterprise-package.sh`, `build-portal-package.sh`, `build-server-packages.sh`)
+that the Build and Test workflows invoke. Each component package is
+self-provisioning and installs independently of the others. Stable releases remain Windows-only.
 Linux assets are not production-certified. The workflow does not build the unpublished WebDAV
 and differential-update archives. The build step reports its latest output
 periodically, with full logs after completion. The Windows source selector,

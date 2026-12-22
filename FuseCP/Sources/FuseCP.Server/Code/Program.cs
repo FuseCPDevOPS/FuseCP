@@ -41,6 +41,15 @@ namespace FuseCP.Server
 				return;
 			}
 
+			if (args.Any(argument =>
+				string.Equals(argument, "--linux-server-setup", StringComparison.OrdinalIgnoreCase)))
+			{
+				if (args.Length != 1)
+					throw new ArgumentException("Linux Server setup does not accept additional arguments.");
+				FuseCP.UniversalInstaller.LinuxServerSetup.RunInteractive();
+				return;
+			}
+
 			const string linuxServiceArgument = "--fusecp-linux-service";
 			if (args.Any(argument => string.Equals(argument, linuxServiceArgument, StringComparison.Ordinal)))
 			{

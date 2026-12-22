@@ -10,6 +10,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
+using FuseCP.Server;
 using FuseCP.UniversalInstaller;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -111,7 +112,7 @@ public class InstallerDefaultsTests
 	[TestMethod]
 	public void PortalInstalledCertificateRequiresMatchingHostnameAndPrivateKey()
 	{
-		using var certificate = WindowsInstaller.CreateSelfSignedCertificate("portal.example.test");
+		using var certificate = ServerSelfSignedCertificate.Create("portal.example.test");
 		WindowsInstaller.ValidatePortalCertificate(certificate, "portal.example.test");
 		Assert.ThrowsExactly<InvalidOperationException>(() =>
 			WindowsInstaller.ValidatePortalCertificate(certificate, "other.example.test"));
@@ -187,7 +188,7 @@ public class InstallerDefaultsTests
 	[DataRow("192.0.2.42")]
 	public void SelfSignedCertificateContainsWebsiteAddressAndPrivateKey(string host)
 	{
-		using var certificate = WindowsInstaller.CreateSelfSignedCertificate(host);
+		using var certificate = ServerSelfSignedCertificate.Create(host);
 		Assert.IsTrue(certificate.HasPrivateKey);
 		Assert.AreEqual(certificate.Subject, certificate.Issuer);
 		Assert.IsTrue(certificate.MatchesHostname(host, false, false));
@@ -198,7 +199,7 @@ public class InstallerDefaultsTests
 	[TestMethod]
 	public void SelfSignedCertificateRejectsInvalidHost()
 	{
-		Assert.ThrowsExactly<ArgumentException>(() => WindowsInstaller.CreateSelfSignedCertificate("not a hostname"));
+		Assert.ThrowsExactly<ArgumentException>(() => ServerSelfSignedCertificate.Create("not a hostname"));
 	}
 
 	[TestMethod]
@@ -208,8 +209,8 @@ public class InstallerDefaultsTests
 		Directory.CreateDirectory(dir);
 		try
 		{
-			using var first = WindowsInstaller.CreateSelfSignedCertificate("server.example.test");
-			using var second = WindowsInstaller.CreateSelfSignedCertificate("server.example.test");
+			using var first = ServerSelfSignedCertificate.Create("server.example.test");
+			using var second = ServerSelfSignedCertificate.Create("server.example.test");
 
 			var path = WindowsInstaller.WriteServerCertificateFingerprintFile(dir, "server.example.test", first);
 			Assert.AreEqual(Path.Combine(dir, WindowsInstaller.ServerCertificateFingerprintFileName), path);

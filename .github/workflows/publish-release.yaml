@@ -188,7 +188,7 @@ jobs:
           & .\FuseCP\Tools\New-ReleaseManifest.ps1 @manifestArguments
           $manifest = @(Get-Content -LiteralPath (Join-Path $assets 'release.json') -Raw | ConvertFrom-Json)
           $packages = @($manifest | Where-Object {
-            !$_.assetOnly -or $_.fullFile -eq 'FuseCP-Linux-x64-Embedded-Portal-Offline.zip'
+            !$_.assetOnly
           } | ForEach-Object { $_.fullFile }) + @('FuseCP-Installer-Windows-x64.zip')
           $sevenZip = Join-Path $PWD 'tools\7-Zip\7z.exe'
           foreach ($package in $packages) {
@@ -227,40 +227,6 @@ jobs:
                 'EmbeddedEnterprise\Web.config',
                 'Setup\Setup2.dll'
               )
-            } elseif ($package -eq 'FuseCP-Portal-Embedded-Linux-x64.zip') {
-              @(
-                'bin_dotnet\FuseCP.WebPortal.dll',
-                'bin_dotnet\FuseCP.WebPortal.runtimeconfig.json',
-                'bin_dotnet\FuseCP.Portal.Modules.dll',
-                'bin_dotnet\Web.config',
-                'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.dll',
-                'EmbeddedEnterprise\bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json',
-                'SignerRecovery\FuseCP.Installer.dll',
-                'SignerRecovery\FuseCP.Installer.deps.json',
-                'SignerRecovery\FuseCP.Installer.runtimeconfig.json'
-              )
-            } elseif ($package -eq 'FuseCP-EnterpriseServer-Linux-x64.zip') {
-              @(
-                'bin_dotnet\FuseCP.EnterpriseServer.dll',
-                'bin_dotnet\FuseCP.EnterpriseServer.runtimeconfig.json',
-                'SignerRecovery\FuseCP.Installer.dll',
-                'SignerRecovery\FuseCP.Installer.deps.json',
-                'SignerRecovery\FuseCP.Installer.runtimeconfig.json'
-              )
-            } elseif ($package -eq 'Setup2.dll-Linux-x64.zip') {
-              @('Setup2.dll')
-            } elseif ($package -eq 'FuseCP-Linux-x64-Embedded-Portal-Offline.zip') {
-              @(
-                'FuseCP.Installer',
-                'FuseCP.Installer.dll',
-                'FuseCP.Installer.deps.json',
-                'FuseCP.Installer.runtimeconfig.json',
-                'FuseCP-Portal-Embedded-Linux-x64.zip',
-                'FuseCP-EnterpriseServer-Linux-x64.zip',
-                'Setup2.dll-Linux-x64.zip',
-                'release.json',
-                'SHA256SUMS'
-              )
             } elseif ($package -eq 'Setup2.dll-Windows-x64.7z') {
               @('Setup2.dll')
             } else {
@@ -268,11 +234,6 @@ jobs:
             }
             foreach ($entry in $required) {
               if ($entries -notcontains $entry) { throw "$package is missing $entry." }
-            }
-            if ($package -eq 'FuseCP-Linux-x64-Embedded-Portal-Offline.zip' -and
-              !(@($entries | Where-Object { $_ -match '^fusecp-server_.*_amd64\.deb$' }).Count -eq 1 -and
-                @($entries | Where-Object { $_ -match '^fusecp-server_.*_x86_64\.rpm$' }).Count -eq 1)) {
-              throw 'Linux offline bundle is missing the Server DEB or RPM package.'
             }
           }
           foreach ($component in $manifest) {
@@ -421,8 +382,6 @@ jobs:
             "- [Windows installer ZIP]($releaseBaseUrl/FuseCP-Installer-Windows-x64.zip)"
           )
           foreach ($package in @(
-            @{ Code = 'installer-deb'; Label = 'Linux Installer for Debian/Ubuntu (.deb, amd64)' },
-            @{ Code = 'installer-rpm'; Label = 'Linux Installer for RPM-based systems (.rpm, x86_64)' },
             @{ Code = 'enterprise-deb'; Label = 'Linux Enterprise Server for Debian/Ubuntu (.deb, amd64)' },
             @{ Code = 'enterprise-rpm'; Label = 'Linux Enterprise Server for RPM-based systems (.rpm, x86_64)' },
             @{ Code = 'portal-deb'; Label = 'Linux Portal for Debian/Ubuntu (.deb, amd64)' },
@@ -442,7 +401,7 @@ jobs:
           git push origin "refs/tags/${tag}:refs/tags/${tag}"
           if ($LASTEXITCODE -ne 0) { throw "Could not push tag $tag; it may already exist." }
 
-          $notes = "$downloadSection`n`nWindows x64 packages plus experimental Linux assets: Debian/RPM packages for the Installer, Enterprise Server, Portal, and Server components, plus a Linux embedded Portal/Enterprise offline bundle. The Enterprise and Portal packages depend on the Installer package: install fusecp-installer first, or pass all local packages to apt/dnf together. Linux components are not production-certified; the embedded bundle is for disposable systemd test hosts. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. On Linux, install the x64 ASP.NET Core Runtime 10 from the same page before installing the fusecp-installer, fusecp-enterprise, fusecp-portal, or fusecp-server packages; the packages do not declare or install the runtime. For command-line use, run FuseCP.Installer.Console.exe. Linux package updates, interrupted-upgrade recovery on an installed system, third-party-notice review, target-distribution validation, and production deployment remain unvalidated."
+          $notes = "$downloadSection`n`nWindows x64 packages plus experimental Linux assets: Debian/RPM packages for the Enterprise Server, Portal, and Server components. Each Linux component package is self-provisioning and can be installed on its own; upgrade all Linux component packages as a set from a single release (the published assets are checksum-pinned). Hosts upgrading from an earlier prerelease may retain the former fusecp-installer package or embedded-bundle artifacts; those are no longer shipped and can be safely removed after the component upgrade. Linux components are not production-certified. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. On Linux, install the x64 ASP.NET Core Runtime 10 from the same page before installing the fusecp-enterprise, fusecp-portal, or fusecp-server packages; the packages do not declare or install the runtime. For command-line use, run FuseCP.Installer.Console.exe. Linux package updates, interrupted-upgrade recovery on an installed system, third-party-notice review, target-distribution validation, and production deployment remain unvalidated."
           $releaseArgs = @('release', 'create', $tag, '--verify-tag', '--draft', '--title', "FuseCP $tag", '--notes', $notes)
           if ($env:RELEASE_PRERELEASE -eq 'true') { $releaseArgs += '--prerelease' }
           & gh @releaseArgs

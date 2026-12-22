@@ -153,7 +153,7 @@ EOF
 cat > "$payload/usr/local/sbin/fusecp-certificate-signer-setup" <<'EOF'
 #!/bin/sh
 set -eu
-exec /usr/lib/fusecp/installer/FuseCP.Installer --certificate-signer-setup
+exec /usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.EnterpriseServer --linux-certificate-signer-standalone-setup "$@"
 EOF
 chmod 755 "$payload/usr/local/sbin/fusecp-certificate-signer-setup"
 
@@ -167,7 +167,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Simon Egli <simon.jakob.egli@gmail.com>
 Homepage: https://www.fusecp.com
-Depends: fusecp-installer (>= $(bash "$source_root/LinuxServer/package-version.sh" "$version")), libc6, libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd, postgresql
+Depends: libc6, libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd, postgresql
 Description: FuseCP Enterprise Server
  Core business logic and management server for FuseCP hosting control panel.
 EOF
@@ -356,7 +356,7 @@ License: GPL-3.0-or-later
 URL: https://www.fusecp.com
 BuildArch: x86_64
 AutoReqProv: no
-Requires: fusecp-installer >= $(bash "$source_root/LinuxServer/package-version.sh" "$version"), glibc, libgcc, libstdc++, libicu, systemd, postgresql
+Requires: glibc, libgcc, libstdc++, libicu, systemd, postgresql
 %global __os_install_post %{nil}
 
 %description

@@ -42,6 +42,16 @@
         <Compile Include="..\FuseCP.Server\Code\LinuxServerServiceConfiguration.cs" Link="LinuxServerServiceConfiguration.cs" />
         <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateAddresses.cs" Link="LinuxServerCertificateAddresses.cs" />
         <Compile Include="..\FuseCP.Server\Code\ServerAuthenticationSettingsPath.cs" Link="ServerAuthenticationSettingsPath.cs" />
+        <Compile Include="..\FuseCP.Server\Code\ServerSelfSignedCertificate.cs" Link="ServerSelfSignedCertificate.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateKeys.cs" Link="LinuxServerCertificateKeys.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateActivation.cs" Link="LinuxServerCertificateActivation.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerLiveCertificate.cs" Link="LinuxServerLiveCertificate.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateOperationFence.cs" Link="LinuxServerCertificateOperationFence.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateTransaction.cs" Link="LinuxServerCertificateTransaction.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateActivator.cs" Link="LinuxServerCertificateActivator.cs" />
+        <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateActivatorService.cs" Link="LinuxServerCertificateActivatorService.cs" />
+        <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\LinuxServerSetup.cs" Link="LinuxServerSetup.cs" />
     </ItemGroup>
 
     <ItemGroup>

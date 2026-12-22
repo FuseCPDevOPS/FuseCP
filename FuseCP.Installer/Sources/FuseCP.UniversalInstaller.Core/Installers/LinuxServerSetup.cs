@@ -14,6 +14,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Runtime.CompilerServices;
 using Newtonsoft.Json;
+using FuseCP.Providers;
 using FuseCP.Server;
 
 [assembly: InternalsVisibleTo("FuseCP.UniversalInstaller.Tests")]
@@ -52,7 +53,7 @@ public static class LinuxServerSetup
 
 	public static void RunInteractive()
 	{
-		if (!OperatingSystem.IsLinux())
+		if (!System.OperatingSystem.IsLinux())
 			throw new PlatformNotSupportedException("Linux Server setup requires Linux.");
 		LinuxServerFileSecurity.RequireRoot();
 		if (Console.IsInputRedirected)
@@ -197,7 +198,7 @@ public static class LinuxServerSetup
 
 	public static string Provision(string directory, LinuxServerSetupOptions options)
 	{
-		if (!OperatingSystem.IsLinux())
+		if (!System.OperatingSystem.IsLinux())
 			throw new PlatformNotSupportedException("Linux Server setup requires Linux.");
 		ArgumentNullException.ThrowIfNull(options);
 		LinuxServerFileSecurity.RequireRoot();
@@ -222,7 +223,7 @@ public static class LinuxServerSetup
 		{
 			byte[] existingCertificate = options.CertificateBytes == null ? null : (byte[])options.CertificateBytes.Clone();
 			using X509Certificate2 certificate = options.CertificateMode == LinuxServerCertificateMode.SelfSigned
-				? WindowsInstaller.CreateSelfSignedCertificate(options.Host)
+				? ServerSelfSignedCertificate.Create(options.Host)
 				: LoadExistingCertificate(existingCertificate, options.CertificatePassword);
 			LinuxServerServiceConfiguration.ValidateCertificate(certificate, options.Host);
 			fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
@@ -244,7 +245,7 @@ public static class LinuxServerSetup
 		var settings = new
 		{
 			applicationUrls = url,
-			Server = new { Password = CryptoUtils.ComputeSHAServerPassword(options.ServerPassword) },
+			Server = new { Password = Cryptor.SHA256(options.ServerPassword) },
 			LinuxServer = new
 			{
 				AllowInsecureHttp = options.CertificateMode == LinuxServerCertificateMode.Http,
@@ -293,7 +294,7 @@ public static class LinuxServerSetup
 
 	private static void WritePrivateFile(string path, byte[] contents)
 	{
-		if (!OperatingSystem.IsLinux())
+		if (!System.OperatingSystem.IsLinux())
 			throw new PlatformNotSupportedException("Linux Server setup requires Linux.");
 		using var file = new FileStream(path, new FileStreamOptions
 		{
