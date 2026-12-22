@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Runtime.Versioning;
@@ -44,9 +45,9 @@ public class WindowsServerCertificateEnrollmentFlowTests
 			if (string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
 				return null;
 
-			foreach (string directory in new[] { providerDirectory, runtimeDirectory })
+			foreach (string dependencyPath in new[] { providerDirectory, runtimeDirectory }
+				.Select(directory => Path.Join(directory, $"{name}.dll")))
 			{
-				string dependencyPath = Path.Join(directory, $"{name}.dll");
 				if (File.Exists(dependencyPath))
 					return context.LoadFromAssemblyPath(dependencyPath);
 			}
