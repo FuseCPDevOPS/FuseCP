@@ -578,10 +578,14 @@ CONF
             # The unit is Type=simple, so start returns success at fork time.
             # Poll briefly so a process that dies right after start (missing
             # runtime, bad configuration) is reported honestly instead of as
-            # "started". Reporting only; never stops or restarts anything.
+            # "started". Let a fast crash fail before the first probe and
+            # treat a failed unit as not started. Reporting only; never stops
+            # or restarts anything.
             started=0
+            sleep 2
             i=0
             while [ "$i" -lt 10 ]; do
+                if systemctl is-failed --quiet "$SERVICE"; then break; fi
                 if systemctl is-active --quiet "$SERVICE"; then started=1; break; fi
                 sleep 1
                 i=$((i + 1))

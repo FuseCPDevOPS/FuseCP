@@ -286,6 +286,19 @@ configure() {
     chown "$ACCOUNT:$ACCOUNT" "$DATA_DIR"
     chmod 750 "$DATA_DIR"
 
+    # WebFormsForCore falls back to /tmp/Temporary_ASP.NET_Files-<user> for its
+    # codegen tree. A tree left by a previous install whose UID was reassigned
+    # makes every request fail with UnauthorizedAccessException (F-050). Remove
+    # this package's stale tree when the service is not running; WebFormsForCore
+    # recreates it owned by the service account on first request.
+    if command -v systemctl >/dev/null 2>&1 && ! systemctl is-active --quiet "$SERVICE"; then
+        CODEGEN_DIR=/tmp/Temporary_ASP.NET_Files-$ACCOUNT
+        if [ -e "$CODEGEN_DIR" ]; then
+            rm -rf "$CODEGEN_DIR"
+            log "removed stale WebForms codegen tree $CODEGEN_DIR"
+        fi
+    fi
+
     # 3. Enterprise server location (re-applied on every configure).
     apply_enterprise_url
 
@@ -340,10 +353,14 @@ configure() {
             # The unit is Type=simple, so start returns success at fork time.
             # Poll briefly so a process that dies right after start (missing
             # runtime, bad configuration) is reported honestly instead of as
-            # "started". Reporting only; never stops or restarts anything.
+            # "started". Let a fast crash fail before the first probe and
+            # treat a failed unit as not started. Reporting only; never stops
+            # or restarts anything.
             started=0
+            sleep 2
             i=0
             while [ "$i" -lt 10 ]; do
+                if systemctl is-failed --quiet "$SERVICE"; then break; fi
                 if systemctl is-active --quiet "$SERVICE"; then started=1; break; fi
                 sleep 1
                 i=$((i + 1))

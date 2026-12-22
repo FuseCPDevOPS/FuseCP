@@ -465,6 +465,15 @@ install hints when missing) and, after a fresh-install start, polls briefly to
 confirm the unit stays active — logging a warning instead of a false "started"
 when it does not. `remove` stops and disables the service but
 preserves the account, runtime directory, and configuration.
+If the Portal returns HTTP 500 on every request after a purge/reinstall
+cycle, check `/tmp/Temporary_ASP.NET_Files-fusecp-portal`: WebFormsForCore
+keeps its page-compilation codegen tree there (falling back to /tmp when the
+runtime directory is not writable), and a tree left behind by an earlier
+install whose UID was reassigned makes every request fail with
+`UnauthorizedAccessException`. Remove that directory while the service is
+stopped — WebFormsForCore recreates it owned by the portal account on the
+first request. Fresh provisioning now removes such stale trees automatically
+when the service is not running.
 The `fusecp-portal` deb/rpm is published as an experimental prerelease release
 asset. It depends on `fusecp-installer`, which no apt/dnf repository provides,
 so install the Installer package first or pass all local packages to apt/dnf
