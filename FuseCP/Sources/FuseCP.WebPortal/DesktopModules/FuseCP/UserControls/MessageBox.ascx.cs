@@ -85,7 +85,9 @@ namespace FuseCP.Portal
 				if (String.IsNullOrWhiteSpace(safeMessage))
 					safeMessage = "An unexpected error occurred.";
 
-				safeDescription = "Technical details are available in server logs. Reference ID: " + errorId;
+				safeDescription = (isServerAdmin
+					? "Technical details are shown below. Reference ID: "
+					: "Technical details are available in server logs. Reference ID: ") + errorId;
 
 				// show error
 				try
@@ -108,10 +110,23 @@ namespace FuseCP.Portal
 					litSelectedUser.Text = PortalAntiXSS.Encode(selectedUser);
 					litPackageName.Text = PortalAntiXSS.Encode(activeSpace);
 
-					secTechnicalDetails.Visible = false;
-					TechnicalDetailsPanel.Visible = false;
-					tblTechnicalDetails.Visible = false;
-					litStackTrace.Text = String.Empty;
+					if (isServerAdmin)
+					{
+						litStackTrace.Text = HttpUtility.HtmlEncode(detailsForAdmin)
+							.Replace("\r\n", "<br/>").Replace("\n", "<br/>");
+						TechnicalDetailsPanel.Height = String.Empty;
+						secTechnicalDetails.IsCollapsed = false;
+						secTechnicalDetails.Visible = true;
+						TechnicalDetailsPanel.Visible = true;
+						tblTechnicalDetails.Visible = true;
+					}
+					else
+					{
+						secTechnicalDetails.Visible = false;
+						TechnicalDetailsPanel.Visible = false;
+						tblTechnicalDetails.Visible = false;
+						litStackTrace.Text = String.Empty;
+					}
 
 					secSendReport.Visible = canSendReport;
 					SendReportPanel.Visible = canSendReport;
@@ -126,7 +141,7 @@ namespace FuseCP.Portal
 						litSendSubject.Text = PortalAntiXSS.Encode(GetReportSubject(errorId));
 					}
 
-					rowTechnicalDetails.Visible = canSendReport;
+					rowTechnicalDetails.Visible = canSendReport || isServerAdmin;
 
 				}
 				catch (System.Exception catchEx) when (!(catchEx is System.OutOfMemoryException) && !(catchEx is System.StackOverflowException) && !(catchEx is System.AccessViolationException))
