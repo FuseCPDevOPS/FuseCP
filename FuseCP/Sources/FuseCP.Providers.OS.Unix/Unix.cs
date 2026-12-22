@@ -797,6 +797,17 @@ public class Unix : HostingServiceProviderBase, IUnixOperatingSystem, IServerCer
 
 	public SystemMemoryInfo GetSystemMemoryInfo()
 	{
+		var meminfo = ReadProcMemInfo();
+		if (meminfo.parsed)
+		{
+			return new SystemMemoryInfo()
+			{
+				FreePhysicalKB = meminfo.free,
+				FreeVirtualKB = meminfo.freeswap,
+				TotalVirtualSizeKB = meminfo.totalswap,
+				TotalVisibleSizeKB = meminfo.total,
+			};
+		}
 		if (Shell.Default.Find("free") != null)
 		{
 			var output = Shell.Default.Exec("free --kilo -w").Output().Result;
@@ -819,6 +830,34 @@ public class Unix : HostingServiceProviderBase, IUnixOperatingSystem, IServerCer
 			}
 		}
 		throw new PlatformNotSupportedException("free command not found on this system.");
+	}
+
+	// /proc/meminfo values are always KiB (matching the Windows provider's Win32_OperatingSystem
+	// totals); MemFree keeps the free -w column mapping used before this helper existed.
+	private (bool parsed, ulong total, ulong free, ulong totalswap, ulong freeswap) ReadProcMemInfo()
+	{
+		ulong total = 0, free = 0, totalswap = 0, freeswap = 0;
+		bool hasTotal = false, hasFree = false, hasTotalswap = false, hasFreeswap = false;
+		try
+		{
+			foreach (var line in File.ReadLines("/proc/meminfo"))
+			{
+				var fields = line.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+				if (fields.Length < 2 || !fields[0].EndsWith(":")) continue;
+				switch (fields[0].Substring(0, fields[0].Length - 1))
+				{
+					case "MemTotal": hasTotal = ulong.TryParse(fields[1], out total); break;
+					case "MemFree": hasFree = ulong.TryParse(fields[1], out free); break;
+					case "SwapTotal": hasTotalswap = ulong.TryParse(fields[1], out totalswap); break;
+					case "SwapFree": hasFreeswap = ulong.TryParse(fields[1], out freeswap); break;
+				}
+			}
+		}
+		catch (Exception swallowedEx) when (!(swallowedEx is OutOfMemoryException) && !(swallowedEx is StackOverflowException) && !(swallowedEx is AccessViolationException))
+		{
+			System.Diagnostics.Trace.TraceWarning("Exception swallowed:" + swallowedEx.Message);
+		}
+		return (hasTotal && hasFree && hasTotalswap && hasFreeswap, total, free, totalswap, freeswap);
 	}
 
 	protected short GetProcessorTotalProcessorTime()
