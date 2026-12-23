@@ -12468,41 +12468,31 @@ namespace FuseCP.EnterpriseServer
 					logs = logs.Skip(startRow).Take(maximumRows);
 
 					var logsWithUser = logs
-						.GroupJoin(UsersDetailed, l => l.UserId, u => u.UserId, (l, u) => new
+						.Select(l => new
 						{
-							l.RecordId,
-							l.SeverityId,
-							l.StartDate,
-							l.FinishDate,
-							l.ItemId,
-							l.SourceName,
-							l.TaskName,
-							l.ItemName,
-							l.ExecutionLog,
-                            UserId = l.UserId != null ? l.UserId : 0,
-                            l.Username,
-							Users = u
+							L = l,
+							U = UsersDetailed.FirstOrDefault(u => u.UserId == l.UserId)
 						})
-						.SelectMany(l => l.Users.DefaultIfEmpty(), (l, u) => new
+						.Select(x => new
 						{
-							l.RecordId,
-							l.SeverityId,
-							l.StartDate,
-							l.FinishDate,
-							l.ItemId,
-							l.SourceName,
-							l.TaskName,
-							l.ItemName,
-							l.ExecutionLog,
-							l.UserId,
-							l.Username,
-							FirstName = u != null ? u.FirstName : null,
-							LastName = u != null ? u.LastName : null,
-							FullName = u != null ? u.FullName : null,
-							RoleId = u != null ? u.RoleId : 0,
-							Email = u != null ? u.Email : null,
-							EffectiveUserId = u != null ?
-								(u.IsPeer ? u.OwnerId : u.UserId) : null
+							x.L.RecordId,
+							x.L.SeverityId,
+							x.L.StartDate,
+							x.L.FinishDate,
+							x.L.ItemId,
+							x.L.SourceName,
+							x.L.TaskName,
+							x.L.ItemName,
+							x.L.ExecutionLog,
+							UserId = x.L.UserId ?? 0,
+							x.L.Username,
+							FirstName = x.U != null ? x.U.FirstName : null,
+							LastName = x.U != null ? x.U.LastName : null,
+							FullName = x.U != null ? x.U.FullName : null,
+							RoleId = x.U != null ? x.U.RoleId : 0,
+							Email = x.U != null ? x.U.Email : null,
+							EffectiveUserId = x.U != null ?
+								(x.U.IsPeer ? x.U.OwnerId : x.U.UserId) : null
 						});
 					/// <summary>TODO</summary>
 					return EntityDataSet(count, logsWithUser);
@@ -12585,39 +12575,29 @@ namespace FuseCP.EnterpriseServer
 			{
 				var logsWithUser = AuditLogs
 					.Where(l => l.RecordId == recordId)
-					.GroupJoin(UsersDetailed, l => l.UserId, u => u.UserId, (l, u) => new
+					.Select(l => new
 					{
-						l.RecordId,
-						l.SeverityId,
-						l.StartDate,
-						l.FinishDate,
-						l.ItemId,
-						l.SourceName,
-						l.TaskName,
-						l.ItemName,
-						l.ExecutionLog,
-						UserId = l.UserId ?? 0,
-						l.Username,
-						Users = u
+						L = l,
+						U = UsersDetailed.FirstOrDefault(u => u.UserId == l.UserId)
 					})
-					.SelectMany(l => l.Users.DefaultIfEmpty(), (l, u) => new
+					.Select(x => new
 					{
-						l.RecordId,
-						l.SeverityId,
-						l.StartDate,
-						l.FinishDate,
-						l.ItemId,
-						l.SourceName,
-						l.TaskName,
-						l.ItemName,
-						l.ExecutionLog,
-						l.UserId,
-						l.Username,
-						FirstName = u != null ? u.FirstName : null,
-						LastName = u != null ? u.LastName : null,
-						FullName = u != null ? u.FullName : null,
-						RoleId = u != null ? u.RoleId : 0,
-						Email = u != null ? u.Email : null,
+						x.L.RecordId,
+						x.L.SeverityId,
+						x.L.StartDate,
+						x.L.FinishDate,
+						x.L.ItemId,
+						x.L.SourceName,
+						x.L.TaskName,
+						x.L.ItemName,
+						x.L.ExecutionLog,
+						UserId = x.L.UserId ?? 0,
+						x.L.Username,
+						FirstName = x.U != null ? x.U.FirstName : null,
+						LastName = x.U != null ? x.U.LastName : null,
+						FullName = x.U != null ? x.U.FullName : null,
+						RoleId = x.U != null ? x.U.RoleId : 0,
+						Email = x.U != null ? x.U.Email : null
 					});
 				/// <summary>TODO</summary>
 				return EntityDataReader(logsWithUser);
