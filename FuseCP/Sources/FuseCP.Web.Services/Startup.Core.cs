@@ -21,6 +21,7 @@ using CoreWCF.Description;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Razor;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -243,6 +244,15 @@ namespace FuseCP.Web.Services
 
 			builder.Services.AddRazorPages();
 			builder.Services.AddHttpContextAccessor();
+
+			builder.Services.Configure<ForwardedHeadersOptions>(options =>
+			{
+				options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+				options.KnownProxies.Clear();
+				options.KnownIPNetworks.Clear();
+				options.KnownProxies.Add(IPAddress.Loopback);
+				options.KnownProxies.Add(IPAddress.IPv6Loopback);
+			});
 			if (!Configuration.SchedulerEnabled && IdleShutdownTime != default && OSInfo.IsSystemd &&
 				(HttpFile.HasValue || HttpsFile.HasValue || NetTcpFile.HasValue))
 			{
@@ -329,6 +339,8 @@ namespace FuseCP.Web.Services
 			if (Server.ContentRoot.EndsWith($"{Path.DirectorySeparatorChar}bin")) Server.ContentRoot = Path.GetDirectoryName(Server.ContentRoot);
 			
 			var app = builder.Build();
+
+			app.UseForwardedHeaders();
 
 			if (app.Environment.IsDevelopment())
 			{
