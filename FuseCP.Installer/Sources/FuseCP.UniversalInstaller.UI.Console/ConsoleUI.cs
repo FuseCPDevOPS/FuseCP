@@ -628,7 +628,7 @@ Database Settings:
 [  Use Microsoft SQL-Server Database  ]
 " + (SqlServerOnly ? "" : 
 (MySqlSupport ? @$"[  Use {(MariaDbSupport ? "MySQL/MariaDB" : "MySQL")} Database  ]{Environment.NewLine}" : "") +
-"[  Use SQLite Database  ]") +
+"[  Use SQLite Database (development only)  ]") +
 @"
 
 [  Back  ]
@@ -737,7 +737,7 @@ Password: [?DatabasePassword                               ]
 SQLite Settings:
 ================
 
-(Note that by using SQLite, FuseCP will run slower than with using SQL Server. It is not recommended to use SQLite on a production server.)
+(SQLite is intended for development and testing only. FuseCP runs slower than with SQL Server or PostgreSQL, and concurrent use by multiple administrators is not supported. Do not use SQLite on a production server.)
 
 Database: [?DatabaseName                               ]
 

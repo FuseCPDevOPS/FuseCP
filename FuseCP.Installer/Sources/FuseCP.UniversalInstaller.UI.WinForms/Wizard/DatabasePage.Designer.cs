@@ -330,7 +330,7 @@ partial class DatabasePage
 		this.tabSqlite.Padding = new System.Windows.Forms.Padding(3);
 		this.tabSqlite.Size = new System.Drawing.Size(443, 163);
 		this.tabSqlite.TabIndex = 2;
-		this.tabSqlite.Text = "  SQLite  ";
+		this.tabSqlite.Text = "  SQLite (dev only)  ";
 		// 
 		// label7
 		// 
@@ -339,8 +339,9 @@ partial class DatabasePage
 		this.label7.Name = "label7";
 		this.label7.Size = new System.Drawing.Size(377, 26);
 		this.label7.TabIndex = 23;
-		this.label7.Text = "(Note that by using SQLite, FuseCP will run slower than with using SQL Server.\r\n" +
-" It is not recommended to use SQLite on a production server.)";
+		this.label7.Text = "(SQLite is intended for development and testing only.\r\n" +
+" FuseCP runs slower than with SQL Server or PostgreSQL, and concurrent\r\n" +
+" use by multiple administrators is not supported. Do not use SQLite on a\r\n production server.)";
 		// 
 		// txtSqliteDatabase
 		// 

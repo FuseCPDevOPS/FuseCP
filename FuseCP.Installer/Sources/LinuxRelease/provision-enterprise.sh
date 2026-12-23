@@ -449,6 +449,12 @@ configure() {
 
     read_db_config
 
+    case "$DB_TYPE" in
+        sqlite)
+            log "warning: SQLite was selected; it is intended for development and testing only and does not support concurrent multi-administrator workloads."
+            ;;
+    esac
+
     # 1. Service account: system user, no home directory, no login shell.
     if ! getent group "$ACCOUNT" >/dev/null 2>&1; then
         groupadd --system "$ACCOUNT"

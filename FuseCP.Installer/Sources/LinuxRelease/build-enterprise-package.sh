@@ -310,7 +310,9 @@ Default: postgresql-local
 Description: Database engine for the FuseCP Enterprise Server.
  Select the database that will store the FuseCP configuration and hosting
  data. "postgresql-local" provisions a local PostgreSQL server; the other
- options connect to a database you manage.
+ options connect to a database you manage. The "sqlite" choice is intended
+ for development and testing only; it does not support concurrent writes
+ from multiple administrators and must not be used on production servers.
 
 Template: fusecp-enterprise/database-host
 Type: string

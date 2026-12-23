@@ -125,7 +125,8 @@ hooks: `postinst` runs the bundled `LinuxRelease/provision-enterprise.sh`
 (`configure fresh` on a first install, `configure upgrade` otherwise) and `prerm`
 runs `remove`. On a fresh deb install `postinst` first asks the administrator via
 debconf which database engine to use (local PostgreSQL, remote PostgreSQL, MySQL,
-MariaDB, SQL Server, or SQLite) and how to reach it; the answers are stored in
+MariaDB, SQL Server, or SQLite — the latter is intended for development and
+testing only) and how to reach it; the answers are stored in
 `/etc/fusecp/enterprise-db.conf` (root-only, mode 600) and consumed by the
 provisioning script. Non-interactive installs and rpm fall back to local
 PostgreSQL over the peer-auth socket unless that file is edited beforehand.

@@ -223,6 +223,8 @@ does not perform that cleanup and can fail on provider foreign keys.
 
 **CI ensures**: All 4 stay synchronized, no divergences.
 
+> **Note**: SQLite is supported for development and testing only. Its single-writer file locking makes it unsuitable for production servers where several administrators act concurrently; use SQL Server, MySQL/MariaDB, or PostgreSQL for live deployments.
+
 ---
 
 ## Developer Guide

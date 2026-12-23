@@ -44,7 +44,7 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 
 - **Runtime**: .NET 10 (SDK 10.0.200 per `global.json`). Main-tree TFMs: `net10.0`, `net10.0-windows` (Windows-only providers: Exchange, SharePoint, RDS/TerminalServices, HyperV, OS, WebDav, DNS, mail filters), `netstandard2.0` (build tooling, e.g. `FuseCP.Build`). No net48 projects in the main tree; .NET Framework v4.8 remains only in submodules and `_preprocessed` artifacts (root `Directory.Build.props` still retargets legacy v2.0–v4.5.2 projects to v4.8).
 - **Web**: ASP.NET Core (Server), ASP.NET WebForms on Core (Portal), CoreWCF
-- **Database**: Entity Framework Core on .NET 10, EF 6 (via packages, e.g. `EntityFramework6.Npgsql`); SqlServer/MySQL/PostgreSQL/SQLite
+- **Database**: Entity Framework Core on .NET 10, EF 6 (via packages, e.g. `EntityFramework6.Npgsql`); SqlServer/MySQL/PostgreSQL for production; SQLite is development/testing only (single-writer file locking — not suitable for concurrent multi-administrator use)
 - **Testing**: MSTest (`Microsoft.VisualStudio.TestTools.UnitTesting`)
 - **Build**: MSBuild orchestration (`build.xml`), `dotnet build` for individual solutions
 - **Installer**: Universal Installer with WinForms, Avalonia, and console UIs
