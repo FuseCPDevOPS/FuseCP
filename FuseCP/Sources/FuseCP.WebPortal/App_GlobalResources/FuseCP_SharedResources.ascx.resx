@@ -7018,4 +7018,37 @@
   <data name="Quota.PROXMOX.StartShutdownAllowed" xml:space="preserve">
     <value>Allow user to Start, Turn off and Shutdown VPS</value>
   </data>
+  <data name="ServerUpdate.FeedLoadFailed" xml:space="preserve">
+    <value>The Server update feed could not be loaded.</value>
+  </data>
+  <data name="ServerUpdate.UnknownVersion" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="ServerUpdate.ConfirmTarget" xml:space="preserve">
+    <value>Target version</value>
+  </data>
+  <data name="ServerUpdate.UpdatedServers" xml:space="preserve">
+    <value>updated</value>
+  </data>
+  <data name="ServerUpdate.SkippedServers" xml:space="preserve">
+    <value>skipped</value>
+  </data>
+  <data name="ServerUpdate.FailedServers" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="ServerUpdate.StatusSuccess" xml:space="preserve">
+    <value>success</value>
+  </data>
+  <data name="ServerUpdate.StatusSkipped" xml:space="preserve">
+    <value>skipped</value>
+  </data>
+  <data name="ServerUpdate.StatusFailed" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="ServerUpdate.ModePulled" xml:space="preserve">
+    <value>pulled</value>
+  </data>
+  <data name="ServerUpdate.ModePushed" xml:space="preserve">
+    <value>pushed</value>
+  </data>
 </root>

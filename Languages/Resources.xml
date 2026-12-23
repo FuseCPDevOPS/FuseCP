@@ -13882,6 +13882,61 @@
     <DefaultValue>Allow user to Start, Turn off and Shutdown VPS</DefaultValue>
   </Resource>
   <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.FeedLoadFailed</Key>
+    <DefaultValue>The Server update feed could not be loaded.</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.UnknownVersion</Key>
+    <DefaultValue>unknown</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.ConfirmTarget</Key>
+    <DefaultValue>Target version</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.UpdatedServers</Key>
+    <DefaultValue>updated</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.SkippedServers</Key>
+    <DefaultValue>skipped</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.FailedServers</Key>
+    <DefaultValue>failed</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.StatusSuccess</Key>
+    <DefaultValue>success</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.StatusSkipped</Key>
+    <DefaultValue>skipped</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.StatusFailed</Key>
+    <DefaultValue>failed</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.ModePulled</Key>
+    <DefaultValue>pulled</DefaultValue>
+  </Resource>
+  <Resource>
+    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
+    <Key>ServerUpdate.ModePushed</Key>
+    <DefaultValue>pushed</DefaultValue>
+  </Resource>
+  <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\ApplyEnableHardQuotaFeature.ascx.resx</File>
     <Key>btnUpdate.Text</Key>
     <DefaultValue>Apply</DefaultValue>

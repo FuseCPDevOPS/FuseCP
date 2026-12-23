@@ -34,6 +34,7 @@ using System.Net;
 using System.ServiceModel;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 using Whois.NET;
@@ -1306,62 +1307,304 @@ namespace FuseCP.EnterpriseServer
 			}
 		}
 
-		public Dictionary<int, string> AutoUpdateServer(int serverId, int serviceId, byte[] zipFile, string zipFileName)
+		#region Server self-update (control-panel driven)
+
+		private const int ServerUpdatePollTimeoutMinutes = 10;
+		private static readonly TimeSpan ServerUpdateCallTimeout = TimeSpan.FromMinutes(30);
+		private static readonly TimeSpan ServerUpdatePollInterval = TimeSpan.FromSeconds(5);
+
+		public List<ServerUpdateVersionInfo> GetServerUpdateVersions()
 		{
-			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive) < 0) return new Dictionary<int, string>();
-			OS.OperatingSystem os = new OS.OperatingSystem();
-			ServiceProviderProxy.Init(os, serviceId);
-			Dictionary<int, string> res = new Dictionary<int, string>();
-			zipFileName = Path.GetFileName(zipFileName ?? String.Empty);
-			if (String.IsNullOrWhiteSpace(zipFileName))
+			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive) < 0)
+				return new List<ServerUpdateVersionInfo>();
+
+			return ServerUpdateFeed.FromConfig().GetAvailableVersions();
+		}
+
+		public ServerUpdateBatchResult UpdateServers(int[] serverIds, string targetVersion)
+		{
+			var batch = new ServerUpdateBatchResult { TargetVersion = targetVersion, StartedUtc = DateTime.UtcNow };
+
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0)
 			{
-				res.Add(serverId, "Invalid zip file name");
-				return res;
+				batch.CompletedUtc = DateTime.UtcNow;
+				return batch;
 			}
 
-			string downloadPath = Path.Join(
-				Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-				"FuseCP", "Downloads");
-			string unpackedZipDirectory = Path.Join(downloadPath,
-				Path.GetFileNameWithoutExtension(zipFileName));
-			string ipAddress = os.Url.Split('/')[2].Split(':')[0];
+			if (string.IsNullOrWhiteSpace(targetVersion))
+				throw new InvalidOperationException("A target version is required.");
+			if (serverIds == null || serverIds.Length == 0)
+				throw new InvalidOperationException("At least one Server must be selected.");
 
-			string targetPath = @"\\" + ipAddress + @"\" + ServerController.GetServerFilePath(serverId).Replace(":", "$").Replace(@"\\", @"\");
-
-			if (Directory.Exists(targetPath))
+			TaskManager.StartTask("SERVER", "UPDATE_SERVERS", targetVersion);
+			try
 			{
-				if (!Directory.Exists(downloadPath))
+				TaskManager.WriteParameter("TargetVersion", targetVersion);
+				TaskManager.WriteParameter("ServerCount", serverIds.Distinct().Count());
+
+				ServerUpdateVersionInfo artifact;
+				try
 				{
-					Directory.CreateDirectory(downloadPath);
+					// Resolve once per batch: manifest resolution is cached and asset URLs are pinned.
+					artifact = ServerUpdateFeed.FromConfig().ResolveArtifact(targetVersion);
 				}
-				string zipFullPath = Path.Join(downloadPath, zipFileName);
-				FileStream stream = File.Create(zipFullPath);
-				stream.Close();
-				using (System.IO.MemoryStream zipFileContent = new System.IO.MemoryStream(zipFile))
+				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 				{
-					int chunkSize = 4096;
-					using (System.IO.BinaryReader reader = new System.IO.BinaryReader(zipFileContent))
+					TaskManager.WriteError(ex);
+					throw new InvalidOperationException(
+						$"The target version '{targetVersion}' could not be resolved from the update feed: {ex.Message}", ex);
+				}
+
+				foreach (var serverId in serverIds.Distinct())
+				{
+					var result = UpdateSingleServer(serverId, targetVersion, artifact);
+					batch.Results.Add(result);
+
+					switch (result.Status)
 					{
-						byte[] chunk = new byte[chunkSize];
-						while (reader.Read(chunk, 0, chunk.Length) != 0)
+						case ServerUpdateStatuses.Success:
+							TaskManager.Write($"Server {result.ServerName}: updated via {result.Mode} to {targetVersion}.");
+							break;
+						case ServerUpdateStatuses.Skipped:
+							TaskManager.Write($"Server {result.ServerName}: {result.Message}");
+							break;
+						default:
+							TaskManager.WriteError(result.Message ?? "The update failed.");
+							break;
+					}
+				}
+			}
+			finally
+			{
+				batch.CompletedUtc = DateTime.UtcNow;
+				TaskManager.CompleteTask();
+			}
+
+			return batch;
+		}
+
+		private ServerUpdateServerResult UpdateSingleServer(int serverId, string targetVersion, ServerUpdateVersionInfo artifact)
+		{
+			ServerInfo server = null;
+			try
+			{
+				server = GetServerByIdInternal(serverId);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// Continue with a placeholder name; the per-server result still reports the failure.
+			}
+
+			var result = new ServerUpdateServerResult
+			{
+				ServerId = serverId,
+				ServerName = server?.ServerName ?? "Server " + serverId,
+				TargetVersion = targetVersion
+			};
+
+			string currentVersion = null;
+			try
+			{
+				currentVersion = GetServerVersion(serverId);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// Unreachable servers report an unknown version and still attempt the update.
+			}
+			result.CurrentVersion = string.IsNullOrWhiteSpace(currentVersion) ? "unknown" : currentVersion;
+
+			if (ServerUpdateFeed.VersionsMatch(currentVersion, targetVersion))
+			{
+				result.Status = ServerUpdateStatuses.Skipped;
+				result.Message = $"The Server already runs version {targetVersion}.";
+				return result;
+			}
+
+			var proxy = new FuseCP.Server.Client.ServerUpdate();
+			ServiceProviderProxy.ServerInit(proxy, serverId);
+			proxy.Timeout = ServerUpdateCallTimeout;
+
+			FuseCP.Providers.Common.ServerUpdatePrepareResult prepare;
+			try
+			{
+				prepare = proxy.PrepareServerUpdate(targetVersion, artifact.DownloadUrl, artifact.Sha256);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				result.Status = ServerUpdateStatuses.Failed;
+				result.Message = $"The Server could not be reached for the update: {ex.Message}";
+				return result;
+			}
+
+			if (!prepare.IsSuccess)
+			{
+				if (string.Equals(prepare.ErrorCode, ServerUpdateErrorCodes.FeedUnreachable, StringComparison.Ordinal))
+					return PushUpdateToServer(proxy, result, artifact);
+
+				result.Status = ServerUpdateStatuses.Failed;
+				result.Message = prepare.Message;
+				return result;
+			}
+
+			FuseCP.Providers.Common.ServerUpdateApplyResult apply;
+			try
+			{
+				apply = proxy.ApplyServerUpdate();
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				result.Status = ServerUpdateStatuses.Failed;
+				result.Message = $"The update could not be applied: {ex.Message}";
+				return result;
+			}
+			if (!apply.IsSuccess)
+			{
+				result.Status = ServerUpdateStatuses.Failed;
+				result.Message = apply.Message;
+				return result;
+			}
+
+			return WaitForUpdateCompletion(proxy, result, ServerUpdateModes.Pulled);
+		}
+
+		private ServerUpdateServerResult PushUpdateToServer(FuseCP.Server.Client.ServerUpdate proxy,
+			ServerUpdateServerResult result, ServerUpdateVersionInfo artifact)
+		{
+			var downloadPath = Path.Join(
+				Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+				"FuseCP", "Downloads",
+				"FuseCP-Server-" + Guid.NewGuid().ToString("N") + ".zip");
+
+			try
+			{
+				// Enterprise downloads and verifies the archive itself, spooling to disk —
+				// the full archive is never held in memory.
+				ServerUpdateFeed.FromConfig().DownloadVerifiedAsync(artifact, downloadPath).GetAwaiter().GetResult();
+
+				var archiveSize = new FileInfo(downloadPath).Length;
+				var begin = proxy.BeginPushedUpdate(result.TargetVersion, artifact.Sha256, archiveSize);
+				if (!begin.IsSuccess)
+				{
+					result.Status = ServerUpdateStatuses.Failed;
+					result.Message = begin.Message;
+					return result;
+				}
+
+				var chunkSize = (int)Math.Max(1, begin.ChunkSize > 0 ? begin.ChunkSize : 2 * 1024 * 1024);
+				using (var stream = File.OpenRead(downloadPath))
+				{
+					var buffer = new byte[chunkSize];
+					long offset = 0;
+					int read;
+					while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+					{
+						var chunk = new byte[read];
+						Buffer.BlockCopy(buffer, 0, chunk, 0, read);
+						var upload = proxy.UploadUpdateChunk(offset, chunk);
+						if (!upload.IsSuccess)
 						{
-							FileStream s = new FileStream(zipFullPath, FileMode.Append, FileAccess.Write);
-							s.Write(chunk, 0, chunk.Length);
-							s.Close();
+							result.Status = ServerUpdateStatuses.Failed;
+							result.Message = upload.Message;
+							return result;
 						}
+						offset += read;
 					}
 				}
 
-				FileUtils.UnzipFiles(zipFullPath, unpackedZipDirectory);
-				FileUtils.CopyDirectoryContentUNC(unpackedZipDirectory, targetPath);
-				res.Add(0, "");
+				var complete = proxy.CompletePushedUpdate(artifact.Sha256);
+				if (!complete.IsSuccess)
+				{
+					result.Status = ServerUpdateStatuses.Failed;
+					result.Message = complete.Message;
+					return result;
+				}
+
+				var apply = proxy.ApplyServerUpdate();
+				if (!apply.IsSuccess)
+				{
+					result.Status = ServerUpdateStatuses.Failed;
+					result.Message = apply.Message;
+					return result;
+				}
+
+				return WaitForUpdateCompletion(proxy, result, ServerUpdateModes.Pushed);
 			}
-			else
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 			{
-				res.Add(serverId, "Directory " + targetPath + " not found");
+				result.Status = ServerUpdateStatuses.Failed;
+				result.Message = $"The pushed update failed: {ex.Message}";
+				return result;
 			}
-			return res;
+			finally
+			{
+				try
+				{
+					if (File.Exists(downloadPath)) File.Delete(downloadPath);
+				}
+				catch (IOException)
+				{
+					// Best-effort spool cleanup.
+				}
+			}
 		}
+
+		private ServerUpdateServerResult WaitForUpdateCompletion(FuseCP.Server.Client.ServerUpdate proxy,
+			ServerUpdateServerResult result, string mode)
+		{
+			var deadline = DateTime.UtcNow.AddMinutes(ServerUpdatePollTimeoutMinutes);
+			string lastPhase = null;
+
+			while (DateTime.UtcNow < deadline)
+			{
+				Thread.Sleep(ServerUpdatePollInterval);
+				try
+				{
+					var status = proxy.GetUpdateStatus();
+					if (status == null) continue;
+					lastPhase = status.Phase;
+
+					if (string.Equals(status.Phase, "applied", StringComparison.Ordinal))
+					{
+						result.Status = ServerUpdateStatuses.Success;
+						result.Mode = mode;
+						try
+						{
+							result.CurrentVersion = GetServerVersion(result.ServerId);
+						}
+						catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+						{
+							// The version check is informational only.
+						}
+						result.Message = $"The Server was updated to version {result.TargetVersion}.";
+						return result;
+					}
+
+					if (string.Equals(status.Phase, "failed", StringComparison.Ordinal) ||
+						string.Equals(status.Phase, "rolled-back", StringComparison.Ordinal))
+					{
+						result.Status = ServerUpdateStatuses.Failed;
+						result.Mode = mode;
+						result.Message = string.IsNullOrWhiteSpace(status.Message)
+							? $"The update ended in phase '{status.Phase}'."
+							: status.Message;
+						return result;
+					}
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+				{
+					// The Server restarts during the swap; keep polling through the restart window.
+				}
+			}
+
+			result.Status = ServerUpdateStatuses.Failed;
+			result.Mode = mode;
+			result.Message = $"The update did not report a terminal state within {ServerUpdatePollTimeoutMinutes} minutes (last phase: {lastPhase ?? "unknown"}).";
+			return result;
+		}
+
+		#endregion
 
 		#endregion
 

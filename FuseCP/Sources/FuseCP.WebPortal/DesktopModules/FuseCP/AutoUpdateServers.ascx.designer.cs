@@ -14,6 +14,15 @@ namespace FuseCP.Portal {
     public partial class AutoUpdateServers {
         
         /// <summary>
+        /// pnlUpdateActions control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.HtmlControls.HtmlGenericControl pnlUpdateActions;
+        
+        /// <summary>
         /// lblSelectVersion control.
         /// </summary>
         /// <remarks>
@@ -32,33 +41,6 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.DropDownList ddlSelectVersion;
         
         /// <summary>
-        /// dlServers control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.DataList dlServers;
-        
-        /// <summary>
-        /// lblUpdateMessage control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.Label lblUpdateMessage;
-        
-        /// <summary>
-        /// fcpVersion control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::FuseCP.Portal.SkinControls.ProductVersion fcpVersion;
-        
-        /// <summary>
         /// btnUpdateServers control.
         /// </summary>
         /// <remarks>
@@ -68,22 +50,22 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.Button btnUpdateServers;
         
         /// <summary>
-        /// failedList control.
+        /// lblNoVersions control.
         /// </summary>
         /// <remarks>
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-        protected global::System.Web.UI.WebControls.Panel failedList;
+        protected global::System.Web.UI.WebControls.Label lblNoVersions;
         
         /// <summary>
-        /// lstFailed control.
+        /// dlServers control.
         /// </summary>
         /// <remarks>
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-        protected global::System.Web.UI.WebControls.Repeater lstFailed;
+        protected global::System.Web.UI.WebControls.DataList dlServers;
         
         /// <summary>
         /// tblEmptyList control.
@@ -102,5 +84,68 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblEmptyList;
+        
+        /// <summary>
+        /// pnlConfirm control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlConfirm;
+        
+        /// <summary>
+        /// lblConfirmSummary control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblConfirmSummary;
+        
+        /// <summary>
+        /// btnConfirmUpdate control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnConfirmUpdate;
+        
+        /// <summary>
+        /// btnCancelUpdate control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnCancelUpdate;
+        
+        /// <summary>
+        /// pnlResults control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlResults;
+        
+        /// <summary>
+        /// lblResultsSummary control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblResultsSummary;
+        
+        /// <summary>
+        /// rptResults control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Repeater rptResults;
     }
 }

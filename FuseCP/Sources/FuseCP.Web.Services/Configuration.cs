@@ -78,6 +78,8 @@ public class Configuration
 	public static string AltCryptoKey = null;
 	public static bool? EncryptionEnabled = null;
 	public static string ExposeWebServices = null;
+	public static string ServerUpdateGitHubUrl = null;
+	public static string ServerUpdateMirrorUrl = null;
 	public static bool IsPortal = false;
 	public static bool SchedulerEnabled = false;
 	public static bool SchedulerFreezeEnabled = false;
@@ -165,6 +167,8 @@ public class Configuration
 		ExposeWebServices = configuration.GetValue<string>("exposeWebServices") ?? "";
 		WebApplicationsPath = configuration.GetValue<string>("EnterpriseServer:WebApplicationPath");
 		ServerRequestTimeout = configuration.GetValue<int?>("EnterpriseServer:ServerRequestTimeout") ?? -1;
+		ServerUpdateGitHubUrl = configuration.GetValue<string>("EnterpriseServer:ServerUpdateGitHubUrl");
+		ServerUpdateMirrorUrl = configuration.GetValue<string>("EnterpriseServer:ServerUpdateMirrorUrl");
 		ConnectionString = configuration.GetValue<string>("EnterpriseServer:ConnectionString");
 		AltConnectionString = configuration.GetValue<string>("EnterpriseServer:AltConnectionString");
 		CryptoKey = configuration.GetValue<string>("EnterpriseServer:CryptoKey");

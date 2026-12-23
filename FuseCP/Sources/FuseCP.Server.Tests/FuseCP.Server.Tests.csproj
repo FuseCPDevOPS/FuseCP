@@ -31,6 +31,7 @@
     <ItemGroup>
         <ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
         <ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+        <ProjectReference Include="..\FuseCP.Web.Services\FuseCP.Web.Services.csproj" />
         <ProjectReference Include="..\FuseCP.Server\WebServices\FuseCP.Build\FuseCP.Server.Client.csproj" />
         <ProjectReference Include="..\FuseCP.Tests\FuseCP.Tests.csproj" />
     </ItemGroup>
@@ -52,6 +53,10 @@
         <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateActivator.cs" Link="LinuxServerCertificateActivator.cs" />
         <Compile Include="..\FuseCP.Server\Code\LinuxServerCertificateActivatorService.cs" Link="LinuxServerCertificateActivatorService.cs" />
         <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\LinuxServerSetup.cs" Link="LinuxServerSetup.cs" />
+        <Compile Include="..\FuseCP.Server\Code\ServerUpdateManager.cs" Link="ServerUpdateManager.cs" />
+        <Compile Include="..\FuseCP.Server\Code\ServerUpdateTransfer.cs" Link="ServerUpdateTransfer.cs" />
+        <Compile Include="..\FuseCP.Server\Code\ServerUpdatePackageGuard.cs" Link="ServerUpdatePackageGuard.cs" />
+        <Compile Include="..\FuseCP.Server\Code\ServerUpdateHelperScripts.cs" Link="ServerUpdateHelperScripts.cs" />
     </ItemGroup>
 
     <ItemGroup>

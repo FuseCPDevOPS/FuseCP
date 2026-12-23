@@ -24,3 +24,5 @@ using System.Runtime.InteropServices;
 
 // The following GUID is for the ID of the typelib if this project is exposed to COM
 [assembly: Guid("e5f16c8f-9560-459d-88d4-9c6ee9b71283")]
+
+[assembly: InternalsVisibleTo("FuseCP.EnterpriseServer.Tests")]

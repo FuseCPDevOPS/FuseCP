@@ -180,25 +180,15 @@ namespace FuseCP.EnterpriseServer
         }
 
         [WebMethod]
-        public List<string> AutoUpdateServer(List<List<int>> servers, string downloadLink, string fileName) {
-            List<string> res = new List<string>();
-#pragma warning disable SYSLIB0014
-            using(System.Net.WebClient wc = new System.Net.WebClient()) { 
-                byte[] zipFile = wc.DownloadData(downloadLink + fileName);
+        public List<ServerUpdateVersionInfo> GetServerUpdateVersions()
+        {
+            return ServerController.GetServerUpdateVersions();
+        }
 
-                foreach(List<int> x in servers.Where(x => x.Count > 0)) {
-                    try {
-                        Dictionary<int,string> s = ServerController.AutoUpdateServer(x[0], x[1], zipFile, fileName);
-                        foreach(KeyValuePair<int, string> i in s.Where(i => i.Key != 0)) {
-                            res.Add(i.Key+"-"+i.Value);
-                        }
-                    } catch(Exception e) when (!(e is OutOfMemoryException) && !(e is StackOverflowException) && !(e is AccessViolationException)) {
-                        res.Add(x[0] + "-" + e.Message);
-                    }
-                }
-            }
-#pragma warning restore SYSLIB0014
-            return res;
+        [WebMethod]
+        public ServerUpdateBatchResult UpdateServers(int[] serverIds, string targetVersion)
+        {
+            return ServerController.UpdateServers(serverIds, targetVersion);
         }
         #endregion
 

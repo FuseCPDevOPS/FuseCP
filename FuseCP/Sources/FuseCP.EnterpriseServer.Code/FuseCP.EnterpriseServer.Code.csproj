@@ -74,6 +74,7 @@
         <ProjectReference Include="..\FuseCP.Web.Clients\FuseCP.Web.Clients.csproj" />
         <ProjectReference Include="..\FuseCP.Web.Services\FuseCP.Web.Services.csproj" />
         <ProjectReference Include="..\FuseCP.Server\WebServices\FuseCP.Build\FuseCP.Server.Client.csproj" />
+        <ProjectReference Include="..\FuseCP.Update.Core\FuseCP.Update.Core.csproj" />
     </ItemGroup>
 
     <ItemGroup>

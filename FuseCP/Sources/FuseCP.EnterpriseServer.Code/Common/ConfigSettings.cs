@@ -145,5 +145,37 @@ namespace FuseCP.EnterpriseServer
 			}
 		}
 		#endregion
+
+		#region Server update feed
+		/// <summary>
+		/// GitHub repository URL used as the primary Server update release source.
+		/// Defaults to the official FuseCP repository when not configured.
+		/// </summary>
+		public static string ServerUpdateGitHubUrl
+		{
+			get
+			{
+				string value = OSInfo.IsNetFX
+					? ConfigurationManager.AppSettings["FuseCP.EnterpriseServer.ServerUpdateGitHubUrl"]
+					: Web.Services.Configuration.ServerUpdateGitHubUrl;
+				return string.IsNullOrWhiteSpace(value) ? "https://github.com/FuseCP/FuseCP" : value.Trim();
+			}
+		}
+
+		/// <summary>
+		/// Optional stable mirror directory URL (HTTPS, trailing slash) used as a fallback
+		/// Server update release source. Null or empty disables the mirror leg of the chain.
+		/// </summary>
+		public static string ServerUpdateMirrorUrl
+		{
+			get
+			{
+				string value = OSInfo.IsNetFX
+					? ConfigurationManager.AppSettings["FuseCP.EnterpriseServer.ServerUpdateMirrorUrl"]
+					: Web.Services.Configuration.ServerUpdateMirrorUrl;
+				return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+			}
+		}
+		#endregion
 	}
 }
