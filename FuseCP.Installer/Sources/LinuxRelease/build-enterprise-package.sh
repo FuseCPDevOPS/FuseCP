@@ -153,6 +153,7 @@ EOF
 cat > "$payload/usr/local/sbin/fusecp-certificate-signer-setup" <<'EOF'
 #!/bin/sh
 set -eu
+# Managed by the FuseCP Enterprise installer.
 exec /usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.EnterpriseServer --linux-certificate-signer-standalone-setup "$@"
 EOF
 chmod 755 "$payload/usr/local/sbin/fusecp-certificate-signer-setup"
