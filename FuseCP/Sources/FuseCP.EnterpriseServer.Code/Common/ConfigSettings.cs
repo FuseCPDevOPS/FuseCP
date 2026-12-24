@@ -163,8 +163,9 @@ namespace FuseCP.EnterpriseServer
 		}
 
 		/// <summary>
-		/// Optional stable mirror directory URL (HTTPS, trailing slash) used as a fallback
-		/// Server update release source. Null or empty disables the mirror leg of the chain.
+		/// Stable mirror directory URL (HTTPS, trailing slash) used as the fallback Server update
+		/// release source when the GitHub leg is unavailable or yields no versions. Defaults to
+		/// the official mirror; set the value to "none" to disable the fallback leg.
 		/// </summary>
 		public static string ServerUpdateMirrorUrl
 		{
@@ -173,7 +174,10 @@ namespace FuseCP.EnterpriseServer
 				string value = OSInfo.IsNetFX
 					? ConfigurationManager.AppSettings["FuseCP.EnterpriseServer.ServerUpdateMirrorUrl"]
 					: Web.Services.Configuration.ServerUpdateMirrorUrl;
-				return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+				if (string.IsNullOrWhiteSpace(value))
+					return FuseCP.UniversalInstaller.Releases.StableMirrorUrl;
+				value = value.Trim();
+				return string.Equals(value, "none", StringComparison.OrdinalIgnoreCase) ? null : value;
 			}
 		}
 		#endregion

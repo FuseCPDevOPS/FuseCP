@@ -171,19 +171,23 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
-		public async Task UnreachableMirrorDegradesToGitHubOnly()
+		public async Task HealthyGitHubSourceSkipsMirrorFallback()
 		{
 			var feed = new TestFeed("https://github.test/repo", "https://mirror.test/releases/")
 			{
 				GitHub = () => Task.FromResult(GitHubEntries("v1.0.0")),
-				Mirror = () => throw new HttpRequestException("mirror unreachable")
+				Mirror = () => Task.FromResult(new List<ServerUpdateVersionInfo>
+				{
+					new ServerUpdateVersionInfo { Version = "v9.9.9", Source = ServerUpdateFeed.MirrorSource }
+				})
 			};
 
 			var versions = await feed.GetAvailableVersionsAsync(true);
 
 			Assert.HasCount(1, versions);
 			Assert.AreEqual("v1.0.0", versions[0].Version);
-			Assert.AreEqual(1, feed.MirrorCalls);
+			Assert.AreEqual(ServerUpdateFeed.GitHubSource, versions[0].Source);
+			Assert.AreEqual(0, feed.MirrorCalls);
 		}
 
 		[TestMethod]
@@ -215,24 +219,35 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
-		public async Task MirrorEntriesMergeWithGitHubAndDeduplicate()
+		public async Task MirrorFallbackIsUsedWhenGitHubYieldsNoVersions()
 		{
 			var feed = new TestFeed("https://github.test/repo", "https://mirror.test/releases/")
 			{
-				GitHub = () => Task.FromResult(GitHubEntries("v1.0.0")),
-				Mirror = () => Task.FromResult(new List<ServerUpdateVersionInfo>
-				{
-					new ServerUpdateVersionInfo { Version = "v1.0.0", Source = ServerUpdateFeed.MirrorSource },
-					new ServerUpdateVersionInfo { Version = "v0.9.0", Source = ServerUpdateFeed.MirrorSource }
-				})
+				GitHub = () => Task.FromResult(new List<ServerUpdateVersionInfo>()),
+				Mirror = () => Task.FromResult(GitHubEntries("v9.9.9", ServerUpdateFeed.MirrorSource))
 			};
 
 			var versions = await feed.GetAvailableVersionsAsync(true);
 
-			Assert.HasCount(2, versions);
-			Assert.AreEqual("v1.0.0", versions[0].Version);
-			Assert.AreEqual(ServerUpdateFeed.GitHubSource, versions[0].Source);
-			Assert.AreEqual("v0.9.0", versions[1].Version);
+			Assert.HasCount(1, versions);
+			Assert.AreEqual("v9.9.9", versions[0].Version);
+			Assert.AreEqual(ServerUpdateFeed.MirrorSource, versions[0].Source);
+			Assert.AreEqual(1, feed.MirrorCalls);
+		}
+
+		[TestMethod]
+		public async Task EmptyGitHubWithUnreachableMirrorReturnsNoVersionsWithoutFailing()
+		{
+			var feed = new TestFeed("https://github.test/repo", "https://mirror.test/releases/")
+			{
+				GitHub = () => Task.FromResult(new List<ServerUpdateVersionInfo>()),
+				Mirror = () => throw new HttpRequestException("mirror unreachable")
+			};
+
+			var versions = await feed.GetAvailableVersionsAsync(true);
+
+			Assert.IsEmpty(versions);
+			Assert.AreEqual(1, feed.MirrorCalls);
 		}
 
 		[TestMethod]

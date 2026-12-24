@@ -31,12 +31,12 @@ using NuGet.Versioning;
 namespace FuseCP.EnterpriseServer
 {
 	/// <summary>
-	/// Resolves Server update artifacts across the configured release source chain:
-	/// GitHub Releases first, the stable mirror only when configured. The mirror leg is
-	/// advisory — an unreachable or misconfigured mirror degrades gracefully to a
-	/// GitHub-only feed (the mirror has never been validated in production).
-	/// Every returned artifact carries a mandatory SHA-256 checksum and a pinned
-	/// HTTPS download URL.
+	/// Resolves Server update artifacts with GitHub Releases as the primary source and the
+	/// stable mirror as a fallback: the mirror is consulted only when the GitHub leg fails
+	/// or yields no versions, and it defaults to the official
+	/// https://download.fusecp.com/releases/ directory. An unreachable fallback degrades
+	/// gracefully to whatever the primary source produced. Every returned artifact carries
+	/// a mandatory SHA-256 checksum and a pinned HTTPS download URL.
 	/// </summary>
 	public class ServerUpdateFeed
 	{
@@ -107,7 +107,10 @@ namespace FuseCP.EnterpriseServer
 				}
 			}
 
-			if (!string.IsNullOrEmpty(MirrorUrl))
+			// The mirror is a fallback, not a merge partner: it runs only when the primary
+			// source produced nothing (failed or published no usable versions).
+			Exception mirrorError = null;
+			if (versions.Count == 0 && !string.IsNullOrEmpty(MirrorUrl))
 			{
 				try
 				{
@@ -120,14 +123,15 @@ namespace FuseCP.EnterpriseServer
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 				{
-					// The mirror leg is a fallback only: degrade to the primary source without failing the feed.
-					Trace.TraceWarning($"Server update feed: mirror source {MirrorUrl} failed: {ex.Message}");
+					mirrorError = ex;
+					// The fallback leg never fails the feed by itself: degrade to the primary source's result.
+					Trace.TraceWarning($"Server update feed: mirror fallback source {MirrorUrl} failed: {ex.Message}");
 				}
 			}
 
-			if (!gitHubSucceeded && versions.Count == 0 && !string.IsNullOrEmpty(GitHubUrl))
+			if (versions.Count == 0 && !gitHubSucceeded && !string.IsNullOrEmpty(GitHubUrl))
 				throw new InvalidDataException(
-					$"The Server update feed could not be resolved from any configured source.{(gitHubError != null ? " GitHub error: " + gitHubError.Message : string.Empty)}",
+					$"The Server update feed could not be resolved from any configured source.{(gitHubError != null ? " GitHub error: " + gitHubError.Message : string.Empty)}{(mirrorError != null ? " Mirror error: " + mirrorError.Message : string.Empty)}",
 					gitHubError);
 
 			return SortByDescendingVersion(versions);
