@@ -16,7 +16,7 @@
 using System;
 using System.Web.UI.WebControls;
 using System.Data;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.WebPortal;
 using FuseCP.Portal.UserControls;
 

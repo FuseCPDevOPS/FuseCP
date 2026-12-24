@@ -28,11 +28,11 @@ using System.Linq;
 using System.Reflection;
 using System.Collections.Specialized;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.ResultObjects;
 using FuseCP.Providers.OS;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using FuseCP.UniversalInstaller;
 using FuseCP.UniversalInstaller.Web;
 

@@ -9,7 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using FuseCP.UniversalInstaller;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;

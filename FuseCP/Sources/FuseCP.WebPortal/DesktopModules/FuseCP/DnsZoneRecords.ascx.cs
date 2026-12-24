@@ -26,7 +26,7 @@ using System.Web.UI.WebControls.WebParts;
 using System.Web.UI.HtmlControls;
 
 using FuseCP.Providers.DNS;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.HostedSolution;
 
 namespace FuseCP.Portal

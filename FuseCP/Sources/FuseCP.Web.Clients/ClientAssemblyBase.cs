@@ -31,7 +31,36 @@ namespace FuseCP.Web.Clients
 		public string AssemblyName { get; set; }
 		public ClientBase Client { get; set; }
 
-		Assembly Assembly => Assembly.Load(AssemblyName);
+		// Transitional alias: persisted configuration (SiteSettings.config,
+		// installer-written defaults) may still reference the pre-rename host
+		// assemblies. Map legacy names onto the renamed hosts, falling back to the
+		// legacy assembly when the renamed one is not present. Remove the aliases
+		// after one release cycle.
+		static readonly System.Collections.Generic.Dictionary<string, string> LegacyAssemblyAliases =
+			new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.Ordinal)
+			{
+				{ "FuseCP.EnterpriseServer", "FuseCP.Core" },
+				{ "FuseCP.Server", "FuseCP.Agent" },
+			};
+
+		Assembly Assembly => LoadHostAssembly(AssemblyName);
+
+		static Assembly LoadHostAssembly(string assemblyName)
+		{
+			if (assemblyName != null && LegacyAssemblyAliases.TryGetValue(assemblyName, out var mappedName))
+			{
+				try
+				{
+					return Assembly.Load(mappedName);
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+				{
+					System.Diagnostics.Trace.TraceWarning("Exception swallowed: " + ex.Message);
+				}
+			}
+			return Assembly.Load(assemblyName);
+		}
+
 		 Assembly serviceAssembly = null;
 		static readonly object Lock = new object();
 

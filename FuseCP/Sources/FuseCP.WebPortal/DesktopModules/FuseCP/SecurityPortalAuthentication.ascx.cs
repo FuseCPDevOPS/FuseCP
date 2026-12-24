@@ -1,5 +1,5 @@
 using System;
-using FCP = FuseCP.EnterpriseServer;
+using FCP = FuseCP.Core;
 
 namespace FuseCP.Portal
 {

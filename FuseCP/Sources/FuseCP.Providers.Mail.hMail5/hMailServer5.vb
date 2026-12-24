@@ -37,7 +37,7 @@ Imports System.Collections.Specialized
 Imports System.IO
 Imports System.Text
 Imports Microsoft.Win32
-Imports FuseCP.Server.Utils
+Imports FuseCP.Agent.Utils
 
 Public Class hMailServer5
     Inherits HostingServiceProviderBase

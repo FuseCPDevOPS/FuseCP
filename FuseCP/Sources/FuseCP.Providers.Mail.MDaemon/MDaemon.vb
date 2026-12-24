@@ -31,7 +31,7 @@
 ' SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Imports FuseCP.Providers.Utils
-Imports FuseCP.Server.Utils
+Imports FuseCP.Agent.Utils
 Imports FuseCP.Providers.Common
 
 

@@ -17,7 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Portal.Code.Framework;
 
 namespace FuseCP.Portal.UserControls.ScheduleTaskView

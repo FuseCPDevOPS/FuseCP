@@ -21,7 +21,7 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Web.Caching;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Collections;
 using System.Collections.Generic;
 

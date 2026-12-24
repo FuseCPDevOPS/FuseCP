@@ -1,15 +1,15 @@
 fusecp_prepare_upgrade() {
     for fusecp_pending in \
-        "$2/fusecp-server-package-restart" \
-        "$2/fusecp-server-activator-package-restart" \
+        "$2/fusecp-agent-package-restart" \
+        "$2/fusecp-agent-activator-package-restart" \
         "$2/fusecp-certificate-signer-package-move"; do
         if [ -e "$fusecp_pending" ] || [ -L "$fusecp_pending" ]; then
             echo "A previous FuseCP package operation is pending; inspect $fusecp_pending before retrying." >&2
             return 1
         fi
     done
-    fusecp_prepare_service "$1" "$2" "$3" fusecp-server.service fusecp-server-package-restart || return 1
-    fusecp_prepare_service "$1" "$2" "$3" fusecp-server-certificate-activator.service fusecp-server-activator-package-restart || return 1
+    fusecp_prepare_service "$1" "$2" "$3" fusecp-agent.service fusecp-agent-package-restart || return 1
+    fusecp_prepare_service "$1" "$2" "$3" fusecp-agent-certificate-activator.service fusecp-agent-activator-package-restart || return 1
     fusecp_prepare_legacy_signer_migration "$1" "$2" "$3"
 }
 
@@ -115,8 +115,8 @@ fusecp_finish_package() {
     fusecp_run_dir=$2
     fusecp_systemctl=$3
     fusecp_resume_pending=$4
-    fusecp_marker=$fusecp_run_dir/fusecp-server-package-restart
-    fusecp_activator_marker=$fusecp_run_dir/fusecp-server-activator-package-restart
+    fusecp_marker=$fusecp_run_dir/fusecp-agent-package-restart
+    fusecp_activator_marker=$fusecp_run_dir/fusecp-agent-activator-package-restart
     fusecp_signer_move_marker=$fusecp_run_dir/fusecp-certificate-signer-package-move
     if [ ! -d "$fusecp_systemd_dir" ]; then
         if [ -e "$fusecp_marker" ] || [ -L "$fusecp_marker" ] ||
@@ -138,11 +138,11 @@ fusecp_finish_package() {
     fi
     "$fusecp_systemctl" daemon-reload || return 1
     if [ -e "$fusecp_marker" ] || [ -L "$fusecp_marker" ]; then
-        "$fusecp_systemctl" start fusecp-server.service || return 1
+        "$fusecp_systemctl" start fusecp-agent.service || return 1
         rm "$fusecp_marker"
     fi
     if [ -e "$fusecp_activator_marker" ] || [ -L "$fusecp_activator_marker" ]; then
-        "$fusecp_systemctl" start fusecp-server-certificate-activator.service || return 1
+        "$fusecp_systemctl" start fusecp-agent-certificate-activator.service || return 1
         rm "$fusecp_activator_marker"
     fi
     if [ -e "$fusecp_signer_move_marker" ] || [ -L "$fusecp_signer_move_marker" ]; then
@@ -159,7 +159,7 @@ fusecp_post_install_hint() {
         return 0
     fi
     echo "FuseCP Server is installed but not configured yet."
-    echo "Run 'sudo fusecp-server-setup' from an interactive root terminal to generate the one-time password and start fusecp-server.service."
+    echo "Run 'sudo fusecp-agent-setup' from an interactive root terminal to generate the one-time password and start fusecp-agent.service."
 }
 
 fusecp_restore_legacy_signer() {
@@ -208,8 +208,8 @@ fusecp_remove_service() {
         echo "systemd is not running; no FuseCP service was stopped."
         return 0
     fi
-    "$fusecp_systemctl" stop fusecp-server.service || return 1
-    "$fusecp_systemctl" stop fusecp-server-certificate-activator.service || return 1
-    "$fusecp_systemctl" disable fusecp-server.service || return 1
-    "$fusecp_systemctl" disable fusecp-server-certificate-activator.service
+    "$fusecp_systemctl" stop fusecp-agent.service || return 1
+    "$fusecp_systemctl" stop fusecp-agent-certificate-activator.service || return 1
+    "$fusecp_systemctl" disable fusecp-agent.service || return 1
+    "$fusecp_systemctl" disable fusecp-agent-certificate-activator.service
 }

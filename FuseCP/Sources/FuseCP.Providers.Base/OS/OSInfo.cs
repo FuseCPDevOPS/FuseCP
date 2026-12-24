@@ -172,7 +172,7 @@ namespace FuseCP.Providers.OS
 		{
 			get
 			{
-				var entryAssemblies = new string[] { "FuseCP.Server", "FuseCP.EnterpriseServer", "FuseCP.WebPortal", "FuseCP.WebDavPortal" };
+				var entryAssemblies = new string[] { "FuseCP.Agent", "FuseCP.Core", "FuseCP.WebPortal", "FuseCP.WebDavPortal" };
 				var entryAssembly = AppDomain.CurrentDomain.GetAssemblies()
 					.FirstOrDefault(a => entryAssemblies.Any(name => a.GetName().Name == name)) ?? Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
 				var fileVersion = entryAssembly.GetCustomAttribute<AssemblyFileVersionAttribute>();

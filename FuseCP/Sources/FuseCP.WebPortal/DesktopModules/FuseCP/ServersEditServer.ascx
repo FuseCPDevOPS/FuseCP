@@ -9,7 +9,7 @@
 <%@ Register Src="UserControls/EnableAsyncTasksSupport.ascx" TagName="EnableAsyncTasksSupport" TagPrefix="fcp" %>
 <%@ Register TagPrefix="fcp" TagName="ProductVersion" Src="SkinControls/ProductVersion.ascx" %>
 <%@ Import Namespace="FuseCP.Portal" %>
-<%@ Import Namespace="FuseCP.EnterpriseServer" %>
+<%@ Import Namespace="FuseCP.Core" %>
 
 <fcp:EnableAsyncTasksSupport ID="asyncTasks" runat="server" />
 <asp:ValidationSummary ID="summary" runat="server" ShowMessageBox="true" ShowSummary="false" ValidationGroup="Server" />

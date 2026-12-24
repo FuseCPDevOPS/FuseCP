@@ -19,7 +19,7 @@ using System.Text;
 using System.Linq;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core.Base.HostedSolution;
 
 namespace FuseCP.Portal.UserControls
 {

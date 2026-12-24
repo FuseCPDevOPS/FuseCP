@@ -120,8 +120,8 @@ $FCP_Installer_Site = "https://installer.fusecp.com" # FuseCP Installer Site
 Add-Type -assembly "system.io.compression.filesystem"
 Import-Module WebAdministration
 if ([bool](Get-ChildItem IIS:\Sites -ErrorAction SilentlyContinue | Where-Object {(($_.Name -match "FuseCP|WebsitePanel|DotNetPanel") -and ($_.Name -match "Portal|Enterprise Server| Server"))})) {
-	$FCP_EntSvr_Dir     = ((Get-ChildItem IIS:\Sites -ErrorAction SilentlyContinue | Where-Object {$_.Name -match "FuseCP Enterprise Server|WebsitePanel Enterprise Server|DotNetPanel Enterprise Server"} -ErrorAction SilentlyContinue).physicalPath) # FuseCP Enterprise Server Files Location
-	$FCP_EntSvr_WebName = ((Get-ChildItem IIS:\Sites -ErrorAction SilentlyContinue | Where-Object {$_.Name -match "FuseCP Enterprise Server|WebsitePanel Enterprise Server|DotNetPanel Enterprise Server"} -ErrorAction SilentlyContinue).name)         # FuseCP Enterprise Server IIS Website Name
+	$FCP_EntSvr_Dir     = ((Get-ChildItem IIS:\Sites -ErrorAction SilentlyContinue | Where-Object {$_.Name -match "FuseCP Core|WebsitePanel Enterprise Server|DotNetPanel Enterprise Server"} -ErrorAction SilentlyContinue).physicalPath) # FuseCP Core Files Location
+	$FCP_EntSvr_WebName = ((Get-ChildItem IIS:\Sites -ErrorAction SilentlyContinue | Where-Object {$_.Name -match "FuseCP Core|WebsitePanel Enterprise Server|DotNetPanel Enterprise Server"} -ErrorAction SilentlyContinue).name)         # FuseCP Core IIS Website Name
 	$FCP_Portal_Dir     = ((Get-ChildItem IIS:\Sites -ErrorAction SilentlyContinue | Where-Object {$_.Name -match "FuseCP Portal|WebsitePanel Portal|DotNetPanel Portal"} -ErrorAction SilentlyContinue).physicalPath)                                  # FuseCP Portal Files Location
 	$FCP_Portal_WebName = ((Get-ChildItem IIS:\Sites -ErrorAction SilentlyContinue | Where-Object {$_.Name -match "FuseCP Portal|WebsitePanel Portal|DotNetPanel Portal"} -ErrorAction SilentlyContinue).name)                                          # FuseCP Portal IIS Website Name
 	$FCP_EntSvr_WebCfg  = ([xml](Get-Content "$FCP_EntSvr_Dir\Web.config"))
@@ -218,7 +218,7 @@ function UpgradeFCPChoseComponent() # Function to download the files from the Fu
 		Write-Host "`t`tPlease select FuseCP Components you would like to upgrade`n" -ForegroundColor Cyan
 	$menu = @"
 	    A. All components on All FuseCP Servers
-	    B. FuseCP Enterprise Server Component
+	    B. FuseCP Core Component
 	    C. FuseCP Portal Component
 	    D. FuseCP Server Component (This Server ONLY)
 	    E. FuseCP Server Component (ALL Servers)
@@ -368,13 +368,13 @@ function UpgradeFCPDownloadFiles() # Function to download the files from the Fus
 
 
 ####################################################################################################################################################################################
-function UpgradeFCPentSvr() # Function to upgrade the FuseCP Enterprise Server Component
+function UpgradeFCPentSvr() # Function to upgrade the FuseCP Core Component
 {
 	if (Test-Path "$FCP_EntSvr_Dir") { # Upgrade the Enterprise Server
 		if (!(IsFolderEmpty -Path "$FCP_UpdateDir\Updates\EnterpriseServer\")) { # Check if the Enterprise Server Update Folder has any files in it before upgrading
 			if (([bool](Get-WebSite -Name "$FCP_EntSvr_WebName" -ErrorAction SilentlyContinue)) -and ($FCP_EntSvr_WebName -ne $null)) { # Check if the Enterprise Server website exists
 				# Start the Enterprise Server upgrade
-				Write-Host "`n`tStarting the `"FuseCP Enterprise Server`" upgrade" -ForegroundColor Cyan
+				Write-Host "`n`tStarting the `"FuseCP Core`" upgrade" -ForegroundColor Cyan
 
 				# Stop the Enterprise Server Website
 				Write-Host "`t Stopping the `"$FCP_EntSvr_WebName`" website" -ForegroundColor Green
@@ -475,12 +475,12 @@ function UpgradeFCPentSvr() # Function to upgrade the FuseCP Enterprise Server C
 				# Update the web.config file from Website Panel to FuseCP
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Update" "//configuration/appSettings/add[@key='WebsitePanel.CryptoKey']/@key" "FuseCP.CryptoKey"
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Update" "//configuration/appSettings/add[@key='WebsitePanel.EncryptionEnabled']/@key" "FuseCP.EncryptionEnabled"
-				ModifyXML "$FCP_EntSvr_Dir\web.config" "Update" "//configuration/appSettings/add[@key='WebsitePanel.EnterpriseServer.WebApplicationsPath']/@key" "FuseCP.EnterpriseServer.WebApplicationsPath"
-				ModifyXML "$FCP_EntSvr_Dir\web.config" "Update" "//configuration/appSettings/add[@key='WebsitePanel.EnterpriseServer.ServerRequestTimeout']/@key" "FuseCP.EnterpriseServer.ServerRequestTimeout"
+				ModifyXML "$FCP_EntSvr_Dir\web.config" "Update" "//configuration/appSettings/add[@key='WebsitePanel.EnterpriseServer.WebApplicationsPath']/@key" "FuseCP.Core.WebApplicationsPath"
+				ModifyXML "$FCP_EntSvr_Dir\web.config" "Update" "//configuration/appSettings/add[@key='WebsitePanel.EnterpriseServer.ServerRequestTimeout']/@key" "FuseCP.Core.ServerRequestTimeout"
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Add" "//configuration/appSettings" "add" @( ("key","FuseCP.AltConnectionString"), ("value","ConnectionString") )
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Add" "//configuration/appSettings" "add" @( ("key","FuseCP.AltCryptoKey"), ("value","CryptoKey") )
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Update" "//configuration/system.web/compilation/@targetFramework" "4.8"
-				ModifyXML "$FCP_EntSvr_Dir\web.config" "Update" "//configuration/microsoft.web.services3/security/securityTokenManager/add[@type='WebsitePanel.EnterpriseServer.ServiceUsernameTokenManager, WebsitePanel.EnterpriseServer']/@type" "FuseCP.EnterpriseServer.ServiceUsernameTokenManager, FuseCP.EnterpriseServer.Code"
+				ModifyXML "$FCP_EntSvr_Dir\web.config" "Update" "//configuration/microsoft.web.services3/security/securityTokenManager/add[@type='WebsitePanel.EnterpriseServer.ServiceUsernameTokenManager, WebsitePanel.EnterpriseServer']/@type" "FuseCP.Core.ServiceUsernameTokenManager, FuseCP.Core.Code"
 				# v1.5.0
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Add" "//configuration" "runtime"
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Add" "//configuration/runtime" "assemblyBinding" @("xmlns-temp","urn:schemas-microsoft-com:asm.v1")
@@ -496,9 +496,9 @@ function UpgradeFCPentSvr() # Function to upgrade the FuseCP Enterprise Server C
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Add" "//configuration/runtime/assemblyBinding[@xmlns-temp='urn:schemas-microsoft-com:asm.v1']" "dependentAssembly"
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Add" "//configuration/runtime/assemblyBinding[@xmlns-temp='urn:schemas-microsoft-com:asm.v1']/dependentAssembly" "assemblyIdentity" @( ("name","Newtonsoft.Json"), ("publicKeyToken","30ad4fe6b2a6aeed"), ("culture","neutral") )
 				ModifyXML "$FCP_EntSvr_Dir\web.config" "Add" "//configuration/runtime/assemblyBinding[@xmlns-temp='urn:schemas-microsoft-com:asm.v1']/dependentAssembly" "bindingRedirect" @( ("oldVersion","0.0.0.0-13.0.0.0"), ("newVersion","13.0.0.0") )
-				#ModifyXML "$FCP_EntSvr_Dir\bin\FuseCP.EnterpriseServer.dll.config" "Update" "//configuration/connectionStrings/add[@name='EnterpriseServer']/@connectionString" "$FCP_EntSvr_ConStr"
-				#ModifyXML "$FCP_EntSvr_Dir\bin\FuseCP.EnterpriseServer.dll.config" "Update" "//configuration/appSettings/add[@key='FuseCP.CryptoKey']/@value" "$FCP_EntSvr_CryptoK"
-				Write-Host "`t The `"FuseCP Enterprise Server`" web.config file has been updated" -ForegroundColor Green
+				#ModifyXML "$FCP_EntSvr_Dir\bin\FuseCP.Core.dll.config" "Update" "//configuration/connectionStrings/add[@name='EnterpriseServer']/@connectionString" "$FCP_EntSvr_ConStr"
+				#ModifyXML "$FCP_EntSvr_Dir\bin\FuseCP.Core.dll.config" "Update" "//configuration/appSettings/add[@key='FuseCP.CryptoKey']/@value" "$FCP_EntSvr_CryptoK"
+				Write-Host "`t The `"FuseCP Core`" web.config file has been updated" -ForegroundColor Green
 
 				# Start the Enterprise Server Website
 				Write-Host "`t Starting the `"$FCP_EntSvr_WebName`" website" -ForegroundColor Green
@@ -509,15 +509,15 @@ function UpgradeFCPentSvr() # Function to upgrade the FuseCP Enterprise Server C
 				try {(Invoke-WebRequest "http://127.0.0.1:9002" -DisableKeepAlive -UseBasicParsing -Method head) | Out-Null} catch {}
 
 				# Upgrade complete
-				Write-Host "`t  The `"FuseCP Enterprise Server`" has been upgraded" -ForegroundColor Green
+				Write-Host "`t  The `"FuseCP Core`" has been upgraded" -ForegroundColor Green
 			}else{
-				Write-Host "`tThe `"FuseCP Enterprise Server`" website was not found on this server" -ForegroundColor Yellow
+				Write-Host "`tThe `"FuseCP Core`" website was not found on this server" -ForegroundColor Yellow
 			}
 		}else{
-			Write-Host "`t There are no `"FuseCP Enterprise Server`" updates required on this server" -ForegroundColor Yellow
+			Write-Host "`t There are no `"FuseCP Core`" updates required on this server" -ForegroundColor Yellow
 		}
 	}else{
-		Write-Host "`tThe `"FuseCP Enterprise Server`" was not found on this server" -ForegroundColor Yellow
+		Write-Host "`tThe `"FuseCP Core`" was not found on this server" -ForegroundColor Yellow
 	}
 }
 
@@ -1299,7 +1299,7 @@ if (($Host.Version).Major -le 2) {
 		Write-Host "`n`t *************************************************" -ForegroundColor Yellow
 		Write-Host "`t *                                               *" -ForegroundColor Yellow
 		Write-Host "`t *      You MUST run this script from your       *" -ForegroundColor Yellow
-		Write-Host "`t *           FuseCP Enterprise Server           *" -ForegroundColor Yellow
+		Write-Host "`t *           FuseCP Core           *" -ForegroundColor Yellow
 		Write-Host "`t *                                               *" -ForegroundColor Yellow
 		Write-Host "`t *    Please log on to your Enterpeise Server    *" -ForegroundColor Yellow
 		Write-Host "`t *        and run this script from there         *" -ForegroundColor Yellow

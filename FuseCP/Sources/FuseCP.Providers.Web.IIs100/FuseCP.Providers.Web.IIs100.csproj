@@ -2,7 +2,7 @@
     <PropertyGroup>
         <RootNamespace>FuseCP.Providers.Web</RootNamespace>
         <TargetFramework>net10.0-windows</TargetFramework>
-        <OutputPath>..\FuseCP.Server\bin\Providers\IIs100\</OutputPath>
+        <OutputPath>..\FuseCP.Agent\bin\Providers\IIs100\</OutputPath>
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
         <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
         <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -57,7 +57,7 @@
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
-        <ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+        <ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
     </ItemGroup>
 
     <Target Name="DeleteUnusedDlls" AfterTargets="Build">
@@ -71,7 +71,7 @@
             <FilesToDelete Include="$(OutputPath)Microsoft.Extensions.*" />
             <FilesToDelete Include="$(OutputPath)Mono.*" />
             <FilesToDelete Include="$(OutputPath)FuseCP.Providers.Base.*" />
-            <FilesToDelete Include="$(OutputPath)FuseCP.Server.Utils.*" />
+            <FilesToDelete Include="$(OutputPath)FuseCP.Agent.Utils.*" />
             <FilesToDelete Include="$(OutputPath)FuseCP.Providers.HostedSolution.dll" />
             <FilesToDelete Include="$(OutputPath)FuseCP.Providers.HostedSolution.pdb" />
             <FilesToDelete Include="$(OutputPath)Microsoft.Win32.*" />
@@ -79,7 +79,7 @@
         <Delete Files="@(FilesToDelete)" />
     </Target>
 
-    <!-- Keep the flat Providers copy in sync so FuseCP.Server always loads the current build. -->
+    <!-- Keep the flat Providers copy in sync so FuseCP.Agent always loads the current build. -->
     <Target Name="CopyToProvidersFlat" AfterTargets="DeleteUnusedDlls">
         <Copy SourceFiles="$(OutputPath)FuseCP.Providers.Web.IIs100.dll"
               DestinationFolder="$(OutputPath)..\"

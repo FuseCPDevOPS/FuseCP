@@ -20,7 +20,7 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Drawing;
 using FuseCP.Providers.HostedSolution;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal.ExchangeServer
 {

@@ -2,8 +2,8 @@ param(
     [string]$RepoRoot,
     [string[]]$ScopeSolutions = @(
         "FuseCP.WebPortal.sln",
-        "FuseCP.EnterpriseServer.sln",
-        "FuseCP.Server.sln"
+        "FuseCP.Core.sln",
+        "FuseCP.Agent.sln"
     ),
     [string]$TargetSolution = "FuseCP.sln",
     [switch]$WriteReport,

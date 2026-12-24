@@ -116,11 +116,11 @@ public class Servers
 
 		try
 			{
-				var eserver = Assembly.Load("FuseCP.EnterpriseServer");
+				var eserver = Assembly.Load("FuseCP.Core");
 				if (eserver != null)
 				{
 					// init password validator
-					var validatorType = eserver.GetType("FuseCP.EnterpriseServer.UsernamePasswordValidator");
+					var validatorType = eserver.GetType("FuseCP.Core.UsernamePasswordValidator");
 					var init = validatorType.GetMethod("Init", BindingFlags.Public | BindingFlags.Static);
 					init.Invoke(null, new object[0]);
 				}
@@ -129,10 +129,10 @@ public class Servers
 
 		try
 		{
-			var aserver = Assembly.Load("FuseCP.Server");
+			var aserver = Assembly.Load("FuseCP.Agent");
 			if (aserver != null)
 			{
-				var validatorType = aserver.GetType("FuseCP.Server.PasswordValidator");
+				var validatorType = aserver.GetType("FuseCP.Agent.PasswordValidator");
 				var init = validatorType.GetMethod("Init", BindingFlags.Public | BindingFlags.Static);
 				init.Invoke(null, new object[0]);
 			}
@@ -264,8 +264,8 @@ if (Processes.TryGetValue(u.Url, out var _ckv))
 		{
 			return type.Component switch
 			{
-				Component.Server => "assembly://FuseCP.Server",
-				Component.EnterpriseServer => "assembly://FuseCP.EnterpriseServer",
+				Component.Server => "assembly://FuseCP.Agent",
+				Component.EnterpriseServer => "assembly://FuseCP.Core",
 				_ => throw new ArgumentOutOfRangeException(nameof(type.Component), type.Component, null)
 			};
 		}

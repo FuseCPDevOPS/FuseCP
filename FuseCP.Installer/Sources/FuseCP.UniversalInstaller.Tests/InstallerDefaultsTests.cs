@@ -10,7 +10,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
-using FuseCP.Server;
+using FuseCP.Agent;
 using FuseCP.UniversalInstaller;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -26,8 +26,8 @@ public class InstallerDefaultsTests
 		if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows defaults require Windows.");
 		var root = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "FuseCP");
 		var server = new ServerSettings();
-		Assert.AreEqual(Path.Combine(root, "Server"), server.InstallPath);
-		Assert.AreEqual(Path.Combine(root, "EnterpriseServer"), new EnterpriseServerSettings().InstallPath);
+		Assert.AreEqual(Path.Combine(root, "Agent"), server.InstallPath);
+		Assert.AreEqual(Path.Combine(root, "Core"), new EnterpriseServerSettings().InstallPath);
 		Assert.AreEqual(Path.Combine(root, "Portal"), new WebPortalSettings().InstallPath);
 		server.InstallPath = Path.Combine(root, "Custom");
 		Assert.AreEqual(Path.Combine(root, "Custom"), server.InstallPath);
@@ -36,9 +36,9 @@ public class InstallerDefaultsTests
 	[TestMethod]
 	public void WindowsAccountDefaultsFitLocalAccountLimit()
 	{
-		Assert.AreEqual("FCPServer-host", Installer.DefaultWindowsUsername(new ServerSettings(), "host"));
-		Assert.AreEqual("FCPServer-1234567890", Installer.DefaultWindowsUsername(new ServerSettings(), "123456789012345"));
-		Assert.AreEqual("FCPEnterprise", Installer.DefaultWindowsUsername(new EnterpriseServerSettings(), "host"));
+		Assert.AreEqual("FCPAgent-host", Installer.DefaultWindowsUsername(new ServerSettings(), "host"));
+		Assert.AreEqual("FCPAgent-12345678901", Installer.DefaultWindowsUsername(new ServerSettings(), "123456789012345"));
+		Assert.AreEqual("FCPCore", Installer.DefaultWindowsUsername(new EnterpriseServerSettings(), "host"));
 		Assert.AreEqual("FCPPortal", Installer.DefaultWindowsUsername(new WebPortalSettings(), "host"));
 		Assert.ThrowsExactly<ArgumentException>(() => Installer.DefaultWindowsUsername(new ServerSettings(), ""));
 	}

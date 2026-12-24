@@ -23,7 +23,7 @@ using System.Web.UI;
 using System.Web.UI.HtmlControls;
 using System.Web.UI.WebControls;
 using System.Web.UI.WebControls.WebParts;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Mail;
 
 namespace FuseCP.Portal.ProviderControls

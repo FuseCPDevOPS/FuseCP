@@ -13,11 +13,11 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		VersionInfo.cs = VersionInfo.cs
 	EndProjectSection
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.EnterpriseServer.Base", "..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Base\FuseCP.EnterpriseServer.Base.csproj", "{C09CE910-F16B-48A1-B2CC-C99B8C1CF775}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Core.Base", "..\..\FuseCP\Sources\FuseCP.Core.Base\FuseCP.Core.Base.csproj", "{C09CE910-F16B-48A1-B2CC-C99B8C1CF775}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Providers.Base", "..\..\FuseCP\Sources\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj", "{684C932A-6C75-46AC-A327-F3689D89EB42}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.EnterpriseServer.Client", "..\..\FuseCP\Sources\FuseCP.EnterpriseServer\WebServices\FuseCP.Build\FuseCP.EnterpriseServer.Client.csproj", "{FD954985-A168-463A-9C29-4E97AEA7ED0F}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Core.Client", "..\..\FuseCP\Sources\FuseCP.Core\WebServices\FuseCP.Build\FuseCP.Core.Client.csproj", "{FD954985-A168-463A-9C29-4E97AEA7ED0F}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Web.Clients", "..\..\FuseCP\Sources\FuseCP.Web.Clients\FuseCP.Web.Clients.csproj", "{16E7E997-1E0F-4F24-8F0A-961FAFA93F72}"
 EndProject
@@ -37,9 +37,9 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Providers.Web.IIs100
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Providers.Web.LetsEncrypt", "..\..\FuseCP\Sources\FuseCP.Providers.Web.LetsEncrypt\FuseCP.Providers.Web.LetsEncrypt.csproj", "{4E59EF03-997A-4B41-8CA7-01A5DB5613FF}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Server.Utils", "..\..\FuseCP\Sources\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj", "{E91E52F3-9555-4D00-B577-2B1DBDD87CA7}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Agent.Utils", "..\..\FuseCP\Sources\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj", "{E91E52F3-9555-4D00-B577-2B1DBDD87CA7}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.EnterpriseServer.Data", "..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Data\FuseCP.EnterpriseServer.Data.csproj", "{351C8F3C-7E44-4D92-A398-186CF62B88DA}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuseCP.Core.Data", "..\..\FuseCP\Sources\FuseCP.Core.Data\FuseCP.Core.Data.csproj", "{351C8F3C-7E44-4D92-A398-186CF62B88DA}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.Providers.OS.Windows2025", "..\..\FuseCP\Sources\FuseCP.Providers.OS.Windows2025\FuseCP.Providers.OS.Windows2025.csproj", "{7F2F2ABB-867D-453C-93AB-29142F7396DE}"
 EndProject
@@ -50,8 +50,6 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.UniversalInstaller", "FuseCP.UniversalInstaller\FuseCP.UniversalInstaller.csproj", "{E753925B-D82A-40C5-B56D-B287504828E0}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.UniversalInstaller.UI.Avalonia", "FuseCP.UniversalInstaller.UI.Avalonia\FuseCP.UniversalInstaller.UI.Avalonia.csproj", "{01E0E459-FE68-4CE8-AC9A-C8BD304CE23F}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.Server.WPIServiceContract", "..\..\FuseCP\Sources\FuseCP.Server.WPIServiceContract\FuseCP.Server.WPIServiceContract.csproj", "{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuseCP.Setup", "FuseCP.Setup\FuseCP.Setup.csproj", "{8229AAC8-C699-47ED-ACFE-A95A62F78C83}"
 EndProject
@@ -299,18 +297,6 @@ Global
 		{01E0E459-FE68-4CE8-AC9A-C8BD304CE23F}.Release|Mixed Platforms.Build.0 = Release|Any CPU
 		{01E0E459-FE68-4CE8-AC9A-C8BD304CE23F}.Release|x86.ActiveCfg = Release|Any CPU
 		{01E0E459-FE68-4CE8-AC9A-C8BD304CE23F}.Release|x86.Build.0 = Release|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Debug|Mixed Platforms.ActiveCfg = Debug|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Debug|Mixed Platforms.Build.0 = Debug|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Debug|x86.Build.0 = Debug|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Release|Any CPU.Build.0 = Release|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Release|Mixed Platforms.ActiveCfg = Release|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Release|Mixed Platforms.Build.0 = Release|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Release|x86.ActiveCfg = Release|Any CPU
-		{0CA6B66B-BFE4-477B-92FC-4C93C637DA65}.Release|x86.Build.0 = Release|Any CPU
 		{8229AAC8-C699-47ED-ACFE-A95A62F78C83}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{8229AAC8-C699-47ED-ACFE-A95A62F78C83}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8229AAC8-C699-47ED-ACFE-A95A62F78C83}.Debug|Mixed Platforms.ActiveCfg = Debug|Any CPU

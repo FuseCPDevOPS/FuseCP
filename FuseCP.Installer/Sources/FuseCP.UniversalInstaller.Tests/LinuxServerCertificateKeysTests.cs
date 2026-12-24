@@ -22,7 +22,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using FuseCP.Server;
+using FuseCP.Agent;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Extensions.Hosting;
 using Mono.Unix.Native;
@@ -1013,7 +1013,7 @@ public class LinuxServerCertificateKeysTests
 	[SupportedOSPlatform("linux")]
 	internal static string CreateFixture()
 	{
-		string root = $"/root/fusecp-server-key-test-{Guid.NewGuid():N}";
+		string root = $"/root/fusecp-agent-key-test-{Guid.NewGuid():N}";
 		Directory.CreateDirectory(root);
 		string directory = Path.Combine(root, "etc", "server");
 		LinuxServerFileSecurity.CreateConfigurationDirectory(directory);

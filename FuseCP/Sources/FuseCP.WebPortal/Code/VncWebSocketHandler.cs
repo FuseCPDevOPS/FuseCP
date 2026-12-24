@@ -22,7 +22,7 @@ using System.Net;
 using System.IO;
 using FuseCP.Providers.OS;
 using FuseCP.Providers.Virtualization;
-using FuseCP.EnterpriseServer.Client;
+using FuseCP.Core.Client;
 using FuseCP.Portal;
 
 namespace FuseCP.WebPortal

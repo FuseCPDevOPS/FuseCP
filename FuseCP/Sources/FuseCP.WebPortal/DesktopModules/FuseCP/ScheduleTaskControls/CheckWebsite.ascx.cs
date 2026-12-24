@@ -24,7 +24,7 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Web.UI.WebControls.WebParts;
 using System.Web.UI.HtmlControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Portal.Code.Framework;
 using FuseCP.Portal.UserControls.ScheduleTaskView;
 

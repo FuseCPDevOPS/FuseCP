@@ -32,7 +32,7 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /**
- * FuseCP Enterprise Server Client
+ * FuseCP Core Client
  * 
  * @author FuseCP
  * @link https://fusecp.com/

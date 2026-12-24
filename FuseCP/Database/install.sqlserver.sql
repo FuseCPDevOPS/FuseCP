@@ -2045,42 +2045,42 @@ BEGIN
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'GroupID', N'GroupController', N'GroupName', N'GroupOrder', N'ShowGroup') AND [object_id] = OBJECT_ID(N'[ResourceGroups]'))
         SET IDENTITY_INSERT [ResourceGroups] ON;
     EXEC(N'INSERT INTO [ResourceGroups] ([GroupID], [GroupController], [GroupName], [GroupOrder], [ShowGroup])
-    VALUES (1, N''FuseCP.EnterpriseServer.OperatingSystemController'', N''OS'', 1, CAST(1 AS bit)),
-    (2, N''FuseCP.EnterpriseServer.WebServerController'', N''Web'', 2, CAST(1 AS bit)),
-    (3, N''FuseCP.EnterpriseServer.FtpServerController'', N''FTP'', 3, CAST(1 AS bit)),
-    (4, N''FuseCP.EnterpriseServer.MailServerController'', N''Mail'', 4, CAST(1 AS bit)),
-    (5, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2000'', 7, CAST(1 AS bit)),
-    (6, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MySQL4'', 11, CAST(1 AS bit)),
-    (7, N''FuseCP.EnterpriseServer.DnsServerController'', N''DNS'', 17, CAST(1 AS bit)),
-    (8, N''FuseCP.EnterpriseServer.StatisticsServerController'', N''Statistics'', 18, CAST(1 AS bit)),
-    (10, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2005'', 8, CAST(1 AS bit)),
-    (11, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MySQL5'', 12, CAST(1 AS bit)),
+    VALUES (1, N''FuseCP.Core.OperatingSystemController'', N''OS'', 1, CAST(1 AS bit)),
+    (2, N''FuseCP.Core.WebServerController'', N''Web'', 2, CAST(1 AS bit)),
+    (3, N''FuseCP.Core.FtpServerController'', N''FTP'', 3, CAST(1 AS bit)),
+    (4, N''FuseCP.Core.MailServerController'', N''Mail'', 4, CAST(1 AS bit)),
+    (5, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2000'', 7, CAST(1 AS bit)),
+    (6, N''FuseCP.Core.DatabaseServerController'', N''MySQL4'', 11, CAST(1 AS bit)),
+    (7, N''FuseCP.Core.DnsServerController'', N''DNS'', 17, CAST(1 AS bit)),
+    (8, N''FuseCP.Core.StatisticsServerController'', N''Statistics'', 18, CAST(1 AS bit)),
+    (10, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2005'', 8, CAST(1 AS bit)),
+    (11, N''FuseCP.Core.DatabaseServerController'', N''MySQL5'', 12, CAST(1 AS bit)),
     (12, NULL, N''Exchange'', 5, CAST(1 AS bit)),
     (13, NULL, N''Hosted Organizations'', 6, CAST(1 AS bit)),
-    (20, N''FuseCP.EnterpriseServer.HostedSharePointServerController'', N''Sharepoint Foundation Server'', 14, CAST(1 AS bit)),
-    (22, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2008'', 9, CAST(1 AS bit)),
-    (23, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2012'', 10, CAST(1 AS bit)),
+    (20, N''FuseCP.Core.HostedSharePointServerController'', N''Sharepoint Foundation Server'', 14, CAST(1 AS bit)),
+    (22, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2008'', 9, CAST(1 AS bit)),
+    (23, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2012'', 10, CAST(1 AS bit)),
     (30, NULL, N''VPS'', 19, CAST(1 AS bit)),
     (31, NULL, N''BlackBerry'', 21, CAST(1 AS bit)),
     (32, NULL, N''OCS'', 22, CAST(1 AS bit)),
     (33, NULL, N''VPS2012'', 20, CAST(1 AS bit)),
     (40, NULL, N''VPSForPC'', 20, CAST(1 AS bit)),
     (41, NULL, N''Lync'', 24, CAST(1 AS bit)),
-    (42, N''FuseCP.EnterpriseServer.HeliconZooController'', N''HeliconZoo'', 2, CAST(1 AS bit)),
-    (44, N''FuseCP.EnterpriseServer.EnterpriseStorageController'', N''EnterpriseStorage'', 26, CAST(1 AS bit)),
+    (42, N''FuseCP.Core.HeliconZooController'', N''HeliconZoo'', 2, CAST(1 AS bit)),
+    (44, N''FuseCP.Core.EnterpriseStorageController'', N''EnterpriseStorage'', 26, CAST(1 AS bit)),
     (45, NULL, N''RDS'', 27, CAST(1 AS bit)),
-    (46, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2014'', 10, CAST(1 AS bit)),
+    (46, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2014'', 10, CAST(1 AS bit)),
     (47, NULL, N''Service Levels'', 2, CAST(1 AS bit)),
-    (49, N''FuseCP.EnterpriseServer.StorageSpacesController'', N''StorageSpaceServices'', 26, CAST(1 AS bit)),
-    (50, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MariaDB'', 11, CAST(1 AS bit)),
+    (49, N''FuseCP.Core.StorageSpacesController'', N''StorageSpaceServices'', 26, CAST(1 AS bit)),
+    (50, N''FuseCP.Core.DatabaseServerController'', N''MariaDB'', 11, CAST(1 AS bit)),
     (52, NULL, N''SfB'', 26, CAST(1 AS bit)),
     (61, NULL, N''MailFilters'', 5, CAST(1 AS bit)),
-    (71, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2016'', 10, CAST(1 AS bit)),
-    (72, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2017'', 10, CAST(1 AS bit)),
-    (73, N''FuseCP.EnterpriseServer.HostedSharePointServerEntController'', N''Sharepoint Enterprise Server'', 15, CAST(1 AS bit)),
-    (74, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2019'', 10, CAST(1 AS bit)),
-    (75, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2022'', 10, CAST(1 AS bit)),
-    (90, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MySQL8'', 12, CAST(1 AS bit)),
+    (71, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2016'', 10, CAST(1 AS bit)),
+    (72, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2017'', 10, CAST(1 AS bit)),
+    (73, N''FuseCP.Core.HostedSharePointServerEntController'', N''Sharepoint Enterprise Server'', 15, CAST(1 AS bit)),
+    (74, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2019'', 10, CAST(1 AS bit)),
+    (75, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2022'', 10, CAST(1 AS bit)),
+    (90, N''FuseCP.Core.DatabaseServerController'', N''MySQL8'', 12, CAST(1 AS bit)),
     (167, NULL, N''Proxmox'', 20, CAST(1 AS bit))');
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'GroupID', N'GroupController', N'GroupName', N'GroupOrder', N'ShowGroup') AND [object_id] = OBJECT_ID(N'[ResourceGroups]'))
         SET IDENTITY_INSERT [ResourceGroups] OFF;
@@ -2094,29 +2094,29 @@ BEGIN
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'TaskID', N'RoleID', N'TaskType') AND [object_id] = OBJECT_ID(N'[ScheduleTasks]'))
         SET IDENTITY_INSERT [ScheduleTasks] ON;
     EXEC(N'INSERT INTO [ScheduleTasks] ([TaskID], [RoleID], [TaskType])
-    VALUES (N''SCHEDULE_TASK_ACTIVATE_PAID_INVOICES'', 0, N''FuseCP.Ecommerce.EnterpriseServer.ActivatePaidInvoicesTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_AUDIT_LOG_REPORT'', 3, N''FuseCP.EnterpriseServer.AuditLogReportTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_BACKUP'', 1, N''FuseCP.EnterpriseServer.BackupTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_BACKUP_DATABASE'', 3, N''FuseCP.EnterpriseServer.BackupDatabaseTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_CALCULATE_EXCHANGE_DISKSPACE'', 2, N''FuseCP.EnterpriseServer.CalculateExchangeDiskspaceTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_CALCULATE_PACKAGES_BANDWIDTH'', 1, N''FuseCP.EnterpriseServer.CalculatePackagesBandwidthTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_CALCULATE_PACKAGES_DISKSPACE'', 1, N''FuseCP.EnterpriseServer.CalculatePackagesDiskspaceTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_CANCEL_OVERDUE_INVOICES'', 0, N''FuseCP.Ecommerce.EnterpriseServer.CancelOverdueInvoicesTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_CHECK_WEBSITE'', 3, N''FuseCP.EnterpriseServer.CheckWebSiteTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_DELETE_EXCHANGE_ACCOUNTS'', 3, N''FuseCP.EnterpriseServer.DeleteExchangeAccountsTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_DOMAIN_EXPIRATION'', 3, N''FuseCP.EnterpriseServer.DomainExpirationTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_DOMAIN_LOOKUP'', 1, N''FuseCP.EnterpriseServer.DomainLookupViewTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_FTP_FILES'', 3, N''FuseCP.EnterpriseServer.FTPFilesTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_GENERATE_INVOICES'', 0, N''FuseCP.Ecommerce.EnterpriseServer.GenerateInvoicesTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_HOSTED_SOLUTION_REPORT'', 2, N''FuseCP.EnterpriseServer.HostedSolutionReportTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_NOTIFY_OVERUSED_DATABASES'', 2, N''FuseCP.EnterpriseServer.NotifyOverusedDatabasesTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_RUN_PAYMENT_QUEUE'', 0, N''FuseCP.Ecommerce.EnterpriseServer.RunPaymentQueueTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_RUN_SYSTEM_COMMAND'', 1, N''FuseCP.EnterpriseServer.RunSystemCommandTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_SEND_MAIL'', 3, N''FuseCP.EnterpriseServer.SendMailNotificationTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_SUSPEND_OVERDUE_INVOICES'', 0, N''FuseCP.Ecommerce.EnterpriseServer.SuspendOverdueInvoicesTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_SUSPEND_PACKAGES'', 2, N''FuseCP.EnterpriseServer.SuspendOverusedPackagesTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_USER_PASSWORD_EXPIRATION_NOTIFICATION'', 1, N''FuseCP.EnterpriseServer.UserPasswordExpirationNotificationTask, FuseCP.EnterpriseServer.Code''),
-    (N''SCHEDULE_TASK_ZIP_FILES'', 3, N''FuseCP.EnterpriseServer.ZipFilesTask, FuseCP.EnterpriseServer.Code'')');
+    VALUES (N''SCHEDULE_TASK_ACTIVATE_PAID_INVOICES'', 0, N''FuseCP.Ecommerce.EnterpriseServer.ActivatePaidInvoicesTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_AUDIT_LOG_REPORT'', 3, N''FuseCP.Core.AuditLogReportTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_BACKUP'', 1, N''FuseCP.Core.BackupTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_BACKUP_DATABASE'', 3, N''FuseCP.Core.BackupDatabaseTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_CALCULATE_EXCHANGE_DISKSPACE'', 2, N''FuseCP.Core.CalculateExchangeDiskspaceTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_CALCULATE_PACKAGES_BANDWIDTH'', 1, N''FuseCP.Core.CalculatePackagesBandwidthTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_CALCULATE_PACKAGES_DISKSPACE'', 1, N''FuseCP.Core.CalculatePackagesDiskspaceTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_CANCEL_OVERDUE_INVOICES'', 0, N''FuseCP.Ecommerce.EnterpriseServer.CancelOverdueInvoicesTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_CHECK_WEBSITE'', 3, N''FuseCP.Core.CheckWebSiteTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_DELETE_EXCHANGE_ACCOUNTS'', 3, N''FuseCP.Core.DeleteExchangeAccountsTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_DOMAIN_EXPIRATION'', 3, N''FuseCP.Core.DomainExpirationTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_DOMAIN_LOOKUP'', 1, N''FuseCP.Core.DomainLookupViewTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_FTP_FILES'', 3, N''FuseCP.Core.FTPFilesTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_GENERATE_INVOICES'', 0, N''FuseCP.Ecommerce.EnterpriseServer.GenerateInvoicesTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_HOSTED_SOLUTION_REPORT'', 2, N''FuseCP.Core.HostedSolutionReportTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_NOTIFY_OVERUSED_DATABASES'', 2, N''FuseCP.Core.NotifyOverusedDatabasesTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_RUN_PAYMENT_QUEUE'', 0, N''FuseCP.Ecommerce.EnterpriseServer.RunPaymentQueueTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_RUN_SYSTEM_COMMAND'', 1, N''FuseCP.Core.RunSystemCommandTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_SEND_MAIL'', 3, N''FuseCP.Core.SendMailNotificationTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_SUSPEND_OVERDUE_INVOICES'', 0, N''FuseCP.Ecommerce.EnterpriseServer.SuspendOverdueInvoicesTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_SUSPEND_PACKAGES'', 2, N''FuseCP.Core.SuspendOverusedPackagesTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_USER_PASSWORD_EXPIRATION_NOTIFICATION'', 1, N''FuseCP.Core.UserPasswordExpirationNotificationTask, FuseCP.Core.Code''),
+    (N''SCHEDULE_TASK_ZIP_FILES'', 3, N''FuseCP.Core.ZipFilesTask, FuseCP.Core.Code'')');
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'TaskID', N'RoleID', N'TaskType') AND [object_id] = OBJECT_ID(N'[ScheduleTasks]'))
         SET IDENTITY_INSERT [ScheduleTasks] OFF;
 END;
@@ -39856,8 +39856,8 @@ BEGIN
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'GroupID', N'GroupController', N'GroupName', N'GroupOrder', N'ShowGroup') AND [object_id] = OBJECT_ID(N'[ResourceGroups]'))
         SET IDENTITY_INSERT [ResourceGroups] ON;
     EXEC(N'INSERT INTO [ResourceGroups] ([GroupID], [GroupController], [GroupName], [GroupOrder], [ShowGroup])
-    VALUES (76, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MsSQL2025'', 10, CAST(1 AS bit)),
-    (91, N''FuseCP.EnterpriseServer.DatabaseServerController'', N''MySQL9'', 12, CAST(1 AS bit))');
+    VALUES (76, N''FuseCP.Core.DatabaseServerController'', N''MsSQL2025'', 10, CAST(1 AS bit)),
+    (91, N''FuseCP.Core.DatabaseServerController'', N''MySQL9'', 12, CAST(1 AS bit))');
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'GroupID', N'GroupController', N'GroupName', N'GroupOrder', N'ShowGroup') AND [object_id] = OBJECT_ID(N'[ResourceGroups]'))
         SET IDENTITY_INSERT [ResourceGroups] OFF;
 END;
@@ -39890,7 +39890,7 @@ BEGIN
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'TaskID', N'RoleID', N'TaskType') AND [object_id] = OBJECT_ID(N'[ScheduleTasks]'))
         SET IDENTITY_INSERT [ScheduleTasks] ON;
     EXEC(N'INSERT INTO [ScheduleTasks] ([TaskID], [RoleID], [TaskType])
-    VALUES (N''SCHEDULE_TASK_CHECK_WEBSITES_SSL'', 3, N''FuseCP.EnterpriseServer.CheckWebsitesSslTask, FuseCP.EnterpriseServer.Code'')');
+    VALUES (N''SCHEDULE_TASK_CHECK_WEBSITES_SSL'', 3, N''FuseCP.Core.CheckWebsitesSslTask, FuseCP.Core.Code'')');
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'TaskID', N'RoleID', N'TaskType') AND [object_id] = OBJECT_ID(N'[ScheduleTasks]'))
         SET IDENTITY_INSERT [ScheduleTasks] OFF;
 END;
@@ -78804,6 +78804,31 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261210174437_FixSearchWithRetiredSfbTables', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224215408_MigrateRenamedComponentVocabulary'
+)
+BEGIN
+    UPDATE [ScheduleTasks] SET [TaskType] = REPLACE([TaskType], 'FuseCP.EnterpriseServer.', 'FuseCP.Core.') WHERE [TaskType] LIKE '%FuseCP.EnterpriseServer.%';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224215408_MigrateRenamedComponentVocabulary'
+)
+BEGIN
+    UPDATE [ResourceGroups] SET [GroupController] = REPLACE([GroupController], 'FuseCP.EnterpriseServer.', 'FuseCP.Core.') WHERE [GroupController] LIKE '%FuseCP.EnterpriseServer.%';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224215408_MigrateRenamedComponentVocabulary'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261224215408_MigrateRenamedComponentVocabulary', N'9.0.9');
 END;
 
 COMMIT;

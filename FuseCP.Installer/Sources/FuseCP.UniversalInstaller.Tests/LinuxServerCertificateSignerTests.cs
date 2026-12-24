@@ -17,7 +17,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Mono.Unix.Native;
 

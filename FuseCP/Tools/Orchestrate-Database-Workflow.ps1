@@ -23,7 +23,7 @@ $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path (Resolve-Path $MyInvocation.MyCommand.Path) -Parent
 $repoRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
-$dataDir = Join-Path $repoRoot "FuseCP\Sources\FuseCP.EnterpriseServer.Data"
+$dataDir = Join-Path $repoRoot "FuseCP\Sources\FuseCP.Core.Data"
 $databaseDir = Join-Path $repoRoot "FuseCP\Database"
 
 $reportData = @{
@@ -162,18 +162,18 @@ function Test-EfWorkflowGuards {
     $failures = @()
     
     # 1. Check for stray duplicate source files
-    $straySecurityService = Join-Path $repoRoot "Sources/FuseCP.EnterpriseServer.Code/Security/BruteForceProtectionService.cs"
+    $straySecurityService = Join-Path $repoRoot "Sources/FuseCP.Core.Code/Security/BruteForceProtectionService.cs"
     if (Test-Path $straySecurityService) {
-        Add-Result "Stray Files Check" "FAIL" "Found duplicate source file: Sources/FuseCP.EnterpriseServer.Code/Security/BruteForceProtectionService.cs"
+        Add-Result "Stray Files Check" "FAIL" "Found duplicate source file: Sources/FuseCP.Core.Code/Security/BruteForceProtectionService.cs"
         $failures += "Stray duplicate source"
     } else {
         Add-Result "Stray Files Check" "PASS" "No stray duplicate source files"
     }
     
     # 2. Check test initialization file
-    $testHelperFile = Join-Path $repoRoot "FuseCP\Sources\FuseCP.EnterpriseServer.Tests\Initialization\EnterpriseServer.cs"
+    $testHelperFile = Join-Path $repoRoot "FuseCP\Sources\FuseCP.Core.Tests\Initialization\EnterpriseServer.cs"
     if (-not (Test-Path $testHelperFile)) {
-        Add-Result "Test Init File" "FAIL" "Missing: FuseCP/Sources/FuseCP.EnterpriseServer.Tests/Initialization/EnterpriseServer.cs"
+        Add-Result "Test Init File" "FAIL" "Missing: FuseCP/Sources/FuseCP.Core.Tests/Initialization/EnterpriseServer.cs"
         $failures += "Test init missing"
     } else {
         $testContent = Get-Content $testHelperFile -Raw
@@ -424,7 +424,7 @@ function Invoke-ComprehensiveVerification {
     
     # Phase 7: Test Bootstrap
     Write-Host "Phase 7: Test Bootstrap (SQLite)"
-    $testHelperFile = Join-Path $repoRoot "FuseCP\Sources\FuseCP.EnterpriseServer.Tests\Initialization\EnterpriseServer.cs"
+    $testHelperFile = Join-Path $repoRoot "FuseCP\Sources\FuseCP.Core.Tests\Initialization\EnterpriseServer.cs"
     if (Test-Path $testHelperFile) {
         $testContent = Get-Content $testHelperFile -Raw
         $hasSetup = $testContent -match "SetupSqliteDb"

@@ -19,7 +19,7 @@ using System.Text;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal.VPSForPC
 {
@@ -37,7 +37,7 @@ namespace FuseCP.Portal.VPSForPC
             searchBox.AjaxData = this.GetSearchBoxAjaxData();
 
             // toggle columns
-            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.EnterpriseServer.UserRole.User;
+            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.Core.UserRole.User;
             gvServers.Columns[3].Visible = !isUserSelected;
             gvServers.Columns[4].Visible = !isUserSelected;
 

@@ -25,7 +25,7 @@ using FuseCP.Providers.DNS.SimpleDNS90;
 using FuseCP.Providers.DNS.SimpleDNS90.Models;
 using FuseCP.Providers.DNS.SimpleDNS90.Models.Request;
 using FuseCP.Providers.DNS.SimpleDNS90.Models.Response;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 
 // ReSharper disable InconsistentNaming
 // ReSharper disable InvertIf

@@ -29,7 +29,7 @@ FuseCP uses **Entity Framework as the source-of-truth** for database schema:
 ### Directory Structure
 
 ```
-FuseCP/Sources/FuseCP.EnterpriseServer.Data/
+FuseCP/Sources/FuseCP.Core.Data/
 ├── Entities/                          # ~95 entity classes (source-of-truth)
 ├── Configuration/                    # ~95 Fluent API configurations
 ├── Migrations/                        # Provider-specific migration chains
@@ -160,7 +160,7 @@ does not perform that cleanup and can fail on provider foreign keys.
 
 1. **Code changes**:
    ```
-   FuseCP/Sources/FuseCP.EnterpriseServer.Data/
+   FuseCP/Sources/FuseCP.Core.Data/
    ├── Entities/MyEntity.cs                    [NEW]
    ├── Configuration/MyEntityConfiguration.cs  [NEW]
    ```
@@ -176,7 +176,7 @@ does not perform that cleanup and can fail on provider foreign keys.
 
 3. **Generate migrations**:
    ```powershell
-   cd FuseCP\Sources\FuseCP.EnterpriseServer.Data
+   cd FuseCP\Sources\FuseCP.Core.Data
    .\MigrationAdd.bat          # Generates for all 4 providers
    ```
 
@@ -232,11 +232,11 @@ does not perform that cleanup and can fail on provider foreign keys.
 ### Task 1: Add a New Entity
 
 **You do**:
-1. Create `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Entities/MyEntity.cs`
-2. Create `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Configuration/MyEntityConfiguration.cs`
+1. Create `FuseCP/Sources/FuseCP.Core.Data/Entities/MyEntity.cs`
+2. Create `FuseCP/Sources/FuseCP.Core.Data/Configuration/MyEntityConfiguration.cs`
 3. Add `modelBuilder.ApplyConfiguration(new MyEntityConfiguration());` in DbContextBase.OnModelCreating()
 4. Add `public DbSet<MyEntity> MyEntities => Set<MyEntity>();` in DbContext.Sets.cs
-5. Run `MigrationAdd.bat` in `FuseCP/Sources/FuseCP.EnterpriseServer.Data/`
+5. Run `MigrationAdd.bat` in `FuseCP/Sources/FuseCP.Core.Data/`
 6. Commit & push
 
 **Automation does**:
@@ -309,13 +309,13 @@ Manual (if needed):
 **Fix**:
 ```powershell
 # 1. Create the missing configuration
-# FuseCP/Sources/FuseCP.EnterpriseServer.Data/Configuration/MyEntityConfiguration.cs
+# FuseCP/Sources/FuseCP.Core.Data/Configuration/MyEntityConfiguration.cs
 
 # 2. Wire it in DbContextBase
 # modelBuilder.ApplyConfiguration(new MyEntityConfiguration());
 
 # 3. Run migrations
-cd FuseCP\Sources\FuseCP.EnterpriseServer.Data
+cd FuseCP\Sources\FuseCP.Core.Data
 .\MigrationAdd.bat
 
 # 4. Re-run verification
@@ -346,7 +346,7 @@ Then commit and verify.
 ```powershell
 # MigrationAdd.bat should generate for all 4 providers
 # If it fails, check:
-cd FuseCP\Sources\FuseCP.EnterpriseServer.Data
+cd FuseCP\Sources\FuseCP.Core.Data
 .\MigrationAdd.bat
 
 # Verify all 4 providers present:
@@ -381,7 +381,7 @@ dir Migrations\Sqlite\v2.0.0\
 
 **Fix**:
 ```csharp
-// FuseCP/Sources/FuseCP.EnterpriseServer.Tests/Initialization/EnterpriseServer.cs
+// FuseCP/Sources/FuseCP.Core.Tests/Initialization/EnterpriseServer.cs
 // Ensure it has:
 // 1. SetupSqliteDb() method
 // 2. Calls to InstallFreshDatabase()
@@ -511,7 +511,7 @@ FuseCP/Tools/
 .github/workflows/
 └── test-release.yaml                   # CI integration
 
-FuseCP/Sources/FuseCP.EnterpriseServer.Data/
+FuseCP/Sources/FuseCP.Core.Data/
 ├── Entities/                           # Entity definitions (source-of-truth)
 ├── Configuration/                      # Fluent API configurations
 ├── Migrations/                         # Provider-specific migrations

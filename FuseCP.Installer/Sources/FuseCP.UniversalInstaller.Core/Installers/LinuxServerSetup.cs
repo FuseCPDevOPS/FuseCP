@@ -15,7 +15,7 @@ using System.Text;
 using System.Runtime.CompilerServices;
 using Newtonsoft.Json;
 using FuseCP.Providers;
-using FuseCP.Server;
+using FuseCP.Agent;
 
 [assembly: InternalsVisibleTo("FuseCP.UniversalInstaller.Tests")]
 
@@ -43,8 +43,8 @@ public sealed class LinuxServerSetupOptions
 public static class LinuxServerSetup
 {
 	private const string ConfigurationDirectory = "/etc/fusecp/server";
-	private const string ServerExecutable = "/usr/lib/fusecp/server/FuseCP.Server";
-	private const string ServerServiceUnit = "fusecp-server.service";
+	private const string ServerExecutable = "/usr/lib/fusecp/agent/FuseCP.Agent";
+	private const string ServerServiceUnit = "fusecp-agent.service";
 	private const int MinimumPasswordLength = 16;
 	private const int GeneratedPasswordLength = 24;
 	// Unambiguous alphabet (no 0/O, 1/l/I) so the one-time printed password

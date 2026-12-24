@@ -19,8 +19,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Base.RDS;
+using FuseCP.Core;
+using FuseCP.Core.Base.RDS;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.RemoteDesktopServices;
 

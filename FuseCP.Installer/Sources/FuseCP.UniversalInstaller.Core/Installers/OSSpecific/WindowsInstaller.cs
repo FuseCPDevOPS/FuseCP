@@ -394,22 +394,48 @@ Add-AppxPackage ""{tmpFile}""");
 
 	private string ModernSiteName(string legacyName, CommonSettings setting)
 	{
-		if (setting is ServerSettings && legacyName == ServerSiteId) return $"{FuseCP}-Server";
-		if (setting is EnterpriseServerSettings && legacyName == EnterpriseServerSiteId) return $"{FuseCP}-EnterpriseServer";
+		if (setting is ServerSettings && legacyName == ServerSiteId) return $"{FuseCP}-Agent";
+		if (setting is EnterpriseServerSettings && legacyName == EnterpriseServerSiteId) return $"{FuseCP}-Core";
 		if (setting is WebPortalSettings && legacyName == WebPortalSiteId) return $"{FuseCP}-Portal";
 		if (setting is WebDavPortalSettings && legacyName == WebDavPortalSiteId) return $"{FuseCP}-WebDavPortal";
 		return legacyName;
 	}
 
+	// Site names shipped by intermediate (pre-rename beta) installers. Upgrades may
+	// encounter any of: the original legacy id, the intermediate modern name, or the
+	// current modern name. Keep for one release cycle after the rename stabilises.
+	private string IntermediateSiteName(string legacyName, CommonSettings setting)
+	{
+		if (setting is ServerSettings && legacyName == ServerSiteId) return $"{FuseCP}-Server";
+		if (setting is EnterpriseServerSettings && legacyName == EnterpriseServerSiteId) return $"{FuseCP}-EnterpriseServer";
+		return null;
+	}
+
+	private string[] SiteNameCandidates(string legacyName, CommonSettings setting)
+	{
+		var candidates = new List<string>();
+		var modern = ModernSiteName(legacyName, setting);
+		if (modern != legacyName) candidates.Add(modern);
+		var intermediate = IntermediateSiteName(legacyName, setting);
+		if (intermediate != null && !candidates.Contains(intermediate)) candidates.Add(intermediate);
+		if (!candidates.Contains(legacyName)) candidates.Add(legacyName);
+		return candidates.ToArray();
+	}
+
+	// True when the name is managed by the component rename mapping (i.e. renamed
+	// or historically renamed identities exist for it). Custom site names have no
+	// extra candidates and must not trigger IIS probing.
+	private static bool HasRenamedIdentities(string[] candidates, string legacyName) =>
+		candidates.Any(c => c != legacyName);
+
 	private string ExistingSiteName(string legacyName, CommonSettings setting)
 	{
-		var modernName = ModernSiteName(legacyName, setting);
-		if (modernName == legacyName) return legacyName;
-		var legacyExists = WebUtils.SiteExists(legacyName);
-		var modernExists = WebUtils.SiteExists(modernName);
-		if (legacyExists && modernExists)
-			throw new InvalidOperationException($"Both IIS sites '{legacyName}' and '{modernName}' exist. Resolve the ambiguity before continuing.");
-		return modernExists ? modernName : legacyName;
+		var candidates = SiteNameCandidates(legacyName, setting);
+		if (!HasRenamedIdentities(candidates, legacyName)) return legacyName;
+		var existing = candidates.Where(WebUtils.SiteExists).ToArray();
+		if (existing.Length > 1)
+			throw new InvalidOperationException($"Multiple IIS sites exist for this component ({string.Join(", ", existing)}). Resolve the ambiguity before continuing.");
+		return existing.Length == 1 ? existing[0] : legacyName;
 	}
 
 	public override bool StandaloneWebDavSiteExists() =>
@@ -681,7 +707,7 @@ Add-AppxPackage ""{tmpFile}""");
 				try
 				{
 					var host = new Uri(GetUrls(setting).Split(';', ',')[0].Trim()).IdnHost;
-					using var certificate = global::FuseCP.Server.ServerSelfSignedCertificate.Create(host);
+					using var certificate = global::FuseCP.Agent.ServerSelfSignedCertificate.Create(host);
 					var password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 					using var imported = X509CertificateLoader.LoadPkcs12(
 						certificate.Export(X509ContentType.Pfx, password), password,
@@ -951,8 +977,13 @@ Add-AppxPackage ""{tmpFile}""");
 		else if (IsInstallAction)
 		{
 			name = modernName;
-			if (modernName != legacyName && (WebUtils.SiteExists(legacyName) || WebUtils.SiteExists(modernName)))
-				throw new InvalidOperationException($"An IIS site for '{legacyName}' already exists; it will not be overwritten.");
+			var candidates = SiteNameCandidates(legacyName, settings);
+			if (HasRenamedIdentities(candidates, legacyName))
+			{
+				var conflicting = candidates.Where(WebUtils.SiteExists).ToArray();
+				if (conflicting.Length > 0)
+					throw new InvalidOperationException($"An IIS site for '{legacyName}' already exists ({string.Join(", ", conflicting)}); it will not be overwritten.");
+			}
 		}
 		else
 			name = ExistingSiteName(name, settings);
@@ -1069,7 +1100,7 @@ Add-AppxPackage ""{tmpFile}""");
 	public override void CheckFreshSchedulerService()
 	{
 		if (FindSchedulerService() != null)
-			throw new InvalidOperationException("A legacy FuseCP scheduler service already exists. A fresh Enterprise Server installation cannot replace it; investigate the existing installation before continuing.");
+			throw new InvalidOperationException("A legacy FuseCP scheduler service already exists. A fresh Core installation cannot replace it; investigate the existing installation before continuing.");
 	}
 
 	public override void CheckFreshEmbeddedPortalIisResources()
@@ -1161,8 +1192,8 @@ Add-AppxPackage ""{tmpFile}""");
 - Remove firewall rule.";
 			case Global.EntServer.ComponentCode:
 				return
-@"- Remove FuseCP EnterpriseServer website.
-- Delete FuseCP EnterpriseServer folder.
+@"- Remove FuseCP Core website.
+- Delete FuseCP Core folder.
 - Remove FuseCP Database.
 - Remove firewall rule.";
 			case Global.WebPortal.ComponentCode:
@@ -1172,8 +1203,8 @@ Add-AppxPackage ""{tmpFile}""");
 - Remove firewall rule.";
 			case Global.WebDavPortal.ComponentCode:
 				return
-@"- Remove FuseCP EnterpriseServer website.
-- Delete FuseCP EnterpriseServer folder.
+@"- Remove FuseCP Core website.
+- Delete FuseCP Core folder.
 - Remove firewall rule.";
 			case Global.StandaloneServer.ComponentCode:
 				return

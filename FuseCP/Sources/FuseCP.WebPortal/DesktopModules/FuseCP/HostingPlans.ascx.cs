@@ -32,7 +32,7 @@ namespace FuseCP.Portal
         {            
            // set display preferences
            gvPlans.PageSize = UsersHelper.GetDisplayItemsPerPage();
-           gvPlans.Columns[2].Visible = (PanelSecurity.EffectiveUser.Role == FuseCP.EnterpriseServer.UserRole.Administrator);
+           gvPlans.Columns[2].Visible = (PanelSecurity.EffectiveUser.Role == FuseCP.Core.UserRole.Administrator);
         }
 
         protected void odsPlans_Selected(object sender, ObjectDataSourceStatusEventArgs e)

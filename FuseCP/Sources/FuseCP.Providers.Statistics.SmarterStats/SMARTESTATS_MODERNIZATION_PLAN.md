@@ -35,7 +35,7 @@ Introduce a transport abstraction so the provider can move from legacy ASMX SOAP
 6. Roll out modern transport in staged environments and compare operation results.
 
 ## Validation Checklist
-- Build success for `FuseCP.Server.sln`.
+- Build success for `FuseCP.Agent.sln`.
 - No behavior regressions in existing SOAP path.
 - Same error handling and messages where practical.
 - Same site/user ownership semantics.

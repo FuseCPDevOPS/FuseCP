@@ -203,7 +203,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
     <Key>ModuleTitle.FuseCPEnterpriseServerSettings</Key>
-    <DefaultValue>FuseCP Enterprise Server Settings</DefaultValue>
+    <DefaultValue>FuseCP Core Settings</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
@@ -263,7 +263,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
     <Key>ModuleTitle.EnterpriseServer</Key>
-    <DefaultValue>Enterprise Server</DefaultValue>
+    <DefaultValue>FuseCP Core</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
@@ -3703,12 +3703,12 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>Error.SERVER_CERTIFICATE_AUTHORITY_NOT_PROVISIONED</Key>
-    <DefaultValue>The Enterprise Server CA is not provisioned on this host. Run the FuseCP certificate signer setup as root on the Enterprise host, then restart the Enterprise service.</DefaultValue>
+    <DefaultValue>The FuseCP Core CA is not provisioned on this host. Run the FuseCP certificate signer setup as root on the Core host, then restart the Core service.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>Error.SERVER_CERTIFICATE_AUTHORITY_SIGNER_UNAVAILABLE</Key>
-    <DefaultValue>The Linux certificate signer service is not running or not reachable on the Enterprise host. Start fusecp-certificate-signer.service and retry.</DefaultValue>
+    <DefaultValue>The Linux certificate signer service is not running or not reachable on the Core host. Start fusecp-certificate-signer.service and retry.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -4933,7 +4933,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>Error.ES_CONNECT</Key>
-    <DefaultValue>&lt;b&gt;The module is disconnected from Enterprise Server.&lt;/b&gt;&lt;br&gt; This is because you are logged under "host" or "admin" account. You should manage hosting resources being logged under account that exists on Enterprise Server, e.g. "serveradmin". Both "host" and "admin" accounts are DotNetNuke reserved accounts and should be used to manage DotNetNuke portal only.</DefaultValue>
+    <DefaultValue>&lt;b&gt;The module is disconnected from FuseCP Core.&lt;/b&gt;&lt;br&gt; This is because you are logged under "host" or "admin" account. You should manage hosting resources being logged under account that exists on FuseCP Core, e.g. "serveradmin". Both "host" and "admin" accounts are DotNetNuke reserved accounts and should be used to manage DotNetNuke portal only.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -7573,7 +7573,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>Error.407</Key>
-    <DefaultValue>FuseCP Server Internal Application Error</DefaultValue>
+    <DefaultValue>FuseCP Agent Internal Application Error</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -7583,22 +7583,22 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>ErrorDescription.401</Key>
-    <DefaultValue>Remote web server hosting FuseCP Server application returned "Bad Request" error. Check host headers of the web site hosting FuseCP Server application.</DefaultValue>
+    <DefaultValue>Remote web server hosting FuseCP Agent application returned "Bad Request" error. Check host headers of the web site hosting FuseCP Agent application.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>ErrorDescription.403</Key>
-    <DefaultValue>Remote web server hosting FuseCP Server application returned "Internal Server Error". Check if IIS is working properly.</DefaultValue>
+    <DefaultValue>Remote web server hosting FuseCP Agent application returned "Internal Server Error". Check if IIS is working properly.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>ErrorDescription.404</Key>
-    <DefaultValue>Remote web server hosting FuseCP Server application returned "Service Unavailable" error. Make sure there no other applications working in FuseCP Server application pool.</DefaultValue>
+    <DefaultValue>Remote web server hosting FuseCP Agent application returned "Service Unavailable" error. Make sure there no other applications working in FuseCP Agent application pool.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>ErrorDescription.405</Key>
-    <DefaultValue>Remote web server hosting FuseCP Server application returned "Unauthorized" error. Make sure FuseCP Server web site or virtual directory has anonymous access allowed.</DefaultValue>
+    <DefaultValue>Remote web server hosting FuseCP Agent application returned "Unauthorized" error. Make sure FuseCP Agent web site or virtual directory has anonymous access allowed.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -7608,7 +7608,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>ErrorDescription.407</Key>
-    <DefaultValue>FuseCP Server application is accessible, but returned an error. Try opening FuseCP Server URL in the browser and see the actual error.</DefaultValue>
+    <DefaultValue>FuseCP Agent application is accessible, but returned an error. Try opening FuseCP Agent URL in the browser and see the actual error.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -8639,7 +8639,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>Warning.2606</Key>
-    <DefaultValue>Exchange organization has been deleted but there were some issues during this operation. Please check FuseCP Server logs for more details.</DefaultValue>
+    <DefaultValue>Exchange organization has been deleted but there were some issues during this operation. Please check FuseCP Agent logs for more details.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -8719,7 +8719,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>Warning.2706</Key>
-    <DefaultValue>Organization has been deleted but there were some issues during this operation. Please check FuseCP Server logs for more details.</DefaultValue>
+    <DefaultValue>Organization has been deleted but there were some issues during this operation. Please check FuseCP Agent logs for more details.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -9269,7 +9269,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>HostedCRM.CRM_PERMISSIONS_ERROR</Key>
-    <DefaultValue>FuseCP Server Account does not have necessary permissions to create CRM organization. Please contact your administrator.</DefaultValue>
+    <DefaultValue>FuseCP Agent Account does not have necessary permissions to create CRM organization. Please contact your administrator.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -10654,12 +10654,12 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>ErrorDescription.VPS_LOAD_VM_ITEM</Key>
-    <DefaultValue>Possible reasons of this error are:&lt;br/&gt;1. Virtual machine associated with the VPS meta-item was deleted from virtualization server.&lt;br/&gt;2. Hyper-V management service is stopped.&lt;br/&gt;3. No connectivity with FuseCP Server installed on virtualization server.&lt;br/&gt;&lt;br/&gt;Solutions:&lt;br/&gt;1. Make sure associated virtual machine exists on Hyper-V server; otherwise re-create VPS from FuseCP.&lt;br/&gt;2. Check that Hyper-V management service is started.&lt;br/&gt;3. Check FuseCP Server connectivity.</DefaultValue>
+    <DefaultValue>Possible reasons of this error are:&lt;br/&gt;1. Virtual machine associated with the VPS meta-item was deleted from virtualization server.&lt;br/&gt;2. Hyper-V management service is stopped.&lt;br/&gt;3. No connectivity with FuseCP Agent installed on virtualization server.&lt;br/&gt;&lt;br/&gt;Solutions:&lt;br/&gt;1. Make sure associated virtual machine exists on Hyper-V server; otherwise re-create VPS from FuseCP.&lt;br/&gt;2. Check that Hyper-V management service is started.&lt;br/&gt;3. Check FuseCP Agent connectivity.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>ErrorDescription.VPS_LOAD_PVEVM_ITEM</Key>
-    <DefaultValue>Possible reasons of this error are:&lt;br/&gt;1. Virtual machine associated with the VPS meta-item was deleted from virtualization server.&lt;br/&gt;2. Proxmox management service is stopped.&lt;br/&gt;3. No connectivity with FuseCP Server installed on virtualization server.&lt;br/&gt;&lt;br/&gt;Solutions:&lt;br/&gt;1. Make sure associated virtual machine exists on Proxmox server; otherwise re-create VPS from FuseCP.&lt;br/&gt;2. Check that Proxmox management service is started.&lt;br/&gt;3. Check FuseCP Server connectivity.</DefaultValue>
+    <DefaultValue>Possible reasons of this error are:&lt;br/&gt;1. Virtual machine associated with the VPS meta-item was deleted from virtualization server.&lt;br/&gt;2. Proxmox management service is stopped.&lt;br/&gt;3. No connectivity with FuseCP Agent installed on virtualization server.&lt;br/&gt;&lt;br/&gt;Solutions:&lt;br/&gt;1. Make sure associated virtual machine exists on Proxmox server; otherwise re-create VPS from FuseCP.&lt;br/&gt;2. Check that Proxmox management service is started.&lt;br/&gt;3. Check FuseCP Agent connectivity.</DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -11104,7 +11104,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>Error.409</Key>
-    <DefaultValue>FuseCP Server is not available </DefaultValue>
+    <DefaultValue>FuseCP Agent is not available </DefaultValue>
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
@@ -15009,7 +15009,7 @@
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\EnterpriseServerSettings.ascx.resx</File>
     <Key>lblEnterpriseServerURL.Text</Key>
-    <DefaultValue>Enterprise Server URL:</DefaultValue>
+    <DefaultValue>FuseCP Core URL:</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\EnterpriseServerSettings.ascx.resx</File>
@@ -15094,7 +15094,7 @@
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\EnterpriseServerSyncAccounts.ascx.resx</File>
     <Key>lblEnterpriseServerURL.Text</Key>
-    <DefaultValue>Enterprise Server URL:</DefaultValue>
+    <DefaultValue>FuseCP Core URL:</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\EnterpriseServerSyncAccounts.ascx.resx</File>
@@ -19618,7 +19618,7 @@
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
     <Key>lblServerVersion.Text</Key>
-    <DefaultValue>FuseCP Server Version</DefaultValue>
+    <DefaultValue>FuseCP Agent Version</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\ServersEditServer.ascx.resx</File>
@@ -36997,12 +36997,12 @@ After creating your virtual directory go to FP administrator and create a subweb
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\BlackBerry5_Settings.ascx.resx</File>
     <Key>lblEnterpriseServer.Text</Key>
-    <DefaultValue>BlackBerry Enterprise Server instance:</DefaultValue>
+    <DefaultValue>BlackBerry FuseCP Core instance:</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\BlackBerry5_Settings.ascx.resx</File>
     <Key>lblEnterpriseServerFQDN.Text</Key>
-    <DefaultValue>BlackBerry Enterprise Server FQDN:</DefaultValue>
+    <DefaultValue>BlackBerry FuseCP Core FQDN:</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\BlackBerry5_Settings.ascx.resx</File>
@@ -37037,7 +37037,7 @@ After creating your virtual directory go to FP administrator and create a subweb
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\BlackBerry_Settings.ascx.resx</File>
     <Key>lblEnterpriseServer.Text</Key>
-    <DefaultValue>BlackBerry Enterprise Server:</DefaultValue>
+    <DefaultValue>BlackBerry FuseCP Core:</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\BlackBerry_Settings.ascx.resx</File>
@@ -37732,7 +37732,7 @@ After creating your virtual directory go to FP administrator and create a subweb
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HostedSharePoint30_Settings.ascx.resx</File>
     <Key>lclTempBackupNote.Text</Key>
-    <DefaultValue>Please note that FuseCP Server account should have access to this folder. Leave this field blank to use default path.</DefaultValue>
+    <DefaultValue>Please note that FuseCP Agent account should have access to this folder. Leave this field blank to use default path.</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HyperV2012R2_Settings.ascx.resx</File>
@@ -38085,7 +38085,7 @@ Example: &lt;b&gt;[NetBIOSName].domain.local&lt;/b&gt; (max-15-symbols.domain.zo
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HyperV2012R2_Settings.ascx.resx</File>
     <Key>locErrorReadingNetworksList.Text</Key>
-    <DefaultValue>&lt;br/&gt;&lt;b&gt;Unable to connect to Hyper-V server&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;Possible reasons:&lt;ol&gt;&lt;li&gt;You are going to manage remote Hyper-V server (either Server Core or Hyper-V Server 2008 machine) where FuseCP Server is not installed. Type the correct server name at the top of this form and then click "Connect" button.&lt;/li&gt;&lt;li&gt;FuseCP Server has insufficient permissions to connect remote Hyper-V server. Please refer administrator guide for client and server setup instructions.&lt;/li&gt;&lt;li&gt;Lost connectivity with FuseCP Server installed on Hyper-V virtualization server. Check connectivity and open service properties page once again.&lt;/li&gt;&lt;/ol&gt;</DefaultValue>
+    <DefaultValue>&lt;br/&gt;&lt;b&gt;Unable to connect to Hyper-V server&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;Possible reasons:&lt;ol&gt;&lt;li&gt;You are going to manage remote Hyper-V server (either Server Core or Hyper-V Server 2008 machine) where FuseCP Agent is not installed. Type the correct server name at the top of this form and then click "Connect" button.&lt;/li&gt;&lt;li&gt;FuseCP Agent has insufficient permissions to connect remote Hyper-V server. Please refer administrator guide for client and server setup instructions.&lt;/li&gt;&lt;li&gt;Lost connectivity with FuseCP Agent installed on Hyper-V virtualization server. Check connectivity and open service properties page once again.&lt;/li&gt;&lt;/ol&gt;</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HyperV2012R2_Settings.ascx.resx</File>
@@ -38925,7 +38925,7 @@ The following substitution variables can be used in the pattern:&lt;br/&gt;
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HyperVForPrivateCloud_Settings.ascx.resx</File>
     <Key>locErrorReadingNetworksList.Text</Key>
-    <DefaultValue>&lt;br/&gt;&lt;b&gt;Unable to connect to Hyper-V server&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;Possible reasons:&lt;ol&gt;&lt;li&gt;You are going to manage remote Hyper-V server (either Server Core or Hyper-V Server 2008 machine) where FuseCP Server is not installed. Type the correct server name at the top of this form and then click "Connect" button.&lt;/li&gt;&lt;li&gt;FuseCP Server has insufficient permissions to connect remote Hyper-V server. Please refer administrator guide for client and server setup instructions.&lt;/li&gt;&lt;li&gt;Lost connectivity with FuseCP Server installed on Hyper-V virtualization server. Check connectivity and open service properties page once again.&lt;/li&gt;&lt;/ol&gt;</DefaultValue>
+    <DefaultValue>&lt;br/&gt;&lt;b&gt;Unable to connect to Hyper-V server&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;Possible reasons:&lt;ol&gt;&lt;li&gt;You are going to manage remote Hyper-V server (either Server Core or Hyper-V Server 2008 machine) where FuseCP Agent is not installed. Type the correct server name at the top of this form and then click "Connect" button.&lt;/li&gt;&lt;li&gt;FuseCP Agent has insufficient permissions to connect remote Hyper-V server. Please refer administrator guide for client and server setup instructions.&lt;/li&gt;&lt;li&gt;Lost connectivity with FuseCP Agent installed on Hyper-V virtualization server. Check connectivity and open service properties page once again.&lt;/li&gt;&lt;/ol&gt;</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HyperVForPrivateCloud_Settings.ascx.resx</File>
@@ -39492,7 +39492,7 @@ The following substitution variables can be used in the pattern:&lt;br/&gt;
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HyperVvmm_Settings.ascx.resx</File>
     <Key>locErrorReadingNetworksList.Text</Key>
-    <DefaultValue>&lt;br/&gt;&lt;b&gt;Unable to connect to Hyper-V server&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;Possible reasons:&lt;ol&gt;&lt;li&gt;You are going to manage remote Hyper-V server (either Server Core or Hyper-V Server 2008 machine) where FuseCP Server is not installed. Type the correct server name at the top of this form and then click "Connect" button.&lt;/li&gt;&lt;li&gt;FuseCP Server has insufficient permissions to connect remote Hyper-V server. Please refer administrator guide for client and server setup instructions.&lt;/li&gt;&lt;li&gt;Lost connectivity with FuseCP Server installed on Hyper-V virtualization server. Check connectivity and open service properties page once again.&lt;/li&gt;&lt;/ol&gt;</DefaultValue>
+    <DefaultValue>&lt;br/&gt;&lt;b&gt;Unable to connect to Hyper-V server&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;Possible reasons:&lt;ol&gt;&lt;li&gt;You are going to manage remote Hyper-V server (either Server Core or Hyper-V Server 2008 machine) where FuseCP Agent is not installed. Type the correct server name at the top of this form and then click "Connect" button.&lt;/li&gt;&lt;li&gt;FuseCP Agent has insufficient permissions to connect remote Hyper-V server. Please refer administrator guide for client and server setup instructions.&lt;/li&gt;&lt;li&gt;Lost connectivity with FuseCP Agent installed on Hyper-V virtualization server. Check connectivity and open service properties page once again.&lt;/li&gt;&lt;/ol&gt;</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HyperVvmm_Settings.ascx.resx</File>
@@ -39994,7 +39994,7 @@ The following substitution variables can be used in the pattern:&lt;br/&gt;
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HyperV_Settings.ascx.resx</File>
     <Key>locErrorReadingNetworksList.Text</Key>
-    <DefaultValue>&lt;br/&gt;&lt;b&gt;Unable to connect to Hyper-V server&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;Possible reasons:&lt;ol&gt;&lt;li&gt;You are going to manage remote Hyper-V server (either Server Core or Hyper-V Server 2008 machine) where FuseCP Server is not installed. Type the correct server name at the top of this form and then click "Connect" button.&lt;/li&gt;&lt;li&gt;FuseCP Server has insufficient permissions to connect remote Hyper-V server. Please refer administrator guide for client and server setup instructions.&lt;/li&gt;&lt;li&gt;Lost connectivity with FuseCP Server installed on Hyper-V virtualization server. Check connectivity and open service properties page once again.&lt;/li&gt;&lt;/ol&gt;</DefaultValue>
+    <DefaultValue>&lt;br/&gt;&lt;b&gt;Unable to connect to Hyper-V server&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;Possible reasons:&lt;ol&gt;&lt;li&gt;You are going to manage remote Hyper-V server (either Server Core or Hyper-V Server 2008 machine) where FuseCP Agent is not installed. Type the correct server name at the top of this form and then click "Connect" button.&lt;/li&gt;&lt;li&gt;FuseCP Agent has insufficient permissions to connect remote Hyper-V server. Please refer administrator guide for client and server setup instructions.&lt;/li&gt;&lt;li&gt;Lost connectivity with FuseCP Agent installed on Hyper-V virtualization server. Check connectivity and open service properties page once again.&lt;/li&gt;&lt;/ol&gt;</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\HyperV_Settings.ascx.resx</File>
@@ -42466,7 +42466,7 @@ for your installation of ADO.NET Driver for MySQL (also known as MySQL Connector
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\MSSQL_Settings.ascx.resx</File>
     <Key>lblBackupPath.Text</Key>
-    <DefaultValue>FuseCP Server backup path:</DefaultValue>
+    <DefaultValue>FuseCP Agent backup path:</DefaultValue>
   </Resource>
   <Resource>
     <File>DesktopModules\FuseCP\ProviderControls\App_LocalResources\MSSQL_Settings.ascx.resx</File>

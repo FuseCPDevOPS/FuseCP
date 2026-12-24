@@ -15,7 +15,7 @@
 
 ﻿using System;
 using FuseCP.Providers.Virtualization;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Web.UI.WebControls;
 
 namespace FuseCP.Portal.VPS2012.RemoteDesktop

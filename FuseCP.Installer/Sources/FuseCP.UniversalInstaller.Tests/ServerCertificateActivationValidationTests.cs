@@ -9,7 +9,7 @@ using System;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FuseCP.Providers.OS;
-using FuseCP.Server;
+using FuseCP.Agent;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace FuseCP.UniversalInstaller.Tests;

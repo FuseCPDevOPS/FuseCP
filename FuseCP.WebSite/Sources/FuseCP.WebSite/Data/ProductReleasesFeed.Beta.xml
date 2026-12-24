@@ -327,7 +327,7 @@
         </releases>
     </component>
 
-    <!-- FuseCP Enterprise Server-->
+    <!-- FuseCP Core-->
     <component application="FuseCP" name="Enterprise Server" code="enterprise server">
         <description>Enterprise Server is the core of FuseCP system. It includes all business logic of the application. Enterprise Server should have access to Server and be accessible from Portal applications.</description>
         <platforms>Windows, Unix</platforms>

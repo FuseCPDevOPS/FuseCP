@@ -48,7 +48,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 			WriteFile(Path.Combine(source, "private.so.json"), "private");
 			LinuxEnterpriseCertificateSignerRuntime.EnsureFresh(destination);
 			string staged = LinuxEnterpriseCertificateSignerRuntime.Stage(source, destination);
-			Assert.IsTrue(File.Exists(Path.Combine(staged, "FuseCP.EnterpriseServer.Code.dll")));
+			Assert.IsTrue(File.Exists(Path.Combine(staged, "FuseCP.Core.Code.dll")));
 			Assert.IsTrue(File.Exists(Path.Combine(staged, "runtimes", "linux-x64", "native", "library.so.1")));
 			Assert.IsFalse(File.Exists(Path.Combine(staged, "appsettings.json")));
 			Assert.IsFalse(File.Exists(Path.Combine(staged, "private.so.json")));
@@ -97,8 +97,8 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 			string destination = Path.Combine(root, "protected", "runtime");
 			string first = LinuxEnterpriseCertificateSignerRuntime.Stage(source, destination);
 			string second = LinuxEnterpriseCertificateSignerRuntime.Stage(source, destination);
-			File.WriteAllText(Path.Combine(first, "FuseCP.EnterpriseServer.Code.dll"), "first");
-			File.WriteAllText(Path.Combine(second, "FuseCP.EnterpriseServer.Code.dll"), "second");
+			File.WriteAllText(Path.Combine(first, "FuseCP.Core.Code.dll"), "first");
+			File.WriteAllText(Path.Combine(second, "FuseCP.Core.Code.dll"), "second");
 			using var barrier = new Barrier(2);
 			Task<bool> Publish(string stage) => Task.Run(() =>
 			{
@@ -122,7 +122,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 			Task.WaitAll(a, b);
 			Assert.AreNotEqual(a.Result, b.Result, "Exactly one publisher must succeed.");
 			Assert.AreEqual(a.Result ? "first" : "second",
-				File.ReadAllText(Path.Combine(destination, "current", "FuseCP.EnterpriseServer.Code.dll")));
+				File.ReadAllText(Path.Combine(destination, "current", "FuseCP.Core.Code.dll")));
 			Assert.IsTrue(Directory.Exists(a.Result ? second : first));
 		}
 		finally
@@ -150,7 +150,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 		{
 			string source = Path.Combine(root, "package");
 			string destination = Path.Combine(root, "protected", "runtime");
-			string assembly = Path.Combine(source, "FuseCP.EnterpriseServer.Code.dll");
+			string assembly = Path.Combine(source, "FuseCP.Core.Code.dll");
 			File.SetUnixFileMode(source, UnixFileMode.UserRead | UnixFileMode.UserWrite |
 				UnixFileMode.UserExecute | UnixFileMode.GroupWrite);
 			Assert.Throws<InvalidOperationException>(() => LinuxEnterpriseCertificateSignerRuntime.Stage(source, destination));
@@ -196,7 +196,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 		{
 			string source = Path.Combine(root, "package");
 			string destination = Path.Combine(root, "protected", "runtime");
-			File.Delete(Path.Combine(source, "FuseCP.EnterpriseServer.deps.json"));
+			File.Delete(Path.Combine(source, "FuseCP.Core.deps.json"));
 			Assert.Throws<InvalidDataException>(() => LinuxEnterpriseCertificateSignerRuntime.Stage(source, destination));
 			Assert.AreEqual(0, Directory.GetFileSystemEntries(destination).Length);
 		}
@@ -231,13 +231,13 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 			File.SetUnixFileMode(archive, UnixFileMode.UserRead | UnixFileMode.UserWrite |
 				UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.OtherRead | UnixFileMode.OtherWrite);
 			string stage = LinuxEnterpriseCertificateSignerRuntime.StageVerifiedZip(archive, checksum, "EmbeddedEnterprise/bin_dotnet", destination);
-			Assert.IsTrue(File.Exists(Path.Combine(stage, "FuseCP.EnterpriseServer.Code.dll")));
+			Assert.IsTrue(File.Exists(Path.Combine(stage, "FuseCP.Core.Code.dll")));
 			Assert.IsTrue(File.Exists(Path.Combine(stage, "runtimes", "linux-x64", "native", "library.so.1")));
 			Assert.IsFalse(File.Exists(Path.Combine(stage, "appsettings.json")));
 			LinuxEnterpriseCertificateSignerRuntime.VerifyVerifiedRuntime(stage, checksum);
 			Assert.Throws<InvalidDataException>(() =>
 				LinuxEnterpriseCertificateSignerRuntime.VerifyVerifiedRuntime(stage, new string('0', 64)));
-			string assembly = Path.Combine(stage, "FuseCP.EnterpriseServer.Code.dll");
+			string assembly = Path.Combine(stage, "FuseCP.Core.Code.dll");
 			File.WriteAllText(assembly, "modified");
 			Assert.Throws<InvalidDataException>(() => LinuxEnterpriseCertificateSignerRuntime.VerifyVerifiedRuntime(stage));
 			File.WriteAllText(assembly, "fixture");
@@ -324,7 +324,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 			Assert.IsFalse(File.Exists(Path.Combine(stage, "appsettings.json")));
 			LinuxEnterpriseCertificateSignerRuntime.VerifyVerifiedRuntime(stage, checksum);
 			Assert.Throws<InvalidDataException>(() => LinuxEnterpriseCertificateSignerRuntime.VerifyVerifiedRecoveryRuntime(stage));
-			File.WriteAllText(Path.Combine(stage, "FuseCP.EnterpriseServer.Code.dll"), "tampered");
+			File.WriteAllText(Path.Combine(stage, "FuseCP.Core.Code.dll"), "tampered");
 			Assert.Throws<InvalidDataException>(() => LinuxEnterpriseCertificateSignerRuntime.VerifyVerifiedRuntime(stage));
 			LinuxEnterpriseCertificateSignerRuntime.DiscardStage(stage, destination);
 
@@ -663,7 +663,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 				Assert.Throws<InvalidOperationException>(() => recovery.Commit());
 				if (interruption == 0)
 				{
-					string assembly = Path.Combine(destination, "current", "FuseCP.EnterpriseServer.Code.dll");
+					string assembly = Path.Combine(destination, "current", "FuseCP.Core.Code.dll");
 					File.WriteAllText(assembly, "corrupt");
 					Assert.Throws<InvalidDataException>(() => recovery.GetRecoveryState());
 					File.WriteAllText(assembly, "fixture");
@@ -808,7 +808,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 				Assert.IsTrue(lease.CanStartSigner());
 				Assert.IsTrue(lease.WasSignerRunningBeforeUpgrade());
 				Assert.Throws<InvalidOperationException>(() => lease.RestorePrevious());
-				File.Delete(Path.Combine(destination, ".upgrade-previous", "FuseCP.EnterpriseServer.Code.dll"));
+				File.Delete(Path.Combine(destination, ".upgrade-previous", "FuseCP.Core.Code.dll"));
 				lease.FinishCommitted();
 			}
 			else
@@ -854,7 +854,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 			using var lease = LinuxEnterpriseCertificateSignerRuntime.AcquireUpgradeLease(destination);
 			lease.Prepare(newStage, checksum, true);
 			lease.SwitchToCandidate();
-			File.WriteAllText(Path.Combine(destination, "current", "FuseCP.EnterpriseServer.Code.dll"), "tampered");
+			File.WriteAllText(Path.Combine(destination, "current", "FuseCP.Core.Code.dll"), "tampered");
 			Assert.AreEqual(LinuxEnterpriseCertificateSignerRuntime.RecoveryState.CandidateReady, lease.GetRecoveryState());
 			Assert.Throws<InvalidDataException>(() => lease.CanStartSigner());
 			Assert.IsTrue(lease.RestorePrevious());
@@ -1066,7 +1066,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 				lease.Prepare(newStage, checksum, wasRunning);
 				lease.SwitchToCandidate();
 				File.Move(Path.Combine(destination, ".upgrade-pending"), Path.Combine(destination, ".upgrade-committed"));
-				File.Delete(Path.Combine(destination, ".upgrade-previous", "FuseCP.EnterpriseServer.Code.dll"));
+				File.Delete(Path.Combine(destination, ".upgrade-previous", "FuseCP.Core.Code.dll"));
 			}
 			var service = new FakeSignerService();
 			service.OnStart = () =>
@@ -1153,10 +1153,10 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 		using var zip = new ZipArchive(file, ZipArchiveMode.Create);
 		foreach (string name in new[]
 		{
-			"FuseCP.EnterpriseServer.dll",
-			"FuseCP.EnterpriseServer.Code.dll",
-			"FuseCP.EnterpriseServer.deps.json",
-			"FuseCP.EnterpriseServer.runtimeconfig.json",
+			"FuseCP.Core.dll",
+			"FuseCP.Core.Code.dll",
+			"FuseCP.Core.deps.json",
+			"FuseCP.Core.runtimeconfig.json",
 			"runtimes/linux-x64/native/library.so.1",
 			"appsettings.json"
 		})
@@ -1166,7 +1166,7 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 		}
 		if (badEntry != null)
 		{
-			string name = badEntry == "duplicate" ? "FuseCP.EnterpriseServer.dll" :
+			string name = badEntry == "duplicate" ? "FuseCP.Core.dll" :
 				badEntry == "link" ? "link.dll" : badEntry;
 			ZipArchiveEntry entry = zip.CreateEntry(prefix + name);
 			if (badEntry == "link")
@@ -1192,10 +1192,10 @@ public class LinuxEnterpriseCertificateSignerRuntimeTests
 		File.SetUnixFileMode(source, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 		foreach (string name in new[]
 		{
-			"FuseCP.EnterpriseServer.dll",
-			"FuseCP.EnterpriseServer.Code.dll",
-			"FuseCP.EnterpriseServer.deps.json",
-			"FuseCP.EnterpriseServer.runtimeconfig.json"
+			"FuseCP.Core.dll",
+			"FuseCP.Core.Code.dll",
+			"FuseCP.Core.deps.json",
+			"FuseCP.Core.runtimeconfig.json"
 		})
 			WriteFile(Path.Combine(source, name), "fixture");
 		return root;

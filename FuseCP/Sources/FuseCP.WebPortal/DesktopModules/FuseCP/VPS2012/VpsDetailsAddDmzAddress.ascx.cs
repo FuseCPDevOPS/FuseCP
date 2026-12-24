@@ -19,7 +19,7 @@ using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using FuseCP.Providers.Common;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Virtualization;
 
 namespace FuseCP.Portal.VPS2012

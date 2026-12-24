@@ -154,8 +154,8 @@ jobs:
     - name: Build Server & EnterpriseServer
       working-directory: FuseCP\Sources
       run: |
-        dotnet build --configuration ${{ matrix.configuration }} FuseCP.Server.sln
-        dotnet build --configuration ${{ matrix.configuration }} FuseCP.EnterpriseServer.sln
+        dotnet build --configuration ${{ matrix.configuration }} FuseCP.Agent.sln
+        dotnet build --configuration ${{ matrix.configuration }} FuseCP.Core.sln
         dotnet build --configuration ${{ matrix.configuration }} FuseCP.Tests.sln
 
     - name: Run Unit Tests
@@ -357,11 +357,11 @@ jobs:
       shell: pwsh
       run: |
         $publish = Join-Path $env:RUNNER_TEMP 'fusecp-linux-server'
-        dotnet publish .\FuseCP\Sources\FuseCP.Server\FuseCP.Server.csproj `
+        dotnet publish .\FuseCP\Sources\FuseCP.Agent\FuseCP.Agent.csproj `
           --configuration Release --runtime linux-x64 --self-contained false --output $publish
         if ($LASTEXITCODE -ne 0) { throw "Linux Server publish failed (exit $LASTEXITCODE)." }
 
-        $dependencies = (Get-Content -LiteralPath (Join-Path $publish 'FuseCP.Server.deps.json') -Raw |
+        $dependencies = (Get-Content -LiteralPath (Join-Path $publish 'FuseCP.Agent.deps.json') -Raw |
           ConvertFrom-Json -AsHashtable).libraries.Keys
         foreach ($provider in @(
           'OS.Unix', 'Web.Apache', 'FTP.VsFtp', 'DNS.Bind', 'DNS.PowerDNS',
@@ -373,7 +373,7 @@ jobs:
             throw "Linux Server publish is missing provider $name or its runtime dependency entry."
           }
         }
-        foreach ($file in @('FuseCP.Server', 'FuseCP.Server.runtimeconfig.json', 'Mono.Unix.dll', 'libMono.Unix.so')) {
+        foreach ($file in @('FuseCP.Agent', 'FuseCP.Agent.runtimeconfig.json', 'Mono.Unix.dll', 'libMono.Unix.so')) {
           if (!(Test-Path -LiteralPath (Join-Path $publish $file) -PathType Leaf)) {
             throw "Linux Server publish is missing $file."
           }
@@ -384,7 +384,7 @@ jobs:
         if ($configuration.Count -ne 0) {
           throw "Linux Server publish contains local configuration: $($configuration.Name -join ', ')."
         }
-        sudo bash ./FuseCP.Installer/Sources/LinuxServer/test-service-security.sh (Join-Path $publish 'FuseCP.Server')
+        sudo bash ./FuseCP.Installer/Sources/LinuxServer/test-service-security.sh (Join-Path $publish 'FuseCP.Agent')
         if ($LASTEXITCODE -ne 0) { throw "Linux Server file security checks failed." }
 
     - name: Test Linux package service lifecycle

@@ -27,7 +27,7 @@ using System.Web.UI.WebControls.WebParts;
 using System.Web.UI.HtmlControls;
 using System.Xml.Linq;
 using System.Web.DynamicData;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal.ProviderControls {
     public partial class MariaDB_Settings : FuseCPControlBase, IHostingServiceProviderSettings {

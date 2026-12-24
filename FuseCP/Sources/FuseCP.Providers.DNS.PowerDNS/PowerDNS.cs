@@ -20,7 +20,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using MySql.Data.MySqlClient;
 
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using FuseCP.Providers.Utils;
 using System.IO;
 using System.Reflection;

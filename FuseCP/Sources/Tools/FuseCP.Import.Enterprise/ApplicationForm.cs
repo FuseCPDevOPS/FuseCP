@@ -25,7 +25,7 @@ using System.Reflection;
 
 using System.DirectoryServices;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.HostedSolution;
 
 namespace FuseCP.Import.Enterprise

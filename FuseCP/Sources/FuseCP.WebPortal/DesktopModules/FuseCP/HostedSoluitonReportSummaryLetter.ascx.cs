@@ -25,7 +25,7 @@ namespace FuseCP.Portal
         }
 
 
-        public void BindSettings(EnterpriseServer.UserSettings settings)
+        public void BindSettings(Core.UserSettings settings)
         {
             txtFrom.Text = settings["From"];
             txtCC.Text = settings["CC"];
@@ -36,7 +36,7 @@ namespace FuseCP.Portal
 
         }
 
-        public void SaveSettings(EnterpriseServer.UserSettings settings)
+        public void SaveSettings(Core.UserSettings settings)
         {
             settings["From"] = txtFrom.Text;
             settings["CC"] = txtCC.Text;

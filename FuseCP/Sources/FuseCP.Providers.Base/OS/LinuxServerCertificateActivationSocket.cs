@@ -14,7 +14,13 @@ namespace FuseCP.Providers.OS
 	[SupportedOSPlatform("linux")]
 	public static class LinuxServerCertificateActivationSocket
 	{
-		public const string Path = "/run/fusecp-server-activator/activation.sock";
+		public const string Path = "/run/fusecp-agent-activator/activation.sock";
+
+		// Transitional alias: pre-rename installs created the activator socket under
+		// /run/fusecp-server-activator. Callers fall back to it and the helper binds
+		// it as well while older components may still be present. Remove after one
+		// release cycle.
+		public const string LegacyPath = "/run/fusecp-server-activator/activation.sock";
 
 		public static void RequireRootPeer(Socket socket)
 		{

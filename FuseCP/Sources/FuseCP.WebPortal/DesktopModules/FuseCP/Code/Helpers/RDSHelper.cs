@@ -18,7 +18,7 @@ using System.Data;
 using System.Collections.Generic;
 using System.Text;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.RemoteDesktopServices;
 
 namespace FuseCP.Portal

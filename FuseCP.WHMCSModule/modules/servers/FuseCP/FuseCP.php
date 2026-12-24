@@ -173,7 +173,7 @@ function FuseCP_CreateAccount($params)
 	
 	try
 	{
-	    // Create the FuseCP Enterprise Server Client object instance
+	    // Create the FuseCP Core Client object instance
 	    $fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
 	    
 	    // Create the user's new account using the CreateUserWizard method
@@ -342,7 +342,7 @@ function FuseCP_TerminateAccount($params)
 	
 	try
 	{
-		// Create the FuseCP Enterprise Server Client object instance
+		// Create the FuseCP Core Client object instance
 		$fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
 		
 		// Get the user's details from FuseCP - We need the userid
@@ -409,7 +409,7 @@ function FuseCP_SuspendAccount($params)
 	
 	try
 	{
-		// Create the FuseCP Enterprise Server Client object instance
+		// Create the FuseCP Core Client object instance
 		$fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
 		
 		// Get the user's details from FuseCP - We need the userid
@@ -476,7 +476,7 @@ function FuseCP_UnsuspendAccount($params)
 	
 	try
 	{
-		// Create the FuseCP Enterprise Server Client object instance
+		// Create the FuseCP Core Client object instance
 		$fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
 	
 		// Get the user's details from FuseCP - We need the userid
@@ -544,7 +544,7 @@ function FuseCP_ChangePassword($params)
 	
 	try
 	{
-		// Create the FuseCP Enterprise Server Client object instance
+		// Create the FuseCP Core Client object instance
 		$fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
 	
 		// Get the user's details from FuseCP - We need the userid
@@ -621,7 +621,7 @@ function FuseCP_ChangePackage($params)
 	
 	try
 	{
-		// Create the FuseCP Enterprise Server Client object instance
+		// Create the FuseCP Core Client object instance
 		$fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
 	
 		// Get the user's details from FuseCP - We need the userid
@@ -814,7 +814,7 @@ function FuseCP_UsageUpdate($params)
                 $disklimit = $service->configoption2;
                 $bwidthlimit = $service->configoption3;
 
-                // Create the FuseCP Enterprise Server Client object instance
+                // Create the FuseCP Core Client object instance
                 $fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
 
                 // Get the user's details from FuseCP - We need the userid
@@ -892,7 +892,7 @@ function FuseCP_LoginLink($params)
     	
     	try
     	{
-    		// Create the FuseCP Enterprise Server Client object instance
+    		// Create the FuseCP Core Client object instance
     		$fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
     	
     		// Get the user's details from FuseCP - We need the userid

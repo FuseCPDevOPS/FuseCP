@@ -25,7 +25,7 @@ else {
 
         $siteNames = @(
             "FuseCP Portal",
-            "FuseCP Enterprise Server",
+            "FuseCP Core",
             "FuseCP Server"
         )
 

@@ -93,12 +93,17 @@ namespace FuseCP.UniversalInstaller.WinForms
 				Settings.EmbedEnterpriseServer = urlNode.InnerText.StartsWith("assembly://");
 				if (Settings.EmbedEnterpriseServer && string.IsNullOrEmpty(Settings.EnterpriseServerPath))
 				{
+					// Prefer the renamed Core folder; fall back to legacy pre-rename
+					// folders so upgrades from beta installations keep resolving.
 					if (Directory.Exists(Path.Combine(Settings.InstallPath, "..", Installer.Current.EnterpriseServerFolder)))
 					{
 						Settings.EnterpriseServerPath = Path.Combine("..", Installer.Current.EnterpriseServerFolder);
-					} else if (Directory.Exists(Path.Combine(Settings.InstallPath, "..", Installer.Current.EnterpriseServerAltFolder)))
+					} else if (Directory.Exists(Path.Combine(Settings.InstallPath, "..", Installer.Current.LegacyEnterpriseServerFolder)))
 					{
-						Settings.EnterpriseServerPath = Path.Combine("..", Installer.Current.EnterpriseServerAltFolder);
+						Settings.EnterpriseServerPath = Path.Combine("..", Installer.Current.LegacyEnterpriseServerFolder);
+					} else if (Directory.Exists(Path.Combine(Settings.InstallPath, "..", Installer.Current.LegacyEnterpriseServerAltFolder)))
+					{
+						Settings.EnterpriseServerPath = Path.Combine("..", Installer.Current.LegacyEnterpriseServerAltFolder);
 					}
 				}
 			}
@@ -120,7 +125,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 				var embed = chkBoxEmbed.Checked;
 				Settings.EmbedEnterpriseServer = embed;
 				Settings.ExposeEnterpriseServerWebServices = chkExpose.Checked;
-				if (embed) Settings.EnterpriseServerUrl = "assembly://FuseCP.EnterpriseServer";
+				if (embed) Settings.EnterpriseServerUrl = "assembly://FuseCP.Core";
 			}
 			catch
 			{

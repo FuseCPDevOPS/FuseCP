@@ -25,7 +25,7 @@ using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using Newtonsoft.Json.Converters;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using AspNetCoreSharedServer;
 
 namespace FuseCP.UniversalInstaller;
@@ -35,8 +35,8 @@ public abstract class UnixInstaller : Installer
 	public override string InstallExeRootPath { get => base.InstallExeRootPath ?? $"{UnixAppRootPath}/{FuseCP.ToLower()}"; set => base.InstallExeRootPath = value; }
 	public override string InstallWebRootPath { get => base.InstallWebRootPath ?? $"/var/www/{FuseCP.ToLower()}"; set => base.InstallWebRootPath = value; }
 	public override string WebsiteLogsPath => $"/var/log/{FuseCP.ToLower()}";
-	public override string UnixServerServiceId => "fusecp-server";
-	public override string UnixEnterpriseServerServiceId => "fusecp-enterpriseserver";
+	public override string UnixServerServiceId => "fusecp-agent";
+	public override string UnixEnterpriseServerServiceId => "fusecp-core";
 	public override string UnixPortalServiceId => "fusecp-portal";
 	public override string FuseCPGroup => FuseCP.ToLower();
 	public override string FuseCPUnixGroup => FuseCPGroup;
@@ -922,7 +922,7 @@ public abstract class UnixInstaller : Installer
 	private SystemdServiceDescription CreateEnterpriseServerService()
 	{
 		string assembly = Path.GetFullPath(Path.Combine(
-			Settings.EnterpriseServer.InstallPath, "bin_dotnet", "FuseCP.EnterpriseServer.dll"));
+			Settings.EnterpriseServer.InstallPath, "bin_dotnet", "FuseCP.Core.dll"));
 		if (!File.Exists(assembly) && !Debugger.IsAttached)
 			throw new FileNotFoundException($"The Enterprise service assembly {assembly} was not found.");
 		string dotnet = Shell.Find("dotnet")
@@ -1005,8 +1005,8 @@ public abstract class UnixInstaller : Installer
 - Remove firewall rule.";
 			case Global.EntServer.ComponentCode:
 				return
-@"- Remove FuseCP EnterpriseServer website.
-- Delete FuseCP EnterpriseServer folder.
+@"- Remove FuseCP Core website.
+- Delete FuseCP Core folder.
 - Remove firewall rule.";
 			case Global.WebPortal.ComponentCode:
 				return
@@ -1015,8 +1015,8 @@ public abstract class UnixInstaller : Installer
 - Remove firewall rule.";
 			case Global.WebDavPortal.ComponentCode:
 				return
-@"- Remove FuseCP EnterpriseServer website.
-- Delete FuseCP EnterpriseServer folder.
+@"- Remove FuseCP Core website.
+- Delete FuseCP Core folder.
 - Remove firewall rule.";
 			case Global.StandaloneServer.ComponentCode:
 				return

@@ -88,10 +88,10 @@ public abstract partial class Installer
 			throw new NotSupportedException("Fresh embedded Portal installation requires Windows or systemd Linux.");
 		var portal = Settings.WebPortal;
 		var enterprise = Settings.EnterpriseServer;
-		if (IsWindows && enterprise.DatabaseType != EnterpriseServer.Data.DbType.SqlServer)
+		if (IsWindows && enterprise.DatabaseType != global::FuseCP.Core.Data.DbType.SqlServer)
 			throw new NotSupportedException("The fresh embedded Portal test supports SQL Server only.");
 		if (linuxSystemd && (!Enum.IsDefined(enterprise.DatabaseType) ||
-			enterprise.DatabaseType == EnterpriseServer.Data.DbType.Unknown))
+			enterprise.DatabaseType == global::FuseCP.Core.Data.DbType.Unknown))
 			throw new NotSupportedException("Select a supported Enterprise database provider before installing the Linux Portal.");
 		var portalPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(portal.InstallPath));
 		var parent = Path.GetDirectoryName(portalPath)
@@ -109,7 +109,7 @@ public abstract partial class Installer
 		else
 		{
 			RequireLinuxNet10Payload(ComponentTempPath, "FuseCP.WebPortal");
-			RequireLinuxNet10Payload(embeddedPackage, "FuseCP.EnterpriseServer");
+			RequireLinuxNet10Payload(embeddedPackage, "FuseCP.Core");
 		}
 
 		if (IsWindows) CheckFreshSchedulerService();
@@ -236,10 +236,10 @@ public abstract partial class Installer
 			new XAttribute("type", "SwaggerWcf.Configuration.SwaggerWcfSection, SwaggerWcf")));
 		var swaggerwcf = XElement.Parse(@"<swaggerwcf>
 		<settings>
-			<setting name=""InfoDescription"" value=""This is the REST API of FuseCP. Note that all but the esAuthentication service use Basic Http Authentication. If you use .NET, you might want to access the API over WCF/SOAP, in this case refer to the FuseCP.EnterpriseServer.Client assembly.""/>
+			<setting name=""InfoDescription"" value=""This is the REST API of FuseCP. Note that all but the esAuthentication service use Basic Http Authentication. If you use .NET, you might want to access the API over WCF/SOAP, in this case refer to the FuseCP.Core.Client assembly.""/>
 			<setting name=""InfoVersion"" value=""2.0.0""/>
 			<setting name=""InfoTermsOfService"" value=""Terms of Service"" />
-			<setting name=""InfoTitle"" value=""FuseCP EnterpriseServer Service"" />
+			<setting name=""InfoTitle"" value=""FuseCP Core Service"" />
 			<setting name=""InfoContactName"" value=""FuseCP"" />
 			<setting name=""InfoContactUrl"" value=""http://fusecp.com/forum"" />
 			<setting name=""InfoContactEmail"" value=""support@fusecp.com"" />
@@ -458,7 +458,7 @@ public abstract partial class Installer
 		var confFile = GetWebPortalSiteSettingsPath(settings);
 		var conf = XElement.Load(confFile);
 		var enterpriseServer = conf.Element("EnterpriseServer");
-		enterpriseServer.Value = settings.EmbedEnterpriseServer ? "assembly://FuseCP.EnterpriseServer" : settings.EnterpriseServerUrl;
+		enterpriseServer.Value = settings.EmbedEnterpriseServer ? "assembly://FuseCP.Core" : settings.EnterpriseServerUrl;
 		conf.Save(confFile);
 
 		if (IsLinux && IsSystemd)

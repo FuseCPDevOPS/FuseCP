@@ -25,7 +25,7 @@ using System.Web.UI.WebControls;
 using System.Web.UI.WebControls.WebParts;
 using System.Collections.Specialized;
 using FuseCP.Providers.Virtualization;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Web.UI.MobileControls;
 using System.Collections.Generic;
 

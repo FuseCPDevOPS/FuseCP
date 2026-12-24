@@ -70,8 +70,8 @@ From repo root:
 
 * `dotnet --info`
 * `cd FuseCP/Sources`
-* `dotnet build FuseCP.Server.sln`
-* `dotnet build FuseCP.EnterpriseServer.sln`
+* `dotnet build FuseCP.Agent.sln`
+* `dotnet build FuseCP.Core.sln`
 * `dotnet build FuseCP.Tests.sln`
 * `dotnet test FuseCP.Tests.sln --configuration Release --no-build -v n`
 
@@ -132,8 +132,8 @@ relationships, validate solution relationships in the same PR:
 
 * Keep `FuseCP.sln` synchronized with scoped build solutions:
   * `FuseCP/Sources/FuseCP.WebPortal.sln`
-  * `FuseCP/Sources/FuseCP.EnterpriseServer.sln`
-  * `FuseCP/Sources/FuseCP.Server.sln`
+  * `FuseCP/Sources/FuseCP.Core.sln`
+  * `FuseCP/Sources/FuseCP.Agent.sln`
 * If a project participates in build scope, update both the scoped `.sln` and
   `FuseCP.sln` together.
 * Validate affected scopes with `run-local-validation.ps1` (minimum affected
@@ -192,7 +192,7 @@ Notes:
 Legacy local test flow creates IIS websites named:
 
 * `FuseCP Portal` (9001)
-* `FuseCP Enterprise Server` (9002)
+* `FuseCP Core` (9002)
 * `FuseCP Server` (9003)
 
 Start/stop helpers:

@@ -19,7 +19,7 @@ using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Data;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Linq;
 ﻿using FuseCP.Portal.Code.Helpers;
 ﻿using FuseCP.Providers.Virtualization;

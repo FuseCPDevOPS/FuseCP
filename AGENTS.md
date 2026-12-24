@@ -7,8 +7,8 @@ This file is the single source of truth for all AI coding agents working in this
 FuseCP is a hosting control panel migrated from SolidCP to ASP.NET Core on .NET 10. Three primary layers:
 
 - **Portal** (`FuseCP/Sources/FuseCP.WebPortal/`): Front-end GUI, ASP.NET WebForms on .NET 10
-- **Enterprise** (`FuseCP/Sources/FuseCP.EnterpriseServer*/`): Business logic, EF Core database access
-- **Server** (`FuseCP/Sources/FuseCP.Server*/`): Execution layer on managed hosts
+- **Enterprise** (`FuseCP/Sources/FuseCP.Core*/`): Business logic, EF Core database access
+- **Server** (`FuseCP/Sources/FuseCP.Agent*/`): Execution layer on managed hosts
 
 Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency relationships.
 
@@ -53,7 +53,7 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 ## C# Coding Conventions
 
 - Copyright header: `Copyright (C) 2026 FuseCP` (GPL v3 license block)
-- Namespace pattern: `FuseCP.{Layer}.{Feature}` (e.g. `FuseCP.EnterpriseServer`, `FuseCP.Providers.Web`)
+- Namespace pattern: `FuseCP.{Layer}.{Feature}` (e.g. `FuseCP.Core`, `FuseCP.Providers.Web`)
 - Use `#region` blocks for logical grouping in large controller classes
 - Security checks at method entry: `SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive)`
 - Provider pattern: `ServiceProviderProxy.Init(provider, serviceId)` for provider initialization
@@ -96,9 +96,9 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 
 ### Validation Strategy
 Use **smallest relevant scope first**:
-- Portal: `dotnet build FuseCP.WebPortalAndEnterpriseServer.sln` (from `FuseCP/Sources`)
-- Enterprise: `dotnet build FuseCP.EnterpriseServer.sln`
-- Server: `dotnet build FuseCP.Server.sln`
+- Portal: `dotnet build FuseCP.WebPortalAndCore.sln` (from `FuseCP/Sources`)
+- Enterprise: `dotnet build FuseCP.Core.sln`
+- Server: `dotnet build FuseCP.Agent.sln`
 - Tests: `dotnet build FuseCP.Tests.sln` then `dotnet test FuseCP.Tests.sln --configuration Release --no-build -v n`
 
 ### Validation Options (`run-local-validation.ps1`)
@@ -119,13 +119,13 @@ Use **smallest relevant scope first**:
 - Prefer orchestrated builds (`build.xml`, `build-debug.bat`, `build-release.bat`, `deploy-*.bat`) for end-to-end validation; independent solution order may be insufficient.
 - If `w3wp` locks `bin_dotnet`, stop IIS worker processes first or use `Unlock-WebPortal-Build.ps1` (it stops `w3wp` and can rerun the Portal Modules build with `-RunBuild`).
 - Run the narrowest relevant build/tests first, then broaden if needed. Report what was validated and what could not be validated locally.
-- Keep `FuseCP.sln` synchronized with `FuseCP/Sources/FuseCP.WebPortal.sln`, `FuseCP/Sources/FuseCP.EnterpriseServer.sln`, and `FuseCP/Sources/FuseCP.Server.sln` for project add/remove/rename.
+- Keep `FuseCP.sln` synchronized with `FuseCP/Sources/FuseCP.WebPortal.sln`, `FuseCP/Sources/FuseCP.Core.sln`, and `FuseCP/Sources/FuseCP.Agent.sln` for project add/remove/rename.
 
 ### Warning Policy
 - Prioritize low-risk fixes: exact-version alignment, removal of unnecessary references.
 - Do not hide warnings globally; prefer explicit fixes.
 - Never weaken project dependency edges to silence warnings.
-- Verify critical runtime assemblies still resolve after any reference change: `FuseCP.EnterpriseServer.dll`, `FuseCP.Server.dll`, `FuseCP.EnterpriseServer.Client.dll`.
+- Verify critical runtime assemblies still resolve after any reference change: `FuseCP.Core.dll`, `FuseCP.Agent.dll`, `FuseCP.Core.Client.dll`.
 
 ## Manual Test Coverage
 
@@ -134,11 +134,11 @@ Source of truth: `artifacts/PANEL_PROVIDER_TEST_WORKBOOK.md` (~105 KB — read i
 ## Database / Entity Framework Workflow
 
 ### Schema Changes
-1. Edit Entity classes in `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Entities/`
+1. Edit Entity classes in `FuseCP/Sources/FuseCP.Core.Data/Entities/`
 2. Update Fluent API configuration in `Configuration/` if needed
 3. Add `ApplyConfiguration(model, new MyEntityConfiguration());` in `DbContextBase.OnModelCreating()`
 4. Add DbSet property in `DbContext.Sets.cs`
-5. Run `FuseCP/Sources/FuseCP.EnterpriseServer.Data/MigrationAdd.bat` to generate migrations for all 4 providers (SqlServer/MySQL/PostgreSQL/SQLite)
+5. Run `FuseCP/Sources/FuseCP.Core.Data/MigrationAdd.bat` to generate migrations for all 4 providers (SqlServer/MySQL/PostgreSQL/SQLite)
 6. Commit Entity, Configuration, migration files, and regenerated `install.*.sql` files
 
 ### SQLite FK Constraint Rule
@@ -172,7 +172,7 @@ Never delete from `Providers` first. Handle `ServiceDefaultProperties` -> `Servi
 When proposing or implementing database changes, explicitly show both impacts:
 - **EF side**: Entities/Configuration touched, DbContext wiring changes, migration names created for SqlServer/MySql/PostgreSql/Sqlite.
 - **SQL side**: concrete operations introduced (`INSERT/UPDATE/DELETE`, data remap, seed add/remove, FK-safety deletes) and where they appear (`migrationBuilder.Sql(...)` and/or generated `install.*.sql` deltas).
-- **Artifacts**: which generated scripts changed (`FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/*/install.*.sql`, `FuseCP/Database/install.*.sql`) and any known local generation exceptions.
+- **Artifacts**: which generated scripts changed (`FuseCP/Sources/FuseCP.Core.Data/Migrations/*/install.*.sql`, `FuseCP/Database/install.*.sql`) and any known local generation exceptions.
 
 ## UI / LESS / CSS Workflow
 

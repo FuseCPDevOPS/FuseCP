@@ -74,13 +74,21 @@ public class WindowsInstallerPrerequisitesTests
 	{
 		var settings = SettingsFor(component);
 		settings.RunOnNetCore = false;
+		// Fixture assemblies carry the post-rename identities (FuseCP.Agent / FuseCP.Core);
+		// the DataRow labels keep the historical settings-class names.
+		string hostAssembly = component switch
+		{
+			"Server" => "Agent",
+			"EnterpriseServer" => "Core",
+			_ => component
+		};
 		var bin = Path.Combine(installer.ComponentTempPath, "bin");
 		Directory.CreateDirectory(bin);
-		File.WriteAllText(Path.Combine(bin, $"FuseCP.{component}.runtimeconfig.json"), "{\"runtimeOptions\":{\"tfm\":\"net10.0\"}}");
-		File.WriteAllText(Path.Combine(bin, $"FuseCP.{component}.dll"), "fixture");
+		File.WriteAllText(Path.Combine(bin, $"FuseCP.{hostAssembly}.runtimeconfig.json"), "{\"runtimeOptions\":{\"tfm\":\"net10.0\"}}");
+		File.WriteAllText(Path.Combine(bin, $"FuseCP.{hostAssembly}.dll"), "fixture");
 		File.WriteAllText(Path.Combine(installer.ComponentTempPath, "Web.config"),
 			$"<configuration><system.webServer><handlers><add modules=\"AspNetCoreModuleV2\" /></handlers>" +
-			$"<aspNetCore processPath=\"dotnet\" arguments=\".\\bin\\FuseCP.{component}.dll\" /></system.webServer></configuration>");
+			$"<aspNetCore processPath=\"dotnet\" arguments=\".\\bin\\FuseCP.{hostAssembly}.dll\" /></system.webServer></configuration>");
 
 		installer.SelectIisRuntimeForWizard(settings, SetupActions.Install);
 		InstallPrerequisites(component);
@@ -114,8 +122,8 @@ public class WindowsInstallerPrerequisitesTests
 		installer.Settings.Server.RunOnNetCore = true;
 		var bin = Path.Combine(installer.ComponentTempPath, "bin");
 		Directory.CreateDirectory(bin);
-		File.WriteAllText(Path.Combine(bin, "FuseCP.Server.runtimeconfig.json"), "{\"runtimeOptions\":{\"tfm\":\"net10.0\"}}");
-		File.WriteAllText(Path.Combine(bin, "FuseCP.Server.dll"), "fixture");
+		File.WriteAllText(Path.Combine(bin, "FuseCP.Agent.runtimeconfig.json"), "{\"runtimeOptions\":{\"tfm\":\"net10.0\"}}");
+		File.WriteAllText(Path.Combine(bin, "FuseCP.Agent.dll"), "fixture");
 
 		Assert.ThrowsExactly<InvalidDataException>(() => installer.InstallServerPrerequisites());
 		Assert.AreEqual(0, installer.CoreChecks);

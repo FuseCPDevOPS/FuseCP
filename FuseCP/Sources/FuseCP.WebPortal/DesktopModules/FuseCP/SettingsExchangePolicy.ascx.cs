@@ -15,8 +15,8 @@
 
 using System.Linq;
 using System.Collections.Generic;
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core;
+using FuseCP.Core.Base.HostedSolution;
 
 namespace FuseCP.Portal
 {

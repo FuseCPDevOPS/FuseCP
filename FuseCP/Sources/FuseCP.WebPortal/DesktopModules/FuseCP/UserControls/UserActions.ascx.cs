@@ -26,8 +26,8 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Web.UI.WebControls.WebParts;
 using System.Web.UI.HtmlControls;
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core;
+using FuseCP.Core.Base.HostedSolution;
 using FuseCP.Portal.UserControls;
 using FuseCP.Providers.HostedSolution;
 
@@ -65,7 +65,7 @@ namespace FuseCP.Portal
                 RemoveActionItem(UserActionTypes.SetMailboxPlan);
             }
             var settings = ES.Services.Organizations.GetWebDavSystemSettings();
-            var isSendPasswordEnabled = settings != null && Utils.ParseBool(settings[EnterpriseServer.SystemSettings.WEBDAV_PASSWORD_RESET_ENABLED_KEY], false);
+            var isSendPasswordEnabled = settings != null && Utils.ParseBool(settings[Core.SystemSettings.WEBDAV_PASSWORD_RESET_ENABLED_KEY], false);
             var isTwilioEnabled = ES.Services.System.CheckIsTwilioEnabled();
             if (!isSendPasswordEnabled)
             {

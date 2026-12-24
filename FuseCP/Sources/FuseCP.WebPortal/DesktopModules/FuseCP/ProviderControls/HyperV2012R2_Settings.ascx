@@ -410,7 +410,7 @@
 	                                </td>
 	                                <td>
                                         <asp:DropDownList ID="ddlTemplateTimeZone" runat="server" CssClass="form-control"
-	                                                DataValueField="Key" DataTextField="Value" DataSource='<%# FuseCP.EnterpriseServer.Base.Virtualization.VirtualMachineTimeZoneList.GetList() %>'
+	                                                DataValueField="Key" DataTextField="Value" DataSource='<%# FuseCP.Core.Base.Virtualization.VirtualMachineTimeZoneList.GetList() %>'
                                             SelectedValue='<%#  SetSelectedValueIfTimeZoneExis(Eval("timeZoneId")) %>'>
                                         </asp:DropDownList>
 	                                </td>

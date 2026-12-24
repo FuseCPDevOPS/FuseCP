@@ -7,7 +7,7 @@
 		<ProduceReferenceAssembly>true</ProduceReferenceAssembly>
 		<LangVersion>11</LangVersion>
 		<Nullable>disable</Nullable>
-		<OutputPath>..\FuseCP.Server\bin\Providers\</OutputPath>
+		<OutputPath>..\FuseCP.Agent\bin\Providers\</OutputPath>
 	</PropertyGroup>
 	<PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
 		<DebugType>portable</DebugType>
@@ -27,7 +27,7 @@
 		<ProjectReference Include="..\FuseCP.Providers.OS.Windows2022\FuseCP.Providers.OS.Windows2022.csproj" />
 		<ProjectReference Include="..\FuseCP.Providers.Web.IIs100\FuseCP.Providers.Web.IIs100.csproj" />
 		<ProjectReference Include="..\FuseCP.Providers.Web.WebDav\FuseCP.Providers.Web.WebDav.csproj" />
-		<ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+		<ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
 	</ItemGroup>
 </Project>
 

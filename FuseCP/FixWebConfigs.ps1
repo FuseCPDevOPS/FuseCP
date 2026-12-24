@@ -18,8 +18,8 @@ if (-not (Get-Item "$devroot\FuseCP\Sources\FuseCP.WebPortal\Web.config") ) {
 
 #Dev (post merge) files
 [xml]$devPortal = Get-Content -Path "$devroot\FuseCP\Sources\FuseCP.WebPortal\Web.config"
-[xml]$devEnterprise = Get-Content -Path "$devroot\FuseCP\Sources\FuseCP.EnterpriseServer\Web.config"
-[xml]$devServer = Get-Content -Path "$devroot\FuseCP\Sources\FuseCP.Server\Web.config"
+[xml]$devEnterprise = Get-Content -Path "$devroot\FuseCP\Sources\FuseCP.Core\Web.config"
+[xml]$devServer = Get-Content -Path "$devroot\FuseCP\Sources\FuseCP.Agent\Web.config"
 
 # Portal Web Config - session validation key
 $SolidPortal.configuration.appSettings.add | ForEach { if ( $_.key -eq "SessionValidationKey" ) {$hold = $_.value } }
@@ -31,15 +31,15 @@ $SolidEnterprise.configuration.appSettings.add | ForEach { if ( $_.key -eq "Fuse
 $devEnterprise.configuration.appSettings.add | ForEach { if ( $_.key -eq "FuseCP.CryptoKey" ) { $_.value = $hold } }
 
 # Server WebConfig - server password
-$devServer.configuration.'FuseCP.server'.security.password.value = $SolidServer.configuration.'FuseCP.server'.security.password.value
+$devServer.configuration.'FuseCP.agent'.security.password.value = $SolidServer.configuration.'FuseCP.agent'.security.password.value
 
 # backup existing files w/ timestamp just in case of overwrite, so they can be restored if something really goes wrong
 $t = get-date -format "yyyyMMddhhmss"
 Rename-Item "$devroot\FuseCP\Sources\FuseCP.WebPortal\Web.config"        "$devroot\FuseCP\Sources\FuseCP.WebPortal\Web.config-Git-$t"
-Rename-Item "$devroot\FuseCP\Sources\FuseCP.EnterpriseServer\Web.config" "$devroot\FuseCP\Sources\FuseCP.EnterpriseServer\Web.config-Git-$t"
-Rename-Item "$devroot\FuseCP\Sources\FuseCP.Server\Web.config"           "$devroot\FuseCP\Sources\FuseCP.Server\Web.config-Git-$t"
+Rename-Item "$devroot\FuseCP\Sources\FuseCP.Core\Web.config" "$devroot\FuseCP\Sources\FuseCP.Core\Web.config-Git-$t"
+Rename-Item "$devroot\FuseCP\Sources\FuseCP.Agent\Web.config"           "$devroot\FuseCP\Sources\FuseCP.Agent\Web.config-Git-$t"
 
 # write out new configs
 $devPortal.save("$devroot\FuseCP\Sources\FuseCP.WebPortal\Web.config")
-$devEnterprise.save("$devroot\FuseCP\Sources\FuseCP.EnterpriseServer\Web.config")
-$devServer.Save("$devroot\FuseCP\Sources\FuseCP.Server\Web.config")
+$devEnterprise.save("$devroot\FuseCP\Sources\FuseCP.Core\Web.config")
+$devServer.Save("$devroot\FuseCP\Sources\FuseCP.Agent\Web.config")

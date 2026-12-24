@@ -39,7 +39,7 @@ Imports System.Diagnostics
 Imports System.Runtime.Versioning
 Imports Microsoft.Win32
 Imports FuseCP.Providers.Utils
-Imports FuseCP.Server.Utils
+Imports FuseCP.Agent.Utils
 
 <SupportedOSPlatform("windows")>
 Public Class Merak10

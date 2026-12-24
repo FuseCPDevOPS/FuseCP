@@ -19,7 +19,7 @@ using System.Text;
 using System.Globalization;
 using System.Web;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal
 {

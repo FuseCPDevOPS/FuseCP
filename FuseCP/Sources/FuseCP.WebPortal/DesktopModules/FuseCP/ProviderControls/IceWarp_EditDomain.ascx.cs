@@ -18,7 +18,7 @@ using System;
 ﻿using System.Collections.Specialized;
 ﻿using System.Linq;
 ﻿using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Mail;
 
 namespace FuseCP.Portal.ProviderControls

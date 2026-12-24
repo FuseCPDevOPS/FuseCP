@@ -12,7 +12,7 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Mono.Unix.Native;
 
@@ -120,13 +120,13 @@ public class LinuxServerCertificateSignerSetupTests
 		string root = CreateFixture();
 		string fuseCp = Path.Combine(root, "etc", "fusecp");
 		string systemd = Path.Combine(root, "etc", "systemd", "system");
-		string enterpriseUnit = "fusecp-enterprise.service";
+		string enterpriseUnit = "fusecp-core.service";
 		string enterpriseUnitFile = Path.Combine(systemd, enterpriseUnit);
 		string signerUnit = Path.Combine(root, "usr", "lib", "systemd", "system", "fusecp-certificate-signer.service");
 		Directory.CreateDirectory(systemd);
 		Directory.CreateDirectory(Path.GetDirectoryName(signerUnit));
 		Directory.CreateDirectory(Path.Combine(fuseCp, "certificate-authority"));
-		File.WriteAllText(enterpriseUnitFile, "[Service]\nUser=fusecp-enterprise\n");
+		File.WriteAllText(enterpriseUnitFile, "[Service]\nUser=fusecp-core\n");
 		File.WriteAllText(signerUnit, "[Service]\n");
 		var paths = new LinuxServerCertificateSignerSetupPaths(fuseCp, systemd, signerUnit);
 		var commands = new FakeCommandRunner(enterpriseUnitFile);
@@ -150,11 +150,11 @@ public class LinuxServerCertificateSignerSetupTests
 	public void ParseProvisionRequestAcceptsValidContract()
 	{
 		byte[] password = RandomNumberGenerator.GetBytes(48);
-		string request = $"{{\"processUnit\":\"fusecp-enterpriseserver.service\",\"passphraseBase64\":\"{Convert.ToBase64String(password)}\"}}";
+		string request = $"{{\"processUnit\":\"fusecp-core.service\",\"passphraseBase64\":\"{Convert.ToBase64String(password)}\"}}";
 		try
 		{
 			(string processUnit, byte[] parsed) = LinuxServerCertificateSignerSetup.ParseProvisionRequest(request);
-			Assert.AreEqual("fusecp-enterpriseserver.service", processUnit);
+			Assert.AreEqual("fusecp-core.service", processUnit);
 			CollectionAssert.AreEqual(password, parsed);
 			CryptographicOperations.ZeroMemory(parsed);
 		}
@@ -214,7 +214,7 @@ public class LinuxServerCertificateSignerSetupTests
 		var prompts = new List<string>();
 		var output = new List<string>();
 		LinuxCertificateSignerSetup.OfferGuidedSignerStart(
-			"fusecp-enterpriseserver.service",
+			"fusecp-core.service",
 			runSystemctl: commands.Run,
 			queryActiveState: unit => "active",
 			delay: _ => { },
@@ -227,13 +227,13 @@ public class LinuxServerCertificateSignerSetupTests
 
 		CollectionAssert.AreEqual(new[]
 		{
-			"restart fusecp-enterpriseserver.service",
+			"restart fusecp-core.service",
 			"enable --now fusecp-certificate-signer.service"
 		}, commands.Calls.Select(call => string.Join(" ", call)).ToArray());
-		StringAssert.Contains(prompts.Single(), "fusecp-enterpriseserver.service");
+		StringAssert.Contains(prompts.Single(), "fusecp-core.service");
 		StringAssert.Contains(prompts.Single(), "fusecp-certificate-signer.service");
 		Assert.IsTrue(output.Any(line => line.StartsWith(
-			"Restarted 'fusecp-enterpriseserver.service' and enabled+started 'fusecp-certificate-signer.service'.",
+			"Restarted 'fusecp-core.service' and enabled+started 'fusecp-certificate-signer.service'.",
 			StringComparison.Ordinal)));
 		Assert.IsFalse(output.Any(line => line.Contains("warning", StringComparison.OrdinalIgnoreCase)),
 			"No warning is expected when every guided-start step succeeds.");
@@ -246,7 +246,7 @@ public class LinuxServerCertificateSignerSetupTests
 		var commands = new RecordingSystemctl();
 		var output = new List<string>();
 		LinuxCertificateSignerSetup.OfferGuidedSignerStart(
-			"fusecp-enterpriseserver.service",
+			"fusecp-core.service",
 			runSystemctl: commands.Run,
 			queryActiveState: unit => throw new InvalidOperationException("Declined guidance must not poll units."),
 			delay: _ => { },
@@ -255,7 +255,7 @@ public class LinuxServerCertificateSignerSetupTests
 
 		Assert.AreEqual(0, commands.Calls.Count);
 		string transcript = string.Join(Environment.NewLine, output);
-		StringAssert.Contains(transcript, "systemctl restart fusecp-enterpriseserver.service");
+		StringAssert.Contains(transcript, "systemctl restart fusecp-core.service");
 		StringAssert.Contains(transcript, "systemctl enable --now fusecp-certificate-signer.service");
 	}
 
@@ -264,11 +264,11 @@ public class LinuxServerCertificateSignerSetupTests
 	public void GuidedSignerStartRestartFailureDoesNotBlockSignerStart()
 	{
 		var commands = new RecordingSystemctl();
-		commands.Failures["restart fusecp-enterpriseserver.service"] =
+		commands.Failures["restart fusecp-core.service"] =
 			new InvalidOperationException("transaction was not allowed");
 		var output = new List<string>();
 		LinuxCertificateSignerSetup.OfferGuidedSignerStart(
-			"fusecp-enterpriseserver.service",
+			"fusecp-core.service",
 			runSystemctl: commands.Run,
 			queryActiveState: unit => "active",
 			delay: _ => { },
@@ -278,9 +278,9 @@ public class LinuxServerCertificateSignerSetupTests
 		CollectionAssert.Contains(commands.Calls.Select(call => string.Join(" ", call)).ToArray(),
 			"enable --now fusecp-certificate-signer.service");
 		string transcript = string.Join(Environment.NewLine, output);
-		StringAssert.Contains(transcript, "warning: restarting 'fusecp-enterpriseserver.service' failed");
+		StringAssert.Contains(transcript, "warning: restarting 'fusecp-core.service' failed");
 		StringAssert.Contains(transcript,
-			"The signer 'fusecp-certificate-signer.service' is enabled and running, but 'fusecp-enterpriseserver.service' still needs the restart above to use it.");
+			"The signer 'fusecp-certificate-signer.service' is enabled and running, but 'fusecp-core.service' still needs the restart above to use it.");
 		Assert.IsFalse(output.Any(line => line.StartsWith("Restarted ", StringComparison.Ordinal)),
 			"A failed Enterprise restart must not be reported as success.");
 	}
@@ -292,7 +292,7 @@ public class LinuxServerCertificateSignerSetupTests
 		var commands = new RecordingSystemctl();
 		var output = new List<string>();
 		LinuxCertificateSignerSetup.OfferGuidedSignerStart(
-			"fusecp-enterpriseserver.service",
+			"fusecp-core.service",
 			runSystemctl: commands.Run,
 			queryActiveState: unit => unit == "fusecp-certificate-signer.service" ? "failed" : "active",
 			delay: _ => { },
@@ -371,8 +371,8 @@ public class LinuxServerCertificateSignerSetupTests
 			if (executable == "systemctl" && arguments.Contains("--property=FragmentPath"))
 				return Success(_enterpriseUnitFile);
 			if (executable == "systemctl" && arguments.Contains("--property=User"))
-				return Success("fusecp-enterprise");
-			if (executable == "id" && arguments.Contains("fusecp-enterprise"))
+				return Success("fusecp-core");
+			if (executable == "id" && arguments.Contains("fusecp-core"))
 				return Success("1001");
 			if (executable == "id" && arguments.Contains("fusecp-certificate-signer"))
 				return Success("1002");

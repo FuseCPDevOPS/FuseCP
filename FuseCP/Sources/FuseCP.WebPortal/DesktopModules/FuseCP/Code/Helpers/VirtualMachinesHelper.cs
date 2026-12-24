@@ -13,11 +13,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Virtualization;
 using System.Web;
 using System;
-using FuseCP.EnterpriseServer.Client;
+using FuseCP.Core.Client;
 
 namespace FuseCP.Portal
 {

@@ -39,30 +39,38 @@ namespace FuseCP.Providers.OS
 
     public class TunnelService
     {
+        // Transitional vocabulary: peers may still run pre-rename assemblies and send
+        // pre-rename caller types / serialized type names over the tunnel. Resolve both
+        // vocabularies while mixed-version windows are supported; remove the legacy
+        // aliases after one release cycle.
+        const string LegacyCoreAssembly = "FuseCP.EnterpriseServer";
+        const string LegacyAgentAssembly = "FuseCP.Server";
+
         public bool IsServerLoaded => AppDomain.CurrentDomain.GetAssemblies()
-            .Any(a => a.GetName().Name == "FuseCP.Server");
+            .Any(a => a.GetName().Name == "FuseCP.Agent" || a.GetName().Name == LegacyAgentAssembly);
         public bool IsEnterpriseServerLoaded => AppDomain.CurrentDomain.GetAssemblies()
-            .Any(a => a.GetName().Name == "FuseCP.EnterpriseServer");
+            .Any(a => a.GetName().Name == "FuseCP.Core" || a.GetName().Name == LegacyCoreAssembly);
         public bool IsPortalLoaded => AppDomain.CurrentDomain.GetAssemblies()
             .Any(a => a.GetName().Name == "FuseCP.WebPortal");
 
         public ServerTunnelServiceBase ServerService => AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => a.GetName().Name == "FuseCP.Server")
+            .Where(a => a.GetName().Name == "FuseCP.Agent" || a.GetName().Name == LegacyAgentAssembly)
             .SelectMany(a => a.GetCustomAttributes(typeof(TunnelServiceAttribute), false))
             .OfType<TunnelServiceAttribute>()
             .Select(a => (ServerTunnelServiceBase)a.Instance)
             .FirstOrDefault();
 
         public EnterpriseServerTunnelServiceBase EnterpriseServerService => AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => a.GetName().Name == "FuseCP.EnterpriseServer")
+            .Where(a => a.GetName().Name == "FuseCP.Core" || a.GetName().Name == LegacyCoreAssembly)
             .SelectMany(a => a.GetCustomAttributes(typeof(TunnelServiceAttribute), false))
             .OfType<TunnelServiceAttribute>()
             .Select(a => (EnterpriseServerTunnelServiceBase)a.Instance)
             .FirstOrDefault();
 
         public string CallerType { get; set; } = null;
-        public virtual TunnelService Service => CallerType.StartsWith("FuseCP.EnterpriseServer.Client") ?
-            EnterpriseServerService : (CallerType.StartsWith("FuseCP.Server.Client") ?
+        public virtual TunnelService Service =>
+            CallerType.StartsWith("FuseCP.Core.Client") || CallerType.StartsWith(LegacyCoreAssembly + ".Client") ?
+            EnterpriseServerService : (CallerType.StartsWith("FuseCP.Agent.Client") || CallerType.StartsWith(LegacyAgentAssembly + ".Client") ?
             ServerService : throw new Exception("Invalid caller type"));
 
         public virtual string CryptoKey => "";
@@ -74,8 +82,48 @@ namespace FuseCP.Providers.OS
 
         public virtual byte[] DecryptData(ArraySegment<byte> secret) => new Cryptor(CryptoKey).Decrypt(secret);
 
+        // Dual-resolve serialized type names across the rename boundary: a peer on the
+        // old vocabulary sends "FuseCP.EnterpriseServer.X, FuseCP.EnterpriseServer.Code"
+        // which must resolve against the renamed assemblies (and vice versa).
+        static Type ResolveTypeName(string typeName)
+        {
+            var type = Type.GetType(typeName);
+            if (type != null) return type;
+            if (typeName == null) return null;
+
+            foreach (var pair in LegacyTypeMaps)
+            {
+                if (typeName.Contains(pair[0], StringComparison.Ordinal))
+                {
+                    type = Type.GetType(typeName.Replace(pair[0], pair[1], StringComparison.Ordinal));
+                    if (type != null) return type;
+                }
+            }
+            foreach (var pair in ReverseLegacyTypeMaps)
+            {
+                if (typeName.Contains(pair[0], StringComparison.Ordinal))
+                {
+                    type = Type.GetType(typeName.Replace(pair[0], pair[1], StringComparison.Ordinal));
+                    if (type != null) return type;
+                }
+            }
+            return null;
+        }
+
+        // order matters: longer/more-specific mappings first
+        static readonly string[][] LegacyTypeMaps = new[]
+        {
+            new[] { "FuseCP.EnterpriseServer.", "FuseCP.Core." },
+            new[] { "FuseCP.Server.", "FuseCP.Agent." },
+        };
+        static readonly string[][] ReverseLegacyTypeMaps = new[]
+        {
+            new[] { "FuseCP.Core.", "FuseCP.EnterpriseServer." },
+            new[] { "FuseCP.Agent.", "FuseCP.Server." },
+        };
+
         Type[] TypesFromNames(IEnumerable<string> types) => types
-            .Select(type => type != null ? Type.GetType(type) : null)
+            .Select(type => type != null ? ResolveTypeName(type) : null)
             .ToArray();
 
         IEnumerable<string> ReadStrings(BinaryReader reader)

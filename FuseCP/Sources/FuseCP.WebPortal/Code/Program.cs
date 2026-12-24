@@ -55,7 +55,7 @@ public class Program
 
 			if (embeddedEnterprise != null)
 			{
-				var initializer = embeddedEnterprise.GetType("FuseCP.EnterpriseServer.Code.Initializer");
+				var initializer = embeddedEnterprise.GetType("FuseCP.Core.Code.Initializer");
 				var init = initializer.GetMethod("Init");
 				init?.Invoke(null, new[] { builder.Services });
 			}
@@ -86,12 +86,12 @@ public class Program
 	{
 		try
 		{
-			return Assembly.Load("FuseCP.EnterpriseServer");
+			return Assembly.Load("FuseCP.Core");
 		}
 		catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
 		{
-			// Fall back to explicit probe paths for split Portal/EnterpriseServer layouts.
-			System.Diagnostics.Trace.TraceWarning("Could not load 'FuseCP.EnterpriseServer' assembly directly. Reason: {0}", ex.Message);
+			// Fall back to explicit probe paths for split Portal/Core layouts.
+			System.Diagnostics.Trace.TraceWarning("Could not load 'FuseCP.Core' assembly directly. Reason: {0}", ex.Message);
 		}
 
 		var probePaths = (Configuration.ProbingPaths ?? string.Empty)
@@ -106,7 +106,7 @@ public class Program
 				var basePath = Path.IsPathRooted(probePath)
 					? probePath
 					: Path.GetFullPath(Path.Join(AppContext.BaseDirectory, probePath));
-				var candidate = Path.Join(basePath, "FuseCP.EnterpriseServer.dll");
+				var candidate = Path.Join(basePath, "FuseCP.Core.dll");
 				if (!File.Exists(candidate)) continue;
 
 				return AssemblyLoadContext.Default.LoadFromAssemblyPath(candidate);
@@ -114,7 +114,7 @@ public class Program
 			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
 			{
 				// Try next configured path.
-				System.Diagnostics.Trace.TraceWarning("Could not probe path '{0}' for 'FuseCP.EnterpriseServer.dll'. Reason: {1}", probePath, ex.Message);
+				System.Diagnostics.Trace.TraceWarning("Could not probe path '{0}' for 'FuseCP.Core.dll'. Reason: {1}", probePath, ex.Message);
 			}
 		}
 

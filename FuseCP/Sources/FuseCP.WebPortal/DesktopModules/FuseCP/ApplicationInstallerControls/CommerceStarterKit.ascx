@@ -1,6 +1,6 @@
 <%@ Control Language="c#" AutoEventWireup="true" %>
 <%@ Implements interface="FuseCP.Portal.IWebInstallerSettings" %>
-<%@ Import namespace="FuseCP.EnterpriseServer" %>
+<%@ Import namespace="FuseCP.Core" %>
 <script language="C#" runat="server">
 		void Page_Load()
 		{

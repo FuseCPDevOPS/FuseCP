@@ -19,7 +19,7 @@ using System.Data;
 using System.Text;
 using System.Web;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.WebPortal;
 using System.Linq;
 

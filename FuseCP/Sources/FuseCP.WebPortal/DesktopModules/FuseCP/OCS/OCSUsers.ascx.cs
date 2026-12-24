@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
-﻿using FuseCP.EnterpriseServer.Base.HostedSolution;
+﻿using FuseCP.Core.Base.HostedSolution;
 ﻿using FuseCP.Providers.Common;
 using FuseCP.Providers.HostedSolution;
 

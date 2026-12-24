@@ -15,7 +15,7 @@
 
 using System;
 using FuseCP.Providers.HostedSolution;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Collections.Generic;
 using System.Text;
 using System.Reflection;

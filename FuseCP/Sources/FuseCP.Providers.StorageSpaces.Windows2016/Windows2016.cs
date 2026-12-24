@@ -29,7 +29,7 @@ using System.Text;
 using Microsoft.Search.Interop;
 using FuseCP.Providers.OS;
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using BaseWindows2016 = FuseCP.Providers.OS.Windows2016;
 //using Scripting;
 

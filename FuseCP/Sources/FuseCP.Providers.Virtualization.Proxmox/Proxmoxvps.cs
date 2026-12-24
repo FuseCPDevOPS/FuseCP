@@ -42,7 +42,7 @@ using FuseCP.Providers;
 using FuseCP.Providers.OS;
 using FuseCP.Providers.HostedSolution.Proxmox;
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 
 using System.Configuration;
 using System.Linq;

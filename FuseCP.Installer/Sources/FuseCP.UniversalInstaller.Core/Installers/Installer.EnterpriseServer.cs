@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using FuseCP.Providers;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.OS;
@@ -34,7 +34,7 @@ namespace FuseCP.UniversalInstaller;
 public abstract partial class Installer
 {
 	public virtual string EnterpriseServerSiteId => $"{FuseCP}EnterpriseServer";
-	public virtual string UnixEnterpriseServerServiceId => "fusecp-enterpriseserver";
+	public virtual string UnixEnterpriseServerServiceId => "fusecp-core";
 	public virtual void InstallEnterpriseServerPrerequisites() { }
 	public virtual void RemoveEnterpriseServerPrerequisites() { }
 	public virtual void CreateEnterpriseServerUser() => CreateUser(Settings.EnterpriseServer);
@@ -124,10 +124,10 @@ public abstract partial class Installer
 			new XAttribute("type", "SwaggerWcf.Configuration.SwaggerWcfSection, SwaggerWcf")));
 		var swaggerwcf = XElement.Parse(@"<swaggerwcf>
 		<settings>
-			<setting name=""InfoDescription"" value=""FuseCP EnterpriseServer Service"" />
+			<setting name=""InfoDescription"" value=""FuseCP Core Service"" />
 			<setting name=""InfoVersion"" value=""2.0.0"" />
 			<setting name=""InfoTermsOfService"" value=""Terms of Service"" />
-			<setting name=""InfoTitle"" value=""FuseCP EnterpriseServer Service"" />
+			<setting name=""InfoTitle"" value=""FuseCP Core Service"" />
 			<setting name=""InfoContactName"" value=""FuseCP"" />
 			<setting name=""InfoContactUrl"" value=""http://fusecp.com/forum"" />
 			<setting name=""InfoContactEmail"" value=""support@fusecp.com"" />
@@ -251,8 +251,8 @@ public abstract partial class Installer
 	{
 		var settings = Settings.EnterpriseServer;
 		var connstr = settings.DbInstallConnectionString;
-		if (settings.DatabaseType == EnterpriseServer.Data.DbType.Sqlite ||
-			settings.DatabaseType == EnterpriseServer.Data.DbType.SqliteFX)
+		if (settings.DatabaseType == global::FuseCP.Core.Data.DbType.Sqlite ||
+			settings.DatabaseType == global::FuseCP.Core.Data.DbType.SqliteFX)
 		{
 			var csb = new ConnectionStringBuilder(connstr);
 			if (csb["Data Source"] != null)
@@ -349,7 +349,7 @@ public abstract partial class Installer
 			settings.DatabaseName = databaseName;
 			settings.DatabaseUser = (csb["Uid"] ?? csb["User Id"]) as string;
 			settings.DatabasePassword = (csb["Pwd"] ?? csb["Password"]) as string;
-			settings.DatabaseType = EnterpriseServer.Data.DbType.SqlServer;
+			settings.DatabaseType = global::FuseCP.Core.Data.DbType.SqlServer;
 		} else
 		{
 			var csb = new ConnectionStringBuilder(cstring);
@@ -358,9 +358,9 @@ public abstract partial class Installer
 			settings.DatabaseName ??= databaseName;
 			settings.DatabaseUser ??= (csb["Uid"] ?? csb["User Id"] ?? csb["User"] ?? csb["Username"]) as string;
 			settings.DatabasePassword ??= (csb["Pwd"] ?? csb["Password"]) as string;
-			settings.DatabaseType = (EnterpriseServer.Data.DbType)Enum.Parse(typeof(EnterpriseServer.Data.DbType), (csb["DbType"] ?? "SqlServer") as string, true);
-			if (settings.DatabaseType == EnterpriseServer.Data.DbType.Sqlite ||
-				settings.DatabaseType == EnterpriseServer.Data.DbType.SqliteFX)
+			settings.DatabaseType = (global::FuseCP.Core.Data.DbType)Enum.Parse(typeof(global::FuseCP.Core.Data.DbType), (csb["DbType"] ?? "SqlServer") as string, true);
+			if (settings.DatabaseType == global::FuseCP.Core.Data.DbType.Sqlite ||
+				settings.DatabaseType == global::FuseCP.Core.Data.DbType.SqliteFX)
 			{
 				if (csb["Data Source"] != null)
 				{
@@ -428,13 +428,13 @@ public abstract partial class Installer
 	public virtual void InstallEnterpriseServerWebsite()
 	{
 		var web = Settings.EnterpriseServer.InstallPath;
-		var dll = Path.Combine(web, "bin_dotnet", "FuseCP.EnterpriseServer.dll");
+		var dll = Path.Combine(web, "bin_dotnet", "FuseCP.Core.dll");
 		InstallWebsite(EnterpriseServerSiteId,
 			web,
 			Settings.EnterpriseServer,
 			FuseCPUnixGroup,
 			dll,
-			"FuseCP.EnterpriseServer service, the EnterpriseServer for the FuseCP control panel.",
+			"FuseCP.Core service, the EnterpriseServer for the FuseCP control panel.",
 			UnixEnterpriseServerServiceId);
 	}
 
@@ -494,7 +494,7 @@ public abstract partial class Installer
 
 		string server, user, password;
 		bool windowsAuthentication, trustCertificate;
-		EnterpriseServer.Data.DbType dbtype;
+		global::FuseCP.Core.Data.DbType dbtype;
 		ParseConnectionString(cstring?.Attribute("value")?.Value, out dbtype, out server, out user, out password, out windowsAuthentication,
 			out trustCertificate);
 

@@ -42,16 +42,19 @@ namespace FuseCP.UniversalInstaller.WinForms
 			get
 			{
 				var installerPath = Settings.InstallPath;
+				// Probe the renamed Core folder plus legacy pre-rename folders so
+				// embedded mode is offered for upgrades from beta installations.
 				var webClientsPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.EnterpriseServerFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
-				var webClientsAltPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.EnterpriseServerAltFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
-				return File.Exists(webClientsPath) || File.Exists(webClientsAltPath);
+				var webClientsLegacyPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.LegacyEnterpriseServerFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
+				var webClientsAltPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.LegacyEnterpriseServerAltFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
+				return File.Exists(webClientsPath) || File.Exists(webClientsLegacyPath) || File.Exists(webClientsAltPath);
 			}
 		}
 		protected override void InitializePageInternal()
 		{
 			base.InitializePageInternal();
-			Text = "Enterprise Server URL";
-			Description = "Enter the Enterprise Server URL";
+			Text = "Core Server URL";
+			Description = "Enter the FuseCP Core URL";
 
 			if (Installer.Current.Settings.Installer.Action == SetupActions.Setup)
 			{
@@ -119,7 +122,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			Settings.EnterpriseServerPath = path;
 			if (Settings.EmbedEnterpriseServer)
 			{
-				Settings.EnterpriseServerUrl = "assembly://FuseCP.EnterpriseServer";
+				Settings.EnterpriseServerUrl = "assembly://FuseCP.Core";
 			}
 			else
 			{
@@ -189,7 +192,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 						return false;
 					}
 					else if (!File.Exists(Path.Combine(entservpath, "web.config")) ||
-						!File.Exists(Path.Combine(entservpath, "bin", "FuseCP.EnterpriseServer.dll")))
+						!File.Exists(Path.Combine(entservpath, "bin", "FuseCP.Core.dll")))
 					{
 						ShowWarning("There is no Enterprise Server installation in the specified path");
 						return false;
@@ -283,7 +286,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			if (chkBoxEmbed.Checked) {
 				oldUrl = txtURL.Text;
 				if (oldUrl.StartsWith("assembly://")) oldUrl = null;
-				txtURL.Text = "assembly://FuseCP.EnterpriseServer";
+				txtURL.Text = "assembly://FuseCP.Core";
 				if (string.IsNullOrEmpty(txtPath.Text) && DefaultEntServerPath != null)
 				{
 					txtPath.Text = DefaultEntServerPath;

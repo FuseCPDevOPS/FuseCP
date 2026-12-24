@@ -12,7 +12,7 @@ if (!(Test-Path -LiteralPath $sevenZip -PathType Leaf)) {
 }
 
 $portalArchive = Join-Path $assets 'FuseCP-Portal.7z'
-$enterpriseArchive = Join-Path $assets 'FuseCP-EnterpriseServer.7z'
+$enterpriseArchive = Join-Path $assets 'FuseCP-Core.7z'
 $setupArchive = Join-Path $assets 'Setup2.dll.7z'
 foreach ($archive in @($portalArchive, $enterpriseArchive, $setupArchive)) {
     if (!(Test-Path -LiteralPath $archive -PathType Leaf) -or (Get-Item -LiteralPath $archive).Length -eq 0) {
@@ -65,8 +65,8 @@ try {
         'bin\FuseCP.WebPortal.runtimeconfig.json',
         'Web.config',
         'appsettings.json',
-        'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.dll',
-        'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.runtimeconfig.json',
+        'EmbeddedEnterprise\bin\FuseCP.Core.dll',
+        'EmbeddedEnterprise\bin\FuseCP.Core.runtimeconfig.json',
         'EmbeddedEnterprise\bin\Web.config',
         'EmbeddedEnterprise\bin\appsettings.json',
         'EmbeddedEnterprise\Web.config',
@@ -80,7 +80,7 @@ try {
 
     foreach ($runtimeConfig in @(
         (Join-Path $portalRoot 'bin\FuseCP.WebPortal.runtimeconfig.json'),
-        (Join-Path $embeddedRoot 'bin\FuseCP.EnterpriseServer.runtimeconfig.json')
+        (Join-Path $embeddedRoot 'bin\FuseCP.Core.runtimeconfig.json')
     )) {
         $runtime = Get-Content -LiteralPath $runtimeConfig -Raw | ConvertFrom-Json
         if ($runtime.runtimeOptions.tfm -ne 'net10.0') {
@@ -89,7 +89,7 @@ try {
     }
 
     Assert-IisHost -ConfigPath (Join-Path $portalRoot 'Web.config') -AssemblyPath (Join-Path $portalRoot 'bin\FuseCP.WebPortal.dll')
-    Assert-IisHost -ConfigPath (Join-Path $embeddedRoot 'bin\Web.config') -AssemblyPath (Join-Path $embeddedRoot 'bin\FuseCP.EnterpriseServer.dll')
+    Assert-IisHost -ConfigPath (Join-Path $embeddedRoot 'bin\Web.config') -AssemblyPath (Join-Path $embeddedRoot 'bin\FuseCP.Core.dll')
 
     if (Test-Path -LiteralPath $output) {
         Remove-Item -LiteralPath $output -Force

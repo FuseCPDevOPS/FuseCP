@@ -22,7 +22,7 @@ using System.Text;
 using System.Runtime.Versioning;
 
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using FuseCP.Providers.Utils.LogParser;
 using Microsoft.Win32;
 using System.Linq;

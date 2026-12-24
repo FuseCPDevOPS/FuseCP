@@ -15,7 +15,7 @@
 
 ## Files Changed (Functional Scope)
 
-- `FuseCP/Sources/FuseCP.EnterpriseServer.Code/Common/MailHelper.cs`
+- `FuseCP/Sources/FuseCP.Core.Code/Common/MailHelper.cs`
 - `FuseCP/Sources/FuseCP.WebPortal/Code/PortalUtils.cs`
 - `FuseCP/Sources/FuseCP.Web.Services/FuseCP.Web.Services.csproj`
 - `FuseCP/Sources/CPCC/CPCC.csproj`

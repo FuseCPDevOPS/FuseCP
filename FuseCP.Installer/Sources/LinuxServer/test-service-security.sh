@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$(id -u)" -ne 0 ] || [ "$#" -ne 1 ] || [ ! -x "$1" ]; then
-    echo "Run as root with the published FuseCP.Server executable as the only argument." >&2
+    echo "Run as root with the published FuseCP.Agent executable as the only argument." >&2
     exit 2
 fi
 
@@ -84,13 +84,13 @@ printf 'fixture\n' > "$fixture/target.pfx"
 chmod 600 "$fixture/target.pfx"
 ln -s "$fixture/target.pfx" "$fixture/certificate.pfx"
 expect_failure "$fixture" "not a symbolic link" \
-    Server__Password=fixture ASPNETCORE_URLS=https://example.test:39093 \
+    Agent__Password=fixture ASPNETCORE_URLS=https://example.test:39093 \
     ServerCertificate__File="$fixture/certificate.pfx" ServerCertificate__Password=fixture
 
 rm "$fixture/certificate.pfx"
 chmod 644 "$fixture/target.pfx"
 expect_failure "$fixture" "has unsafe permissions or hard links" \
-    Server__Password=fixture ASPNETCORE_URLS=https://example.test:39093 \
+    Agent__Password=fixture ASPNETCORE_URLS=https://example.test:39093 \
     ServerCertificate__File="$fixture/target.pfx" ServerCertificate__Password=fixture
 
 echo "Linux Server file security checks passed."

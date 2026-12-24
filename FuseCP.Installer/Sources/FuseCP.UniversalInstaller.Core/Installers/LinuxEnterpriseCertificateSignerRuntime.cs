@@ -86,7 +86,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 	}
 
 	public static string CurrentAssembly(string runtimeRoot = RuntimeRoot) =>
-		Path.Combine(Normalize(runtimeRoot), "current", "FuseCP.EnterpriseServer.dll");
+		Path.Combine(Normalize(runtimeRoot), "current", "FuseCP.Core.dll");
 
 	public static string CurrentRecoveryAssembly(string runtimeRoot = RecoveryRuntimeRoot) =>
 		Path.Combine(Normalize(runtimeRoot), "current", "FuseCP.Installer.dll");
@@ -671,10 +671,10 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 				"Mono.Posix.dll", "Mono.Unix.dll", "libMono.Unix.so" }
 			: new[]
 		{
-			"FuseCP.EnterpriseServer.dll",
-			"FuseCP.EnterpriseServer.Code.dll",
-			"FuseCP.EnterpriseServer.deps.json",
-			"FuseCP.EnterpriseServer.runtimeconfig.json"
+			"FuseCP.Core.dll",
+			"FuseCP.Core.Code.dll",
+			"FuseCP.Core.deps.json",
+			"FuseCP.Core.runtimeconfig.json"
 		};
 		foreach (string name in names)
 			if (!File.Exists(Path.Combine(stage, name)))
@@ -800,8 +800,8 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 		name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
 		name.EndsWith(".so", StringComparison.Ordinal) ||
 		IsVersionedSharedObject(name) ||
-		name.Equals("FuseCP.EnterpriseServer.deps.json", StringComparison.Ordinal) ||
-		name.Equals("FuseCP.EnterpriseServer.runtimeconfig.json", StringComparison.Ordinal);
+		name.Equals("FuseCP.Core.deps.json", StringComparison.Ordinal) ||
+		name.Equals("FuseCP.Core.runtimeconfig.json", StringComparison.Ordinal);
 
 	private static bool IsVersionedSharedObject(string name)
 	{

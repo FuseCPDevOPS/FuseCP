@@ -19,7 +19,7 @@ using System.Linq;
 using System.Text;
 using System.Collections.Generic;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.HostedSolution;
 
 namespace FuseCP.Portal.ExchangeServer

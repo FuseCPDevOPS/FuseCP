@@ -52,10 +52,10 @@ namespace FuseCP.Portal.VPSForPC
                 return;
             }
 
-            AdminOptionsPanel.Visible = (PanelSecurity.EffectiveUser.Role == FuseCP.EnterpriseServer.UserRole.Administrator);
+            AdminOptionsPanel.Visible = (PanelSecurity.EffectiveUser.Role == FuseCP.Core.UserRole.Administrator);
             
             //// load export settings
-            //if (PanelSecurity.EffectiveUser.Role == FuseCP.EnterpriseServer.UserRole.Administrator)
+            //if (PanelSecurity.EffectiveUser.Role == FuseCP.Core.UserRole.Administrator)
             //{
             //    txtExportPath.Text = ES.Services.VPSPC.GetDefaultExportPath(PanelRequest.ItemID);
             //}

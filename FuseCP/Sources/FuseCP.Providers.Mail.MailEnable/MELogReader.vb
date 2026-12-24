@@ -37,7 +37,7 @@ Imports System.Diagnostics
 Imports Microsoft.Win32
 Imports FuseCP.Providers.Utils
 Imports FuseCP.Providers.Utils.LogParser
-Imports FuseCP.Server.Utils
+Imports FuseCP.Agent.Utils
 
 Public Class MELogReader
 	Inherits Utils.LogParser.LogReader

@@ -29,8 +29,8 @@ Host project:
 
 Direct project references:
 - `FuseCP/Sources/CPCC/CPCC.csproj`
-- `FuseCP/Sources/FuseCP.EnterpriseServer.Base/FuseCP.EnterpriseServer.Base.csproj`
-- `FuseCP/Sources/FuseCP.EnterpriseServer/WebServices/FuseCP.Build/FuseCP.EnterpriseServer.Client.csproj`
+- `FuseCP/Sources/FuseCP.Core.Base/FuseCP.Core.Base.csproj`
+- `FuseCP/Sources/FuseCP.Core/WebServices/FuseCP.Build/FuseCP.Core.Client.csproj`
 - `FuseCP/Sources/FuseCP.Providers.Base/FuseCP.Providers.Base.csproj`
 - `FuseCP/Sources/FuseCP.Web.Clients/FuseCP.Web.Clients.csproj`
 - `FuseCP/Sources/FuseCP.Web.Services/FuseCP.Web.Services.csproj`
@@ -44,15 +44,15 @@ Work items:
 ### Phase 2: EnterpriseServer Track
 
 Host project:
-- `FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj`
+- `FuseCP/Sources/FuseCP.Core/FuseCP.Core.csproj`
 
 Direct project references:
 - `FuseCP/Sources/FuseCP.Build/FuseCP.Build.csproj`
-- `FuseCP/Sources/FuseCP.EnterpriseServer.Base/FuseCP.EnterpriseServer.Base.csproj`
-- `FuseCP/Sources/FuseCP.EnterpriseServer.Code/FuseCP.EnterpriseServer.Code.csproj`
-- `FuseCP/Sources/FuseCP.EnterpriseServer.Data/FuseCP.EnterpriseServer.Data.csproj`
+- `FuseCP/Sources/FuseCP.Core.Base/FuseCP.Core.Base.csproj`
+- `FuseCP/Sources/FuseCP.Core.Code/FuseCP.Core.Code.csproj`
+- `FuseCP/Sources/FuseCP.Core.Data/FuseCP.Core.Data.csproj`
 - `FuseCP/Sources/FuseCP.Providers.Base/FuseCP.Providers.Base.csproj`
-- `FuseCP/Sources/FuseCP.Server/WebServices/FuseCP.Build/FuseCP.Server.Client.csproj`
+- `FuseCP/Sources/FuseCP.Agent/WebServices/FuseCP.Build/FuseCP.Agent.Client.csproj`
 - `FuseCP/Sources/FuseCP.Web.Clients/FuseCP.Web.Clients.csproj`
 - `FuseCP/Sources/FuseCP.Web.Services/FuseCP.Web.Services.csproj`
 
@@ -79,7 +79,7 @@ Report source:
 Summary:
 - `FuseCP.WebPortal` dual-targets `net10.0;net48` with conditional package sets for WebForms compatibility on net10 and legacy optimization/toolkit stack on net48.
 - `CPCC` dual-targets and still has split package behavior (`EstrellasDeEsperanza.WebFormsForCore.Web` on non-net48).
-- `FuseCP.EnterpriseServer.Base` and `FuseCP.Providers.Base` remain `netstandard2.0` and are shared dependencies.
+- `FuseCP.Core.Base` and `FuseCP.Providers.Base` remain `netstandard2.0` and are shared dependencies.
 - `FuseCP.Web.Services` and `FuseCP.Web.Clients` already contain net10-specific CoreWCF/ServiceModel package paths.
 
 Direction update (2026-03-13):
@@ -100,7 +100,7 @@ First net10 build output highlights:
 Remediation result (2026-03-12):
 - Updated `MailKit`/`MimeKit` to `4.15.1` in:
 	- `FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj`
-	- `FuseCP/Sources/FuseCP.EnterpriseServer.Code/FuseCP.EnterpriseServer.Code.csproj`
+	- `FuseCP/Sources/FuseCP.Core.Code/FuseCP.Core.Code.csproj`
 	- `FuseCP/Sources/Tools/FuseCP.Import.Enterprise/FuseCP.Import.Enterprise.csproj`
 - Removed duplicate `ResourceGroup.MsSQL2025` entry from:
 	- `FuseCP/Sources/FuseCP.WebPortal/App_GlobalResources/FuseCP_SharedResources.ascx.resx`
@@ -124,17 +124,17 @@ Remediation result (2026-03-12):
 - Ran focused build validation for `FuseCP/Sources/FuseCP.Providers.HostedSolution/FuseCP.Providers.HostedSolution.csproj` on `net10.0-windows`.
 - Confirmed blocker: generated CRM proxy (`CRMProxy.cs`) depends on legacy `System.Web.Services.Protocols` APIs (`System.Web.Services.*` namespace), which are not directly available through supported modern package references for .NET 10.
 - Result: HostedSolution remains blocked on CRM SOAP proxy modernization strategy (regenerate/replace proxy stack or isolate legacy path) before TASK-016 can be marked complete.
-- Implemented CRM decommission baseline in data seeds by removing CRM providers, quotas, and resource groups from `FuseCP.EnterpriseServer.Data` configuration seeds (including `Configuration/Sources` mirrors).
+- Implemented CRM decommission baseline in data seeds by removing CRM providers, quotas, and resource groups from `FuseCP.Core.Data` configuration seeds (including `Configuration/Sources` mirrors).
 - Kept CRM retirement/removal logic in `FuseCP/Database/update_db.sql` for legacy upgrades.
-- Removed remaining CRM seed references from install scripts and migration install mirrors (`FuseCP/Database/install.*.sql`, `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/*/install*.sql`) so fresh installs no longer provision CRM groups/providers/quotas/report-parameter seeds.
+- Removed remaining CRM seed references from install scripts and migration install mirrors (`FuseCP/Database/install.*.sql`, `FuseCP/Sources/FuseCP.Core.Data/Migrations/*/install*.sql`) so fresh installs no longer provision CRM groups/providers/quotas/report-parameter seeds.
 - Created WebPortal dependency audit artifact at `artifacts/dotnet-migration-webportal-net48-audit.txt` and identified net48-only dead reference groups in net10-only projects.
-- Removed dead net48-only reference blocks from `FuseCP.Web.Services`, `FuseCP.Web.Clients`, and `FuseCP.EnterpriseServer.Client` project files; validated net10 builds for all three projects.
+- Removed dead net48-only reference blocks from `FuseCP.Web.Services`, `FuseCP.Web.Clients`, and `FuseCP.Core.Client` project files; validated net10 builds for all three projects.
 - `FuseCP.Web.Services` still restores transitive `Microsoft.AspNetCore.Server.Kestrel.Core 2.3.0` (NU1904) via dependency graph and remains a targeted dependency-risk follow-up.
 - Confirmed root cause in `obj/project.assets.json`: `CoreWCF.NetTcp`/`CoreWCF.NetFramingBase` currently pull ASP.NET Core `2.3.0` packages (including `Microsoft.AspNetCore.Server.Kestrel.Core`).
 - Added temporary project-level `NU1904` suppression in `FuseCP.Web.Services.csproj` to keep net10 migration validation signal clean while CoreWCF dependency strategy is resolved.
 - Confirmed from NuGet package search that current official `CoreWCF.*` line is `1.8.0`; no newer version currently available to remove the transitive ASP.NET Core `2.3.0` chain.
 - Agreed follow-up: keep current workaround and revisit with structural change when CoreWCF dependency options improve.
-- Removed dead net48/netstandard conditional branches and direct `Microsoft.AspNetCore.Server.Kestrel.Core` package pin from `FuseCP.EnterpriseServer.Code.csproj`; validated `net10.0` build of `FuseCP.EnterpriseServer.Code` and `FuseCP.WebPortal`.
+- Removed dead net48/netstandard conditional branches and direct `Microsoft.AspNetCore.Server.Kestrel.Core` package pin from `FuseCP.Core.Code.csproj`; validated `net10.0` build of `FuseCP.Core.Code` and `FuseCP.WebPortal`.
 - Simplified `FuseCP.WebPortal.csproj` for net10-only execution by removing always-true `!= net48` conditions and unreachable net48 fallback copy path; validated `dotnet build ... -f net10.0` succeeds.
 
 ## Definition of Done (Per Project)

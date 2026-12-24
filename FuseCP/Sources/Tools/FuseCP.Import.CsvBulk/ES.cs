@@ -17,8 +17,8 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Client;
+using FuseCP.Core;
+using FuseCP.Core.Client;
 using FuseCP.Web.Clients;
 
 namespace FuseCP.Import.CsvBulk

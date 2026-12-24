@@ -16,7 +16,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.DirectoryServices;
 
 namespace FuseCP.Import.Enterprise

@@ -15,7 +15,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core.Base.HostedSolution;
 using FuseCP.WebDav.Core.Config.WebConfigSections;
 using FuseCP.WebDavPortal.WebConfigSections;
 

@@ -18,7 +18,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Web.UI.WebControls;
 using FuseCP.Providers.HostedSolution;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal.ExchangeServer
 {
@@ -216,7 +216,7 @@ namespace FuseCP.Portal.ExchangeServer
                 if (account.LevelId > 0 && Cntx.Groups.ContainsKey(ResourceGroups.ServiceLevels))
                 {
                     currentStep = "support service level";
-                    FuseCP.EnterpriseServer.Base.HostedSolution.ServiceLevel serviceLevel = ES.Services.Organizations.GetSupportServiceLevel(account.LevelId);
+                    FuseCP.Core.Base.HostedSolution.ServiceLevel serviceLevel = ES.Services.Organizations.GetSupportServiceLevel(account.LevelId);
 
                     litServiceLevel.Visible = true;
                     litServiceLevel.Text = serviceLevel.LevelName;

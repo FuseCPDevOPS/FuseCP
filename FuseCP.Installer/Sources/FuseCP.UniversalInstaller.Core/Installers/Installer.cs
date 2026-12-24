@@ -17,7 +17,7 @@ using Microsoft.Identity.Client;
 using Microsoft.Web.Administration;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using FuseCP.Providers;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.OS;
@@ -45,23 +45,26 @@ public abstract partial class Installer
 {
 	public const bool RunAsAdmin = true;
 	public virtual string FuseCP => "FuseCP";
-	public virtual string ServerFolder => "Server";
-	public virtual string EnterpriseServerFolder => "EnterpriseServer";
-	public virtual string EnterpriseServerAltFolder => "Enterprise Server";
+	public virtual string ServerFolder => "Agent";
+	public virtual string EnterpriseServerFolder => "Core";
+	// Legacy (pre-rename) install subfolders under C:\FuseCP, recognised during upgrade detection.
+	public virtual string LegacyServerFolder => "Server";
+	public virtual string LegacyEnterpriseServerFolder => "EnterpriseServer";
+	public virtual string LegacyEnterpriseServerAltFolder => "Enterprise Server";
 	public virtual string WebPortalFolder => "Portal";
 	public virtual string WebDavPortalFolder => "WebDavPortal";
-	public virtual string ServerUser => $"{FuseCP}Server";
-	public virtual string EnterpriseServerUser => $"{FuseCP}EnterpriseServer";
+	public virtual string ServerUser => $"{FuseCP}Agent";
+	public virtual string EnterpriseServerUser => $"{FuseCP}Core";
 	public virtual string WebPortalUser => $"{FuseCP}Portal";
 	public static string DefaultWindowsUsername(CommonSettings settings, string hostname)
 	{
 		if (settings is ServerSettings)
 		{
-			const string prefix = "FCPServer-";
+			const string prefix = "FCPAgent-";
 			if (string.IsNullOrWhiteSpace(hostname)) throw new ArgumentException("A hostname is required.", nameof(hostname));
 			return prefix + hostname.Substring(0, Math.Min(hostname.Length, 20 - prefix.Length));
 		}
-		if (settings is EnterpriseServerSettings) return "FCPEnterprise";
+		if (settings is EnterpriseServerSettings) return "FCPCore";
 		if (settings is WebPortalSettings) return "FCPPortal";
 		return settings.ComponentName.Replace(" ", string.Empty).Replace("FuseCP", "FCP");
 	}
@@ -310,7 +313,13 @@ public abstract partial class Installer
 					{ Global.WebPortal.ComponentCode, Settings.WebPortal },
 					{ Global.EmbeddedWebPortal.ComponentCode, Settings.WebPortal },
 					{ Global.WebDavPortal.ComponentCode, Settings.WebDavPortal },
-					{ Global.StandaloneServer.ComponentCode, Settings.Standalone }
+					{ Global.StandaloneServer.ComponentCode, Settings.Standalone },
+					// Transitional: installed-component records from pre-rename
+					// installations carry the legacy component codes. Map them onto
+					// the same settings objects so upgrades keep resolving. Remove
+					// after one release cycle.
+					{ Global.Server.LegacyComponentCode, Settings.Server },
+					{ Global.EntServer.LegacyComponentCode, Settings.EnterpriseServer }
 				};
 
 				var settings = component.Element("settings")?.Elements("add");
@@ -377,7 +386,7 @@ public abstract partial class Installer
 									break;
 								case "InstallConnectionString":
 									Settings.EnterpriseServer.DbInstallConnectionString = value;
-									Settings.EnterpriseServer.DatabaseType = EnterpriseServer.Data.DbType.SqlServer;
+									Settings.EnterpriseServer.DatabaseType = global::FuseCP.Core.Data.DbType.SqlServer;
 									break;
 								case "ConnectionString":
 									var csb = new ConnectionStringBuilder(value);
@@ -393,7 +402,7 @@ public abstract partial class Installer
 										(csb["Integrated Security"] as bool?) == true;
 									Settings.EnterpriseServer.DatabasePort = port;
 									Settings.EnterpriseServer.DatabasePassword = pwd;
-									Settings.EnterpriseServer.DatabaseType = EnterpriseServer.Data.DbType.SqlServer;
+									Settings.EnterpriseServer.DatabaseType = global::FuseCP.Core.Data.DbType.SqlServer;
 									break;
 								case "CryptoKey":
 									Settings.EnterpriseServer.CryptoKey = value;
@@ -1635,12 +1644,12 @@ public abstract partial class Installer
 			Environment.Exit(errorCode);
 		}
 	}
-	protected void ParseConnectionString(string connectionString, out EnterpriseServer.Data.DbType dbType, out string server, out string user, out string password,
+	protected void ParseConnectionString(string connectionString, out global::FuseCP.Core.Data.DbType dbType, out string server, out string user, out string password,
 		out bool windowsAuthentication, out bool trustCertificate)
 	{
 		server = user = password = "";
 		windowsAuthentication = false;
-		dbType = EnterpriseServer.Data.DbType.Unknown;
+		dbType = global::FuseCP.Core.Data.DbType.Unknown;
 
 		var csb = new System.Data.Common.DbConnectionStringBuilder();
 		csb.ConnectionString = connectionString;
@@ -1648,7 +1657,7 @@ public abstract partial class Installer
 		string get(string key) => csb.ContainsKey(key) ? csb[key] as string : null;
 
 		string type = get("dbtype");
-		Enum.TryParse<EnterpriseServer.Data.DbType>(type, out dbType);
+		Enum.TryParse<global::FuseCP.Core.Data.DbType>(type, out dbType);
 		server = get("server");
 		user = get("uid") ?? get("user id") ?? get("username") ?? get("user");
 		password = get("pwd") ?? get("password");

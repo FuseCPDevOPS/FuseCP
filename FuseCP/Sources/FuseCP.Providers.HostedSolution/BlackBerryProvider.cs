@@ -23,7 +23,7 @@ using FuseCP.Providers;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.HostedSolution;
 using FuseCP.Providers.ResultObjects;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 
 
 namespace FuseCP.Providers.HostedSolution

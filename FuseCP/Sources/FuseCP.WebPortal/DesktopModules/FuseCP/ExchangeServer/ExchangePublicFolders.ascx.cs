@@ -24,7 +24,7 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Web.UI.WebControls.WebParts;
 using System.Web.UI.HtmlControls;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core.Base.HostedSolution;
 using FuseCP.Providers.HostedSolution;
 
 namespace FuseCP.Portal.ExchangeServer

@@ -238,7 +238,7 @@
     <value>Domains</value>
   </data>
   <data name="ModuleTitle.FuseCPEnterpriseServerSettings" xml:space="preserve">
-    <value>FuseCP Enterprise Server Settings</value>
+    <value>FuseCP Core Settings</value>
   </data>
   <data name="ModuleTitle.EditAccountSettings" xml:space="preserve">
     <value>Edit Account Settings</value>

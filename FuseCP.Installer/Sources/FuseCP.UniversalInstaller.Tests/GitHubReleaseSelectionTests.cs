@@ -110,7 +110,7 @@ public class GitHubReleaseSelectionTests
 			}, release),
 			new GitHubReleases.ComponentWithRelease(new ComponentInfo
 			{
-				ComponentCode = "server-deb",
+				ComponentCode = "agent-deb",
 				Platforms = Platforms.Unix,
 				FullFilePath = "server.deb",
 				AssetOnly = true
@@ -122,7 +122,7 @@ public class GitHubReleaseSelectionTests
 		Assert.AreEqual("portal-linux.zip",
 			GitHubReleases.SelectComponentByPlatform(components, "portal-embedded", Platforms.Unix).FullFilePath);
 		Assert.AreEqual("server.deb",
-			GitHubReleases.SelectComponentByPlatform(components, "server-deb", Platforms.Unix).FullFilePath);
+			GitHubReleases.SelectComponentByPlatform(components, "agent-deb", Platforms.Unix).FullFilePath);
 		Assert.AreEqual(0, GitHubReleases.SelectAvailableComponents(components, Platforms.Windows)
 			.Count(component => component.AssetOnly));
 		Assert.AreEqual(0, GitHubReleases.SelectAvailableComponents(components, Platforms.Unix)

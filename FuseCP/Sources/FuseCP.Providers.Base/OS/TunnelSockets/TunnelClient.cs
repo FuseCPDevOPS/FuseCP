@@ -44,22 +44,27 @@ namespace FuseCP.Providers.OS
 
     public class TunnelClient
     {
+        // Transitional vocabulary: persisted SiteSettings/connection values may still
+        // reference the pre-rename assemblies (assembly://FuseCP.Server,
+        // assembly://FuseCP.EnterpriseServer). Accept both names while older
+        // configurations are being migrated; remove the legacy aliases after one
+        // release cycle.
         public bool IsServerLoaded => AppDomain.CurrentDomain.GetAssemblies()
-            .Any(a => a.GetName().Name == "FuseCP.Server");
+            .Any(a => a.GetName().Name == "FuseCP.Agent" || a.GetName().Name == "FuseCP.Server");
         public bool IsEnterpriseServerLoaded => AppDomain.CurrentDomain.GetAssemblies()
-            .Any(a => a.GetName().Name == "FuseCP.EnterpriseServer");
+            .Any(a => a.GetName().Name == "FuseCP.Core" || a.GetName().Name == "FuseCP.EnterpriseServer");
         public bool IsPortalLoaded => AppDomain.CurrentDomain.GetAssemblies()
             .Any(a => a.GetName().Name == "FuseCP.WebPortal");
 
         public ServerTunnelClientBase ServerClient => AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => a.GetName().Name == "FuseCP.Server.Client")
+            .Where(a => a.GetName().Name == "FuseCP.Agent.Client" || a.GetName().Name == "FuseCP.Server.Client")
             .SelectMany(a => a.GetCustomAttributes(typeof(TunnelClientAttribute), false))
             .OfType<TunnelClientAttribute>()
             .Select(a => (ServerTunnelClientBase)CopyTo(a.Instance))
             .FirstOrDefault();
 
         public EnterpriseServerTunnelClientBase EnterpriseServerClient => AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => a.GetName().Name == "FuseCP.EnterpriseServer.Client")
+            .Where(a => a.GetName().Name == "FuseCP.Core.Client" || a.GetName().Name == "FuseCP.EnterpriseServer.Client")
             .SelectMany(a => a.GetCustomAttributes(typeof(TunnelClientAttribute), false))
             .OfType<TunnelClientAttribute>()
             .Select(a => (EnterpriseServerTunnelClientBase)CopyTo(a.Instance))
@@ -69,17 +74,37 @@ namespace FuseCP.Providers.OS
         {
             get
             {
-                if (ServerUrl == "assembly://FuseCP.Server")
+                if (ServerUrl == "assembly://FuseCP.Agent" || ServerUrl == "assembly://FuseCP.Server")
                 {
-                    if (!IsServerLoaded) Assembly.Load("FuseCP.Server");
+                    if (!IsServerLoaded) TryLoadHostAssembly("FuseCP.Agent", "FuseCP.Server");
                     return ServerClient;
                 }
-                else if (ServerUrl == "assembly://FuseCP.EnterpriseServer")
+                else if (ServerUrl == "assembly://FuseCP.Core" || ServerUrl == "assembly://FuseCP.EnterpriseServer")
                 {
-                    if (!IsEnterpriseServerLoaded) Assembly.Load("FuseCP.EnterpriseServer");
+                    if (!IsEnterpriseServerLoaded) TryLoadHostAssembly("FuseCP.Core", "FuseCP.EnterpriseServer");
                     return EnterpriseServerClient;
                 }
                 throw new NotSupportedException("Unknown assembly in AssemblyBinding.");
+            }
+        }
+
+        static void TryLoadHostAssembly(string newName, string legacyName)
+        {
+            try
+            {
+                Assembly.Load(newName);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                System.Diagnostics.Trace.TraceWarning("Exception swallowed: " + ex.Message);
+                try
+                {
+                    Assembly.Load(legacyName);
+                }
+                catch (Exception legacyEx) when (!(legacyEx is OutOfMemoryException) && !(legacyEx is StackOverflowException) && !(legacyEx is AccessViolationException))
+                {
+                    System.Diagnostics.Trace.TraceWarning("Exception swallowed: " + legacyEx.Message);
+                }
             }
         }
 

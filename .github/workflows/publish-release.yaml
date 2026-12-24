@@ -220,8 +220,8 @@ jobs:
                 'bin\FuseCP.WebPortal.runtimeconfig.json',
                 'Web.config',
                 'appsettings.json',
-                'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.dll',
-                'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.runtimeconfig.json',
+                'EmbeddedEnterprise\bin\FuseCP.Core.dll',
+                'EmbeddedEnterprise\bin\FuseCP.Core.runtimeconfig.json',
                 'EmbeddedEnterprise\bin\Web.config',
                 'EmbeddedEnterprise\bin\appsettings.json',
                 'EmbeddedEnterprise\Web.config',
@@ -382,12 +382,12 @@ jobs:
             "- [Windows installer ZIP]($releaseBaseUrl/FuseCP-Installer-Windows-x64.zip)"
           )
           foreach ($package in @(
-            @{ Code = 'enterprise-deb'; Label = 'Linux Enterprise Server for Debian/Ubuntu (.deb, amd64)' },
-            @{ Code = 'enterprise-rpm'; Label = 'Linux Enterprise Server for RPM-based systems (.rpm, x86_64)' },
+            @{ Code = 'core-deb'; Label = 'Linux Core for Debian/Ubuntu (.deb, amd64)' },
+            @{ Code = 'core-rpm'; Label = 'Linux Core for RPM-based systems (.rpm, x86_64)' },
             @{ Code = 'portal-deb'; Label = 'Linux Portal for Debian/Ubuntu (.deb, amd64)' },
             @{ Code = 'portal-rpm'; Label = 'Linux Portal for RPM-based systems (.rpm, x86_64)' },
-            @{ Code = 'server-deb'; Label = 'Linux Server for Debian/Ubuntu (.deb, amd64)' },
-            @{ Code = 'server-rpm'; Label = 'Linux Server for RPM-based systems (.rpm, x86_64)' }
+            @{ Code = 'agent-deb'; Label = 'Linux Agent for Debian/Ubuntu (.deb, amd64)' },
+            @{ Code = 'agent-rpm'; Label = 'Linux Agent for RPM-based systems (.rpm, x86_64)' }
           )) {
             $matchingAssets = @($manifest | Where-Object { $_.code -ceq $package.Code })
             if ($matchingAssets.Count -ne 1) { throw "Release manifest must contain exactly one '$($package.Code)' asset." }
@@ -401,7 +401,7 @@ jobs:
           git push origin "refs/tags/${tag}:refs/tags/${tag}"
           if ($LASTEXITCODE -ne 0) { throw "Could not push tag $tag; it may already exist." }
 
-          $notes = "$downloadSection`n`nWindows x64 packages plus experimental Linux assets: Debian/RPM packages for the Enterprise Server, Portal, and Server components. Each Linux component package is self-provisioning and can be installed on its own; upgrade all Linux component packages as a set from a single release (the published assets are checksum-pinned). Hosts upgrading from an earlier prerelease may retain the former fusecp-installer package or embedded-bundle artifacts; those are no longer shipped and can be safely removed after the component upgrade. Linux components are not production-certified. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. On Linux, install the x64 ASP.NET Core Runtime 10 from the same page before installing the fusecp-enterprise, fusecp-portal, or fusecp-server packages; the packages do not declare or install the runtime. For command-line use, run FuseCP.Installer.Console.exe. Linux package updates, interrupted-upgrade recovery on an installed system, third-party-notice review, target-distribution validation, and production deployment remain unvalidated."
+          $notes = "$downloadSection`n`nWindows x64 packages plus experimental Linux assets: Debian/RPM packages for the Core, Portal, and Agent components. Each Linux component package is self-provisioning and can be installed on its own; upgrade all Linux component packages as a set from a single release (the published assets are checksum-pinned). Hosts upgrading from an earlier prerelease may retain the former fusecp-installer package or embedded-bundle artifacts; those are no longer shipped and can be safely removed after the component upgrade. Linux components are not production-certified. Before running FuseCP.Installer.exe, install the x64 ASP.NET Core Runtime 10 and .NET Desktop Runtime 10 from https://dotnet.microsoft.com/en-us/download/dotnet/10.0. On Linux, install the x64 ASP.NET Core Runtime 10 from the same page before installing the fusecp-core, fusecp-portal, or fusecp-agent packages; the packages do not declare or install the runtime. For command-line use, run FuseCP.Installer.Console.exe. Linux package updates, interrupted-upgrade recovery on an installed system, third-party-notice review, target-distribution validation, and production deployment remain unvalidated."
           $releaseArgs = @('release', 'create', $tag, '--verify-tag', '--draft', '--title', "FuseCP $tag", '--notes', $notes)
           if ($env:RELEASE_PRERELEASE -eq 'true') { $releaseArgs += '--prerelease' }
           & gh @releaseArgs

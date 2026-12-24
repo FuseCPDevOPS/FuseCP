@@ -16,7 +16,7 @@ Select the primary area(s) touched:
 
 List the exact commands executed locally (build/test), for example:
 
-`dotnet build FuseCP.Server.sln`
+`dotnet build FuseCP.Agent.sln`
 
 `dotnet test FuseCP.Tests.sln --configuration Release --no-build -v n`
 

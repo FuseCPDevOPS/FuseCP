@@ -18,7 +18,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Cobalt;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core.Base.HostedSolution;
 using FuseCP.Providers.HostedSolution;
 using FuseCP.WebDav.Core.Config;
 using FuseCP.WebDav.Core.Extensions;

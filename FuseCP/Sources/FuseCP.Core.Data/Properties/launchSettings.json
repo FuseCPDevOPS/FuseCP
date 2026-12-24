@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "FuseCP.Core.Data": {
+        "commandName": "Project",
+        "commandLineArgs": "\"Server=(local);Initial Catalog=FuseCPFresh;uid=sa;pwd=Password12;TrustServerCertificate=true;Connection Timeout=300;command timeout=300\" FuseCP.Core.Data.Entities.ServiceDefaultProperty 8"
+    }
+  }
+}

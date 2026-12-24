@@ -347,7 +347,7 @@ try {
             }
 
             if ($scopeSet.Contains("Portal")) {
-                $portalArgs = @("build", "FuseCP.WebPortalAndEnterpriseServer.sln", "--configuration", $Configuration)
+                $portalArgs = @("build", "FuseCP.WebPortalAndCore.sln", "--configuration", $Configuration)
                 if ($NoRestore) {
                     $portalArgs += "--no-restore"
                 }
@@ -361,7 +361,7 @@ try {
             }
 
             if ($scopeSet.Contains("Enterprise")) {
-                $enterpriseArgs = @("build", "FuseCP.EnterpriseServer.sln", "--configuration", $Configuration)
+                $enterpriseArgs = @("build", "FuseCP.Core.sln", "--configuration", $Configuration)
                 if ($NoRestore) {
                     $enterpriseArgs += "--no-restore"
                 }
@@ -375,7 +375,7 @@ try {
             }
 
             if ($scopeSet.Contains("Server")) {
-                $serverArgs = @("build", "FuseCP.Server.sln", "--configuration", $Configuration)
+                $serverArgs = @("build", "FuseCP.Agent.sln", "--configuration", $Configuration)
                 if ($NoRestore) {
                     $serverArgs += "--no-restore"
                 }

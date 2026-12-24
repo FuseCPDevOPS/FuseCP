@@ -15,7 +15,7 @@
 
 using System;
 using System.Web;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Collections.Generic;
 using FuseCP.Portal.UserControls;
 //using System.Net.Http;

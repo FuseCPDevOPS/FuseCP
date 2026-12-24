@@ -25,7 +25,7 @@ using System.Threading;
 using System.Windows.Forms;
 using FuseCP.Providers.OS;
 using FuseCP.Providers.Common;
-using Data = FuseCP.EnterpriseServer.Data;
+using Data = FuseCP.Core.Data;
 using FuseCP.UniversalInstaller.Core;
 
 namespace FuseCP.UniversalInstaller.WinForms

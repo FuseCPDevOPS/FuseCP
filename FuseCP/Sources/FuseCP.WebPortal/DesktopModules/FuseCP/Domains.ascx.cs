@@ -28,7 +28,7 @@ using System.Linq;
 using System.Net.Http;
 #endif
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Collections.Generic;
 using System.Text;
 

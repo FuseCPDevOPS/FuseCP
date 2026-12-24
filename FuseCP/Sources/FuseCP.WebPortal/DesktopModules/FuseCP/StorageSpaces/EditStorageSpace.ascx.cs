@@ -31,7 +31,7 @@ namespace FuseCP.Portal.StorageSpaces
         {
             if (!Page.IsPostBack)
             {
-                var services = ES.Services.Servers.GetRawServicesByGroupId(EnterpriseServer.ServiceGroupIds.StorageSpace);
+                var services = ES.Services.Servers.GetRawServicesByGroupId(Core.ServiceGroupIds.StorageSpace);
                 DataTable serviceTable = (services != null && services.Tables.Count > 0) ? services.Tables[0] : null;
 
                 ddlStorageService.DataSource = serviceTable;

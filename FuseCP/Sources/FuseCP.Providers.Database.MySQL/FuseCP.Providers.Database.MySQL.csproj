@@ -2,7 +2,7 @@
 	<PropertyGroup>
 		<RootNamespace>FuseCP.Providers.Database</RootNamespace>
 		<TargetFramework>net10.0</TargetFramework>
-		<OutputPath>..\FuseCP.Server\bin\Providers\netstandard\</OutputPath>
+		<OutputPath>..\FuseCP.Agent\bin\Providers\netstandard\</OutputPath>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -22,7 +22,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
-		<ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+		<ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
 	</ItemGroup>
 
     <Target Name="CopyPackageReferences" AfterTargets="Build">

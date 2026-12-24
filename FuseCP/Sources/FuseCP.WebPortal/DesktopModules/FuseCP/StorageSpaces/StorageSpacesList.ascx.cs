@@ -19,7 +19,7 @@ using System.Linq;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Common;
 
 namespace FuseCP.Portal.StorageSpaces

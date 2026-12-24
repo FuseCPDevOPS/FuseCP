@@ -16,10 +16,10 @@
 using System;
 using System.Web;
 using System.Web.Security;
-using FuseCP.EnterpriseServer.Client;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core.Client;
+using FuseCP.Core;
 //using FuseCP.Providers.HostedSolution;
-using FuseCP.EnterpriseServer.Base;
+using FuseCP.Core.Base;
 
 #if Modules
 namespace FuseCP.Portal

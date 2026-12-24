@@ -18,8 +18,8 @@ using System.Collections.Generic;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Base.Scheduling;
+using FuseCP.Core;
+using FuseCP.Core.Base.Scheduling;
 using FuseCP.Portal.Code.Framework;
 
 namespace FuseCP.Portal

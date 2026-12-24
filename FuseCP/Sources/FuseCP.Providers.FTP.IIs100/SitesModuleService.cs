@@ -17,7 +17,7 @@ using System.Collections.Generic;
 using FuseCP.Providers;
 using FuseCP.Providers.FTP;
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System.Linq;
 
 namespace FuseCP.Providers.FTP.IIs100

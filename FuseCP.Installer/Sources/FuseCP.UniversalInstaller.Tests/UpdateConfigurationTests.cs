@@ -8,7 +8,7 @@
 using System;
 using System.IO;
 using System.Runtime.ExceptionServices;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
 

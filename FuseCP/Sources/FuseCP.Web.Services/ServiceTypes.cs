@@ -54,6 +54,34 @@ namespace FuseCP.Web.Services
 
 		public static Assembly[] assemblies = null;
 
+		// Transitional vocabulary: deployed configs may still use the pre-rename
+		// ExposeWebServices tokens ("enterpriseserver"/"server") and probing paths
+		// may still contain the pre-rename assemblies. Accept both during the
+		// transition window; the legacy aliases can be removed after one release cycle.
+		static bool IsCoreToken(string token) => token == "core" || token == "enterpriseserver";
+		static bool IsAgentToken(string token) => token == "agent" || token == "server";
+
+		static Assembly LoadHostAssembly(string newName, string legacyName)
+		{
+			try
+			{
+				return Assembly.Load(newName);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				System.Diagnostics.Trace.TraceWarning("Exception swallowed: " + ex.Message);
+				try
+				{
+					return Assembly.Load(legacyName);
+				}
+				catch (Exception legacyEx) when (!(legacyEx is OutOfMemoryException) && !(legacyEx is StackOverflowException) && !(legacyEx is AccessViolationException))
+				{
+					System.Diagnostics.Trace.TraceWarning("Exception swallowed: " + legacyEx.Message);
+					return null;
+				}
+			}
+		}
+
         public static Assembly[] ExposedAssemblies
 		{
 			get
@@ -63,23 +91,15 @@ namespace FuseCP.Web.Services
 				Assembly eserver = null, server = null;
 
 				if (ExposeWebServices == "" || ExposeWebServices == "all" || ExposeWebServices == "true" ||
-					ExposeWebServices.Split(';', ',').Any(s => s.Trim() == "enterpriseserver"))
+					ExposeWebServices.Split(';', ',').Any(s => IsCoreToken(s.Trim().ToLowerInvariant())))
 				{
-					try
-					{
-						eserver = Assembly.Load("FuseCP.EnterpriseServer");
-					}
-					catch (Exception swallowedEx) when (!(swallowedEx is OutOfMemoryException) && !(swallowedEx is StackOverflowException) && !(swallowedEx is AccessViolationException)) { System.Diagnostics.Trace.TraceWarning("Exception swallowed: " + swallowedEx.Message); }
+					eserver = LoadHostAssembly("FuseCP.Core", "FuseCP.EnterpriseServer");
 				}
 
 				if (ExposeWebServices == "" || ExposeWebServices == "all" || ExposeWebServices == "true" ||
-					ExposeWebServices.Split(';', ',').Any(s => s.Trim() == "server"))
+					ExposeWebServices.Split(';', ',').Any(s => IsAgentToken(s.Trim().ToLowerInvariant())))
 				{
-					try
-					{
-						server = Assembly.Load("FuseCP.Server");
-					}
-					catch (Exception swallowedEx) when (!(swallowedEx is OutOfMemoryException) && !(swallowedEx is StackOverflowException) && !(swallowedEx is AccessViolationException)) { System.Diagnostics.Trace.TraceWarning("Exception swallowed: " + swallowedEx.Message); }
+					server = LoadHostAssembly("FuseCP.Agent", "FuseCP.Server");
 				}
 
 				assemblies = new Assembly[]
@@ -94,9 +114,9 @@ namespace FuseCP.Web.Services
 		}
 
         public bool IsServerLoaded => AppDomain.CurrentDomain.GetAssemblies()
-            .Any(a => a.GetName().Name == "FuseCP.Server");
+            .Any(a => a.GetName().Name == "FuseCP.Agent" || a.GetName().Name == "FuseCP.Server");
         public bool IsEnterpriseServerLoaded => AppDomain.CurrentDomain.GetAssemblies()
-            .Any(a => a.GetName().Name == "FuseCP.EnterpriseServer");
+            .Any(a => a.GetName().Name == "FuseCP.Core" || a.GetName().Name == "FuseCP.EnterpriseServer");
         public bool IsPortalLoaded => AppDomain.CurrentDomain.GetAssemblies()
             .Any(a => a.GetName().Name == "FuseCP.WebPortal");
 

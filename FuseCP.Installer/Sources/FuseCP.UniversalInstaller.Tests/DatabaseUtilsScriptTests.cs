@@ -8,7 +8,7 @@
 using System;
 using System.IO;
 using System.Text;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace FuseCP.UniversalInstaller.Tests;

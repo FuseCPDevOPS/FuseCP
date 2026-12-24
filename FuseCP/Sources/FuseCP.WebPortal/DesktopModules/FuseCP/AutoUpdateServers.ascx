@@ -1,6 +1,6 @@
 <%@ Control Language="C#" AutoEventWireup="true" CodeBehind="AutoUpdateServers.ascx.cs" Inherits="FuseCP.Portal.AutoUpdateServers" %>
 <%@ Import Namespace="FuseCP.Portal" %>
-<%@ Import Namespace="FuseCP.EnterpriseServer" %>
+<%@ Import Namespace="FuseCP.Core" %>
 
 <div class="card-body">
     <div id="pnlUpdateActions" runat="server" class="buttons-in-panel-header d-flex align-items-center gap-2 flex-wrap mb-3">

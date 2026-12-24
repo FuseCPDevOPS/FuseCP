@@ -39,7 +39,7 @@ namespace FuseCP.UniversalInstaller
 			{
 				string code = installed.ComponentCode;
 				installedComponents.Add(code);
-				if (code == componentCode)
+				if (code == componentCode || AreEquivalentComponentCodes(code, componentCode))
 				{
 					ret = true;
 					break;
@@ -47,12 +47,31 @@ namespace FuseCP.UniversalInstaller
 			}
 			if (componentCode == "standalone")
 			{
-				if ((installedComponents.Contains("server") || installedComponents.Contains("serverunix")) &&
+				// Transitional: standalone detection accepts both the pre-rename and
+				// post-rename component codes. Remove the legacy vocabulary after one
+				// release cycle.
+				if (((installedComponents.Contains("server") || installedComponents.Contains("serverunix") ||
+						installedComponents.Contains(Global.Server.ComponentCode)) &&
 					installedComponents.Contains("enterprise server") &&
-					installedComponents.Contains("portal"))
+					installedComponents.Contains("portal")) ||
+					(installedComponents.Contains(Global.Server.ComponentCode) &&
+						installedComponents.Contains(Global.EntServer.ComponentCode) &&
+						installedComponents.Contains("portal")))
 					ret = true;
 			}
 			return ret;
+		}
+
+		// Transitional: pre-rename installations record "enterprise server"/"server"
+		// while renamed releases use "core"/"agent". Treat them as the same component
+		// during the transition window. Remove after one release cycle.
+		static bool AreEquivalentComponentCodes(string a, string b)
+		{
+			if (a == null || b == null || a == b) return false;
+			return (a == Global.EntServer.LegacyComponentCode && b == Global.EntServer.ComponentCode) ||
+				   (a == Global.EntServer.ComponentCode && b == Global.EntServer.LegacyComponentCode) ||
+				   (a == Global.Server.LegacyComponentCode && b == Global.Server.ComponentCode) ||
+				   (a == Global.Server.ComponentCode && b == Global.Server.LegacyComponentCode);
 		}
 
 		public static string OfflineBundleDirectory => ReleaseCore.GetOfflineBundleDirectory(

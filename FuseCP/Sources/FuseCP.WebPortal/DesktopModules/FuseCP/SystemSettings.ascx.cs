@@ -23,8 +23,8 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Web.UI.WebControls.WebParts;
 using System.Web.UI.HtmlControls;
-using FuseCP.EnterpriseServer.Base.Common;
-using FCP = FuseCP.EnterpriseServer;
+using FuseCP.Core.Base.Common;
+using FCP = FuseCP.Core;
 using System.Text.RegularExpressions;
 
 namespace FuseCP.Portal
@@ -140,7 +140,7 @@ namespace FuseCP.Portal
                 txtIPAddress.Text = settings.GetValueOrDefault(FCP.SystemSettings.ACCESS_IPs, string.Empty);
             }
 
-            var isSqlServer = DbHelper.DbType == EnterpriseServer.Data.DbType.SqlServer;
+            var isSqlServer = DbHelper.DbType == Core.Data.DbType.SqlServer;
             chkAlwaysUseEntityFramework.Enabled = isSqlServer;
             btnDebugSettings.Enabled = isSqlServer;
 			chkAlwaysUseEntityFramework.Checked = !isSqlServer || DbHelper.UseEntityFramework;
@@ -335,7 +335,7 @@ namespace FuseCP.Portal
 
         private void SaveDebug()
         {
-            var isSqlServer = ES.Services.System.GetDatabaseType() == EnterpriseServer.Data.DbType.SqlServer;
+            var isSqlServer = ES.Services.System.GetDatabaseType() == Core.Data.DbType.SqlServer;
             if (isSqlServer)
             {
                 try

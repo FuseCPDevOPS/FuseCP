@@ -28,7 +28,7 @@ using CryptSharp;
 using FuseCP.Providers;
 using FuseCP.Providers.OS;
 using FuseCP.Providers.FTP;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using Mono.Unix.Native;
 using FuseCP.Providers.Database;
 

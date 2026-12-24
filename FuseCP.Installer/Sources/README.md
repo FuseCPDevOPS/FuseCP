@@ -57,8 +57,8 @@ certificate and password files must also be root-owned and private. Symlinks,
 hard-linked files, and group- or world-writable ancestors are rejected. The
 experimental console command `FuseCP.Installer -linux-server-setup` requires an
 interactive root terminal and an already-installed Server payload. The shipped
-entry point is `sudo fusecp-server-setup`, which runs the same wizard inside the
-Server binary (`/usr/lib/fusecp/server/FuseCP.Server --linux-server-setup`). It creates a
+entry point is `sudo fusecp-agent-setup`, which runs the same wizard inside the
+Server binary (`/usr/lib/fusecp/agent/FuseCP.Agent --linux-server-setup`). It creates a
 new `/etc/fusecp/server` configuration, never overwrites an existing one, and
 offers self-signed HTTPS, an existing PFX, or explicitly confirmed HTTP. The
 Server password is generated automatically (24 cryptographically random
@@ -67,13 +67,13 @@ it is stored only as a SHA hash with no plaintext copy on disk, so it must be
 copied into the Enterprise configuration during setup — there is no recovery
 path if it is lost. For a self-signed certificate, transfer `server.crt`
 securely to Enterprise and verify the displayed SHA-256 fingerprint. On success,
-setup enables and starts `fusecp-server.service` (daemon-reload, then
+setup enables and starts `fusecp-agent.service` (daemon-reload, then
 `enable --now`); if systemd is not running the step is skipped with manual
 instructions, and a failed start retains the written configuration while exiting
 with code 1. A failed setup may still leave a private partial configuration for
 an administrator to inspect. Installed package ownership is not yet validated. The
 Server listener binds all interfaces even when a hostname is specified; enforce
-access limits with a firewall. Prototype Debian and RPM packages still leave all services stopped on first installation (package hooks start nothing); a fresh install prints a console hint pointing at the Server's `fusecp-server-setup`, whose run then enables and starts the service. On upgrade, they restart Server and activator services only if
+access limits with a firewall. Prototype Debian and RPM packages still leave all services stopped on first installation (package hooks start nothing); a fresh install prints a console hint pointing at the Server's `fusecp-agent-setup`, whose run then enables and starts the service. On upgrade, they restart Server and activator services only if
 each was running. The Server package no longer installs or owns the certificate
 signer. Its upgrade hooks stop and disable only the legacy signer unit when
 systemd reports that the unit came from the old Server package; they never
@@ -105,8 +105,8 @@ versions longer than 200 characters use its SHA-256 digest instead.
 Enterprise code enables managed Linux Server certificate issuance, activation,
 scheduled renewal, and administrator-confirmed fingerprint import. Public
 recovery remains unavailable. On systemd Linux, Enterprise setup creates a
-dedicated non-root `fusecp-enterprise` service account by default and installs
-the Enterprise web service as `fusecp-enterpriseserver.service`, rather than
+dedicated non-root `fusecp-core` service account by default and installs
+the Enterprise web service as `fusecp-core.service`, rather than
 hosting Enterprise in the shared ASP.NET Core service. A prior `root` account
 selection is migrated to the dedicated account; removal preserves that account
 until an administrator confirms it is unused. Enterprise setup also installs
@@ -130,7 +130,7 @@ testing only) and how to reach it; the answers are stored in
 `/etc/fusecp/enterprise-db.conf` (root-only, mode 600) and consumed by the
 provisioning script. Non-interactive installs and rpm fall back to local
 PostgreSQL over the peer-auth socket unless that file is edited beforehand.
-`configure` is idempotent — it creates the `fusecp-enterprise` system account and
+`configure` is idempotent — it creates the `fusecp-core` system account and
 group and the runtime directories, bootstraps the local PostgreSQL role and
 database when that engine is selected (managed engines are only probed), loads
 the matching bundled `install.<engine>.sql` schema only into an empty database
@@ -140,11 +140,11 @@ encrypts it the same way `Cryptor.Encrypt` does with a newly generated
 `CryptoKey` (the password is written to `/etc/fusecp/serveradmin-password`, the
 `CryptoKey` to `/etc/fusecp/crypto-key`, both root-only; the plaintext password
 is echoed to the install console; an existing password is never overwritten).
-The configuration drop-in then enables `EnterpriseServer__EncryptionEnabled`
+The configuration drop-in then enables `Core__EncryptionEnabled`
 and carries the `CryptoKey`, so the portal decrypts the stored password at
 login; when the OpenSSL tooling is unavailable the password is stored
 unencrypted and encryption stays disabled. It writes default systemd drop-ins
-only when missing, then enables `fusecp-enterpriseserver.service`, starting it
+only when missing, then enables `fusecp-core.service`, starting it
 only on a fresh install so an upgrade leaves a running service untouched.
 Before enabling the service, provisioning pre-checks that the ASP.NET Core
 Runtime 10 is present (`dotnet --list-runtimes` or the standard install roots)
@@ -155,7 +155,7 @@ service dies right away. `remove` stops and disables the service but preserves
 the database, role, account, and drop-ins. Re-running install, upgrade, or
 repair is safe. Back up `/etc/fusecp/crypto-key`: encrypted data is
 unrecoverable without it.
-The `fusecp-enterprise` deb/rpm is published as an experimental prerelease
+The `fusecp-core` deb/rpm is published as an experimental prerelease
 release asset. It is self-provisioning from its package hooks and installs
 independently of the other component packages.
 
@@ -231,7 +231,7 @@ state (provisioning refuses to overwrite or rotate an existing or partial CA):
   guidance unless the opt-in flag below is given.
 - **Standalone CLI**: `/usr/local/sbin/fusecp-certificate-signer-setup` stages
   the isolated signer runtime from the locally installed Enterprise publish
-  (`/usr/lib/fusecp/enterprise/bin_dotnet`; no download) and installs the signer
+  (`/usr/lib/fusecp/core/bin_dotnet`; no download) and installs the signer
   unit when missing, then runs the interactive provisioning described above.
 - **Non-interactive opt-in**: pass `-linux-ca-provision=<absolute-backup-path>`
   to the installer (or `--auto-passphrase-file=<path>` to the standalone CLI)
@@ -401,8 +401,8 @@ sensitive information and must be protected and sanitized before sharing.
 
 ## Linux prerequisites
 
-The Linux `.deb`/`.rpm` component packages (`fusecp-enterprise`,
-`fusecp-portal`, and `fusecp-server`) are framework-dependent `linux-x64` builds.
+The Linux `.deb`/`.rpm` component packages (`fusecp-core`,
+`fusecp-portal`, and `fusecp-agent`) are framework-dependent `linux-x64` builds.
 Before installing them, install the x64 **ASP.NET Core Runtime 10** from the
 [.NET 10 downloads page](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 (for example with the official `dotnet-install.sh` script); the packages do not

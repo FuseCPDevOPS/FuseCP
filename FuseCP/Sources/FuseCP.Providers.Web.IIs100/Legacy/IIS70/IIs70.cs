@@ -49,7 +49,7 @@ using System.Collections.Specialized;
 using FuseCP.Providers.Web.WebObjects;
 using FuseCP.Providers.Web.Iis.Common;
 using FuseCP.Providers.Web.Iis;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using FuseCP.Providers.Web.Delegation;
 
 namespace FuseCP.Providers.Web

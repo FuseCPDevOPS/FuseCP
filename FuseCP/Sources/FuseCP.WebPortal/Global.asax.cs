@@ -120,7 +120,7 @@ namespace FuseCP.WebPortal
 					client.GetAsync(serverUrl);
 			} else if (!serverUrl.StartsWith("assembly://"))
 			{ // Start EnterpriseServer
-				var esTestClient = new FuseCP.EnterpriseServer.Client.esTest();
+				var esTestClient = new FuseCP.Core.Client.esTest();
 				esTestClient.Url = serverUrl;
 				TouchTask = esTestClient.TouchAsync();
 			}

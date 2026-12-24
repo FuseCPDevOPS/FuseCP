@@ -138,8 +138,8 @@ public class IisSiteNamingTests
 	}
 
 	[TestMethod]
-	[DataRow("Server", "FuseCP-Server")]
-	[DataRow("EnterpriseServer", "FuseCP-EnterpriseServer")]
+	[DataRow("Server", "FuseCP-Agent")]
+	[DataRow("EnterpriseServer", "FuseCP-Core")]
 	[DataRow("Portal", "FuseCP-Portal")]
 	[DataRow("WebDavPortal", "FuseCP-WebDavPortal")]
 	public void FreshInstallationUsesModernSiteName(string component, string expected)
@@ -153,8 +153,10 @@ public class IisSiteNamingTests
 	[TestMethod]
 	[DataRow("Server", "FuseCPServer")]
 	[DataRow("Server", "FuseCP-Server")]
+	[DataRow("Server", "FuseCP-Agent")]
 	[DataRow("EnterpriseServer", "FuseCPEnterpriseServer")]
 	[DataRow("EnterpriseServer", "FuseCP-EnterpriseServer")]
+	[DataRow("EnterpriseServer", "FuseCP-Core")]
 	[DataRow("Portal", "FuseCPWebPortal")]
 	[DataRow("Portal", "FuseCP-Portal")]
 	[DataRow("WebDavPortal", "FuseCPWebDavPortal")]
@@ -173,6 +175,7 @@ public class IisSiteNamingTests
 	[TestMethod]
 	[DataRow("FuseCPServer")]
 	[DataRow("FuseCP-Server")]
+	[DataRow("FuseCP-Agent")]
 	public void RemovalFindsExistingSite(string existing)
 	{
 		var (installer, web, settings, legacy) = Create("Server");
@@ -209,8 +212,21 @@ public class IisSiteNamingTests
 	}
 
 	[TestMethod]
+	public void AmbiguousRenamedSitesFailBeforeRemoval()
+	{
+		var (installer, web, settings, legacy) = Create("Server");
+		web.Sites.Add("FuseCP-Server");
+		web.Sites.Add("FuseCP-Agent");
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.RemoveWebsite(legacy, settings));
+		Assert.AreEqual(0, web.DeletedSites.Count);
+		Assert.AreEqual(0, web.PoolChanges);
+		Assert.AreEqual(0, installer.FirewallChanges);
+	}
+
+	[TestMethod]
 	[DataRow("FuseCPServer")]
 	[DataRow("FuseCP-Server")]
+	[DataRow("FuseCP-Agent")]
 	public void FreshInstallationDoesNotOverwriteExistingSite(string existing)
 	{
 		var (installer, web, _, _) = Create("Server");
@@ -228,7 +244,7 @@ public class IisSiteNamingTests
 		installer.Settings.Installer.Action = SetupActions.Setup;
 		web.Sites.Add(legacy);
 		installer.RemoveWebsite(legacy, settings);
-		web.Sites.Add("FuseCP-Server");
+		web.Sites.Add("FuseCP-Agent");
 		Assert.ThrowsExactly<InvalidOperationException>(() => Install(installer, "Server"));
 		Assert.AreEqual(0, web.CreatedSites.Count);
 		Assert.AreEqual(0, web.PoolChanges);

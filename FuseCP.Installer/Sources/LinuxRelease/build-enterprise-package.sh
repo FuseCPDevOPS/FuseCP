@@ -26,11 +26,11 @@ trap 'rm -rf "$work"' EXIT
 
 enterprise="$work/enterprise"
 
-dotnet publish "$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer/FuseCP.EnterpriseServer.csproj" \
+dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Core/FuseCP.Core.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise" \
     -p:FuseCPEnterprisePublish=true
 
-for file in FuseCP.EnterpriseServer.dll FuseCP.EnterpriseServer.runtimeconfig.json; do
+for file in FuseCP.Core.dll FuseCP.Core.runtimeconfig.json; do
     [ -f "$enterprise/$file" ] || { echo "Enterprise publish is missing $file." >&2; exit 1; }
 done
 
@@ -39,7 +39,7 @@ if find "$enterprise" -type l -print -quit | grep -q .; then
     exit 1
 fi
 
-python3 - "$enterprise/FuseCP.EnterpriseServer.runtimeconfig.json" <<'PY'
+python3 - "$enterprise/FuseCP.Core.runtimeconfig.json" <<'PY'
 import json
 import sys
 
@@ -49,13 +49,13 @@ if tfm != "net10.0":
     raise SystemExit(f"{sys.argv[1]} does not target net10.0.")
 PY
 
-deb_file="$output/fusecp-enterprise_${version}_amd64.deb"
-rpm_file="$output/fusecp-enterprise_${version}_x86_64.rpm"
+deb_file="$output/fusecp-core_${version}_amd64.deb"
+rpm_file="$output/fusecp-core_${version}_x86_64.rpm"
 if [ "${#version}" -gt 200 ]; then
     version_digest=$(printf '%s' "$version" | sha256sum)
     version_digest=${version_digest%% *}
-    deb_file="$output/fusecp-enterprise_${version_digest}_amd64.deb"
-    rpm_file="$output/fusecp-enterprise_${version_digest}_x86_64.rpm"
+    deb_file="$output/fusecp-core_${version_digest}_amd64.deb"
+    rpm_file="$output/fusecp-core_${version_digest}_x86_64.rpm"
 fi
 if [ -e "$deb_file" ] || [ -e "$rpm_file" ]; then
     echo "Package output already exists; refusing to overwrite it." >&2
@@ -86,28 +86,28 @@ fi
 payload="$work/payload"
 deb="$work/deb"
 top="$work/rpmbuild"
-mkdir -p "$payload/usr/lib/fusecp/enterprise/bin_dotnet" \
+mkdir -p "$payload/usr/lib/fusecp/core/bin_dotnet" \
     "$payload/usr/lib/systemd/system" \
     "$payload/usr/local/sbin" \
     "$payload/var/lib/fusecp/enterprise" \
     "$deb/DEBIAN" \
     "$top/BUILD" "$top/BUILDROOT" "$top/RPMS" "$top/SOURCES" "$top/SPECS" "$top/SRPMS" "$top/tmp"
 
-cp -a "$enterprise/." "$payload/usr/lib/fusecp/enterprise/bin_dotnet/"
+cp -a "$enterprise/." "$payload/usr/lib/fusecp/core/bin_dotnet/"
 find "$payload" -type d -exec chmod 755 {} +
 find "$payload" -type f -exec chmod 644 {} +
 for executable in \
-    "$payload/usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.EnterpriseServer" \
-    "$payload/usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.EnterpriseServer.Data.NetCore" \
-    "$payload/usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.Server"; do
+    "$payload/usr/lib/fusecp/core/bin_dotnet/FuseCP.Core" \
+    "$payload/usr/lib/fusecp/core/bin_dotnet/FuseCP.Core.Data.NetCore" \
+    "$payload/usr/lib/fusecp/core/bin_dotnet/FuseCP.Agent"; do
     if [ -f "$executable" ]; then chmod 755 "$executable"; fi
 done
 
 # Secret-hygiene guard: no shipped text file may contain credential-looking
 # values (the config-file strip above runs before the payload copy).
-if grep -rIlE 'pwd=[^ ;]|Password=[^ ;]|"CryptoKey"[[:space:]]*:[[:space:]]*"[^"]' "$payload/usr/lib/fusecp/enterprise" 2>/dev/null | grep -q .; then
+if grep -rIlE 'pwd=[^ ;]|Password=[^ ;]|"CryptoKey"[[:space:]]*:[[:space:]]*"[^"]' "$payload/usr/lib/fusecp/core" 2>/dev/null | grep -q .; then
     echo "Enterprise payload contains secret-bearing configuration; refusing to build." >&2
-    grep -rIlE 'pwd=[^ ;]|Password=[^ ;]|"CryptoKey"[[:space:]]*:[[:space:]]*"[^"]' "$payload/usr/lib/fusecp/enterprise" 2>/dev/null >&2
+    grep -rIlE 'pwd=[^ ;]|Password=[^ ;]|"CryptoKey"[[:space:]]*:[[:space:]]*"[^"]' "$payload/usr/lib/fusecp/core" 2>/dev/null >&2
     exit 1
 fi
 
@@ -123,27 +123,27 @@ for sql_type in postgresql mysql sqlserver sqlite; do
         sqlite) sql_mig_dir=Sqlite ;;
     esac
     sql_src="$repository_root/FuseCP/Database/install.$sql_type.sql"
-    sql_mig="$repository_root/FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/$sql_mig_dir/install.$sql_type.sql"
+    sql_mig="$repository_root/FuseCP/Sources/FuseCP.Core.Data/Migrations/$sql_mig_dir/install.$sql_type.sql"
     [ -f "$sql_src" ] || { echo "Missing $sql_src." >&2; exit 1; }
     [ -f "$sql_mig" ] || { echo "Missing $sql_mig." >&2; exit 1; }
     cmp -s "$sql_src" "$sql_mig" || { echo "install.$sql_type.sql copies differ; regenerate the migration script." >&2; exit 1; }
-    install -m 644 "$sql_src" "$payload/usr/lib/fusecp/enterprise/install.$sql_type.sql"
+    install -m 644 "$sql_src" "$payload/usr/lib/fusecp/core/install.$sql_type.sql"
 done
-install -m 755 "$script_dir/provision-enterprise.sh" "$payload/usr/lib/fusecp/enterprise/provision-enterprise.sh"
+install -m 755 "$script_dir/provision-enterprise.sh" "$payload/usr/lib/fusecp/core/provision-enterprise.sh"
 
-cat > "$payload/usr/lib/systemd/system/fusecp-enterpriseserver.service" <<'EOF'
+cat > "$payload/usr/lib/systemd/system/fusecp-core.service" <<'EOF'
 [Unit]
-Description=FuseCP Enterprise Server
+Description=FuseCP Core
 After=network.target postgresql.service
 
 [Service]
 # Type=simple: the Enterprise binary does not send an sd_notify READY
 # message, so Type=notify would time out every start.
 Type=simple
-User=fusecp-enterprise
-Group=fusecp-enterprise
-WorkingDirectory=/usr/lib/fusecp/enterprise/bin_dotnet
-ExecStart=/usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.EnterpriseServer
+User=fusecp-core
+Group=fusecp-core
+WorkingDirectory=/usr/lib/fusecp/core/bin_dotnet
+ExecStart=/usr/lib/fusecp/core/bin_dotnet/FuseCP.Core
 Restart=on-failure
 
 [Install]
@@ -153,15 +153,17 @@ EOF
 cat > "$payload/usr/local/sbin/fusecp-certificate-signer-setup" <<'EOF'
 #!/bin/sh
 set -eu
-# Managed by the FuseCP Enterprise installer.
-exec /usr/lib/fusecp/enterprise/bin_dotnet/FuseCP.EnterpriseServer --linux-certificate-signer-standalone-setup "$@"
+# Managed by the FuseCP Core installer.
+exec /usr/lib/fusecp/core/bin_dotnet/FuseCP.Core --linux-certificate-signer-standalone-setup "$@"
 EOF
 chmod 755 "$payload/usr/local/sbin/fusecp-certificate-signer-setup"
 
 cp -a "$payload/." "$deb/"
 
 cat > "$deb/DEBIAN/control" <<EOF
-Package: fusecp-enterprise
+Package: fusecp-core
+Conflicts: fusecp-enterprise
+Replaces: fusecp-enterprise
 Version: $(bash "$source_root/LinuxServer/package-version.sh" "$version")
 Section: web
 Priority: optional
@@ -169,7 +171,7 @@ Architecture: amd64
 Maintainer: Simon Egli <simon.jakob.egli@gmail.com>
 Homepage: https://www.fusecp.com
 Depends: libc6, libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd, postgresql
-Description: FuseCP Enterprise Server
+Description: FuseCP Core
  Core business logic and management server for FuseCP hosting control panel.
 EOF
 
@@ -214,31 +216,31 @@ configure_database() {
     db_password=
 
     if command -v db_input >/dev/null 2>&1; then
-        db_input high fusecp-enterprise/database-type || true
-        db_input high fusecp-enterprise/database-host || true
-        db_input medium fusecp-enterprise/database-port || true
-        db_input medium fusecp-enterprise/database-name || true
-        db_input medium fusecp-enterprise/database-user || true
-        db_input medium fusecp-enterprise/database-password || true
+        db_input high fusecp-core/database-type || true
+        db_input high fusecp-core/database-host || true
+        db_input medium fusecp-core/database-port || true
+        db_input medium fusecp-core/database-name || true
+        db_input medium fusecp-core/database-user || true
+        db_input medium fusecp-core/database-password || true
         db_go || true
 
         RET=
-        db_get fusecp-enterprise/database-type || true
+        db_get fusecp-core/database-type || true
         db_type=${RET:-$db_type}
         RET=
-        db_get fusecp-enterprise/database-host || true
+        db_get fusecp-core/database-host || true
         db_host=${RET:-}
         RET=
-        db_get fusecp-enterprise/database-port || true
+        db_get fusecp-core/database-port || true
         db_port=${RET:-}
         RET=
-        db_get fusecp-enterprise/database-name || true
+        db_get fusecp-core/database-name || true
         db_name=${RET:-$db_name}
         RET=
-        db_get fusecp-enterprise/database-user || true
+        db_get fusecp-core/database-user || true
         db_user=${RET:-}
         RET=
-        db_get fusecp-enterprise/database-password || true
+        db_get fusecp-core/database-password || true
         db_password=${RET:-}
     fi
 
@@ -259,9 +261,9 @@ case "$action" in
         # $previous is the previously installed version; empty on a first install.
         if [ -z "$previous" ]; then
             configure_database
-            /usr/lib/fusecp/enterprise/provision-enterprise.sh configure fresh
+            /usr/lib/fusecp/core/provision-enterprise.sh configure fresh
         else
-            /usr/lib/fusecp/enterprise/provision-enterprise.sh configure upgrade
+            /usr/lib/fusecp/core/provision-enterprise.sh configure upgrade
         fi
         ;;
     abort-upgrade|abort-install|disappear)
@@ -282,7 +284,7 @@ case "$1" in
     remove)
         # Best effort: stop and disable the service so removed files are not
         # kept in use. The database, role, account, and drop-ins are kept.
-        /usr/lib/fusecp/enterprise/provision-enterprise.sh remove || true
+        /usr/lib/fusecp/core/provision-enterprise.sh remove || true
         ;;
     *)
         ;;
@@ -303,44 +305,44 @@ EOF
 # the database engine and, for remote engines, the connection details. The
 # answers are written to /etc/fusecp/enterprise-db.conf by the postinst.
 cat > "$deb/DEBIAN/templates" <<'EOF'
-Template: fusecp-enterprise/database-type
+Template: fusecp-core/database-type
 Type: select
 Choices: postgresql-local, postgresql-remote, mysql, mariadb, sqlserver, sqlite
 Default: postgresql-local
-Description: Database engine for the FuseCP Enterprise Server.
+Description: Database engine for the FuseCP Core.
  Select the database that will store the FuseCP configuration and hosting
  data. "postgresql-local" provisions a local PostgreSQL server; the other
  options connect to a database you manage. The "sqlite" choice is intended
  for development and testing only; it does not support concurrent writes
  from multiple administrators and must not be used on production servers.
 
-Template: fusecp-enterprise/database-host
+Template: fusecp-core/database-host
 Type: string
 Default:
 Description: Database server host.
  Hostname or IP address of the database server. Leave empty for a local
  PostgreSQL server or a SQLite file.
 
-Template: fusecp-enterprise/database-port
+Template: fusecp-core/database-port
 Type: string
 Default:
 Description: Database server port.
  Port of the database server. Leave empty to use the engine default.
 
-Template: fusecp-enterprise/database-name
+Template: fusecp-core/database-name
 Type: string
 Default: FuseCP
 Description: Database name.
  Name of the database, or the SQLite database file path, used by FuseCP.
 
-Template: fusecp-enterprise/database-user
+Template: fusecp-core/database-user
 Type: string
 Default:
 Description: Database user.
  Account used to connect to the database. Leave empty for local PostgreSQL
  peer authentication.
 
-Template: fusecp-enterprise/database-password
+Template: fusecp-core/database-password
 Type: password
 Description: Database password.
  Password for the database user. Leave empty for local PostgreSQL peer
@@ -349,12 +351,14 @@ EOF
 chmod 755 "$deb/DEBIAN/"{preinst,postinst,prerm,postrm}
 dpkg-deb --root-owner-group -Zzstd -z6 --build "$deb" "$deb_file"
 
-spec="$top/SPECS/fusecp-enterprise.spec"
+spec="$top/SPECS/fusecp-core.spec"
 cat > "$spec" <<EOF
-Name: fusecp-enterprise
+Name: fusecp-core
+Obsoletes: fusecp-enterprise
+Provides: fusecp-enterprise
 Version: $(bash "$source_root/LinuxServer/package-version.sh" "$version")
 Release: 1
-Summary: FuseCP Enterprise Server
+Summary: FuseCP Core
 License: GPL-3.0-or-later
 URL: https://www.fusecp.com
 BuildArch: x86_64
@@ -371,28 +375,28 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 
 %files
 %dir /usr/lib/fusecp
-%dir /usr/lib/fusecp/enterprise
-/usr/lib/fusecp/enterprise/bin_dotnet
-/usr/lib/fusecp/enterprise/provision-enterprise.sh
-/usr/lib/fusecp/enterprise/install.postgresql.sql
-/usr/lib/fusecp/enterprise/install.mysql.sql
-/usr/lib/fusecp/enterprise/install.sqlserver.sql
-/usr/lib/fusecp/enterprise/install.sqlite.sql
-/usr/lib/systemd/system/fusecp-enterpriseserver.service
+%dir /usr/lib/fusecp/core
+/usr/lib/fusecp/core/bin_dotnet
+/usr/lib/fusecp/core/provision-enterprise.sh
+/usr/lib/fusecp/core/install.postgresql.sql
+/usr/lib/fusecp/core/install.mysql.sql
+/usr/lib/fusecp/core/install.sqlserver.sql
+/usr/lib/fusecp/core/install.sqlite.sql
+/usr/lib/systemd/system/fusecp-core.service
 /usr/local/sbin/fusecp-certificate-signer-setup
 %dir /var/lib/fusecp
 %dir /var/lib/fusecp/enterprise
 
 %post
 if [ "\$1" = "1" ]; then
-    /usr/lib/fusecp/enterprise/provision-enterprise.sh configure fresh
+    /usr/lib/fusecp/core/provision-enterprise.sh configure fresh
 else
-    /usr/lib/fusecp/enterprise/provision-enterprise.sh configure upgrade
+    /usr/lib/fusecp/core/provision-enterprise.sh configure upgrade
 fi
 
 %preun
 if [ "\$1" = "0" ]; then
-    /usr/lib/fusecp/enterprise/provision-enterprise.sh remove
+    /usr/lib/fusecp/core/provision-enterprise.sh remove
 fi
 EOF
 
@@ -400,7 +404,7 @@ rpmbuild --define "_topdir $top" --define "_fusecp_payload $payload" \
     --define "_tmppath $top/tmp" \
     --define "_build_name_fmt %{ARCH}/%{NAME}.%{ARCH}.rpm" \
     --define "_binary_payload w6.zstdio" --buildroot "$top/BUILDROOT/package" --target x86_64 -bb "$spec"
-rpm_built="$top/RPMS/x86_64/fusecp-enterprise.x86_64.rpm"
+rpm_built="$top/RPMS/x86_64/fusecp-core.x86_64.rpm"
 [ -f "$rpm_built" ] || { echo "RPM build did not produce the expected package." >&2; exit 1; }
 cp "$rpm_built" "$rpm_file"
 

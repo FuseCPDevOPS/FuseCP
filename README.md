@@ -32,8 +32,7 @@ Download releases from the [upstream FuseCP GitHub releases page](https://github
 ### Windows
 
 The universal installer is distributed as `FuseCP-Installer-Windows-x64.zip`.
-This is the installer archive; the separate Portal, Enterprise Server, and
-Server archives are component packages, not the installer to launch.
+This is the installer archive; the separate Portal, Core, and Agent archives are component packages, not the installer to launch.
 
 1. Download the Windows x64 installer ZIP from the selected upstream release.
 2. For the .NET 10 installer, install both the x64
@@ -51,14 +50,14 @@ The installer sets up three components on your Windows Server:
 | Component | Role |
 | --------- | ---- |
 | **Portal** | The web-based administration interface (IIS) |
-| **Enterprise Server** | The business logic and database service |
-| **Server Agent** | Runs on each managed host to execute provisioning actions |
+| **Core** | The business logic and database service |
+| **Agent** | Runs on each managed host to execute provisioning actions |
 
 All three can run on the same machine for small deployments, or be split across servers for larger environments.
 
-The Windows Standalone Server setup embeds Enterprise in the Portal and uses
-separate Portal and Server IIS sites. WebDAV Portal is optional and disabled
-by default. Embedding does not automatically make Enterprise web services
+The Windows Standalone Server setup embeds Core in the Portal and uses
+separate Portal and Agent IIS sites. WebDAV Portal is optional and disabled
+by default. Embedding does not automatically make Core web services
 private; review their exposure and network access.
 
 The Windows .NET 10 installer offers Portal certificates from Let's Encrypt,
@@ -68,33 +67,33 @@ Separate Windows Server installs default to self-signed HTTPS; HTTP without a
 certificate is not recommended. For prerequisites, trust requirements and
 validation limits, see the [installer documentation](FuseCP.Installer/Sources/README.md).
 
-### Experimental Linux Server packages
+### Experimental Linux Agent packages
 
-Linux Server `.deb` and `.rpm` packages are available only in prereleases.
-They install the Linux Server component, not Portal or Enterprise, and are
+Linux Agent `.deb` and `.rpm` packages are available only in prereleases.
+They install the Linux Agent component, not Portal or Core, and are
 experimental; use them only on disposable test systems. Select the matching
 package from an upstream prerelease:
 
-* Debian/Ubuntu x64: `fusecp-server_<version>_amd64.deb`
-* RPM-based x86_64 distributions: `fusecp-server_<version>_x86_64.rpm`
+* Debian/Ubuntu x64: `fusecp-agent_<version>_amd64.deb`
+* RPM-based x86_64 distributions: `fusecp-agent_<version>_x86_64.rpm`
 
 Install the downloaded package with the system package manager:
 
 ```sh
-sudo apt install ./fusecp-server_<version>_amd64.deb
+sudo apt install ./fusecp-agent_<version>_amd64.deb
 ```
 
 ```sh
-sudo dnf install ./fusecp-server_<version>_x86_64.rpm
+sudo dnf install ./fusecp-agent_<version>_x86_64.rpm
 ```
 
-On a fresh installation the services remain stopped and no Server password
-exists yet. Run `sudo fusecp-server-setup` from an interactive root terminal to
-configure Server; the command runs the setup wizard shipped inside the installed
-Server component (`/usr/lib/fusecp/server/FuseCP.Server --linux-server-setup`).
+On a fresh installation the services remain stopped and no Agent password
+exists yet. Run `sudo fusecp-agent-setup` from an interactive root terminal to
+configure the Agent; the command runs the setup wizard shipped inside the installed
+Agent component (`/usr/lib/fusecp/agent/FuseCP.Agent --linux-server-setup`).
 Setup writes the `/etc/fusecp/server` configuration, generates
-and prints the one-time Server password once, then enables and starts
-`fusecp-server.service` when systemd is running. The Linux Server runs with
+and prints the one-time Agent password once, then enables and starts
+`fusecp-agent.service` when systemd is running. The Linux Agent runs with
 root privileges, so a compromise can give an attacker full host control.
 
 ### Supported platforms
@@ -121,11 +120,11 @@ Full administration documentation is available at [www.fusecp.com](https://www.f
 
 ## Production server authentication recovery
 
-If a managed host starts returning `Invalid server request authentication`, the Enterprise database credential and the server host password are out of sync. In production, fix the server host first, then reconcile the Enterprise-side record.
+If a managed host starts returning `Invalid server request authentication`, the Core database credential and the server host password are out of sync. In production, fix the server host first, then reconcile the Core-side record.
 
-1. Update the managed server's `appsettings.json` or `appsettings.hardened.json` so the `Server:Password` value matches the real server secret.
+1. Update the managed server's `appsettings.json` or `appsettings.hardened.json` so the `Agent:Password` value (the legacy `Server:Password` key is still read) matches the real server secret.
 2. Recycle the server's IIS application pool or restart the service so the new password is loaded.
-3. Run the recovery tool from a machine that can reach the Enterprise database:
+3. Run the recovery tool from a machine that can reach the Core database:
 
    ```powershell
    [pwsh|powershell] -File FuseCP/Tools/Recover-ServerCredential.ps1 `
@@ -163,7 +162,7 @@ If you want to build FuseCP from source, contribute code, or understand the inte
 | [TESTING_ENVIRONMENT.md](TESTING_ENVIRONMENT.md) | Local test environment setup |
 | [AI_DIRECTIVES.md](.github/AI_DIRECTIVES.md) | Standards for AI-assisted contributions, CSS/LESS and DB schema rules |
 | [AI_FUSECP_PLAYBOOK.md](.github/AI_FUSECP_PLAYBOOK.md) | Safe-first workflow for AI coding agents |
-| [FuseCP.EnterpriseServer.Data/README.md](FuseCP/Sources/FuseCP.EnterpriseServer.Data/README.md) | EF database layer, migrations, and scaffolding |
+| [FuseCP.Core.Data/README.md](FuseCP/Sources/FuseCP.Core.Data/README.md) | EF database layer, migrations, and scaffolding |
 | [PROCESS_STREAMLINING.md](PROCESS_STREAMLINING.md) | Tooling and process notes |
 
 ---
@@ -182,6 +181,41 @@ FuseCP is released under the GNU General Public License v3. See [LICENSE](LICENS
 
 ---
 
+## Component naming (2.0)
+
+With the 2.0 release the two backend components were renamed to make their roles clearer:
+
+| Before (≤ 2.0-beta) | Now |
+| -------------------- | --- |
+| Enterprise Server | **FuseCP Core** — business logic, database access, orchestration |
+| Server / Server Agent | **FuseCP Agent** — provisioning actions on each managed host |
+
+Project and assembly names follow the new scheme (`FuseCP.Core`, `FuseCP.Core.Data`, `FuseCP.Agent`, …).
+
+Identities that change on upgrade:
+
+| Area | Old | New |
+| ---- | --- | --- |
+| Windows install path | `C:\FuseCP\EnterpriseServer`, `C:\FuseCP\Server` | `C:\FuseCP\Core`, `C:\FuseCP\Agent` |
+| Windows accounts | `FCPEnterprise`, `FCPServer-<host>` | `FCPCore`, `FCPAgent-<host>` |
+| IIS users / sites / pools | `FuseCPEnterpriseServer`, site `FuseCP-EnterpriseServer`, pool `FuseCP Enterprise Server Pool` | `FuseCPCore`, site `FuseCP-Core`, pool `FuseCP Core Pool` (and the Agent equivalents) |
+| Linux packages & units | `fusecp-enterprise` / `fusecp-server` deb/rpm, `fusecp-server*.service` | `fusecp-core` / `fusecp-agent`, `fusecp-agent*.service` |
+| Config sections | appsettings `EnterpriseServer:` / `Server:`, web.config `FuseCP.server` | appsettings `Core:` / `Agent:`, web.config `FuseCP.agent` |
+| Windows service names | host services inherited the assembly name | pinned to `FuseCP.Core` / `FuseCP.Agent`; activator service is `FuseCP.AgentCertificateActivator` |
+
+Upgrading from a pre-rename installation is handled automatically where possible: the installer
+recognizes pre-rename sites, services, packages, and install folders; old configuration keys and
+connection values keep working through a one-release-cycle transition window; and database upgrades
+rewrite stored task/controller type names via the `MigrateRenamedComponentVocabulary` EF migration.
+A few identifiers are intentionally unchanged for stability: the `EnterpriseServer` connection-string
+name, the database name/user, `FuseCP.CertificateSigner`, the legacy scheduler-service cleanup names,
+and certificate/crypto key prefixes.
+
+For Linux packages, remove the pre-rename package before installing the renamed one where your
+distribution requires it.
+
+---
+
 ## Architecture
 
 FuseCP is organized into three primary layers:
@@ -189,8 +223,8 @@ FuseCP is organized into three primary layers:
 | Layer | Description |
 | ----- | ----------- |
 | **Portal** | ASP.NET (WebForms, migrating to Core) front-end — user-facing web UI |
-| **Enterprise Server** | Business logic, database access (EF Core 9 / EF 6), and service orchestration |
-| **Server** | Execution agent that runs on managed hosts and carries out provisioning actions |
+| **Core** | Business logic, database access (EF Core 9 / EF 6), and service orchestration |
+| **Agent** | Execution agent that runs on managed hosts and carries out provisioning actions |
 
 Source code is under `FuseCP/Sources/`. Build and deployment scripts are under `FuseCP/` and `tools/`.
 
@@ -276,9 +310,9 @@ FuseCP/                         Build, deploy, and tooling scripts
   Sources/                      All C# / VB source code
     FuseCP.WebPortal/           Portal ASP.NET project
       App_Themes/Default/Styles/  LESS + compiled CSS theme files
-    FuseCP.EnterpriseServer/    Business logic layer
-    FuseCP.EnterpriseServer.Data/  EF database layer (Entities, Migrations, Config)
-    FuseCP.Server/              Server agent project
+    FuseCP.Core/    Business logic layer
+    FuseCP.Core.Data/  EF database layer (Entities, Migrations, Config)
+    FuseCP.Agent/              Server agent project
   Database/                     SQL install and update scripts
   Tools/                        PowerShell dev and CI tooling scripts
   Bin/                          Shared compiled output
@@ -316,16 +350,16 @@ Commit both the `.less` source and the recompiled `main.css` together.
 
 ## Database Schema Changes (Entity Framework)
 
-FuseCP uses EF Core 9 on .NET 10 and EF 6 on .NET Framework, with a single shared `DbContext` in `FuseCP.EnterpriseServer.Data`.
+FuseCP uses EF Core 9 on .NET 10 and EF 6 on .NET Framework, with a single shared `DbContext` in `FuseCP.Core.Data`.
 
 ### Workflow
 
-1. Edit Entity class(es) in `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Entities/`.
+1. Edit Entity class(es) in `FuseCP/Sources/FuseCP.Core.Data/Entities/`.
 2. Update Fluent API configuration in `Configuration/` for cross-DB type mapping if needed.
 3. Create a migration:
 
    ```bat
-   cd FuseCP/Sources/FuseCP.EnterpriseServer.Data
+   cd FuseCP/Sources/FuseCP.Core.Data
    MigrationAdd.bat
    ```
 
@@ -355,14 +389,14 @@ Use those values (database name, uid, pwd) in the commands below.
 #### Windows Integrated Authentication (recommended for local dev):
 
 ```powershell
-Set-Location "FuseCP/Sources/FuseCP.EnterpriseServer.Data"
+Set-Location "FuseCP/Sources/FuseCP.Core.Data"
 dotnet ef database update --framework net10.0 --context SqlServerDbContext -- "DbType=SqlServer;Server=(local);Initial Catalog=YOUR_DB;Integrated Security=True;TrustServerCertificate=true"
 ```
 
 #### SQL Login authentication (if your local SQL instance uses SQL users):
 
 ```powershell
-Set-Location "FuseCP/Sources/FuseCP.EnterpriseServer.Data"
+Set-Location "FuseCP/Sources/FuseCP.Core.Data"
 dotnet ef database update --framework net10.0 --context SqlServerDbContext -- "DbType=SqlServer;Server=(local);Initial Catalog=YOUR_DB;Uid=YOUR_USER;Pwd=YOUR_PASSWORD;TrustServerCertificate=true"
 ```
 
@@ -371,13 +405,13 @@ Replace `YOUR_DB`, `YOUR_USER`, and `YOUR_PASSWORD` with the values from your `W
 #### Optional verification (shows migration chain known to EF):
 
 ```powershell
-Set-Location "FuseCP/Sources/FuseCP.EnterpriseServer.Data"
+Set-Location "FuseCP/Sources/FuseCP.Core.Data"
 dotnet ef migrations list --framework net10.0 --context SqlServerDbContext -- "DbType=SqlServer;Server=(local);Initial Catalog=YOUR_DB;Integrated Security=True;TrustServerCertificate=true"
 ```
 
 If update fails with a login error, switch authentication mode (Integrated Security vs SQL login) and retry with credentials that can modify schema in the target database.
 
-For scaffolding from an existing database or porting raw SQL changes, see the full guide in [`FuseCP/Sources/FuseCP.EnterpriseServer.Data/README.md`](FuseCP/Sources/FuseCP.EnterpriseServer.Data/README.md).
+For scaffolding from an existing database or porting raw SQL changes, see the full guide in [`FuseCP/Sources/FuseCP.Core.Data/README.md`](FuseCP/Sources/FuseCP.Core.Data/README.md).
 
 **Never edit EF model snapshot (`.cs`) files by hand** — always let `dotnet ef` maintain them.
 
@@ -402,7 +436,7 @@ For scaffolding from an existing database or porting raw SQL changes, see the fu
 [pwsh|powershell] -File FuseCP/Tools/run-local-validation.ps1 -ChangedOnly -JsonOutputPath artifacts/validation/summary.json
 ```
 
-> In scoped mode, `Portal` already builds `FuseCP.WebPortalAndEnterpriseServer.sln`; selecting both `Portal` and `Enterprise` does not run a redundant extra build.
+> In scoped mode, `Portal` already builds `FuseCP.WebPortalAndCore.sln`; selecting both `Portal` and `Enterprise` does not run a redundant extra build.
 
 ---
 

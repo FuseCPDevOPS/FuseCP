@@ -21,7 +21,7 @@ using System.Collections.Specialized;
 using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Text;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.HostedSolution;
 using FuseCP.Providers;
 using System.Threading;

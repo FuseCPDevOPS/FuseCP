@@ -7,7 +7,7 @@
 
 using System;
 using System.Linq;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

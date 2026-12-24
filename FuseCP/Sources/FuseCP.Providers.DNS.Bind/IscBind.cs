@@ -16,7 +16,7 @@
 using FuseCP.Providers;
 using FuseCP.Providers.OS;
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

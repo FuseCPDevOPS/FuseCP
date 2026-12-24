@@ -59,7 +59,7 @@
     "InstallFolder": "C:\\Program Files\\FuseCP"
   },
   "WebPortal": {
-    "EnterpriseServerUrl": "assembly://FuseCP.EnterpriseServer",
+    "EnterpriseServerUrl": "assembly://FuseCP.Core",
     "EnterpriseServerPath": "..\\EnterpriseServer",
     "EmbedEnterpriseServer": true,
     "ExposeEnterpriseServerWebServices": true,

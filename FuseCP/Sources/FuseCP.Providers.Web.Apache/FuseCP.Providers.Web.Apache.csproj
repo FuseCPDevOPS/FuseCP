@@ -3,7 +3,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<PublishUrl>publish\</PublishUrl>
 		<WarningsAsErrors>618</WarningsAsErrors>
-				<OutputPath>..\FuseCP.Server\bin\Providers\netstandard\</OutputPath>
+				<OutputPath>..\FuseCP.Agent\bin\Providers\netstandard\</OutputPath>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>

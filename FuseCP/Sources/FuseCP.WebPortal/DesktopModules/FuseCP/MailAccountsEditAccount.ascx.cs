@@ -15,7 +15,7 @@
 
 using System;
 using System.Collections.Specialized;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Mail;
 using System.Linq;
 

@@ -55,7 +55,7 @@
         <!-- Create App_GlobalResources.list file, because there is no App_GlobalResources folder anymore -->
         <Exec Command="powershell &quot;Get-ChildItem App_GlobalResources -recurse -include *.resx | ForEach-Object { $_.Name } &gt; $(DeployDir)\App_Data\App_GlobalResources.list&quot;" />
         <!-- Correct ExternalProbingPaths in web.config -->
-        <Exec Command="powershell &quot;(Get-Content Web.config) -replace '\.\.\\FuseCP.EnterpriseServer', '..\EnterpriseServer' | Set-Content -Path $(DeployDir)\Web.config&quot;" />
+        <Exec Command="powershell &quot;(Get-Content Web.config) -replace '\.\.\\FuseCP.Core', '..\EnterpriseServer' | Set-Content -Path $(DeployDir)\Web.config&quot;" />
     </Target>
     <ItemGroup>
         <PackageReference Include="AdvancedStringBuilder" Version="0.2.0" />
@@ -168,8 +168,8 @@
     </ItemGroup>
     <ItemGroup>
         <!--<ProjectReference Include="..\..\Lib\WebFormsForCore\src\WebFormsForCore.Web\WebFormsForCore.Web.csproj" />-->
-        <ProjectReference Include="..\FuseCP.EnterpriseServer.Base\FuseCP.EnterpriseServer.Base.csproj" />
-        <ProjectReference Include="..\FuseCP.EnterpriseServer\WebServices\FuseCP.Build\FuseCP.EnterpriseServer.Client.csproj" />
+        <ProjectReference Include="..\FuseCP.Core.Base\FuseCP.Core.Base.csproj" />
+        <ProjectReference Include="..\FuseCP.Core\WebServices\FuseCP.Build\FuseCP.Core.Client.csproj" />
         <ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
         <ProjectReference Include="..\FuseCP.Web.Clients\FuseCP.Web.Clients.csproj" />
         <ProjectReference Include="..\FuseCP.Web.Services\FuseCP.Web.Services.csproj" />
@@ -230,10 +230,10 @@
             <FilesToMove Include="$(OutputPath)Microsoft.Web.Administration.*" />
             <FilesToMove Include="$(OutputPath)Microsoft.Extensions.*" Condition="'$(TargetFramework)' != 'net10.0'" />
             <FilesToMove Include="$(OutputPath)Microsoft.Web.*" />
-            <FilesToMove Include="$(OutputPath)FuseCP.Server.Client.*" />
+            <FilesToMove Include="$(OutputPath)FuseCP.Agent.Client.*" />
             <FilesToMove Include="$(OutputPath)MsieJavaScriptEngine.*" />
             <FilesToMove Include="$(OutputPath)Renci.SshNet.*" />
-            <FilesToMove Include="$(OutputPath)FuseCP.EnterpriseServer.Client.*" />
+            <FilesToMove Include="$(OutputPath)FuseCP.Core.Client.*" />
             <FilesToMove Include="$(OutputPath)FuseCP.Providers.*" Exclude="$(OutputPath)FuseCP.Providers.Virtualization.NoVNC.*;$(OutputPath)FuseCP.Providers.Base.*" />
             <FilesToMove Include="$(OutputPath)WebGrease.*" />
             <FilesToMove Include="$(OutputPath)JavaScriptEngineSwitcher.*" />

@@ -7,7 +7,7 @@ param(
 	[Parameter(Mandatory = $true)]
 	[string]$ServerSid,
 
-	[string]$ServiceName = "FuseCP.ServerCertificateActivator",
+	[string]$ServiceName = "FuseCP.AgentCertificateActivator",
 
 	[switch]$UpdateExisting
 )
@@ -31,17 +31,48 @@ if ($serverSidObject.IsWellKnown([Security.Principal.WellKnownSidType]::WorldSid
 	$serverSidObject.IsWellKnown([Security.Principal.WellKnownSidType]::AuthenticatedUserSid) -or
 	$serverSidObject.IsWellKnown([Security.Principal.WellKnownSidType]::BuiltinUsersSid))
 {
-	throw "ServerSid must identify the FuseCP Server worker identity, not a broad local group."
+	throw "ServerSid must identify the FuseCP Agent worker identity, not a broad local group."
 }
 
 $resolvedServerDll = (Resolve-Path -LiteralPath $ServerDllPath).Path
-if ([IO.Path]::GetFileName($resolvedServerDll) -ne "FuseCP.Server.dll")
+if ([IO.Path]::GetFileName($resolvedServerDll) -ne "FuseCP.Agent.dll")
 {
-	throw "ServerDllPath must point to FuseCP.Server.dll."
+	throw "ServerDllPath must point to FuseCP.Agent.dll."
 }
 
 $dotnetPath = (Get-Command "dotnet.exe" -ErrorAction Stop).Source
 $existingService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+
+# Transitional migration: pre-rename installs registered the activator as
+# 'FuseCP.ServerCertificateActivator'. Remove the legacy registration so the
+# renamed service can be created cleanly (the service holds no persistent state).
+$legacyServiceName = 'FuseCP.ServerCertificateActivator'
+if (-not $existingService)
+{
+	$legacyService = Get-Service -Name $legacyServiceName -ErrorAction SilentlyContinue
+	if ($legacyService)
+	{
+		if ($legacyService.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Stopped)
+		{
+			& (Join-Path $env:SystemRoot 'System32\sc.exe') stop $legacyServiceName | Out-Null
+			$deadline = [DateTime]::UtcNow.AddSeconds(30)
+			do
+			{
+				$legacyService = Get-Service -Name $legacyServiceName -ErrorAction SilentlyContinue
+				if (-not $legacyService -or $legacyService.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Stopped) { break }
+				Start-Sleep -Milliseconds 500
+			}
+			while ([DateTime]::UtcNow -lt $deadline)
+		}
+		& (Join-Path $env:SystemRoot 'System32\sc.exe') delete $legacyServiceName | Out-Null
+		if ($LASTEXITCODE -ne 0)
+		{
+			throw "Could not remove the legacy '$legacyServiceName' service (sc.exe exit $LASTEXITCODE). Remove it manually and re-run."
+		}
+		Write-Output "Removed legacy service '$legacyServiceName' (renamed to '$ServiceName')."
+	}
+}
+
 if ($existingService -and -not $UpdateExisting)
 {
 	throw "Service '$ServiceName' already exists. Review it before changing its configuration."
@@ -69,8 +100,8 @@ if ($UpdateExisting)
 else
 {
 	New-Service -Name $ServiceName `
-		-DisplayName "FuseCP Server Certificate Activator" `
-		-Description "Restricted IIS certificate binding helper for the FuseCP Server." `
+		-DisplayName "FuseCP Agent Certificate Activator" `
+		-Description "Restricted IIS certificate binding helper for the FuseCP Agent." `
 		-BinaryPathName $binaryPath `
 		-StartupType Automatic | Out-Null
 }

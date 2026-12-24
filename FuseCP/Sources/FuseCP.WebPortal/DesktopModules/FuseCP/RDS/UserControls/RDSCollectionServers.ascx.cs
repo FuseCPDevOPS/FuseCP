@@ -20,7 +20,7 @@ using System.Web.UI.WebControls;
 using FuseCP.Providers.HostedSolution;
 using System.Linq;
 using FuseCP.Providers.Web;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core.Base.HostedSolution;
 using FuseCP.Providers.RemoteDesktopServices;
 using AjaxControlToolkit;
 

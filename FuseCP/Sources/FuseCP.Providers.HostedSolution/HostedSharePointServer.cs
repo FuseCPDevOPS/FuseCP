@@ -18,7 +18,7 @@ using System.Collections.Generic;
 using System.IO;
 using FuseCP.Providers.SharePoint;
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using Microsoft.Win32;
 using System.Linq;
 

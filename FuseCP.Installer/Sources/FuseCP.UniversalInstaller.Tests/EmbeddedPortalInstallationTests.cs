@@ -9,7 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Xml.Linq;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using FuseCP.UniversalInstaller;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
@@ -79,7 +79,7 @@ public class EmbeddedPortalInstallationTests
 		installer.Settings.WebPortal.InstallPath = portal;
 		installer.Settings.EnterpriseServer.DatabaseType = DbType.SqlServer;
 		WriteHost(package, "WebPortal");
-		WriteHost(Path.Combine(package, "EmbeddedEnterprise"), "EnterpriseServer");
+		WriteHost(Path.Combine(package, "EmbeddedEnterprise"), "Core");
 		Directory.CreateDirectory(Path.Combine(package, "App_Data"));
 		File.WriteAllText(Path.Combine(package, "App_Data", "SiteSettings.config"),
 			"<SiteSettings><EnterpriseServer>old</EnterpriseServer></SiteSettings>");
@@ -107,7 +107,7 @@ public class EmbeddedPortalInstallationTests
 		installer.InstallFreshEmbeddedWebPortal();
 
 		Assert.IsTrue(File.Exists(Path.Combine(portal, "bin", "FuseCP.WebPortal.dll")));
-		Assert.IsTrue(File.Exists(Path.Combine(enterprise, "bin", "FuseCP.EnterpriseServer.dll")));
+		Assert.IsTrue(File.Exists(Path.Combine(enterprise, "bin", "FuseCP.Core.dll")));
 		Assert.IsFalse(Directory.Exists(Path.Combine(portal, "EmbeddedEnterprise")));
 		Assert.AreEqual(enterprise, installer.Settings.EnterpriseServer.InstallPath);
 		Assert.AreEqual(enterprise, Path.GetFullPath(installer.Settings.WebPortal.EnterpriseServerPath, portal));
@@ -126,7 +126,7 @@ public class EmbeddedPortalInstallationTests
 		var enterprisePackage = Path.Combine(package, "EmbeddedEnterprise");
 		File.WriteAllText(Path.Combine(enterprisePackage, "Web.config"), "<configuration />");
 		File.WriteAllText(Path.Combine(enterprisePackage, "bin", "Web.config"),
-			"<configuration><system.webServer><handlers><add modules=\"AspNetCoreModuleV2\" /></handlers><aspNetCore processPath=\"dotnet\" arguments=\".\\FuseCP.EnterpriseServer.dll\" /></system.webServer></configuration>");
+			"<configuration><system.webServer><handlers><add modules=\"AspNetCoreModuleV2\" /></handlers><aspNetCore processPath=\"dotnet\" arguments=\".\\FuseCP.Core.dll\" /></system.webServer></configuration>");
 		File.WriteAllText(Path.Combine(enterprisePackage, "bin", "appsettings.json"), "{}");
 		installer.ConfigureRealSettings = true;
 		installer.Settings.EnterpriseServer.DatabaseType = DbType.SqlServer;
@@ -146,7 +146,7 @@ public class EmbeddedPortalInstallationTests
 		Assert.AreEqual("false", (string)portalSettings["exposeWebServices"]);
 		Assert.AreEqual(true, (bool)portalSettings["Scheduler"]["Enabled"]);
 		Assert.AreEqual(true, (bool)enterpriseSettings["Scheduler"]["Enabled"]);
-		Assert.AreEqual("assembly://FuseCP.EnterpriseServer",
+		Assert.AreEqual("assembly://FuseCP.Core",
 			XElement.Load(Path.Combine(portal, "App_Data", "SiteSettings.config")).Element("EnterpriseServer").Value);
 	}
 
@@ -190,7 +190,7 @@ public class EmbeddedPortalInstallationTests
 		installer.InstallFreshEmbeddedWebPortal();
 
 		Assert.IsTrue(File.Exists(Path.Combine(target, "bin", "FuseCP.WebPortal.dll")));
-		Assert.IsTrue(File.Exists(Path.Combine(root, "NewParent", "Portal.Enterprise", "bin", "FuseCP.EnterpriseServer.dll")));
+		Assert.IsTrue(File.Exists(Path.Combine(root, "NewParent", "Portal.Enterprise", "bin", "FuseCP.Core.dll")));
 	}
 
 	[TestMethod]
@@ -228,7 +228,7 @@ public class EmbeddedPortalInstallationTests
 	[TestMethod]
 	public void MissingEnterprisePayloadStopsBeforeFilesOrDatabaseAreChanged()
 	{
-		File.Delete(Path.Combine(package, "EmbeddedEnterprise", "bin", "FuseCP.EnterpriseServer.runtimeconfig.json"));
+		File.Delete(Path.Combine(package, "EmbeddedEnterprise", "bin", "FuseCP.Core.runtimeconfig.json"));
 		Assert.ThrowsExactly<InvalidDataException>(() => installer.InstallFreshEmbeddedWebPortal());
 		Assert.IsFalse(Directory.Exists(portal));
 		Assert.IsFalse(Directory.Exists(enterprise));
@@ -301,7 +301,7 @@ public class LinuxEmbeddedPortalInstallationTests
 		installer.Settings.WebPortal.Username = "root";
 		installer.Settings.EnterpriseServer.DatabaseType = DbType.MariaDb;
 		WriteHost(package, "FuseCP.WebPortal");
-		WriteHost(Path.Combine(package, "EmbeddedEnterprise"), "FuseCP.EnterpriseServer");
+		WriteHost(Path.Combine(package, "EmbeddedEnterprise"), "FuseCP.Core");
 		string portalContent = Path.Combine(package, "bin_dotnet");
 		Directory.CreateDirectory(Path.Combine(portalContent, "App_Data"));
 		File.WriteAllText(Path.Combine(portalContent, "App_Data", "SiteSettings.config"),
@@ -343,7 +343,7 @@ public class LinuxEmbeddedPortalInstallationTests
 
 		Assert.IsTrue(File.Exists(Path.Combine(portal, "bin_dotnet", "FuseCP.WebPortal.dll")));
 		Assert.IsTrue(File.Exists(Path.Combine(portal, "bin_dotnet", "App_Data", "SiteSettings.config")));
-		Assert.IsTrue(File.Exists(Path.Combine(enterprise, "bin_dotnet", "FuseCP.EnterpriseServer.dll")));
+		Assert.IsTrue(File.Exists(Path.Combine(enterprise, "bin_dotnet", "FuseCP.Core.dll")));
 		Assert.AreEqual("fusecp-portal", installer.Settings.WebPortal.Username);
 		Assert.AreEqual(installer.Settings.WebPortal.Username, installer.Settings.EnterpriseServer.Username);
 		Assert.AreEqual(enterprise, installer.Settings.EnterpriseServer.InstallPath);
@@ -399,7 +399,7 @@ public class LinuxEmbeddedPortalInstallationTests
 
 		installer.ConfigureWebPortal();
 
-		Assert.AreEqual("assembly://FuseCP.EnterpriseServer",
+		Assert.AreEqual("assembly://FuseCP.Core",
 			XElement.Load(Path.Combine(portalBin, "App_Data", "SiteSettings.config"))
 				.Element("EnterpriseServer").Value);
 		Assert.AreEqual("http://127.0.0.1:19002",
@@ -439,7 +439,7 @@ public class LinuxEmbeddedPortalInstallationTests
 	[TestMethod]
 	public void MissingLinuxRuntimePayloadStopsBeforeDatabaseOrFilesAreChanged()
 	{
-		File.Delete(Path.Combine(package, "EmbeddedEnterprise", "bin_dotnet", "FuseCP.EnterpriseServer.dll"));
+		File.Delete(Path.Combine(package, "EmbeddedEnterprise", "bin_dotnet", "FuseCP.Core.dll"));
 
 		Assert.ThrowsExactly<InvalidDataException>(() => installer.InstallFreshEmbeddedWebPortal());
 

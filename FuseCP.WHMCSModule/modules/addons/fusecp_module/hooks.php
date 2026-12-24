@@ -107,7 +107,7 @@ function fusecp_module_ClientEdit($params)
             $serverSecure = $fcpaccount->serversecure == 'on' ? TRUE : FALSE;
             $clientsDetails = $params;
             {
-                // Create the FuseCP Enterprise Server Client object instance
+                // Create the FuseCP Core Client object instance
                 $fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
 
                 // Get the user's details from FuseCP - We need the username
@@ -209,7 +209,7 @@ function fusecp_module_AddonActivation($params)
             $serverHost = empty($fcpaccount->serverhostname) ? $fcpaccount->serverip : $fcpaccount->serverhostname;
             $serverSecure = $fcpaccount->serversecure == 'on' ? TRUE : FALSE;
         
-            // Create the FuseCP Enterprise Server Client object instance
+            // Create the FuseCP Core Client object instance
             $fcp = new FuseCP_EnterpriseServer($serverUsername, $serverPassword, $serverHost, $serverPort, $serverSecure);
         
             // Get the user's details from FuseCP - We need the userid

@@ -21,7 +21,7 @@ using System.Xml;
 using Microsoft.Win32;
 using FuseCP.Providers.SharePoint;
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System.Linq;
 
 namespace FuseCP.Providers.HostedSolution

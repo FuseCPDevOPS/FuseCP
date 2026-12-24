@@ -24,17 +24,17 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 	{
 		string username = LinuxEnterpriseCertificateSignerService.NormalizeEnterpriseUser("root");
 		var service = LinuxEnterpriseCertificateSignerService.CreateEnterpriseServiceDescription(
-			"fusecp-enterpriseserver",
-			Path.Combine(Path.GetTempPath(), "Enterprise Install", "FuseCP.EnterpriseServer.dll"),
+			"fusecp-core",
+			Path.Combine(Path.GetTempPath(), "Enterprise Install", "FuseCP.Core.dll"),
 			Path.Combine(Path.GetTempPath(), "dotnet"),
 			username,
 			"fusecp");
 
-		Assert.AreEqual("fusecp-enterprise", service.User);
+		Assert.AreEqual("fusecp-core", service.User);
 		Assert.AreNotEqual("root", service.User);
 		Assert.AreEqual("fusecp", service.Group);
 		Assert.AreEqual("on-failure", service.Restart);
-		StringAssert.Contains(service.Executable, "FuseCP.EnterpriseServer.dll");
+		StringAssert.Contains(service.Executable, "FuseCP.Core.dll");
 		Assert.IsFalse(service.Executable.Contains("--linux-certificate-signer-service", StringComparison.Ordinal));
 	}
 
@@ -159,10 +159,10 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 			return;
 		}
 
-		string root = Path.Combine(Path.GetTempPath(), $"fusecp-enterprise-signer-{Guid.NewGuid():N}");
+		string root = Path.Combine(Path.GetTempPath(), $"fusecp-core-signer-{Guid.NewGuid():N}");
 		string unitDirectory = Path.Combine(root, "etc", "systemd", "system");
 		string commandPath = Path.Combine(root, "usr", "local", "sbin", "fusecp-certificate-signer-setup");
-		string assembly = Path.Combine(root, "Enterprise Install", "FuseCP.EnterpriseServer.dll");
+		string assembly = Path.Combine(root, "Enterprise Install", "FuseCP.Core.dll");
 		string dotnet = Path.Combine(root, "runtime", "dotnet");
 		try
 		{
@@ -221,7 +221,7 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 		string runtime = Path.Combine(root, "runtime");
 		string unitDirectory = Path.Combine(root, "units");
 		string command = Path.Combine(root, "setup");
-		string assembly = Path.Combine(runtime, "FuseCP.EnterpriseServer.dll");
+		string assembly = Path.Combine(runtime, "FuseCP.Core.dll");
 		string dotnet = Path.Combine(root, "dotnet");
 		const UnixFileMode directoryMode = UnixFileMode.UserRead | UnixFileMode.UserWrite |
 			UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
@@ -341,7 +341,7 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 			return;
 		}
 
-		string root = Path.Combine(Path.GetTempPath(), $"fusecp-enterprise-signer-{Guid.NewGuid():N}");
+		string root = Path.Combine(Path.GetTempPath(), $"fusecp-core-signer-{Guid.NewGuid():N}");
 		string unitDirectory = Path.Combine(root, "etc", "systemd", "system");
 		string unitPath = LinuxEnterpriseCertificateSignerService.UnitPath(unitDirectory);
 		string commandPath = Path.Combine(root, "usr", "local", "sbin", "fusecp-certificate-signer-setup");
@@ -351,7 +351,7 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 			File.WriteAllText(unitPath, "[Service]\nExecStart=/custom/signer\n");
 			Assert.Throws<InvalidOperationException>(() =>
 				LinuxEnterpriseCertificateSignerService.Install(
-					Path.Combine(root, "FuseCP.EnterpriseServer.dll"),
+					Path.Combine(root, "FuseCP.Core.dll"),
 					"/usr/bin/dotnet", unitDirectory, commandPath));
 			Assert.AreEqual("[Service]\nExecStart=/custom/signer\n", File.ReadAllText(unitPath));
 		}
@@ -371,7 +371,7 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 			return;
 		}
 
-		string root = Path.Combine(Path.GetTempPath(), $"fusecp-enterprise-signer-{Guid.NewGuid():N}");
+		string root = Path.Combine(Path.GetTempPath(), $"fusecp-core-signer-{Guid.NewGuid():N}");
 		string unitDirectory = Path.Combine(root, "units");
 		string unit = LinuxEnterpriseCertificateSignerService.UnitPath(unitDirectory);
 		string command = Path.Combine(root, "setup");

@@ -15,7 +15,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using FuseCP.Server;
+using FuseCP.Agent;
 
 namespace FuseCP.UniversalInstaller;
 
@@ -29,13 +29,13 @@ namespace FuseCP.UniversalInstaller;
 public static partial class LinuxCertificateSignerSetup
 {
 	// Conventional standalone Enterprise publish directory (build-enterprise-package.sh).
-	private const string LocalEnterpriseDirectory = "/usr/lib/fusecp/enterprise/bin_dotnet";
+	private const string LocalEnterpriseDirectory = "/usr/lib/fusecp/core/bin_dotnet";
 	private const string AuthorityDirectory = "/etc/fusecp/certificate-authority";
 	private const string SignerConfiguration = "/etc/fusecp/certificate-signer.conf";
 	private const string Systemctl = "/usr/bin/systemctl";
 	private static readonly string[] CandidateProcessUnits =
 	{
-		"fusecp-enterpriseserver.service",
+		"fusecp-core.service",
 		"fusecp-portal.service"
 	};
 	private const string PassphraseAlphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";

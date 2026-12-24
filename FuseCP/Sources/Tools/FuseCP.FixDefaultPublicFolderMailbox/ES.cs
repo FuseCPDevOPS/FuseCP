@@ -18,8 +18,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Client;
+using FuseCP.Core;
+using FuseCP.Core.Client;
 using FuseCP.Web.Clients;
 
 

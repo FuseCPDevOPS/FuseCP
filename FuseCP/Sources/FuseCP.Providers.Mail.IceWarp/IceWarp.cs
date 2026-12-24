@@ -23,7 +23,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 
 namespace FuseCP.Providers.Mail
 {

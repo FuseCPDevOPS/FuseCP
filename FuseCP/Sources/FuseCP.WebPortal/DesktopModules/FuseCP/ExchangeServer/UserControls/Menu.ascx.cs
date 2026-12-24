@@ -16,7 +16,7 @@
 using System;
 using System.Collections.Generic;
 using FuseCP.WebPortal;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 namespace FuseCP.Portal.ExchangeServer.UserControls
 {
     public partial class Menu : FuseCPControlBase

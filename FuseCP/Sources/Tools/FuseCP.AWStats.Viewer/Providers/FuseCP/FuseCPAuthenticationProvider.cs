@@ -16,8 +16,8 @@
 using System;
 using System.Configuration;
 
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Client;
+using FuseCP.Core;
+using FuseCP.Core.Client;
 using FuseCP.Providers.Statistics;
 
 namespace FuseCP.AWStats.Viewer

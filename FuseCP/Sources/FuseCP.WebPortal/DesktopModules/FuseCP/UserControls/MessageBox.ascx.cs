@@ -27,7 +27,7 @@ using System.Text.RegularExpressions;
 using System.Web.Services.Protocols;
 using System.IO;
 using FuseCP.Providers.OS;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal
 {

@@ -115,7 +115,7 @@ namespace FuseCP.Portal.UserControls
         protected void Page_Load(object sender, EventArgs e)
         {
             var settings = ES.Services.Organizations.GetWebDavSystemSettings();
-            var isSendPasswordEnabled = settings != null && Utils.ParseBool(settings[EnterpriseServer.SystemSettings.WEBDAV_PASSWORD_RESET_ENABLED_KEY], false);
+            var isSendPasswordEnabled = settings != null && Utils.ParseBool(settings[Core.SystemSettings.WEBDAV_PASSWORD_RESET_ENABLED_KEY], false);
             var isTwilioEnabled = ES.Services.System.CheckIsTwilioEnabled();
 
             SendPasswordResetEmailDiv.Visible = isSendPasswordEnabled;

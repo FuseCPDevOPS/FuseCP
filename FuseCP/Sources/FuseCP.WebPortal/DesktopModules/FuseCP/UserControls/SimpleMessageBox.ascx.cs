@@ -16,7 +16,7 @@
 using System;
 using System.Text;
 using System.Web;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Common;
 
 namespace FuseCP.Portal.UserControls

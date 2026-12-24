@@ -1,1 +1,0 @@
-<%@ WebService Language="C#" CodeBehind="ServerUpdate.asmx.cs" Class="FuseCP.Server.ServerUpdate" %>

@@ -35,12 +35,12 @@ Your local database name and credentials are in `FuseCP/Sources/FuseCP.WebPortal
 
 Run from repository root (Windows Integrated Auth):
 
-* `Set-Location "FuseCP/Sources/FuseCP.EnterpriseServer.Data"`
+* `Set-Location "FuseCP/Sources/FuseCP.Core.Data"`
 * `dotnet ef database update --framework net10.0 --context SqlServerDbContext -- "DbType=SqlServer;Server=(local);Initial Catalog=YOUR_DB;Integrated Security=True;TrustServerCertificate=true"`
 
 SQL Login (if your instance uses SQL users):
 
-* `Set-Location "FuseCP/Sources/FuseCP.EnterpriseServer.Data"`
+* `Set-Location "FuseCP/Sources/FuseCP.Core.Data"`
 * `dotnet ef database update --framework net10.0 --context SqlServerDbContext -- "DbType=SqlServer;Server=(local);Initial Catalog=YOUR_DB;Uid=YOUR_USER;Pwd=YOUR_PASSWORD;TrustServerCertificate=true"`
 
 Replace `YOUR_DB`, `YOUR_USER`, and `YOUR_PASSWORD` with the values from your `Web.config`.
@@ -57,14 +57,14 @@ for reliable integration validation use orchestrated repository build entrypoint
 
 Run from `FuseCP/Sources`:
 
-* `dotnet build FuseCP.WebPortalAndEnterpriseServer.sln`
-* `dotnet build FuseCP.EnterpriseServer.sln`
+* `dotnet build FuseCP.WebPortalAndCore.sln`
+* `dotnet build FuseCP.Core.sln`
 
 ### Server development
 
 Run from `FuseCP/Sources`:
 
-* `dotnet build FuseCP.Server.sln`
+* `dotnet build FuseCP.Agent.sln`
 
 ### Full local build scripts
 
@@ -144,13 +144,13 @@ Preferred integration-safe path (ordered dependencies):
 
 * Portal + Enterprise changes:
    * `cd FuseCP/Sources`
-   * `dotnet build FuseCP.WebPortalAndEnterpriseServer.sln`
+   * `dotnet build FuseCP.WebPortalAndCore.sln`
 * Enterprise-only changes:
    * `cd FuseCP/Sources`
-   * `dotnet build FuseCP.EnterpriseServer.sln`
+   * `dotnet build FuseCP.Core.sln`
 * Server changes:
    * `cd FuseCP/Sources`
-   * `dotnet build FuseCP.Server.sln`
+   * `dotnet build FuseCP.Agent.sln`
 * Tests for PR confidence:
    * `cd FuseCP/Sources`
    * `dotnet build FuseCP.Tests.sln`

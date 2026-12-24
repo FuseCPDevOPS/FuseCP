@@ -17,7 +17,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using WebAuthn.Net.Models.Protocol;
 using WebAuthn.Net.Models.Protocol.Enums;
 using WebAuthn.Net.Services.Serialization.Cose.Models.Enums;
@@ -29,7 +29,7 @@ using WebAuthn.Net.Storage.Credential.Models;
 namespace FuseCP.Portal.WebAuthn
 {
 	//
-	// Bridges the WebAuthn.Net ceremony services to the FuseCP EnterpriseServer
+	// Bridges the WebAuthn.Net ceremony services to the FuseCP Core
 	// WebAuthn credentials table. The credential records WebAuthn.Net produces are
 	// self-describing (UserHandle carries the user id), so the storage only maps
 	// them to the Enterprise WebAuthnCredentialInfo DTO and persists them through

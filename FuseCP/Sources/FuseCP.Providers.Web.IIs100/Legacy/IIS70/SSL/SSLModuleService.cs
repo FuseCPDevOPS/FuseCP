@@ -15,7 +15,7 @@
 
 using Microsoft.Web.Administration;
 using FuseCP.Providers.Common;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System;
 using System.IO;
 using System.Collections.Generic;

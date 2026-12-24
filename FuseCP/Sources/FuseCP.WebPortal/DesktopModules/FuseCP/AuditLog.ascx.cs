@@ -18,7 +18,7 @@ using System.Data;
 using System.Text;
 using System.Web.UI.WebControls;
 using System.Xml;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal
 {

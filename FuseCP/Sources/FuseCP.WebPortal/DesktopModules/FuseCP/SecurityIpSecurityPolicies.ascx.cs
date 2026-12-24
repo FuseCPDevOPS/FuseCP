@@ -19,7 +19,7 @@ using System.Linq;
 using System.Web.UI.HtmlControls;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using FCP = FuseCP.EnterpriseServer;
+using FCP = FuseCP.Core;
 
 namespace FuseCP.Portal
 {

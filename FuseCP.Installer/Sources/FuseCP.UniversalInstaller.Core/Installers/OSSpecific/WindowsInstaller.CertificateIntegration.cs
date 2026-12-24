@@ -29,7 +29,7 @@ namespace FuseCP.UniversalInstaller;
 public partial class WindowsInstaller
 {
 	private const string CertificateSignerServiceName = "FuseCP.CertificateSigner";
-	private const string CertificateActivatorServiceName = "FuseCP.ServerCertificateActivator";
+	private const string CertificateActivatorServiceName = "FuseCP.AgentCertificateActivator";
 	private const string CertificateAuthorityDirectoryName = "ServerCertificateAuthority";
 	private const string CertificateAuthorityThumbprintFileName = "authority-thumbprint.txt";
 	private const string CertificateAuthorityPublicFileName = "authority.cer";

@@ -9,7 +9,7 @@ fi
 fixture=$1
 source_dir=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$fixture/server" "$fixture/installer" "$fixture/packages"
-for file in FuseCP.Server FuseCP.Server.dll libcoreclr.so libhostfxr.so Mono.Unix.dll libMono.Unix.so; do
+for file in FuseCP.Agent FuseCP.Agent.dll libcoreclr.so libhostfxr.so Mono.Unix.dll libMono.Unix.so; do
     : > "$fixture/server/$file"
 done
 for provider in OS.Unix Web.Apache FTP.VsFtp DNS.Bind DNS.PowerDNS Database.MySQL Database.MariaDB Statistics.AWStats; do
@@ -31,8 +31,8 @@ for case_name in hyphen boundary long; do
     fi
     bash "$source_dir/build-packages.sh" "$version" "$fixture/server" \
         "$fixture/build-$case_name" "$fixture/packages"
-    deb="$fixture/packages/fusecp-server_${filename_version}_amd64.deb"
-    rpm="$fixture/packages/fusecp-server_${filename_version}_x86_64.rpm"
+    deb="$fixture/packages/fusecp-agent_${filename_version}_amd64.deb"
+    rpm="$fixture/packages/fusecp-agent_${filename_version}_x86_64.rpm"
     expected=$(bash "$source_dir/package-version.sh" "$version")
     
     echo "DEBUG: Checking version fields..."
@@ -41,9 +41,9 @@ for case_name in hyphen boundary long; do
     echo "DEBUG: Version fields OK"
     
     echo "DEBUG: Checking file paths exist..."
-    for path in usr/lib/systemd/system/fusecp-server.service \
-        usr/lib/systemd/system/fusecp-server-certificate-activator.service \
-        usr/lib/fusecp/server/FuseCP.Server; do
+    for path in usr/lib/systemd/system/fusecp-agent.service \
+        usr/lib/systemd/system/fusecp-agent-certificate-activator.service \
+        usr/lib/fusecp/server/FuseCP.Agent; do
         echo "DEBUG: Checking path: $path"
         dpkg-deb --contents "$deb" | grep -F "./$path" >/dev/null
         rpm -qpl "$rpm" | grep -Fx "/$path" >/dev/null
@@ -62,10 +62,10 @@ for case_name in hyphen boundary long; do
     echo "DEBUG: No Enterprise files OK"
     
     echo "DEBUG: Checking file permissions..."
-    dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rw-r--r-- .* ./usr/lib/systemd/system/fusecp-server-certificate-activator.service$'
-    dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rwxr-xr-x .* ./usr/lib/fusecp/server/FuseCP.Server$'
-    rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rw-r--r-- /usr/lib/systemd/system/fusecp-server-certificate-activator.service' >/dev/null
-    rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rwxr-xr-x /usr/lib/fusecp/server/FuseCP.Server' >/dev/null
+    dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rw-r--r-- .* ./usr/lib/systemd/system/fusecp-agent-certificate-activator.service$'
+    dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rwxr-xr-x .* ./usr/lib/fusecp/agent/FuseCP.Agent$'
+    rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rw-r--r-- /usr/lib/systemd/system/fusecp-agent-certificate-activator.service' >/dev/null
+    rpm -qp --qf '[%{FILEMODES:perms} %{FILENAMES}\n]' "$rpm" | grep -Fx -- '-rwxr-xr-x /usr/lib/fusecp/agent/FuseCP.Agent' >/dev/null
     echo "DEBUG: File permissions OK"
 done
 

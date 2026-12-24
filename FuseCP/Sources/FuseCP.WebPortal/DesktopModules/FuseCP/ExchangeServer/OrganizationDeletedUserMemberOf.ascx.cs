@@ -16,7 +16,7 @@
 using System;
 using System.Web.UI.WebControls;
 using System.Collections.Generic;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.HostedSolution;
 using FuseCP.Providers.ResultObjects;
 

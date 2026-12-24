@@ -29,7 +29,7 @@ trap 'rm -rf "$work"' EXIT
 
 server="$work/server"
 
-dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Server/FuseCP.Server.csproj" \
+dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Agent/FuseCP.Agent.csproj" \
     --configuration Release --runtime linux-x64 --self-contained true --output "$server"
 
 python3 "$source_root/LinuxServer/test-package-versions.py"
@@ -39,8 +39,8 @@ bash "$source_root/LinuxServer/test-package-version-builds.sh" "$work/package-ve
 echo "DEBUG: test-package-version-builds.sh completed"
 
 echo "DEBUG: About to run test-live-certificate.sh"
-echo "DEBUG:   server path: $server/FuseCP.Server"
-sudo bash "$source_root/LinuxServer/test-live-certificate.sh" "$server/FuseCP.Server"
+echo "DEBUG:   server path: $server/FuseCP.Agent"
+sudo bash "$source_root/LinuxServer/test-live-certificate.sh" "$server/FuseCP.Agent"
 echo "DEBUG: test-live-certificate.sh completed successfully"
 
 # Debug logging to help diagnose argument passing issues
@@ -55,17 +55,17 @@ bash "$source_root/LinuxServer/build-packages.sh" \
     "$version" "$server" "$work/package-build" "$packages"
 bash "$source_root/LinuxServer/test-package-service.sh" "$work/package-lifecycle"
 
-deb="$packages/fusecp-server_${version}_amd64.deb"
-rpm="$packages/fusecp-server_${version}_x86_64.rpm"
+deb="$packages/fusecp-agent_${version}_amd64.deb"
+rpm="$packages/fusecp-agent_${version}_x86_64.rpm"
 expected_native_version=$(bash "$source_root/LinuxServer/package-version.sh" "$version")
 test "$(dpkg-deb --field "$deb" Version)" = "$expected_native_version"
 test "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$rpm")" = "$expected_native_version-1"
 dpkg-deb --contents "$deb" > "$work/deb-contents"
 rpm -qpl "$rpm" > "$work/rpm-contents"
 for contents in "$work/deb-contents" "$work/rpm-contents"; do
-    grep -q 'usr/bin/fusecp-server-setup' "$contents"
-    grep -q 'usr/lib/systemd/system/fusecp-server.service' "$contents"
-    grep -q 'usr/lib/systemd/system/fusecp-server-certificate-activator.service' "$contents"
+    grep -q 'usr/bin/fusecp-agent-setup' "$contents"
+    grep -q 'usr/lib/systemd/system/fusecp-agent.service' "$contents"
+    grep -q 'usr/lib/systemd/system/fusecp-agent-certificate-activator.service' "$contents"
     if grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp/(server|certificate-authority)' "$contents"; then
         echo "Server package unexpectedly contains Enterprise signer payload or local configuration." >&2
         exit 1

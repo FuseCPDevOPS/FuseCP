@@ -4,7 +4,7 @@
         "name": "Standalone Server Setup",
         "code": "standalone",
         "platforms": "windows,unix",
-        "description": "Express setup for standalone server configuration. It installs Portal, Enterprise, and Server components on the same server and configures FuseCP using sample settings.",
+        "description": "Express setup for standalone server configuration. It installs Portal, Core, and Agent components on the same server and configures FuseCP using sample settings.",
         "fullFile": "FuseCP-StandaloneServerSetup.zip",
         "installerPath": "Setup\\Setup2.dll",
         "installerType": "FuseCP.Setup.StandaloneServer200"
@@ -22,35 +22,35 @@
     },
     {
         "application": "FuseCP",
-        "name": "Portal with embedded Enterprise (Experimental)",
+        "name": "Portal with embedded Core (Experimental)",
         "code": "portal-embedded",
         "platforms": "windows",
-        "description": "Experimental fresh interactive Windows installation with embedded Enterprise on SQL Server only. Reconfiguration, upgrade, and uninstall are not supported.",
+        "description": "Experimental fresh interactive Windows installation with embedded Core on SQL Server only. Reconfiguration, upgrade, and uninstall are not supported.",
         "fullFile": "FuseCP-Portal-Embedded.7z",
         "installerPath": "Setup\\Setup2.dll",
         "installerType": "FuseCP.Setup.PortalEmbedded200"
     },
     {
         "application": "FuseCP",
-        "name": "Enterprise Server",
-        "code": "enterprise server",
+        "name": "Core",
+        "code": "core",
         "platforms": "windows,unix",
-        "description": "Enterprise Server is the core of FuseCP system. It includes all business logic of the application. Enterprise Server should have access to Server and be accessible from Portal applications.",
-        "fullFile": "FuseCP-EnterpriseServer.zip",
-        "updateFile": "FuseCP-EnterpriseServer-Update.zip",
+        "description": "FuseCP Core is the heart of the FuseCP system. It includes all business logic of the application. Core should have access to Agent and be accessible from Portal applications.",
+        "fullFile": "FuseCP-Core.zip",
+        "updateFile": "FuseCP-Core-Update.zip",
         "installerPath": "Setup\\Setup2.dll",
-        "installerType": "FuseCP.Setup.EnterpriseServer200"
+        "installerType": "FuseCP.Setup.Core200"
     },
     {
         "application": "FuseCP",
-        "name": "Server",
-        "code": "server",
+        "name": "Agent",
+        "code": "agent",
         "platforms": "windows,unix",
-        "description": "FuseCP Server is a set of services running on the remote server to be controlled. Server application should be reachable from Enterprise Server one.",
-        "fullFile": "FuseCP-Server.zip",
-        "updateFile": "FuseCP-Server-Update.zip",
+        "description": "FuseCP Agent is a set of services running on the remote server to be controlled. Agent application should be reachable from Core.",
+        "fullFile": "FuseCP-Agent.zip",
+        "updateFile": "FuseCP-Agent-Update.zip",
         "installerPath": "Setup\\Setup2.dll",
-        "installerType": "FuseCP.Setup.Server200"
+        "installerType": "FuseCP.Setup.Agent200"
     },
     {
         "application": "FuseCP",

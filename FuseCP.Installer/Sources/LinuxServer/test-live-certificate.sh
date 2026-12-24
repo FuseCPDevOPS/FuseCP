@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ] || [ "$#" -ne 1 ] || [ ! -x "$1" ]; then
-    echo "Run as root with the published FuseCP.Server executable as the only argument." >&2
+    echo "Run as root with the published FuseCP.Agent executable as the only argument." >&2
     exit 2
 fi
 case "$1" in

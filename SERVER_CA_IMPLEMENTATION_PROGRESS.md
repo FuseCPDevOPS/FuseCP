@@ -439,7 +439,7 @@ Status snapshot: 2026-12-10. This is not a production-readiness assessment.
   but this work is not a production-readiness approval.
 - Linux service ownership has now been corrected in the installer code:
   systemd Linux Enterprise setup creates/reuses a non-root service account and
-  installs Enterprise as `fusecp-enterpriseserver.service`, rather than using
+  installs Enterprise as `fusecp-core.service`, rather than using
   the shared ASP.NET Core host. It installs the signer unit and root-only setup
   command as Enterprise-owned assets; signer provisioning remains explicit and
   does not enable or start the signer.
@@ -498,7 +498,7 @@ Status snapshot: 2026-12-10. This is not a production-readiness assessment.
   passed, including legacy signer migration/rollback and Enterprise-owned-unit
   preservation. Debian/RPM
   version-build fixtures passed and verified signer exclusion. Isolated
-  `FuseCP.UniversalInstaller.Core` and `FuseCP.EnterpriseServer` builds passed
+  `FuseCP.UniversalInstaller.Core` and `FuseCP.Core` builds passed
   with 0 warnings and 0 errors. These checks do not install a package or alter
   systemd state. The earlier 24/24 Linux certificate-filter and 2/2 protected
   provisioning results covered the previous Server-bundled design; they are not
@@ -850,8 +850,8 @@ through repository tooling for all four providers.
 
   ```powershell
   dotnet test C:\Users\Administrator\.copilot\session-state\a0fcacd2-59ed-4063-9660-c3bc62d6e05d\files\ca-operation-tests\OperationStore.Tests.csproj --no-restore --filter "FullyQualifiedName~ServerCertificateEnrollmentStoreTests|FullyQualifiedName~Revok" -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-revoke-tests\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-revoke-providers\ -p:NuGetAudit=false -v minimal
-  dotnet msbuild FuseCP\Sources\FuseCP.EnterpriseServer\FuseCP.EnterpriseServer.csproj -t:Compile -m:1 -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v:minimal
-  dotnet build FuseCP\Sources\FuseCP.EnterpriseServer\WebServices\FuseCP.Build\FuseCP.EnterpriseServer.Client.csproj --no-restore -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v minimal
+  dotnet msbuild FuseCP\Sources\FuseCP.Core\FuseCP.Core.csproj -t:Compile -m:1 -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v:minimal
+  dotnet build FuseCP\Sources\FuseCP.Core\WebServices\FuseCP.Build\FuseCP.Core.Client.csproj --no-restore -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v minimal
   dotnet msbuild FuseCP\Sources\FuseCP.WebPortal\FuseCP.WebPortal.csproj '-t:Compile;CopyFilesToOutputDirectory' -m:1 -p:BuildProjectReferences=false -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v:minimal
   dotnet msbuild FuseCP\Sources\FuseCP.WebPortal\DesktopModules\FuseCP\FuseCP.Portal.Modules.csproj -t:Compile -m:1 -p:BuildProjectReferences=false -p:OutDir=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-enterprise\ -p:ServerPath=C:\Users\Administrator\.copilot\session-state\b9d45ae1-3631-45e0-b1cd-24ec7ffd5673\files\experimental-server-providers\ -p:NuGetAudit=false -v:minimal
   pwsh -NoProfile -File FuseCP\Tools\run-gui-modernization-guards.ps1 -FailOnHardRegressions
@@ -1494,14 +1494,14 @@ when the issue is resolved.
 
 On a disposable Windows Enterprise host, run the following as an administrator.
 Use the actual identity configured for the embedded Portal application pool,
-and the deployed `FuseCP.EnterpriseServer.dll` path. The installer prompts
+and the deployed `FuseCP.Core.dll` path. The installer prompts
 whether to create the suggested local account; unattended use retains the
 virtual service account unless `-ServiceAccountType LocalUser` is specified.
 
 ```powershell
 pwsh -File FuseCP\Tools\Install-ServerCertificateSigner.ps1 `
   -EnterpriseIdentity 'IIS AppPool\<configured-pool-name>' `
-  -EnterpriseAssemblyPath 'C:\path\to\FuseCP.EnterpriseServer.dll'
+  -EnterpriseAssemblyPath 'C:\path\to\FuseCP.Core.dll'
 pwsh -File FuseCP\Tools\Initialize-ServerCertificateAuthority.ps1 `
   -EnterpriseIdentity 'IIS AppPool\<configured-pool-name>'
 ```
@@ -1556,7 +1556,7 @@ shared host until the disposable-host checks are complete.
   issuance against the persisted CA or full Server enrollment.
 - Local IIS SOAP endpoint follow-up (2026-12-02): the Portal stdout log
   identified a `TypeLoadException` because its copied
-  `FuseCP.EnterpriseServer.Base.dll` predated the enrollment result DTO. A
+  `FuseCP.Core.Base.dll` predated the enrollment result DTO. A
   successful Portal project build refreshed the deployed dependency; after
   recycling the app pool, `https://localhost:9001/esServers?wsdl` returns HTTP
   200 and includes `IssueServerCertificate`.
@@ -1620,7 +1620,7 @@ shared host until the disposable-host checks are complete.
   Server; this workflow does not activate certificates or change TLS bindings.
 - EF migrations were generated for SQL Server, MySQL, PostgreSQL, and SQLite.
   The generated `install.*.sql` files were refreshed under both
-  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/` and
+  `FuseCP/Sources/FuseCP.Core.Data/Migrations/` and
   `FuseCP/Database/`; the paired copies were SHA-256 verified as identical.
   They create the enrollment table and its server/key indexes.
 - MariaDB was started temporarily for MySQL migration/script generation and
@@ -1629,9 +1629,9 @@ shared host until the disposable-host checks are complete.
   `20261202144309_AddServerCertificateEnrollments`. EF migration listing
   confirmed that migration is applied and reports 0 pending migrations. No
   certificate issuance was performed.
-- `dotnet build FuseCP.WebPortalAndEnterpriseServer.sln --no-restore -v minimal`
+- `dotnet build FuseCP.WebPortalAndCore.sln --no-restore -v minimal`
   passed with 0 warnings and 0 errors.
-- `dotnet test FuseCP\Sources\FuseCP.EnterpriseServer.Tests\FuseCP.EnterpriseServer.Tests.csproj --no-build --no-restore --filter "FullyQualifiedName~ServerCertificate" -v minimal`
+- `dotnet test FuseCP\Sources\FuseCP.Core.Tests\FuseCP.Core.Tests.csproj --no-build --no-restore --filter "FullyQualifiedName~ServerCertificate" -v minimal`
   passed: 10 tests, 0 failures.
 - The `FuseCP.CertificateSigner` service was stopped temporarily to release
   build outputs and was restarted after validation; its named pipe is available.
@@ -1793,9 +1793,9 @@ the CA or live fingerprint security.
   incomplete recovery is surfaced as an error. Certificate issuance and
   activation REST routes are generated as POST operations.
 - Validation completed:
-  - `dotnet build FuseCP\Sources\FuseCP.WebPortalAndEnterpriseServer.sln --no-restore -p:OutDir=C:\Users\Administrator\AppData\Local\Temp\FuseCP-CA-validation\ -p:NuGetAudit=false -v minimal` — passed, 0 warnings/errors.
-  - `dotnet build FuseCP\Sources\FuseCP.Server.sln --no-restore -p:OutDir=C:\Users\Administrator\AppData\Local\Temp\FuseCP-CA-validation\Server\ -p:NuGetAudit=false -v minimal` — passed, 0 warnings/errors.
-  - `dotnet test FuseCP\Sources\FuseCP.Server.Tests\FuseCP.Server.Tests.csproj --no-restore --filter "FullyQualifiedName~WindowsServerCertificateBindingManagerTests" -p:OutDir=C:\Users\Administrator\AppData\Local\Temp\FuseCP-CA-validation\ServerBindingTests\ -p:NuGetAudit=false -v minimal` — passed, 3 tests.
+  - `dotnet build FuseCP\Sources\FuseCP.WebPortalAndCore.sln --no-restore -p:OutDir=C:\Users\Administrator\AppData\Local\Temp\FuseCP-CA-validation\ -p:NuGetAudit=false -v minimal` — passed, 0 warnings/errors.
+  - `dotnet build FuseCP\Sources\FuseCP.Agent.sln --no-restore -p:OutDir=C:\Users\Administrator\AppData\Local\Temp\FuseCP-CA-validation\Server\ -p:NuGetAudit=false -v minimal` — passed, 0 warnings/errors.
+  - `dotnet test FuseCP\Sources\FuseCP.Agent.Tests\FuseCP.Agent.Tests.csproj --no-restore --filter "FullyQualifiedName~WindowsServerCertificateBindingManagerTests" -p:OutDir=C:\Users\Administrator\AppData\Local\Temp\FuseCP-CA-validation\ServerBindingTests\ -p:NuGetAudit=false -v minimal` — passed, 3 tests.
   - `pwsh -NoProfile -File FuseCP\Tools\check-sln-scope-sync.ps1` — passed.
   - PowerShell parser validation of `FuseCP\Tools\Install-ServerCertificateActivator.ps1` — passed; the installer was not executed.
 - The normal-output Portal/Enterprise build could not copy `FuseCP.Web.Services.dll`
@@ -1822,7 +1822,7 @@ the CA or live fingerprint security.
   `97BF89E3A6F099595E31CB267AC38D1208BFC89C`). `CanRollback` was false,
   confirming no activation has occurred.
 - The live `FuseCP Server` IIS site is started and still serves the old
-  self-signed certificate. The `FuseCP Enterprise Server` IIS site is stopped.
+  self-signed certificate. The `FuseCP Core` IIS site is stopped.
   The Portal returned HTTP 200 to an unauthenticated GET, but its current
   browser view was blank. No Enterprise activation request was issued.
 - The first helper status request exposed two pipe defects: caller
@@ -1842,7 +1842,7 @@ the CA or live fingerprint security.
 
 ## Enterprise activation endpoint check (pre-activation snapshot)
 
-- The Enterprise IIS site now uses the built `FuseCP.EnterpriseServer\bin`
+- The Enterprise IIS site now uses the built `FuseCP.Core\bin`
   output, which contains the Core hosting `Web.config`. The source root contains
   the legacy configuration and produced the earlier IIS 404.17 response.
 - The CoreWCF SOAP metadata route is `/esServers?wsdl`, not the legacy
@@ -1860,7 +1860,7 @@ the CA or live fingerprint security.
 - After the earlier status failure, the restricted activator was installed as
   an automatic Windows service using the `FuseCP Server` worker SID. Its first
   status request exposed a missing `Microsoft.Web.Administration` runtime
-  dependency. An explicit reference was added to `FuseCP.Server.csproj`; an
+  dependency. An explicit reference was added to `FuseCP.Agent.csproj`; an
   isolated Server build succeeded with 0 warnings/errors, and its generated
   dependency manifest was deployed before restarting only the helper. The
   live IIS app pool remained running.
@@ -2338,7 +2338,7 @@ the CA or live fingerprint security.
   deleted before the corresponding `Providers` rows; no `Services` rows are
   deleted or remapped. ProviderID 55 default rows are absent from the corrected
   MySQL/PostgreSQL baseline seeds. The generated scripts were regenerated at
-  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/{MySql,PostgreSql}/`
+  `FuseCP/Sources/FuseCP.Core.Data/Migrations/{MySql,PostgreSql}/`
   and `FuseCP/Database/`.
 - **Validation:** The isolated Data project built with 0 warnings and 0
   errors. A fresh MariaDB 12.2.2 database completed all 30 MySQL EF
@@ -2366,7 +2366,7 @@ the CA or live fingerprint security.
 
 - Corrected the legacy cleanup to use the existing `"StorageSpaces"."ServiceId"`
   column. The generated PostgreSQL install script was regenerated in both
-  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/PostgreSql/` and
+  `FuseCP/Sources/FuseCP.Core.Data/Migrations/PostgreSql/` and
   `FuseCP/Database/`.
 - PostgreSQL 18 completed all 31 EF migrations on a disposable database. The
   generated idempotent installer also applied twice, retaining all 31
@@ -2396,7 +2396,7 @@ the CA or live fingerprint security.
   provider definitions without duplicating preserved rows. The fingerprint
   column is added only when absent and dropped only when present. The
   idempotent installer was regenerated at
-  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/SqlServer/install.sqlserver.sql`
+  `FuseCP/Sources/FuseCP.Core.Data/Migrations/SqlServer/install.sqlserver.sql`
   and copied to `FuseCP/Database/install.sqlserver.sql`.
 - **Validation:** The isolated Data project built with 0 warnings and 0
   errors. A fresh disposable LocalDB completed the full 34-migration EF
@@ -2447,7 +2447,7 @@ permission to enable managed Linux certificates.
 - The installed package remains the older experimental build `99aced428`,
   with dpkg version
   `2.0.0~bifhgieifaabbbbbbbbbbbafihbbhgebedaabaca`.
-  No newer Server/helper binaries were deployed. `dpkg -V fusecp-server`
+  No newer Server/helper binaries were deployed. `dpkg -V fusecp-agent`
   reported no changed package files. These results do not validate the latest
   staged journal, fencing, rollback or Enterprise changes.
 - `systemd-analyze verify` accepted the installed Server and activator units,
@@ -2542,7 +2542,7 @@ permission to enable managed Linux certificates.
   dedicated staging directory, payload and private test certificate state.
   The registered Server retained PID 41582, its independently verified initial
   TLS fingerprint and running state; its activator remained inactive.
-  `dpkg -V fusecp-server` reported no changed installed package files.
+  `dpkg -V fusecp-agent` reported no changed installed package files.
 - These checks validate the real Server/helper path, not Enterprise durable
   target identity, owner-guarded pin completion, administrator recovery,
   controller enrollment, protected CA signer provisioning or scheduled renewal.
@@ -2587,7 +2587,7 @@ permission to enable managed Linux certificates.
   changed. The idempotent installer was regenerated with EF against the actual
   MySQL server dialect.
 - **SQL impact:** Updated
-  `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Migrations/MySql/install.mysql.sql`
+  `FuseCP/Sources/FuseCP.Core.Data/Migrations/MySql/install.mysql.sql`
   and its copy `FuseCP/Database/install.mysql.sql`. The regenerated installer
   contains no `DELETE ... RETURNING` statements; both copies have matching
   SHA-256 `AA22F775B2C8B7A4599F84ED22CC2D7D1DBA0E07CBA70C0135F19E42CFDF47B4`.
@@ -2616,7 +2616,7 @@ permission to enable managed Linux certificates.
 - Revalidated the committed MySQL install SQL on a newly initialized,
   loopback-only MySQL Community Server 26.10.0 instance with a private
   temporary data directory. No shared database service or database was used.
-- Built a temporary runner against the current `FuseCP.EnterpriseServer.Data`
+- Built a temporary runner against the current `FuseCP.Core.Data`
   project and applied the current install script twice through the production
   `DatabaseUtils.RunSqlScript` path. Both applications passed; the database
   retained 30 migration-history rows, 16 writer triggers and 96 tables.
@@ -2654,7 +2654,7 @@ permission to enable managed Linux certificates.
   unavailable state; missing or invalid provisioning settings map to a marked
   not-provisioned state. Both markers (`FuseCP.CA.NotProvisioned`,
   `FuseCP.CA.SignerUnavailable`) are defined once in
-  `FuseCP.EnterpriseServer.Base` and prepended by the exception constructors so
+  `FuseCP.Core.Base` and prepended by the exception constructors so
   Portal matching cannot drift; the messages stay human-readable for logs.
 - The controller now branches on host OS: Windows keeps the existing store path
   unchanged, Linux uses the reader, other platforms throw
@@ -2675,8 +2675,8 @@ permission to enable managed Linux certificates.
   actionable text.
 - Validation (Windows dev machine; .NET SDK 10.0.405 was installed via winget
   for this run because the `global.json`-pinned 10.0.200 SDK was missing from
-  the machine): `FuseCP.EnterpriseServer.sln` and
-  `FuseCP.WebPortalAndEnterpriseServer.sln` built with 0 errors (the first runs
+  the machine): `FuseCP.Core.sln` and
+  `FuseCP.WebPortalAndCore.sln` built with 0 errors (the first runs
   showed one transient MSB3231 output-directory lock warning from another local
   FuseCP service; a rebuild was clean at 0 warnings/0 errors); Portal Modules
   built with 0 warnings/0 errors; the targeted test filter passed 24, failed 0,
@@ -2761,7 +2761,7 @@ permission to enable managed Linux certificates.
   Inconclusive on Windows and remain covered by the Ubuntu CI filter.
   `run-local-validation.ps1 -ChangedOnly -SkipIfNoChanges -DisableNuGetAudit`
   PASSED (first attempt was blocked only by the local
-  `FuseCP.ServerCertificateActivator` service locking Server bin DLLs; with
+  `FuseCP.AgentCertificateActivator` service locking Server bin DLLs; with
   operator authorization both it and `FuseCP.CertificateSigner` were stopped,
   validation passed, and both services were restarted and confirmed Running).
 - Not validated here: real-host end-to-end behavior of the guided start (fresh

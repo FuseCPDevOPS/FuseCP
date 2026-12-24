@@ -49,7 +49,7 @@ $script:PowerShellCommand = Resolve-PowerShellCommand
 Ensure-ElevatedSession
 
 Write-Host -ForegroundColor Green "
-Ensure that you have created the EnterpriseServer Database
+Ensure that you have created the FuseCP Core Database
 by executing test-createDB.bat and compiled FuseCP by
 executing build-test.bat .
 
@@ -62,7 +62,7 @@ Login: serveradmin
 Password: 1234
 
 
-FuseCP Enterprise Server:
+FuseCP Core:
 URL: http://127.0.0.1:9002
 Database Login: FuseCP
 Database Password: Password12
@@ -78,7 +78,7 @@ try {
 
 	$siteNames = @(
 		"FuseCP Portal",
-		"FuseCP Enterprise Server",
+		"FuseCP Core",
 		"FuseCP Server"
 	)
 

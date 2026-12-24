@@ -2,7 +2,7 @@
     <PropertyGroup>
         <TargetFramework>net10.0-windows</TargetFramework>
         <WarningsAsErrors>618</WarningsAsErrors>
-        <OutputPath>..\FuseCP.Server\bin\Providers\</OutputPath>
+        <OutputPath>..\FuseCP.Agent\bin\Providers\</OutputPath>
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
         <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
         <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -23,7 +23,7 @@
     <ItemGroup>
         <ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
         <ProjectReference Include="..\FuseCP.Providers.OS.Windows2016\FuseCP.Providers.OS.Windows2016.csproj" />
-        <ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+        <ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
     </ItemGroup>
     <ItemGroup>
       <PackageReference Include="System.Management" />

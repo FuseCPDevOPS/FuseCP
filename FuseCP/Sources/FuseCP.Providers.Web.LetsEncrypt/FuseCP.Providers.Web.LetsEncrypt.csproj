@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>wcfcert</AssemblyName>
     <TargetFramework>net10.0</TargetFramework>
-    <OutputPath>..\FuseCP.Server\bin\Providers\LetsEncrypt\</OutputPath>
+    <OutputPath>..\FuseCP.Agent\bin\Providers\LetsEncrypt\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <Nullable>disable</Nullable>

@@ -16,7 +16,7 @@
 using System;
 using System.Web.UI.WebControls;
 using FuseCP.Providers.HostedSolution;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal.ExchangeServer
 {

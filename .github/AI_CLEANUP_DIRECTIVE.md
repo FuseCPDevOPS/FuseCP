@@ -13,7 +13,7 @@ When removing a feature, technology, provider, or component from FuseCP:
    - [ ] Remove project declarations from **each** solution file found
    - [ ] Remove corresponding ProjectConfigurationPlatforms entries (Debug/Release/Platform variants)
     - [ ] Verify with a repo-wide content search (e.g. `grep`/ripgrep) over `**/*.sln` for any remaining project name references
-   - [ ] Example: CRM appeared in both `FuseCP.sln` AND `FuseCP/Sources/FuseCP.Server.sln`
+   - [ ] Example: CRM appeared in both `FuseCP.sln` AND `FuseCP/Sources/FuseCP.Agent.sln`
 
 2. **Source Code & Project Directories**
    - [ ] Delete all source files related to the component (*.cs, *.vb, etc.)
@@ -79,7 +79,7 @@ When removing a feature, technology, provider, or component from FuseCP:
 
 **Solution Files (Multiple):**
 - `FuseCP.sln` (removed 4 projects + config entries)
-- `FuseCP/Sources/FuseCP.Server.sln` (removed 4 projects with different GUIDs)
+- `FuseCP/Sources/FuseCP.Agent.sln` (removed 4 projects with different GUIDs)
 
 **Source Code & Directories:**
 - `FuseCP/Sources/FuseCP.Providers.HostedSolution/` (2 source files deleted: CRMProxy.cs, CRMProvider.cs; csproj updated)
@@ -89,13 +89,13 @@ When removing a feature, technology, provider, or component from FuseCP:
 - `FuseCP/Sources/FuseCP.Providers.HostedSolution.Crm2016/` - **DIRECTORY DELETED**
 
 **Database & Data:**
-- `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Configuration/` (3 Fluent API files modified: ProviderConfiguration, QuotaConfiguration, ResourceGroupConfiguration)
+- `FuseCP/Sources/FuseCP.Core.Data/Configuration/` (3 Fluent API files modified: ProviderConfiguration, QuotaConfiguration, ResourceGroupConfiguration)
 - `FuseCP/Database/install.sqlserver.sql` (migration guard added)
 - `FuseCP/Database/install.mysql.sql` (migration guard added)
 - `FuseCP/Database/install.postgresql.sql` (migration guard added)
 - `FuseCP/Database/install.sqlite.sql` (migration guard added)
 - `FuseCP/Database/update_db.sql` (migration guard added)
-- `FuseCP/Sources/FuseCP.EnterpriseServer.Data/LegacyScripts/` (1 legacy script updated)
+- `FuseCP/Sources/FuseCP.Core.Data/LegacyScripts/` (1 legacy script updated)
 
 **Language & Localization:**
 - `Languages/Resources.xml` (11+ resource entries for CRM messages, quotas, warnings - pending removal review)

@@ -103,13 +103,19 @@ namespace FuseCP.UniversalInstaller
 				public const string ServerPassword = "passw";
 			};
 
-			public const string ComponentName = "Server";
-			public const string ComponentCode = "server";
-			public const string ComponentDescription = "FuseCP Server is a set of services running on the remote server to be controlled. Server application should be reachable from Enterprise Server one.";
-			public const string ServiceAccount = "FCPServer";
+			public const string ComponentName = "Agent";
+			public const string ComponentCode = "agent";
+			public const string ComponentDescription = "FuseCP Agent is a set of services running on the remote server to be controlled. Agent application should be reachable from Core one.";
+			public const string ServiceAccount = "FCPAgent";
 			public const string DefaultPort = "9003";
 			public const string DefaultIP = "127.0.0.1";
-			public const string SetupController = "Server";
+			public const string SetupController = "Agent";
+
+			// Legacy (pre-rename) identities recognised during upgrade detection.
+			public const string LegacyComponentName = "Server";
+			public const string LegacyComponentCode = "server";
+			public const string LegacyServiceAccount = "FCPServer";
+			public const string LegacySetupController = "Server";
 			public static string[] ServiceUserMembership
 			{
 				get
@@ -195,23 +201,29 @@ namespace FuseCP.UniversalInstaller
 
 		public abstract class EmbeddedWebPortal
 		{
-			public const string ComponentName = "Portal with embedded Enterprise (Experimental)";
+			public const string ComponentName = "Portal with embedded Core (Experimental)";
 			public const string ComponentCode = "portal-embedded";
 		}
 
 		public abstract class EntServer
 		{
-			public const string ComponentName = "Enterprise Server";
-			public const string ComponentDescription = "Enterprise Server is the heart of FuseCP system. It includes all business logic of the application. Enterprise Server should have access to Server and be accessible from Portal applications.";
-			public const string ServiceAccount = "FCPEnterprise";
+			public const string ComponentName = "Core";
+			public const string ComponentDescription = "Core is the heart of FuseCP system. It includes all business logic of the application. Core should have access to Agent and be accessible from Portal applications.";
+			public const string ServiceAccount = "FCPCore";
 			public const string DefaultPort = "9002";
 			public const string DefaultIP = "127.0.0.1";
 			public const string DefaultDomain = "";
 			public const string DefaultDbServer = @"localhost\sqlexpress";
 			public const string DefaultDatabase = "FuseCP";
 			public const string AspNetConnectionStringFormat = "server={0};Initial Catalog={1};uid={2};pwd={3};";
-			public const string ComponentCode = "enterprise server";
-			public const string SetupController = "EnterpriseServer";
+			public const string ComponentCode = "core";
+			public const string SetupController = "Core";
+
+			// Legacy (pre-rename) identities recognised during upgrade detection.
+			public const string LegacyComponentName = "Enterprise Server";
+			public const string LegacyComponentCode = "enterprise server";
+			public const string LegacyServiceAccount = "FCPEnterprise";
+			public const string LegacySetupController = "EnterpriseServer";
 
 			public static string[] ServiceUserMembership
 			{

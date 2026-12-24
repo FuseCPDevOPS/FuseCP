@@ -85,7 +85,7 @@ if [ -f "`$ORCHESTRATOR" ]; then
         echo "  2. Create corresponding Configuration class"
         echo "  3. Wire in DbContextBase.OnModelCreating()"
         echo "  4. Add DbSet property in DbContext.Sets.cs"
-        echo "  5. Run: cd FuseCP\Sources\FuseCP.EnterpriseServer.Data && MigrationAdd.bat"
+        echo "  5. Run: cd FuseCP\Sources\FuseCP.Core.Data && MigrationAdd.bat"
         echo ""
         echo "For more info: see DATABASE_WORKFLOW_COMPLETE.md"
         echo ""

@@ -32,7 +32,7 @@ using System.Runtime.Versioning;
 using Microsoft.Win32;
 using Microsoft.Web.Deployment;
 using FuseCP.Providers.HostedSolution;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using FuseCP.Providers.OS;
 using FuseCP.Providers.Utils;
 using FuseCP.Providers.Utils.LogParser;

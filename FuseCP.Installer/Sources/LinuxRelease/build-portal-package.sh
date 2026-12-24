@@ -265,7 +265,7 @@ Template: fusecp-portal/enterprise-server-url
 Type: string
 Default: http://localhost:9002
 Description: Enterprise server location.
- The base URL of the FuseCP Enterprise Server this Portal connects to, for
+ The base URL of the FuseCP Core this Portal connects to, for
  example http://enterprise.example.com:9002. The Portal reads this location
  from App_Data/SiteSettings.config.
 EOF

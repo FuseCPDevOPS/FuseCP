@@ -17,7 +17,7 @@ using System;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.ResultObjects;
 using FuseCP.Providers.Virtualization;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Collections.Generic;
 
 namespace FuseCP.Portal.VPS2012

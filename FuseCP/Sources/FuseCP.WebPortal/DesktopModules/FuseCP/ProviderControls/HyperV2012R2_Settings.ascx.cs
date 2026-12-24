@@ -20,8 +20,8 @@ using System.Data;
 using System.Linq;
 using System.Web;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Base.Virtualization;
+using FuseCP.Core;
+using FuseCP.Core.Base.Virtualization;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.Virtualization;
 

@@ -17,7 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Common;
 
 namespace FuseCP.Portal.UserControls
@@ -54,8 +54,8 @@ namespace FuseCP.Portal.UserControls
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.EnterpriseServer.UserRole.User;
-            bool isUserLogged = PanelSecurity.EffectiveUser.Role == FuseCP.EnterpriseServer.UserRole.User;
+            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.Core.UserRole.User;
+            bool isUserLogged = PanelSecurity.EffectiveUser.Role == FuseCP.Core.UserRole.User;
             spaceOwner = PanelSecurity.EffectiveUserId == PanelSecurity.SelectedUserId;
 
             cbIsDmz.Checked = IsDmz;

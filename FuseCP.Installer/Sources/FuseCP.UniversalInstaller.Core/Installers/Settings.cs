@@ -19,7 +19,7 @@ using System.Reflection;
 using System.Text;
 using Newtonsoft.Json;
 using FuseCP.Providers.OS;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 
 namespace FuseCP.UniversalInstaller
 {
@@ -143,7 +143,7 @@ namespace FuseCP.UniversalInstaller
 			Urls = "http://localhost:9001";
 			WebSitePort = 9001;
 		}
-		public string EnterpriseServerUrl { get; set; } = "assembly://FuseCP.EnterpriseServer";
+		public string EnterpriseServerUrl { get; set; } = "assembly://FuseCP.Core";
 		public string EnterpriseServerPath { get; set; } = Path.Combine("..", "EnterpriseServer");
 		public bool EmbedEnterpriseServer { get; set; } = true;
 		public bool ExposeEnterpriseServerWebServices { get; set; } = true;

@@ -33,7 +33,7 @@
 Imports FuseCP.Providers
 Imports FuseCP.Providers.Mail
 Imports FuseCP.Providers.Utils
-Imports FuseCP.Server.Utils
+Imports FuseCP.Agent.Utils
 Imports System.IO
 Imports System.Text
 Imports System.Collections

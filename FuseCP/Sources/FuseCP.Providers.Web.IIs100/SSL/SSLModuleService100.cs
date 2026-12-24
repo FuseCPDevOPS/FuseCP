@@ -18,7 +18,7 @@ using System.Globalization;
 using System.IO;
 using CertEnrollInterop;
 using FuseCP.Providers.Common;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;

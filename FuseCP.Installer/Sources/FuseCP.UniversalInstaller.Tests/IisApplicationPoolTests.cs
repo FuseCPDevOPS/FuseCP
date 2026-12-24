@@ -191,11 +191,11 @@ public class IisApplicationPoolTests
 		Directory.CreateDirectory(Path.Combine(root, "bin"));
 		try
 		{
-			File.WriteAllText(Path.Combine(root, "bin", "FuseCP.Server.dll"), "fixture");
-			File.WriteAllText(Path.Combine(root, "bin", "FuseCP.Server.runtimeconfig.json"), "{\"runtimeOptions\":{\"tfm\":\"net10.0\"}}");
+			File.WriteAllText(Path.Combine(root, "bin", "FuseCP.Agent.dll"), "fixture");
+			File.WriteAllText(Path.Combine(root, "bin", "FuseCP.Agent.runtimeconfig.json"), "{\"runtimeOptions\":{\"tfm\":\"net10.0\"}}");
 			File.WriteAllText(Path.Combine(root, "Web.config"),
 				"<configuration><system.webServer><handlers><add modules=\"AspNetCoreModuleV2\" /></handlers>" +
-				"<aspNetCore processPath=\"dotnet\" arguments=\".\\bin\\FuseCP.Server.dll\" /></system.webServer></configuration>");
+				"<aspNetCore processPath=\"dotnet\" arguments=\".\\bin\\FuseCP.Agent.dll\" /></system.webServer></configuration>");
 			var webUtils = new FakeWebUtils();
 			var installer = new TestInstaller(webUtils);
 			installer.Settings.Server.InstallPath = root;

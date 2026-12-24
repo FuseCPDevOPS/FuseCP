@@ -485,10 +485,10 @@
         <None Include="Project_Readme.html" />
     </ItemGroup>
     <ItemGroup>
-        <ProjectReference Include="..\FuseCP.EnterpriseServer.Base\FuseCP.EnterpriseServer.Base.csproj" />
-        <ProjectReference Include="..\FuseCP.EnterpriseServer\WebServices\FuseCP.Build\FuseCP.EnterpriseServer.Client.csproj" />
+        <ProjectReference Include="..\FuseCP.Core.Base\FuseCP.Core.Base.csproj" />
+        <ProjectReference Include="..\FuseCP.Core\WebServices\FuseCP.Build\FuseCP.Core.Client.csproj" />
         <ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
-        <ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+        <ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
         <ProjectReference Include="..\FuseCP.Web.Clients\FuseCP.Web.Clients.csproj" />
         <ProjectReference Include="..\FuseCP.WebDav.Core\FuseCP.WebDav.Core.csproj" />
     </ItemGroup>

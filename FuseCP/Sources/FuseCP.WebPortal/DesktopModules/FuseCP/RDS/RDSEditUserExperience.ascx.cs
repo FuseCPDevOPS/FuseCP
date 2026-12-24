@@ -19,8 +19,8 @@ using System.Linq;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Base.RDS;
+using FuseCP.Core;
+using FuseCP.Core.Base.RDS;
 
 namespace FuseCP.Portal.RDS
 {

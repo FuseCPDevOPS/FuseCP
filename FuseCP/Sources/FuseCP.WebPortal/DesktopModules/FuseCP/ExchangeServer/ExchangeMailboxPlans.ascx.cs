@@ -16,7 +16,7 @@
 using System;
 using System.Web.UI.WebControls;
 using System.Web.UI;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.HostedSolution;
 using FuseCP.Portal.SkinControls;
 

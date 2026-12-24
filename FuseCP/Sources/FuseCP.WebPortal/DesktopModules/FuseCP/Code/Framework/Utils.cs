@@ -27,7 +27,7 @@ using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using System.Linq;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Portal.SkinControls;
 
 namespace FuseCP.Portal

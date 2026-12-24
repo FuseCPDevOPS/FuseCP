@@ -20,7 +20,7 @@ using System.Linq;
 using System.Text;
 using System.Xml.Serialization;
 
-namespace FuseCP.EnterpriseServer.Base.RDS
+namespace FuseCP.Core.Base.RDS
 {
     public class RdsServerSettings
     {

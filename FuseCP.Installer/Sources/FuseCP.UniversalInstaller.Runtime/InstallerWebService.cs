@@ -21,7 +21,7 @@ using System.ServiceModel;
 using System.Data;
 using System.Xml;
 using System.Xml.Linq;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 
 namespace FuseCP.UniversalInstaller
 {

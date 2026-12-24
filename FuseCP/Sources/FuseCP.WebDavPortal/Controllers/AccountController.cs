@@ -35,7 +35,7 @@ using FuseCP.WebDavPortal.Models.Common.Enums;
 using FuseCP.WebDavPortal.UI.Routes;
 using FuseCP.WebDav.Core.Interfaces.Security;
 using FuseCP.WebDav.Core;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 
 namespace FuseCP.WebDavPortal.Controllers
 {
@@ -72,7 +72,7 @@ namespace FuseCP.WebDavPortal.Controllers
 
                 if (settings != null)
                 {
-                    model.PasswordResetEnabled = settings.GetValueOrDefault(EnterpriseServer.SystemSettings.WEBDAV_PASSWORD_RESET_ENABLED_KEY, false);
+                    model.PasswordResetEnabled = settings.GetValueOrDefault(Core.SystemSettings.WEBDAV_PASSWORD_RESET_ENABLED_KEY, false);
                 }
             }
             catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
@@ -240,12 +240,12 @@ namespace FuseCP.WebDavPortal.Controllers
 
             var user = ScpContext.Services.Organizations.GetUserGeneralSettings(accessToken.ItemId, accessToken.AccountId);
 
-            var settings = ScpContext.Services.System.GetSystemSettingsActive(EnterpriseServer.SystemSettings.TWILIO_SETTINGS, false);
+            var settings = ScpContext.Services.System.GetSystemSettingsActive(Core.SystemSettings.TWILIO_SETTINGS, false);
 
             bool twilioEnabled = settings != null
-                && !string.IsNullOrEmpty(settings.GetValueOrDefault(EnterpriseServer.SystemSettings.TWILIO_ACCOUNTSID_KEY, string.Empty))
-                && !string.IsNullOrEmpty(settings.GetValueOrDefault(EnterpriseServer.SystemSettings.TWILIO_AUTHTOKEN_KEY, string.Empty))
-                && !string.IsNullOrEmpty(settings.GetValueOrDefault(EnterpriseServer.SystemSettings.TWILIO_PHONEFROM_KEY, string.Empty));
+                && !string.IsNullOrEmpty(settings.GetValueOrDefault(Core.SystemSettings.TWILIO_ACCOUNTSID_KEY, string.Empty))
+                && !string.IsNullOrEmpty(settings.GetValueOrDefault(Core.SystemSettings.TWILIO_AUTHTOKEN_KEY, string.Empty))
+                && !string.IsNullOrEmpty(settings.GetValueOrDefault(Core.SystemSettings.TWILIO_PHONEFROM_KEY, string.Empty));
 
             if (string.IsNullOrEmpty(user.MobilePhone) || !(twilioEnabled))
             {

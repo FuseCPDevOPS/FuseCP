@@ -159,95 +159,95 @@ public class Configuration
 		CertificateName = configuration.GetValue<string>("ServerCertificate:Name") ?? null;
 		CertificateFile = configuration.GetValue<string>("ServerCertificate:File");
 		CertificatePassword = configuration.GetValue<string>("ServerCertificate:Password");
-		Password = configuration.GetValue<string>("Server:Password") ?? String.Empty;
-		AllowLegacyPasswordAuthentication = configuration.GetValue<bool?>("Server:AllowLegacyPasswordAuthentication") ?? true;
+		Password = configuration.GetValue<string>("Agent:Password") ?? configuration.GetValue<string>("Server:Password") ?? String.Empty;
+		AllowLegacyPasswordAuthentication = configuration.GetValue<bool?>("Agent:AllowLegacyPasswordAuthentication") ?? configuration.GetValue<bool?>("Server:AllowLegacyPasswordAuthentication") ?? true;
 		AllowedHosts = configuration.GetValue<string>("AllowedHosts") ?? "*";
 		TraceLevel = ResolveTraceLevel(configuration);
 		KeyFile = configuration.GetValue<string>("ServerCertificate:KeyFile");
 		ExposeWebServices = configuration.GetValue<string>("exposeWebServices") ?? "";
-		WebApplicationsPath = configuration.GetValue<string>("EnterpriseServer:WebApplicationPath");
-		ServerRequestTimeout = configuration.GetValue<int?>("EnterpriseServer:ServerRequestTimeout") ?? -1;
-		ServerUpdateGitHubUrl = configuration.GetValue<string>("EnterpriseServer:ServerUpdateGitHubUrl");
-		ServerUpdateMirrorUrl = configuration.GetValue<string>("EnterpriseServer:ServerUpdateMirrorUrl");
-		ConnectionString = configuration.GetValue<string>("EnterpriseServer:ConnectionString");
-		AltConnectionString = configuration.GetValue<string>("EnterpriseServer:AltConnectionString");
-		CryptoKey = configuration.GetValue<string>("EnterpriseServer:CryptoKey");
-		AltCryptoKey = configuration.GetValue<string>("EnterpriseServer:AltCryptoKey");
-		EncryptionEnabled = configuration.GetValue<bool?>("EnterpriseServer:EncryptionEnabled");
+		WebApplicationsPath = configuration.GetValue<string>("Core:WebApplicationPath") ?? configuration.GetValue<string>("EnterpriseServer:WebApplicationPath");
+		ServerRequestTimeout = configuration.GetValue<int?>("Core:ServerRequestTimeout") ?? configuration.GetValue<int?>("EnterpriseServer:ServerRequestTimeout") ?? -1;
+		ServerUpdateGitHubUrl = configuration.GetValue<string>("Core:ServerUpdateGitHubUrl") ?? configuration.GetValue<string>("EnterpriseServer:ServerUpdateGitHubUrl");
+		ServerUpdateMirrorUrl = configuration.GetValue<string>("Core:ServerUpdateMirrorUrl") ?? configuration.GetValue<string>("EnterpriseServer:ServerUpdateMirrorUrl");
+		ConnectionString = configuration.GetValue<string>("Core:ConnectionString") ?? configuration.GetValue<string>("EnterpriseServer:ConnectionString");
+		AltConnectionString = configuration.GetValue<string>("Core:AltConnectionString") ?? configuration.GetValue<string>("EnterpriseServer:AltConnectionString");
+		CryptoKey = configuration.GetValue<string>("Core:CryptoKey") ?? configuration.GetValue<string>("EnterpriseServer:CryptoKey");
+		AltCryptoKey = configuration.GetValue<string>("Core:AltCryptoKey") ?? configuration.GetValue<string>("EnterpriseServer:AltCryptoKey");
+		EncryptionEnabled = configuration.GetValue<bool?>("Core:EncryptionEnabled") ?? configuration.GetValue<bool?>("EnterpriseServer:EncryptionEnabled");
 		SchedulerEnabled =
 			configuration.GetValue<bool?>("Scheduler:Enabled") ??
-			configuration.GetValue<bool?>("EnterpriseServer:RunScheduler") ??
+			configuration.GetValue<bool?>("Core:RunScheduler") ?? configuration.GetValue<bool?>("EnterpriseServer:RunScheduler") ??
 			(string.Equals(Environment.GetEnvironmentVariable("FUSECP_RUN_SCHEDULER"), "true", StringComparison.OrdinalIgnoreCase) ||
 			 string.Equals(Environment.GetEnvironmentVariable("FUSECP_RUN_SCHEDULER"), "1", StringComparison.OrdinalIgnoreCase));
 		SchedulerFreezeEnabled =
 			configuration.GetValue<bool?>("Scheduler:FreezeEnabled") ??
-			configuration.GetValue<bool?>("EnterpriseServer:SchedulerFreezeEnabled") ??
+			configuration.GetValue<bool?>("Core:SchedulerFreezeEnabled") ?? configuration.GetValue<bool?>("EnterpriseServer:SchedulerFreezeEnabled") ??
 			(string.Equals(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_FREEZE"), "true", StringComparison.OrdinalIgnoreCase) ||
 			 string.Equals(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_FREEZE"), "1", StringComparison.OrdinalIgnoreCase));
 		SchedulerMaxConcurrentExecutions =
 			configuration.GetValue<int?>("Scheduler:MaxConcurrentExecutions") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerMaxConcurrentExecutions") ??
+			configuration.GetValue<int?>("Core:SchedulerMaxConcurrentExecutions") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerMaxConcurrentExecutions") ??
 			(int.TryParse(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_MAX_CONCURRENCY"), out int schedulerMaxConcurrency)
 				? schedulerMaxConcurrency
 				: 8);
 		SchedulerGlobalMaxConcurrentExecutions =
 			configuration.GetValue<int?>("Scheduler:GlobalMaxConcurrentExecutions") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerGlobalMaxConcurrentExecutions") ??
+			configuration.GetValue<int?>("Core:SchedulerGlobalMaxConcurrentExecutions") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerGlobalMaxConcurrentExecutions") ??
 			(int.TryParse(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_GLOBAL_MAX_CONCURRENCY"), out int schedulerGlobalMaxConcurrency)
 				? schedulerGlobalMaxConcurrency
 				: 256);
 		SchedulerTenantMaxConcurrentExecutions =
 			configuration.GetValue<int?>("Scheduler:TenantMaxConcurrentExecutions") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerTenantMaxConcurrentExecutions") ??
+			configuration.GetValue<int?>("Core:SchedulerTenantMaxConcurrentExecutions") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerTenantMaxConcurrentExecutions") ??
 			(int.TryParse(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_TENANT_MAX_CONCURRENCY"), out int schedulerTenantMaxConcurrency)
 				? schedulerTenantMaxConcurrency
 				: 4);
 		SchedulerProviderMaxConcurrentExecutions =
 			configuration.GetValue<int?>("Scheduler:ProviderMaxConcurrentExecutions") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerProviderMaxConcurrentExecutions") ??
+			configuration.GetValue<int?>("Core:SchedulerProviderMaxConcurrentExecutions") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerProviderMaxConcurrentExecutions") ??
 			(int.TryParse(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_PROVIDER_MAX_CONCURRENCY"), out int schedulerProviderMaxConcurrency)
 				? schedulerProviderMaxConcurrency
 				: 8);
 		SchedulerAutoTuneEnabled =
 			configuration.GetValue<bool?>("Scheduler:AutoTuneEnabled") ??
-			configuration.GetValue<bool?>("EnterpriseServer:SchedulerAutoTuneEnabled") ??
+			configuration.GetValue<bool?>("Core:SchedulerAutoTuneEnabled") ?? configuration.GetValue<bool?>("EnterpriseServer:SchedulerAutoTuneEnabled") ??
 			(string.Equals(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_AUTOTUNE"), "true", StringComparison.OrdinalIgnoreCase) ||
 			 string.Equals(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_AUTOTUNE"), "1", StringComparison.OrdinalIgnoreCase));
 		SchedulerMinConcurrentExecutions =
 			configuration.GetValue<int?>("Scheduler:MinConcurrentExecutions") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerMinConcurrentExecutions") ??
+			configuration.GetValue<int?>("Core:SchedulerMinConcurrentExecutions") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerMinConcurrentExecutions") ??
 			(int.TryParse(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_MIN_CONCURRENCY"), out int schedulerMinConcurrency)
 				? schedulerMinConcurrency
 				: 4);
 		SchedulerMaxAutoConcurrentExecutions =
 			configuration.GetValue<int?>("Scheduler:MaxAutoConcurrentExecutions") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerMaxAutoConcurrentExecutions") ??
+			configuration.GetValue<int?>("Core:SchedulerMaxAutoConcurrentExecutions") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerMaxAutoConcurrentExecutions") ??
 			(int.TryParse(Environment.GetEnvironmentVariable("FUSECP_SCHEDULER_MAX_AUTO_CONCURRENCY"), out int schedulerMaxAutoConcurrency)
 				? schedulerMaxAutoConcurrency
 				: 32);
 		SchedulerAutoScaleUpCpuThresholdPercent =
 			configuration.GetValue<int?>("Scheduler:AutoScaleUpCpuThresholdPercent") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerAutoScaleUpCpuThresholdPercent") ??
+			configuration.GetValue<int?>("Core:SchedulerAutoScaleUpCpuThresholdPercent") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerAutoScaleUpCpuThresholdPercent") ??
 			55;
 		SchedulerAutoScaleDownCpuThresholdPercent =
 			configuration.GetValue<int?>("Scheduler:AutoScaleDownCpuThresholdPercent") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerAutoScaleDownCpuThresholdPercent") ??
+			configuration.GetValue<int?>("Core:SchedulerAutoScaleDownCpuThresholdPercent") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerAutoScaleDownCpuThresholdPercent") ??
 			85;
 		SchedulerAutoScaleDownMemoryThresholdPercent =
 			configuration.GetValue<int?>("Scheduler:AutoScaleDownMemoryThresholdPercent") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerAutoScaleDownMemoryThresholdPercent") ??
+			configuration.GetValue<int?>("Core:SchedulerAutoScaleDownMemoryThresholdPercent") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerAutoScaleDownMemoryThresholdPercent") ??
 			90;
 		SchedulerDefaultTaskWeight =
 			configuration.GetValue<int?>("Scheduler:DefaultTaskWeight") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerDefaultTaskWeight") ??
+			configuration.GetValue<int?>("Core:SchedulerDefaultTaskWeight") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerDefaultTaskWeight") ??
 			1;
 		SchedulerMediumTaskWeight =
 			configuration.GetValue<int?>("Scheduler:MediumTaskWeight") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerMediumTaskWeight") ??
+			configuration.GetValue<int?>("Core:SchedulerMediumTaskWeight") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerMediumTaskWeight") ??
 			2;
 		SchedulerHeavyTaskWeight =
 			configuration.GetValue<int?>("Scheduler:HeavyTaskWeight") ??
-			configuration.GetValue<int?>("EnterpriseServer:SchedulerHeavyTaskWeight") ??
+			configuration.GetValue<int?>("Core:SchedulerHeavyTaskWeight") ?? configuration.GetValue<int?>("EnterpriseServer:SchedulerHeavyTaskWeight") ??
 			3;
 		IsLocalService = AllowedHosts.Split(';')
 			.All(host => host != "*" && DnsService.IsHostLAN(host)); // local network ip

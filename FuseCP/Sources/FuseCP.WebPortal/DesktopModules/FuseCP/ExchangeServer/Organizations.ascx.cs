@@ -18,7 +18,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Text;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.HostedSolution;
 
 namespace FuseCP.Portal.ExchangeServer

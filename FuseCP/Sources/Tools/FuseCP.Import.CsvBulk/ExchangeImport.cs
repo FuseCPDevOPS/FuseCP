@@ -23,7 +23,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
 using FuseCP.Providers.HostedSolution;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 
 namespace FuseCP.Import.CsvBulk

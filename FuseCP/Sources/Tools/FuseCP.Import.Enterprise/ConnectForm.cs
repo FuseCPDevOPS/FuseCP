@@ -23,7 +23,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Import.Enterprise
 {

@@ -993,21 +993,21 @@ E:\FuseCP\FuseCP\FuseCP\Sources\FuseCP.WebDavPortal\FuseCP.WebDavPortal.csproj
   </ItemGroup>
   <ItemGroup>
     </ProjectReference>
-    <ProjectReference Include="..\FuseCP.EnterpriseServer.Base\FuseCP.EnterpriseServer.Base.csproj">
+    <ProjectReference Include="..\FuseCP.Core.Base\FuseCP.Core.Base.csproj">
       <Project>{c09ce910-f16b-48a1-b2cc-c99b8c1cf775}</Project>
-      <Name>FuseCP.EnterpriseServer.Base</Name>
+      <Name>FuseCP.Core.Base</Name>
     </ProjectReference>
-    <ProjectReference Include="..\FuseCP.EnterpriseServer\WebServices\FuseCP.Build\FuseCP.EnterpriseServer.Client.csproj">
+    <ProjectReference Include="..\FuseCP.Core\WebServices\FuseCP.Build\FuseCP.Core.Client.csproj">
       <Project>{df3d477e-741c-4871-b838-c1635e72474b}</Project>
-      <Name>FuseCP.EnterpriseServer.Client</Name>
+      <Name>FuseCP.Core.Client</Name>
     </ProjectReference>
     <ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj">
       <Project>{684c932a-6c75-46ac-a327-f3689d89eb42}</Project>
       <Name>FuseCP.Providers.Base</Name>
     </ProjectReference>
-    <ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj">
+    <ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj">
       <Project>{e91e52f3-9555-4d00-b577-2b1dbdd87ca7}</Project>
-      <Name>FuseCP.Server.Utils</Name>
+      <Name>FuseCP.Agent.Utils</Name>
     </ProjectReference>
     <ProjectReference Include="..\FuseCP.Web.Clients\FuseCP.Web.Clients.csproj">
       <Project>{652639d5-59ce-4f42-8a5f-87cb1e812961}</Project>

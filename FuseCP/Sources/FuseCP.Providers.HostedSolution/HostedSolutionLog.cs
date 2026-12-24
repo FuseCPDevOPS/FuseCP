@@ -15,7 +15,7 @@
 
 using System;
 using FuseCP.Providers.Common;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System.Text;
 using System.Management.Automation.Runspaces;
 

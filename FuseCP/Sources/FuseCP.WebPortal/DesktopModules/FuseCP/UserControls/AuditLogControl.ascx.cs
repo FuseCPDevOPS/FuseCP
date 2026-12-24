@@ -19,7 +19,7 @@ using System.Text;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Xml;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Portal;
 
 namespace FuseCP.Portal.UserControls

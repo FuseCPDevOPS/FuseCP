@@ -18,7 +18,7 @@ using System.Linq;
 using System.Management.Automation;
 using Microsoft.Management.Infrastructure;
 using Microsoft.Management.Infrastructure.Generic;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 
 namespace FuseCP.Providers.DNS
 {

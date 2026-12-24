@@ -20,7 +20,7 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using FuseCP.Providers.Virtualization;
 using FuseCP.WebPortal;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Text;
 
 namespace FuseCP.Portal.VPSForPC

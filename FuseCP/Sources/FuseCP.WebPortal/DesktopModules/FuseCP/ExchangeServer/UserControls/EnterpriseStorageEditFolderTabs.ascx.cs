@@ -20,7 +20,7 @@ using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using FuseCP.Portal.Code.UserControls;
-using FCP = FuseCP.EnterpriseServer;
+using FCP = FuseCP.Core;
 
 namespace FuseCP.Portal.ExchangeServer.UserControls
 {

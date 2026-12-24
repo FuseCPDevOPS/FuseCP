@@ -45,7 +45,7 @@ AI-generated changes must meet the same quality standard as human-authored code:
 * Use `-SkipIfNoChanges` with `-ChangedOnly` when you want no-op runs to complete without full builds
 * Use `-ScopeMapPath` to extend path-to-scope routing without editing the script
 * Before adding/removing/changing any `ProjectReference`, check all relevant solution files under `FuseCP/Sources/*.sln` (at minimum Portal/Enterprise/Server paths) and validate the affected solution builds to avoid cross-solution breakage
-* Keep `FuseCP.sln` synchronized with `FuseCP/Sources/FuseCP.WebPortal.sln`, `FuseCP/Sources/FuseCP.EnterpriseServer.sln`, and `FuseCP/Sources/FuseCP.Server.sln` for project add/remove/rename changes when those projects are part of build scope
+* Keep `FuseCP.sln` synchronized with `FuseCP/Sources/FuseCP.WebPortal.sln`, `FuseCP/Sources/FuseCP.Core.sln`, and `FuseCP/Sources/FuseCP.Agent.sln` for project add/remove/rename changes when those projects are part of build scope
 * Treat project/solution graph updates as a required validation gate: project file changes (`*.csproj`, `*.vbproj`, `*.vcxproj`, `*.shproj`, `*.sln`) must include explicit solution-sync verification notes in PR validation output
 * Treat FuseCP as a migrated codebase: if implementation intent is unclear, consult project origins in branch `origin/SolidCPv1` (typically under `SolidCP/Sources/...`) to recover legacy behavior and architecture context before changing contracts or build wiring
 * For package/dependency/CVE updates, require compatibility validation across affected target frameworks (`net48`, `net10.0`, `netstandard2.0` where applicable) and affected solution scopes (Portal/Enterprise/Server)
@@ -83,11 +83,11 @@ FuseCP uses Entity Framework (EF Core 9 on .NET 10, EF 6 on .NET Framework) for 
 
 ### Updating the schema
 
-1. Edit Entity classes in `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Entities/` (e.g. add/remove properties).
-2. Update the corresponding Fluent API configuration in `FuseCP/Sources/FuseCP.EnterpriseServer.Data/Configuration/` if needed for cross-DB type mapping, relationships, or seeded data (`HasData`).
+1. Edit Entity classes in `FuseCP/Sources/FuseCP.Core.Data/Entities/` (e.g. add/remove properties).
+2. Update the corresponding Fluent API configuration in `FuseCP/Sources/FuseCP.Core.Data/Configuration/` if needed for cross-DB type mapping, relationships, or seeded data (`HasData`).
 3. Create a migration:
    ```
-   cd FuseCP/Sources/FuseCP.EnterpriseServer.Data
+   cd FuseCP/Sources/FuseCP.Core.Data
    MigrationAdd.bat   # or run individual lines for a single DB flavor
    ```
 4. Verify the generated migration files under `Migrations/` look correct, then regenerate the installer SQL artifacts (`install.*.sql`) from those migrations.
@@ -100,14 +100,14 @@ FuseCP uses Entity Framework (EF Core 9 on .NET 10, EF 6 on .NET Framework) for 
 * EF migrations are executed with EF Core only (NET 10); the installer applies SQL scripts for .NET Framework environments.
 * `install.sqlserver.sql` can be used by the installer for fresh installs and upgrade-from-v2+ SQL Server flows because it is generated from the current EF migration chain.
 * `install.sqlite.sql` is a generated fresh-install artifact only. SQLite upgrades must run through EF migration execution on .NET 10 (`context.Migrate()`); do not use `install.sqlite.sql` as an upgrade script.
-* Squash development-only intermediate migrations into one before a release using the `MigrationRemove.bat` / snapshot-revert approach documented in `FuseCP/Sources/FuseCP.EnterpriseServer.Data/README.md`.
+* Squash development-only intermediate migrations into one before a release using the `MigrationRemove.bat` / snapshot-revert approach documented in `FuseCP/Sources/FuseCP.Core.Data/README.md`.
 * `FuseCP/Database/update_db.sql` is a legacy bridge for upgrading older installations to v2.0.0-era schema. Do not change it for normal post-v2.0.0 migration work unless the old-upgrade path itself must be repaired.
-* `FuseCP/Sources/FuseCP.EnterpriseServer.Data/LegacyScripts/master.update_db.sql` is the archival original 1.5.1 baseline script; do not modify it.
+* `FuseCP/Sources/FuseCP.Core.Data/LegacyScripts/master.update_db.sql` is the archival original 1.5.1 baseline script; do not modify it.
 * Use `FuseCP/Database/Migrate_msSQL.sql` for legacy SQL Server module cleanup during upgrade scenarios where that script is part of the supported path.
 * When retiring a provider, put the primary cleanup in Entity/Configuration changes plus EF migrations, regenerate `install.*.sql`, and only add legacy-script cleanup when older upgraded installs still need it. Legacy cleanup must delete provider-owned defaults/properties first, then delete the provider row only when no `Services` rows reference it (never break FK integrity on existing tenants).
 * If provider cleanup is skipped due to active references, the script must emit an explicit operator action message explaining that services must be reassigned to a supported provider before final provider-row deletion.
 * Do not hand-edit backup snapshot files (for example `*DbContextModelSnapshot_*` backups kept for release/migration rebase flows). Keep them as restore points and let EF tooling maintain active snapshot files.
-* Reference: `FuseCP/Sources/FuseCP.EnterpriseServer.Data/README.md` for scaffolding, connection strings, and multi-DB type-mapping patterns.
+* Reference: `FuseCP/Sources/FuseCP.Core.Data/README.md` for scaffolding, connection strings, and multi-DB type-mapping patterns.
 
 ## 7. Legal and Licensing
 

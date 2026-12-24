@@ -62,6 +62,23 @@ namespace FuseCP.Web.Services
 
 		public static bool IsIIS => OSInfo.IsWindows && NativeMethods.IsAspNetCoreModuleLoaded();
 
+		// Windows service identity is pinned here so it no longer derives implicitly
+		// from the entry assembly name. Unknown hosts keep the framework default
+		// (entry assembly name).
+		internal static string GetPinnedWindowsServiceName()
+		{
+			var entryAssemblyName = Assembly.GetEntryAssembly()?.GetName().Name;
+			switch (entryAssemblyName)
+			{
+				case "FuseCP.Core":
+					return "FuseCP.Core";
+				case "FuseCP.Agent":
+					return "FuseCP.Agent";
+				default:
+					return null;
+			}
+		}
+
 		public static void Log(string msg)
 		{
 			Console.WriteLine(msg);
@@ -217,7 +234,7 @@ namespace FuseCP.Web.Services
 					{
 						// Avoid OS provider initialization here; it can pull in optional assemblies
 						// (e.g. System.Management.Automation) and crash startup.
-						Type eventLogListenerType = Type.GetType("FuseCP.Server.Utils.EventLogTraceListener, FuseCP.Server.Utils", throwOnError: false);
+						Type eventLogListenerType = Type.GetType("FuseCP.Agent.Utils.EventLogTraceListener, FuseCP.Agent.Utils", throwOnError: false);
 						listener = eventLogListenerType == null
 							? null
 							: Activator.CreateInstance(eventLogListenerType) as TraceListener;
@@ -266,7 +283,11 @@ namespace FuseCP.Web.Services
 				builder.Host.UseSystemd();
 			} else if (OSInfo.IsWindows)
 			{
-				builder.Host.UseWindowsService();
+				var serviceName = GetPinnedWindowsServiceName();
+				if (!string.IsNullOrEmpty(serviceName))
+					builder.Host.UseWindowsService(options => options.ServiceName = serviceName);
+				else
+					builder.Host.UseWindowsService();
 			}
 			Server.ConfigureBuilder?.Invoke(builder);
 			ConfigureServices(builder.Services);
@@ -370,7 +391,7 @@ namespace FuseCP.Web.Services
 		{
 			try
 			{
-				Type logType = Type.GetType("FuseCP.Server.Utils.Log, FuseCP.Server.Utils", throwOnError: false);
+				Type logType = Type.GetType("FuseCP.Agent.Utils.Log, FuseCP.Agent.Utils", throwOnError: false);
 				if (logType == null)
 				{
 					return;
@@ -399,19 +420,35 @@ namespace FuseCP.Web.Services
 			builder.WebHost.UseIIS();
 		}
 
+		// Transitional alias: pre-rename host assemblies still display under their old
+		// space-form names; normalize them to the new identities so swagger/WSDL titles
+		// and descriptions stay consistent. Remove after one release cycle.
+		internal static string NormalizeServiceAssemblyName(string spacedName)
+		{
+			switch (spacedName)
+			{
+				case "FuseCP EnterpriseServer":
+					return "FuseCP Core";
+				case "FuseCP Server":
+					return "FuseCP Agent";
+				default:
+					return spacedName;
+			}
+		}
+
 		public static void ConfigureServices(IServiceCollection services)
 		{
 			//Enable CoreWCF Services, with metadata (WSDL) support
 			var a = Assembly.GetEntryAssembly();
 			var srvcAssemblies = AppDomain.CurrentDomain.GetAssemblies()
-				.Select(assembly => assembly.GetName().Name.Replace('.', ' '))
-				.Where(name => name == "FuseCP Server" || name == "FuseCP EnterpriseServer");
-			var title = $"{string.Join(" & ", srvcAssemblies.ToArray())} API";
-            var hasServer = title.Contains("FuseCP Server");
-            var hasEnterprise = title.Contains("FuseCP EnterpriseServer");
+				.Select(assembly => NormalizeServiceAssemblyName(assembly.GetName().Name.Replace('.', ' ')))
+				.Where(name => name == "FuseCP Agent" || name == "FuseCP Core");
+			var title = $"{string.Join(" & ", srvcAssemblies.Distinct().ToArray())} API";
+            var hasServer = title.Contains("FuseCP Agent");
+            var hasEnterprise = title.Contains("FuseCP Core");
 
             var openServices = $"{(hasServer || hasEnterprise ? "but the " : "")}{(hasEnterprise ? $"esAuthentication{(hasServer ? ", " : " & ")}esTest{(hasServer ? ", " : " ")}" : "")}{(hasServer ? "AutoDiscovery & Test " : "")}";
-            var clientAssembly = $"{(hasEnterprise ? "FuseCP.EnterpriseServer.Client " : "")}{(hasEnterprise && hasServer ? "& " : "")}{(hasServer ? "FuseCP.Server.Client " : "")}";
+            var clientAssembly = $"{(hasEnterprise ? "FuseCP.Core.Client " : "")}{(hasEnterprise && hasServer ? "& " : "")}{(hasServer ? "FuseCP.Agent.Client " : "")}";
 
             var ver = a.GetCustomAttribute<AssemblyVersionAttribute>();
 			services

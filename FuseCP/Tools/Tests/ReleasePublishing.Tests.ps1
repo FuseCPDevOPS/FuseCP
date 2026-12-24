@@ -30,13 +30,13 @@ $packages = @(
     'FuseCP-StandaloneServerSetup.7z',
     'FuseCP-Portal.7z',
     'FuseCP-Portal-Embedded.7z',
-    'FuseCP-EnterpriseServer.7z',
-    'FuseCP-Server.7z',
+    'FuseCP-Core.7z',
+    'FuseCP-Agent.7z',
     'Setup2.dll.7z',
-    'fusecp-server_2.0.0-beta.1_amd64.deb',
-    'fusecp-server_2.0.0-beta.1_x86_64.rpm',
-    'fusecp-enterprise_2.0.0-beta.1_amd64.deb',
-    'fusecp-enterprise_2.0.0-beta.1_x86_64.rpm',
+    'fusecp-agent_2.0.0-beta.1_amd64.deb',
+    'fusecp-agent_2.0.0-beta.1_x86_64.rpm',
+    'fusecp-core_2.0.0-beta.1_amd64.deb',
+    'fusecp-core_2.0.0-beta.1_x86_64.rpm',
     'fusecp-portal_2.0.0-beta.1_amd64.deb',
     'fusecp-portal_2.0.0-beta.1_x86_64.rpm',
     'FuseCP-Installer.zip'
@@ -45,8 +45,8 @@ $publishedPackages = @(
     'FuseCP-StandaloneServerSetup-Windows-x64.7z',
     'FuseCP-Portal-Windows-x64.7z',
     'FuseCP-Portal-Embedded-Windows-x64.7z',
-    'FuseCP-EnterpriseServer-Windows-x64.7z',
-    'FuseCP-Server-Windows-x64.7z',
+    'FuseCP-Core-Windows-x64.7z',
+    'FuseCP-Agent-Windows-x64.7z',
     'Setup2.dll-Windows-x64.7z',
     'FuseCP-Installer-Windows-x64.zip'
 )
@@ -99,16 +99,16 @@ try {
     Assert-True ($workflow.Contains('FuseCP/Deploy/Release/release.json')) 'The attested subject list must include release.json.'
     Assert-True ($workflow.Contains('https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag')) 'Release notes must derive download links from the repository running the workflow.'
     Assert-True ($workflow.Contains('[Windows installer ZIP]($releaseBaseUrl/FuseCP-Installer-Windows-x64.zip)')) 'Release notes must prominently link to the upstream installer download.'
-    Assert-True ($workflow.Contains("Code = 'server-deb'")) 'Prerelease notes must select the Debian package from the release manifest.'
-    Assert-True ($workflow.Contains("Code = 'server-rpm'")) 'Prerelease notes must select the RPM package from the release manifest.'
-    foreach ($packageCode in @('enterprise-deb', 'enterprise-rpm', 'portal-deb', 'portal-rpm')) {
+    Assert-True ($workflow.Contains("Code = 'agent-deb'")) 'Prerelease notes must select the Debian package from the release manifest.'
+    Assert-True ($workflow.Contains("Code = 'agent-rpm'")) 'Prerelease notes must select the RPM package from the release manifest.'
+    foreach ($packageCode in @('core-deb', 'core-rpm', 'portal-deb', 'portal-rpm')) {
         Assert-True ($workflow.Contains("Code = '$packageCode'")) "Prerelease notes must select the $packageCode package from the release manifest."
     }
     Assert-True ($workflow.Contains('Linux Server for Debian/Ubuntu (.deb, amd64)')) 'Prerelease notes must label the Debian package for its target distributions and architecture.'
     Assert-True ($workflow.Contains('Linux Server for RPM-based systems (.rpm, x86_64)')) 'Prerelease notes must label the RPM package for its target architecture.'
     foreach ($packageLabel in @(
-        'Linux Enterprise Server for Debian/Ubuntu (.deb, amd64)',
-        'Linux Enterprise Server for RPM-based systems (.rpm, x86_64)',
+        'Linux Core for Debian/Ubuntu (.deb, amd64)',
+        'Linux Core for RPM-based systems (.rpm, x86_64)',
         'Linux Portal for Debian/Ubuntu (.deb, amd64)',
         'Linux Portal for RPM-based systems (.rpm, x86_64)'
     )) {
@@ -120,25 +120,25 @@ try {
     $tag = 'v2.0.0-beta.10'
     $releaseBaseUrl = "https://github.com/FuseCP/FuseCP/releases/download/$tag"
     $manifest = @(
-        @{ code = 'enterprise-deb'; fullFile = 'fusecp-enterprise_2.0.0-beta.10_amd64.deb' },
-        @{ code = 'enterprise-rpm'; fullFile = 'fusecp-enterprise_2.0.0-beta.10_x86_64.rpm' },
+        @{ code = 'core-deb'; fullFile = 'fusecp-core_2.0.0-beta.10_amd64.deb' },
+        @{ code = 'core-rpm'; fullFile = 'fusecp-core_2.0.0-beta.10_x86_64.rpm' },
         @{ code = 'portal-deb'; fullFile = 'fusecp-portal_2.0.0-beta.10_amd64.deb' },
         @{ code = 'portal-rpm'; fullFile = 'fusecp-portal_2.0.0-beta.10_x86_64.rpm' },
-        @{ code = 'server-deb'; fullFile = 'fusecp-server_2.0.0-beta.10_amd64.deb' },
-        @{ code = 'server-rpm'; fullFile = 'fusecp-server_2.0.0-beta.10_x86_64.rpm' }
+        @{ code = 'agent-deb'; fullFile = 'fusecp-agent_2.0.0-beta.10_amd64.deb' },
+        @{ code = 'agent-rpm'; fullFile = 'fusecp-agent_2.0.0-beta.10_x86_64.rpm' }
     )
     Invoke-Expression $downloadBlock
     Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/FuseCP-Installer-Windows-x64.zip')) 'Installer quick link is incorrect.'
     foreach ($filename in @(
-        'fusecp-enterprise_2.0.0-beta.10_amd64.deb',
-        'fusecp-enterprise_2.0.0-beta.10_x86_64.rpm',
+        'fusecp-core_2.0.0-beta.10_amd64.deb',
+        'fusecp-core_2.0.0-beta.10_x86_64.rpm',
         'fusecp-portal_2.0.0-beta.10_amd64.deb',
         'fusecp-portal_2.0.0-beta.10_x86_64.rpm'
     )) {
         Assert-True ($downloadSection.Contains("https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/$filename")) "Quick link did not use the upstream release and manifest filename: $filename"
     }
-    Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-server_2.0.0-beta.10_amd64.deb')) 'Debian quick link did not use the upstream release and manifest filename.'
-    Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-server_2.0.0-beta.10_x86_64.rpm')) 'RPM quick link did not use the upstream release and manifest filename.'
+    Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-agent_2.0.0-beta.10_amd64.deb')) 'Debian quick link did not use the upstream release and manifest filename.'
+    Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/fusecp-agent_2.0.0-beta.10_x86_64.rpm')) 'RPM quick link did not use the upstream release and manifest filename.'
     $manifest = @()
     Assert-Throws { Invoke-Expression $downloadBlock }
     foreach ($filename in @(
@@ -209,7 +209,7 @@ exit $Result
     Assert-True ($LASTEXITCODE -eq 0 -and
         (Test-Path -LiteralPath (Join-Path $installerToolsOutput 'Tools\Install-ServerCertificateSigner.ps1')) -and
         (Test-Path -LiteralPath (Join-Path $installerToolsOutput 'Tools\PortalAcme\Update-PortalAcmeBinding.ps1'))) 'Installer Tools files were not staged with their relative paths.'
-    [xml] $serverProject = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.Server\FuseCP.Server.csproj') -Raw
+    [xml] $serverProject = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.Agent\FuseCP.Agent.csproj') -Raw
     $targetNames = @('BuildAndCopyModernOsProviders', 'PruneEmptyRuntimeOutputDirectories')
     $targetFixtures = foreach ($name in $targetNames) {
         $target = $serverProject.SelectSingleNode("//Target[@Name='$name']").Clone()
@@ -351,17 +351,17 @@ function git {
     Assert-True ($web.authentication.mode -ceq 'Forms' -and $web.authentication.forms.name -ceq '.FuseCPPORTALAUTHASPX') 'Portal build must enable Forms authentication with the existing cookie name.'
     Assert-True ($web.siteMap.defaultProvider -ceq 'FuseCPSiteMapProvider' -and @($web.siteMap.providers.add | Where-Object { $_.name -ceq 'FuseCPSiteMapProvider' -and $_.type -ceq 'FuseCP.WebPortal.FuseCPSiteMapProvider, FuseCP.WebPortal' }).Count -eq 1) 'Portal build must configure the custom sitemap provider.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $portalFixture 'Global.asax') -Raw) -match 'Inherits="FuseCP\.WebPortal\.Global"') 'Portal build must preserve the application lifecycle declaration.'
-    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.EnterpriseServer.dll') -Value 'enterprise' -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.EnterpriseServer.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.Core.dll') -Value 'enterprise' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.Core.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\appsettings.json') -Value '{}' -Encoding utf8NoBOM
-    Copy-Item -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.EnterpriseServer\Core.Web.config') -Destination (Join-Path $enterpriseFixture 'bin\Web.config')
+    Copy-Item -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.Core\Core.Web.config') -Destination (Join-Path $enterpriseFixture 'bin\Web.config')
     Set-Content -LiteralPath (Join-Path $enterpriseFixture 'Web.config') -Value '<configuration />' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $setupFixture 'Setup2.dll') -Value 'setup' -Encoding utf8NoBOM
 
     $sevenZip = Join-Path $repository 'tools\7-Zip\7z.exe'
     foreach ($source in @(
         @{ Root = $portalFixture; Archive = (Join-Path $directory 'FuseCP-Portal.7z') },
-        @{ Root = $enterpriseFixture; Archive = (Join-Path $directory 'FuseCP-EnterpriseServer.7z') },
+        @{ Root = $enterpriseFixture; Archive = (Join-Path $directory 'FuseCP-Core.7z') },
         @{ Root = $setupFixture; Archive = (Join-Path $directory 'Setup2.dll.7z') }
     )) {
         & $sevenZip a -t7z -mx=1 -bd -r $source.Archive (Join-Path $source.Root '*')
@@ -369,12 +369,12 @@ function git {
     }
 
     foreach ($package in $packages | Where-Object {
-        $_ -notin @('FuseCP-Portal.7z', 'FuseCP-EnterpriseServer.7z', 'FuseCP-Portal-Embedded.7z', 'Setup2.dll.7z')
+        $_ -notin @('FuseCP-Portal.7z', 'FuseCP-Core.7z', 'FuseCP-Portal-Embedded.7z', 'Setup2.dll.7z')
     }) {
         Set-Content -LiteralPath (Join-Path $directory $package) -Value $package -Encoding utf8NoBOM
     }
 
-    $enterpriseArchive = Join-Path $directory 'FuseCP-EnterpriseServer.7z'
+    $enterpriseArchive = Join-Path $directory 'FuseCP-Core.7z'
     $enterpriseBackup = Join-Path $fixtureRoot 'enterprise-backup.7z'
     Copy-Item -LiteralPath $enterpriseArchive -Destination $enterpriseBackup
     & $sevenZip d -bd $enterpriseArchive 'bin\Web.config' | Out-Null
@@ -419,8 +419,8 @@ function git {
     foreach ($entry in @(
         'Global.asax',
         'bin\FuseCP.WebPortal.dll',
-        'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.dll',
-        'EmbeddedEnterprise\bin\FuseCP.EnterpriseServer.runtimeconfig.json',
+        'EmbeddedEnterprise\bin\FuseCP.Core.dll',
+        'EmbeddedEnterprise\bin\FuseCP.Core.runtimeconfig.json',
         'EmbeddedEnterprise\bin\Web.config',
         'Setup\Setup2.dll'
     )) {
@@ -428,10 +428,10 @@ function git {
     }
 
     $linuxComponents = @(
-        @{ code = 'server-deb'; name = 'Linux Server Debian package'; platforms = 'unix'; fullFile = 'fusecp-server_2.0.0-beta.1_amd64.deb'; assetOnly = $true },
-        @{ code = 'server-rpm'; name = 'Linux Server RPM package'; platforms = 'unix'; fullFile = 'fusecp-server_2.0.0-beta.1_x86_64.rpm'; assetOnly = $true },
-        @{ code = 'enterprise-deb'; name = 'Linux Enterprise Server Debian package'; platforms = 'unix'; fullFile = 'fusecp-enterprise_2.0.0-beta.1_amd64.deb'; assetOnly = $true },
-        @{ code = 'enterprise-rpm'; name = 'Linux Enterprise Server RPM package'; platforms = 'unix'; fullFile = 'fusecp-enterprise_2.0.0-beta.1_x86_64.rpm'; assetOnly = $true },
+        @{ code = 'agent-deb'; name = 'Linux Agent Debian package'; platforms = 'unix'; fullFile = 'fusecp-agent_2.0.0-beta.1_amd64.deb'; assetOnly = $true },
+        @{ code = 'agent-rpm'; name = 'Linux Agent RPM package'; platforms = 'unix'; fullFile = 'fusecp-agent_2.0.0-beta.1_x86_64.rpm'; assetOnly = $true },
+        @{ code = 'core-deb'; name = 'Linux Core Debian package'; platforms = 'unix'; fullFile = 'fusecp-core_2.0.0-beta.1_amd64.deb'; assetOnly = $true },
+        @{ code = 'core-rpm'; name = 'Linux Core RPM package'; platforms = 'unix'; fullFile = 'fusecp-core_2.0.0-beta.1_x86_64.rpm'; assetOnly = $true },
         @{ code = 'portal-deb'; name = 'Linux Portal Debian package'; platforms = 'unix'; fullFile = 'fusecp-portal_2.0.0-beta.1_amd64.deb'; assetOnly = $true },
         @{ code = 'portal-rpm'; name = 'Linux Portal RPM package'; platforms = 'unix'; fullFile = 'fusecp-portal_2.0.0-beta.1_x86_64.rpm'; assetOnly = $true }
     )
@@ -473,12 +473,12 @@ function git {
     foreach ($expectedName in @(
         'FuseCP-Portal-Windows-x64.7z',
         'FuseCP-Portal-Embedded-Windows-x64.7z',
-        'FuseCP-EnterpriseServer-Windows-x64.7z',
+        'FuseCP-Core-Windows-x64.7z',
         'Setup2.dll-Windows-x64.7z'
     )) {
         Assert-True (@($manifest | Where-Object { $_.fullFile -ceq $expectedName }).Count -eq 1) "Windows platform-qualified package is missing from release.json: $expectedName"
     }
-    Assert-True (@($manifest | Where-Object { $_.assetOnly -and $_.code -in @('server-deb', 'server-rpm', 'enterprise-deb', 'enterprise-rpm', 'portal-deb', 'portal-rpm') }).Count -eq 6) 'Linux component package assets must be marked asset-only.'
+    Assert-True (@($manifest | Where-Object { $_.assetOnly -and $_.code -in @('agent-deb', 'agent-rpm', 'core-deb', 'core-rpm', 'portal-deb', 'portal-rpm') }).Count -eq 6) 'Linux component package assets must be marked asset-only.'
     $checksums = @(Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS'))
     Assert-True ($checksums.Count -eq 14) 'Checksum file does not list every published asset.'
     foreach ($line in $checksums) {
@@ -519,11 +519,11 @@ function git {
     $path = & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template -LinuxManifestPath $linuxManifestPath
     $stableManifest = @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable)
     Assert-True ($stableManifest.Count -eq 12 -and
-        @($stableManifest | Where-Object { $_.code -ceq 'server-deb' -and !$_.beta }).Count -eq 1) 'Stable release manifest must include the Linux Server assets without a prerelease flag.'
+        @($stableManifest | Where-Object { $_.code -ceq 'agent-deb' -and !$_.beta }).Count -eq 1) 'Stable release manifest must include the Linux Agent assets without a prerelease flag.'
 
     Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Installer-Windows-x64.zip')
     Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
-    Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Server-Windows-x64.7z')
+    Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Agent-Windows-x64.7z')
     Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
 }
 finally {

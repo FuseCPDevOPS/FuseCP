@@ -28,7 +28,7 @@ using FuseCP.Providers.FTP.IIs100;
 using FuseCP.Providers.FTP.IIs100.Config;
 using FuseCP.Providers.Utils;
 using FuseCP.Providers.Utils.LogParser;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 
 namespace FuseCP.Providers.FTP
 {

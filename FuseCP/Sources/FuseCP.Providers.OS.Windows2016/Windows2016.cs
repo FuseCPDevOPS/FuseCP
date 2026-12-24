@@ -21,7 +21,7 @@ using FuseCP.Providers.DNS;
 using FuseCP.Providers.DomainLookup;
 using FuseCP.Providers.HostedSolution;
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -1518,7 +1518,7 @@ namespace FuseCP.Providers.OS
         public virtual WSLShell WSL => WSLShell.Default;
 
          TraceListener defaultTraceListener = null;
-        public TraceListener DefaultTraceListener => defaultTraceListener ?? (defaultTraceListener = new FuseCP.Server.Utils.EventLogTraceListener());
+        public TraceListener DefaultTraceListener => defaultTraceListener ?? (defaultTraceListener = new FuseCP.Agent.Utils.EventLogTraceListener());
 
 
         public override bool IsInstalled()

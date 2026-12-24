@@ -16,7 +16,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.WebDavPortal.WebConfigSections;
 
 namespace FuseCP.WebDav.Core.Config.Entities
@@ -35,14 +35,14 @@ namespace FuseCP.WebDav.Core.Config.Entities
         public bool IsEnabled {
             get
             {
-                return GetWebdavSystemSettigns().GetValueOrDefault(EnterpriseServer.SystemSettings.WEBDAV_OWA_ENABLED_KEY, false);
+                return GetWebdavSystemSettigns().GetValueOrDefault(Core.SystemSettings.WEBDAV_OWA_ENABLED_KEY, false);
             }
         }
         public string Url
         {
             get
             {
-                return GetWebdavSystemSettigns().GetValueOrDefault(EnterpriseServer.SystemSettings.WEBDAV_OWA_URL, string.Empty);
+                return GetWebdavSystemSettigns().GetValueOrDefault(Core.SystemSettings.WEBDAV_OWA_URL, string.Empty);
             }
         }
 

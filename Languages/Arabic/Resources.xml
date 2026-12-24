@@ -243,7 +243,7 @@
   <Resource>
     <File>App_GlobalResources\FuseCP_Modules.ascx.resx</File>
     <Key>ModuleTitle.FuseCPEnterpriseServerSettings</Key>
-    <DefaultValue>FuseCP Enterprise Server Settings</DefaultValue>
+    <DefaultValue>FuseCP Core Settings</DefaultValue>
     <Value>إعدادات خادم FuseCP Enterprise</Value>
   </Resource>
   <Resource>

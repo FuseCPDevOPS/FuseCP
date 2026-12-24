@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core.Base.HostedSolution;
 using FuseCP.WebDav.Core.Security.Authentication.Principals;
 
 namespace FuseCP.WebDav.Core.Interfaces.Managers

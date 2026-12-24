@@ -17,7 +17,7 @@ using Microsoft.Win32;
 using Newtonsoft.Json;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.OS;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System;
 using System.Collections;
 using System.Collections.Generic;

@@ -26,7 +26,7 @@ using System.Web.UI.HtmlControls;
 using System.Collections.Generic;
 using System.Linq;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Text;
 
 namespace FuseCP.Portal

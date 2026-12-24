@@ -221,81 +221,81 @@ UPDATE ServiceItemTypes SET TypeName = N'FuseCP.Providers.SharePoint.SharePointS
 GO
 UPDATE ServiceItemTypes SET TypeName = N'FuseCP.Providers.SharePoint.SharePointEnterpriseSiteCollection, FuseCP.Providers.Base' WHERE ItemTypeID = 201
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.OperatingSystemController' WHERE GroupName = 'OS'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.OperatingSystemController' WHERE GroupName = 'OS'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.WebServerController' WHERE GroupName = 'Web'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.WebServerController' WHERE GroupName = 'Web'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.FtpServerController' WHERE GroupName = 'FTP'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.FtpServerController' WHERE GroupName = 'FTP'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.MailServerController' WHERE GroupName = 'Mail'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.MailServerController' WHERE GroupName = 'Mail'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.DatabaseServerController' WHERE GroupName = 'MsSQL2000'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.DatabaseServerController' WHERE GroupName = 'MsSQL2000'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.DatabaseServerController' WHERE GroupName = 'MySQL4'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.DatabaseServerController' WHERE GroupName = 'MySQL4'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.DnsServerController' WHERE GroupName = 'DNS'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.DnsServerController' WHERE GroupName = 'DNS'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.StatisticsServerController' WHERE GroupName = 'Statistics'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.StatisticsServerController' WHERE GroupName = 'Statistics'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.DatabaseServerController' WHERE GroupName = 'MsSQL2005'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.DatabaseServerController' WHERE GroupName = 'MsSQL2005'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.DatabaseServerController' WHERE GroupName = 'MySQL5'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.DatabaseServerController' WHERE GroupName = 'MySQL5'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.HostedSharePointServerController' WHERE GroupName = 'Sharepoint Foundation Server'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.HostedSharePointServerController' WHERE GroupName = 'Sharepoint Foundation Server'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.DatabaseServerController' WHERE GroupName = 'MsSQL2008'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.DatabaseServerController' WHERE GroupName = 'MsSQL2008'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.DatabaseServerController' WHERE GroupName = 'MsSQL2012'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.DatabaseServerController' WHERE GroupName = 'MsSQL2012'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.HeliconZooController' WHERE GroupName = 'HeliconZoo'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.HeliconZooController' WHERE GroupName = 'HeliconZoo'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.EnterpriseStorageController' WHERE GroupName = 'EnterpriseStorage'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.EnterpriseStorageController' WHERE GroupName = 'EnterpriseStorage'
 GO
-UPDATE ResourceGroups SET GroupController = N'FuseCP.EnterpriseServer.DatabaseServerController' WHERE GroupName = 'MsSQL2014'
+UPDATE ResourceGroups SET GroupController = N'FuseCP.Core.DatabaseServerController' WHERE GroupName = 'MsSQL2014'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.ZipFilesTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_ZIP_FILES'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.ZipFilesTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_ZIP_FILES'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.ActivatePaidInvoicesTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_ACTIVATE_PAID_INVOICES'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.ActivatePaidInvoicesTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_ACTIVATE_PAID_INVOICES'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.BackupTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_BACKUP'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.BackupTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_BACKUP'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.BackupDatabaseTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_BACKUP_DATABASE'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.BackupDatabaseTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_BACKUP_DATABASE'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.CalculateExchangeDiskspaceTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_CALCULATE_EXCHANGE_DISKSPACE'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.CalculateExchangeDiskspaceTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_CALCULATE_EXCHANGE_DISKSPACE'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.CalculatePackagesBandwidthTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_CALCULATE_PACKAGES_BANDWIDTH'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.CalculatePackagesBandwidthTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_CALCULATE_PACKAGES_BANDWIDTH'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.CalculatePackagesDiskspaceTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_CALCULATE_PACKAGES_DISKSPACE'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.CalculatePackagesDiskspaceTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_CALCULATE_PACKAGES_DISKSPACE'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.CancelOverdueInvoicesTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_CANCEL_OVERDUE_INVOICES'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.CancelOverdueInvoicesTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_CANCEL_OVERDUE_INVOICES'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.CheckWebSiteTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_CHECK_WEBSITE'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.CheckWebSiteTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_CHECK_WEBSITE'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.DeleteExchangeAccountsTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_DELETE_EXCHANGE_ACCOUNTS'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.DeleteExchangeAccountsTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_DELETE_EXCHANGE_ACCOUNTS'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.DomainExpirationTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_DOMAIN_EXPIRATION'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.DomainExpirationTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_DOMAIN_EXPIRATION'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.DomainLookupViewTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_DOMAIN_LOOKUP'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.DomainLookupViewTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_DOMAIN_LOOKUP'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.FTPFilesTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_FTP_FILES'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.FTPFilesTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_FTP_FILES'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.GenerateInvoicesTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_GENERATE_INVOICES'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.GenerateInvoicesTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_GENERATE_INVOICES'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.HostedSolutionReportTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_HOSTED_SOLUTION_REPORT'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.HostedSolutionReportTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_HOSTED_SOLUTION_REPORT'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.NotifyOverusedDatabasesTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_NOTIFY_OVERUSED_DATABASES'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.NotifyOverusedDatabasesTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_NOTIFY_OVERUSED_DATABASES'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.RunPaymentQueueTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_RUN_PAYMENT_QUEUE'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.RunPaymentQueueTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_RUN_PAYMENT_QUEUE'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.RunSystemCommandTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_RUN_SYSTEM_COMMAND'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.RunSystemCommandTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_RUN_SYSTEM_COMMAND'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.SendMailNotificationTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_SEND_MAIL'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.SendMailNotificationTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_SEND_MAIL'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.SuspendOverdueInvoicesTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_SUSPEND_OVERDUE_INVOICES'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Ecommerce.EnterpriseServer.SuspendOverdueInvoicesTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_SUSPEND_OVERDUE_INVOICES'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.SuspendOverusedPackagesTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_SUSPEND_PACKAGES'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.SuspendOverusedPackagesTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_SUSPEND_PACKAGES'
 GO
-UPDATE ScheduleTasks SET TaskType = N'FuseCP.EnterpriseServer.UserPasswordExpirationNotificationTask, FuseCP.EnterpriseServer.Code' WHERE TaskID = 'SCHEDULE_TASK_USER_PASSWORD_EXPIRATION_NOTIFICATION'
+UPDATE ScheduleTasks SET TaskType = N'FuseCP.Core.UserPasswordExpirationNotificationTask, FuseCP.Core.Code' WHERE TaskID = 'SCHEDULE_TASK_USER_PASSWORD_EXPIRATION_NOTIFICATION'
 GO
 UPDATE ScheduleTaskViewConfiguration SET Description = N'~/DesktopModules/FuseCP/ScheduleTaskControls/EmptyView.ascx' WHERE TaskID = 'SCHEDULE_TASK_ACTIVATE_PAID_INVOICES'
 GO
@@ -447,7 +447,7 @@ ALTER TABLE [HostingPlanQuotas] CHECK CONSTRAINT [FK_HostingPlanQuotas_Quotas]
 
 IF NOT EXISTS (SELECT * FROM [dbo].[ResourceGroups] WHERE [GroupName] = 'MsSQL2016' AND [GroupController] like 'FuseCP%')
 BEGIN
-INSERT [dbo].[ResourceGroups] ([GroupID], [GroupName], [GroupOrder], [GroupController], [ShowGroup]) VALUES (71, N'MsSQL2016', 10, N'FuseCP.EnterpriseServer.DatabaseServerController', 1)
+INSERT [dbo].[ResourceGroups] ([GroupID], [GroupName], [GroupOrder], [GroupController], [ShowGroup]) VALUES (71, N'MsSQL2016', 10, N'FuseCP.Core.DatabaseServerController', 1)
 END
 GO
 
@@ -603,16 +603,16 @@ UPDATE Providers SET ProviderType = N'FuseCP.Providers.HostedSolution.Exchange20
 Go
 
 -- Sharepoint
-UPDATE [dbo].[ResourceGroups] SET GroupController = N'FuseCP.EnterpriseServer.HostedSharePointServerController' WHERE GroupName = 'Sharepoint Foundation Server'
+UPDATE [dbo].[ResourceGroups] SET GroupController = N'FuseCP.Core.HostedSharePointServerController' WHERE GroupName = 'Sharepoint Foundation Server'
 GO
 
 UPDATE [dbo].[ResourceGroups] SET GroupName = 'Sharepoint Enterprise Server' WHERE GroupName = 'Sharepoint Server'
 GO
 
-UPDATE [dbo].[ResourceGroups] SET GroupController = 'FuseCP.EnterpriseServer.HostedSharePointServerEntController' WHERE GroupName = 'Sharepoint Enterprise Server'
+UPDATE [dbo].[ResourceGroups] SET GroupController = 'FuseCP.Core.HostedSharePointServerEntController' WHERE GroupName = 'Sharepoint Enterprise Server'
 GO
 
-INSERT [dbo].[ResourceGroups] ([GroupID], [GroupName], [GroupOrder], [GroupController], [ShowGroup]) VALUES (72, N'Sharepoint Enterprise Server', 15, N'FuseCP.EnterpriseServer.HostedSharePointServerEntController', 1)
+INSERT [dbo].[ResourceGroups] ([GroupID], [GroupName], [GroupOrder], [GroupController], [ShowGroup]) VALUES (72, N'Sharepoint Enterprise Server', 15, N'FuseCP.Core.HostedSharePointServerEntController', 1)
 GO
 
 INSERT [dbo].[Providers] ([ProviderID], [GroupID], [ProviderName], [DisplayName], [ProviderType], [EditorControl], [DisableAutoDiscovery]) VALUES (1705, 72, N'HostedSharePoint2016Ent', N'Hosted SharePoint Enterprise 2016', N'FuseCP.Providers.HostedSolution.HostedSharePointServer2016Ent, FuseCP.Providers.HostedSolution.SharePoint2016Ent', N'HostedSharePoint30', NULL)

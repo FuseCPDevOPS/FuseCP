@@ -21,7 +21,7 @@ using System.Web.UI.WebControls;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.ResultObjects;
 using FuseCP.Providers.Virtualization;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 
 namespace FuseCP.Portal.VPSForPC

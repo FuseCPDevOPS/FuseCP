@@ -24,7 +24,7 @@ namespace FuseCP.Providers.Web.Handlers
     using FuseCP.Providers.Web.Iis.Common;
     using Microsoft.Web.Management.Server;
 	using FuseCP.Providers.Utils;
-	using FuseCP.Server.Utils;
+	using FuseCP.Agent.Utils;
 
 	internal sealed class HandlersModuleService : ConfigurationModuleService
 	{

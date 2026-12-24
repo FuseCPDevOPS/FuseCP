@@ -2289,37 +2289,37 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20251105040715_v2.0.0') THEN
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (1, 'FuseCP.EnterpriseServer.OperatingSystemController', 'OS', 1, TRUE);
+    VALUES (1, 'FuseCP.Core.OperatingSystemController', 'OS', 1, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (2, 'FuseCP.EnterpriseServer.WebServerController', 'Web', 2, TRUE);
+    VALUES (2, 'FuseCP.Core.WebServerController', 'Web', 2, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (3, 'FuseCP.EnterpriseServer.FtpServerController', 'FTP', 3, TRUE);
+    VALUES (3, 'FuseCP.Core.FtpServerController', 'FTP', 3, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (4, 'FuseCP.EnterpriseServer.MailServerController', 'Mail', 4, TRUE);
+    VALUES (4, 'FuseCP.Core.MailServerController', 'Mail', 4, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (5, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2000', 7, TRUE);
+    VALUES (5, 'FuseCP.Core.DatabaseServerController', 'MsSQL2000', 7, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (6, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MySQL4', 11, TRUE);
+    VALUES (6, 'FuseCP.Core.DatabaseServerController', 'MySQL4', 11, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (7, 'FuseCP.EnterpriseServer.DnsServerController', 'DNS', 17, TRUE);
+    VALUES (7, 'FuseCP.Core.DnsServerController', 'DNS', 17, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (8, 'FuseCP.EnterpriseServer.StatisticsServerController', 'Statistics', 18, TRUE);
+    VALUES (8, 'FuseCP.Core.StatisticsServerController', 'Statistics', 18, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (10, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2005', 8, TRUE);
+    VALUES (10, 'FuseCP.Core.DatabaseServerController', 'MsSQL2005', 8, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (11, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MySQL5', 12, TRUE);
+    VALUES (11, 'FuseCP.Core.DatabaseServerController', 'MySQL5', 12, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (12, NULL, 'Exchange', 5, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (13, NULL, 'Hosted Organizations', 6, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (20, 'FuseCP.EnterpriseServer.HostedSharePointServerController', 'Sharepoint Foundation Server', 14, TRUE);
+    VALUES (20, 'FuseCP.Core.HostedSharePointServerController', 'Sharepoint Foundation Server', 14, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (21, NULL, 'Hosted CRM', 16, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (22, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2008', 9, TRUE);
+    VALUES (22, 'FuseCP.Core.DatabaseServerController', 'MsSQL2008', 9, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (23, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2012', 10, TRUE);
+    VALUES (23, 'FuseCP.Core.DatabaseServerController', 'MsSQL2012', 10, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (24, NULL, 'Hosted CRM2013', 16, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
@@ -2335,37 +2335,37 @@ BEGIN
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (41, NULL, 'Lync', 24, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (44, 'FuseCP.EnterpriseServer.EnterpriseStorageController', 'EnterpriseStorage', 26, TRUE);
+    VALUES (44, 'FuseCP.Core.EnterpriseStorageController', 'EnterpriseStorage', 26, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (45, NULL, 'RDS', 27, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (46, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2014', 10, TRUE);
+    VALUES (46, 'FuseCP.Core.DatabaseServerController', 'MsSQL2014', 10, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (47, NULL, 'Service Levels', 2, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (49, 'FuseCP.EnterpriseServer.StorageSpacesController', 'StorageSpaceServices', 26, TRUE);
+    VALUES (49, 'FuseCP.Core.StorageSpacesController', 'StorageSpaceServices', 26, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (50, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MariaDB', 11, TRUE);
+    VALUES (50, 'FuseCP.Core.DatabaseServerController', 'MariaDB', 11, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (52, NULL, 'SfB', 26, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (61, NULL, 'MailFilters', 5, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (71, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2016', 10, TRUE);
+    VALUES (71, 'FuseCP.Core.DatabaseServerController', 'MsSQL2016', 10, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (72, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2017', 10, TRUE);
+    VALUES (72, 'FuseCP.Core.DatabaseServerController', 'MsSQL2017', 10, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (73, 'FuseCP.EnterpriseServer.HostedSharePointServerEntController', 'Sharepoint Enterprise Server', 15, TRUE);
+    VALUES (73, 'FuseCP.Core.HostedSharePointServerEntController', 'Sharepoint Enterprise Server', 15, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (74, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2019', 10, TRUE);
+    VALUES (74, 'FuseCP.Core.DatabaseServerController', 'MsSQL2019', 10, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (75, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2022', 10, TRUE);
+    VALUES (75, 'FuseCP.Core.DatabaseServerController', 'MsSQL2022', 10, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (76, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MsSQL2025', 10, TRUE);
+    VALUES (76, 'FuseCP.Core.DatabaseServerController', 'MsSQL2025', 10, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (90, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MySQL8', 12, TRUE);
+    VALUES (90, 'FuseCP.Core.DatabaseServerController', 'MySQL8', 12, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
-    VALUES (91, 'FuseCP.EnterpriseServer.DatabaseServerController', 'MySQL9', 12, TRUE);
+    VALUES (91, 'FuseCP.Core.DatabaseServerController', 'MySQL9', 12, TRUE);
     INSERT INTO public."ResourceGroups" ("GroupID", "GroupController", "GroupName", "GroupOrder", "ShowGroup")
     VALUES (167, NULL, 'Proxmox', 20, TRUE);
     END IF;
@@ -2375,53 +2375,53 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20251105040715_v2.0.0') THEN
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_ACTIVATE_PAID_INVOICES', 0, 'FuseCP.Ecommerce.EnterpriseServer.ActivatePaidInvoicesTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_ACTIVATE_PAID_INVOICES', 0, 'FuseCP.Ecommerce.EnterpriseServer.ActivatePaidInvoicesTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_AUDIT_LOG_REPORT', 3, 'FuseCP.EnterpriseServer.AuditLogReportTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_AUDIT_LOG_REPORT', 3, 'FuseCP.Core.AuditLogReportTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_BACKUP', 1, 'FuseCP.EnterpriseServer.BackupTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_BACKUP', 1, 'FuseCP.Core.BackupTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_BACKUP_DATABASE', 3, 'FuseCP.EnterpriseServer.BackupDatabaseTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_BACKUP_DATABASE', 3, 'FuseCP.Core.BackupDatabaseTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_CALCULATE_EXCHANGE_DISKSPACE', 2, 'FuseCP.EnterpriseServer.CalculateExchangeDiskspaceTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_CALCULATE_EXCHANGE_DISKSPACE', 2, 'FuseCP.Core.CalculateExchangeDiskspaceTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_CALCULATE_PACKAGES_BANDWIDTH', 1, 'FuseCP.EnterpriseServer.CalculatePackagesBandwidthTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_CALCULATE_PACKAGES_BANDWIDTH', 1, 'FuseCP.Core.CalculatePackagesBandwidthTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_CALCULATE_PACKAGES_DISKSPACE', 1, 'FuseCP.EnterpriseServer.CalculatePackagesDiskspaceTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_CALCULATE_PACKAGES_DISKSPACE', 1, 'FuseCP.Core.CalculatePackagesDiskspaceTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_CANCEL_OVERDUE_INVOICES', 0, 'FuseCP.Ecommerce.EnterpriseServer.CancelOverdueInvoicesTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_CANCEL_OVERDUE_INVOICES', 0, 'FuseCP.Ecommerce.EnterpriseServer.CancelOverdueInvoicesTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_CHECK_WEBSITE', 3, 'FuseCP.EnterpriseServer.CheckWebSiteTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_CHECK_WEBSITE', 3, 'FuseCP.Core.CheckWebSiteTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_CHECK_WEBSITES_SSL', 3, 'FuseCP.EnterpriseServer.CheckWebsitesSslTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_CHECK_WEBSITES_SSL', 3, 'FuseCP.Core.CheckWebsitesSslTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_DELETE_EXCHANGE_ACCOUNTS', 3, 'FuseCP.EnterpriseServer.DeleteExchangeAccountsTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_DELETE_EXCHANGE_ACCOUNTS', 3, 'FuseCP.Core.DeleteExchangeAccountsTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_DOMAIN_EXPIRATION', 3, 'FuseCP.EnterpriseServer.DomainExpirationTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_DOMAIN_EXPIRATION', 3, 'FuseCP.Core.DomainExpirationTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_DOMAIN_LOOKUP', 1, 'FuseCP.EnterpriseServer.DomainLookupViewTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_DOMAIN_LOOKUP', 1, 'FuseCP.Core.DomainLookupViewTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_FTP_FILES', 3, 'FuseCP.EnterpriseServer.FTPFilesTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_FTP_FILES', 3, 'FuseCP.Core.FTPFilesTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_GENERATE_INVOICES', 0, 'FuseCP.Ecommerce.EnterpriseServer.GenerateInvoicesTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_GENERATE_INVOICES', 0, 'FuseCP.Ecommerce.EnterpriseServer.GenerateInvoicesTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_HOSTED_SOLUTION_REPORT', 2, 'FuseCP.EnterpriseServer.HostedSolutionReportTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_HOSTED_SOLUTION_REPORT', 2, 'FuseCP.Core.HostedSolutionReportTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_NOTIFY_OVERUSED_DATABASES', 2, 'FuseCP.EnterpriseServer.NotifyOverusedDatabasesTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_NOTIFY_OVERUSED_DATABASES', 2, 'FuseCP.Core.NotifyOverusedDatabasesTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_RUN_PAYMENT_QUEUE', 0, 'FuseCP.Ecommerce.EnterpriseServer.RunPaymentQueueTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_RUN_PAYMENT_QUEUE', 0, 'FuseCP.Ecommerce.EnterpriseServer.RunPaymentQueueTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_RUN_SYSTEM_COMMAND', 1, 'FuseCP.EnterpriseServer.RunSystemCommandTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_RUN_SYSTEM_COMMAND', 1, 'FuseCP.Core.RunSystemCommandTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_SEND_MAIL', 3, 'FuseCP.EnterpriseServer.SendMailNotificationTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_SEND_MAIL', 3, 'FuseCP.Core.SendMailNotificationTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_SUSPEND_OVERDUE_INVOICES', 0, 'FuseCP.Ecommerce.EnterpriseServer.SuspendOverdueInvoicesTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_SUSPEND_OVERDUE_INVOICES', 0, 'FuseCP.Ecommerce.EnterpriseServer.SuspendOverdueInvoicesTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_SUSPEND_PACKAGES', 2, 'FuseCP.EnterpriseServer.SuspendOverusedPackagesTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_SUSPEND_PACKAGES', 2, 'FuseCP.Core.SuspendOverusedPackagesTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_USER_PASSWORD_EXPIRATION_NOTIFICATION', 1, 'FuseCP.EnterpriseServer.UserPasswordExpirationNotificationTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_USER_PASSWORD_EXPIRATION_NOTIFICATION', 1, 'FuseCP.Core.UserPasswordExpirationNotificationTask, FuseCP.Core.Code');
     INSERT INTO public."ScheduleTasks" ("TaskID", "RoleID", "TaskType")
-    VALUES ('SCHEDULE_TASK_ZIP_FILES', 3, 'FuseCP.EnterpriseServer.ZipFilesTask, FuseCP.EnterpriseServer.Code');
+    VALUES ('SCHEDULE_TASK_ZIP_FILES', 3, 'FuseCP.Core.ZipFilesTask, FuseCP.Core.Code');
     END IF;
 END $EF$;
 
@@ -10615,6 +10615,28 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261207102500_ProtectServerCertificateConfigurationWriters') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
     VALUES ('20261207102500_ProtectServerCertificateConfigurationWriters', '9.0.9');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224215804_MigrateRenamedComponentVocabulary') THEN
+    UPDATE "ScheduleTasks" SET "TaskType" = REPLACE("TaskType", 'FuseCP.EnterpriseServer.', 'FuseCP.Core.') WHERE "TaskType" LIKE '%FuseCP.EnterpriseServer.%';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224215804_MigrateRenamedComponentVocabulary') THEN
+    UPDATE "ResourceGroups" SET "GroupController" = REPLACE("GroupController", 'FuseCP.EnterpriseServer.', 'FuseCP.Core.') WHERE "GroupController" LIKE '%FuseCP.EnterpriseServer.%';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224215804_MigrateRenamedComponentVocabulary') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224215804_MigrateRenamedComponentVocabulary', '9.0.9');
     END IF;
 END $EF$;
 COMMIT;

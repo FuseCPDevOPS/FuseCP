@@ -17,7 +17,7 @@
 using System.Collections.Generic;
 using System.Web.UI.WebControls;
 using FuseCP.Providers.Common;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.WebPortal;
 
 namespace FuseCP.Portal.VPSForPC

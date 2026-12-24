@@ -25,7 +25,7 @@ using System.Text;
 using System.Reflection;
 using Microsoft.Win32;
 using FuseCP.Providers.HostedSolution;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using FuseCP.Providers.Utils;
 using FuseCP.Providers.OS;
 using FuseCP.Providers.Common;
@@ -38,7 +38,7 @@ using System.DirectoryServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Collections;
 using System.Xml;
-using FuseCP.EnterpriseServer.Base.RDS;
+using FuseCP.Core.Base.RDS;
 using System.Security.Principal;
 using System.Security.AccessControl;
 

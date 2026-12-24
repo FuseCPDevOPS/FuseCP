@@ -1,5 +1,5 @@
 #!/bin/sh
-# FuseCP Enterprise Server package provisioning.
+# FuseCP Core package provisioning.
 #
 # Idempotent: safe to re-run during install, upgrade, or repair. Creates the
 # service account and runtime directories, provisions the configured database
@@ -26,16 +26,16 @@
 
 set -eu
 
-SERVICE=fusecp-enterpriseserver
-ACCOUNT=fusecp-enterprise
-BASE_DIR=/usr/lib/fusecp/enterprise
+SERVICE=fusecp-core
+ACCOUNT=fusecp-core
+BASE_DIR=/usr/lib/fusecp/core
 DATA_DIR=/var/lib/fusecp/enterprise
 WEBAPPS_DIR=$BASE_DIR/WebApplications
 DB_CONFIG=/etc/fusecp/enterprise-db.conf
 DROPIN_DIR=/etc/systemd/system/$SERVICE.service.d
 
 log() {
-    printf 'fusecp-enterprise: %s\n' "$*"
+    printf 'fusecp-core: %s\n' "$*"
 }
 
 # Reads the database configuration produced by the postinst. Keys are parsed
@@ -480,7 +480,7 @@ configure() {
         if ! su postgres -c "psql -tAqc 'SELECT 1'" >/dev/null 2>&1; then
             log "error: cannot connect to PostgreSQL as the postgres system account."
             log "Start PostgreSQL (for example: systemctl start postgresql), then re-run:"
-            log "  dpkg --configure fusecp-enterprise"
+            log "  dpkg --configure fusecp-core"
             exit 1
         fi
 
@@ -542,18 +542,18 @@ configure() {
         if [ -n "$crypto_key" ]; then
             cat > "$DROPIN_DIR/50-configuration.conf" <<CONF
 [Service]
-Environment=EnterpriseServer__EncryptionEnabled=true
-Environment=EnterpriseServer__CryptoKey=$crypto_key
-Environment=EnterpriseServer__WebApplicationPath=/usr/lib/fusecp/enterprise/WebApplications
-Environment=EnterpriseServer__ServerRequestTimeout=3600
+Environment=Core__EncryptionEnabled=true
+Environment=Core__CryptoKey=$crypto_key
+Environment=Core__WebApplicationPath=/usr/lib/fusecp/core/WebApplications
+Environment=Core__ServerRequestTimeout=3600
 Environment=ASPNETCORE_URLS=http://localhost:9002
 CONF
         else
             cat > "$DROPIN_DIR/50-configuration.conf" <<'CONF'
 [Service]
-Environment=EnterpriseServer__EncryptionEnabled=false
-Environment=EnterpriseServer__WebApplicationPath=/usr/lib/fusecp/enterprise/WebApplications
-Environment=EnterpriseServer__ServerRequestTimeout=3600
+Environment=Core__EncryptionEnabled=false
+Environment=Core__WebApplicationPath=/usr/lib/fusecp/core/WebApplications
+Environment=Core__ServerRequestTimeout=3600
 Environment=ASPNETCORE_URLS=http://localhost:9002
 CONF
         fi

@@ -14,8 +14,8 @@ $assets = [ordered]@{
     'standalone' = @{ sourceFile = 'FuseCP-StandaloneServerSetup.7z'; fullFile = 'FuseCP-StandaloneServerSetup-Windows-x64.7z' }
     'portal' = @{ sourceFile = 'FuseCP-Portal.7z'; fullFile = 'FuseCP-Portal-Windows-x64.7z' }
     'portal-embedded' = @{ sourceFile = 'FuseCP-Portal-Embedded.7z'; fullFile = 'FuseCP-Portal-Embedded-Windows-x64.7z' }
-    'enterprise server' = @{ sourceFile = 'FuseCP-EnterpriseServer.7z'; fullFile = 'FuseCP-EnterpriseServer-Windows-x64.7z' }
-    'server' = @{ sourceFile = 'FuseCP-Server.7z'; fullFile = 'FuseCP-Server-Windows-x64.7z' }
+    'core' = @{ sourceFile = 'FuseCP-Core.7z'; fullFile = 'FuseCP-Core-Windows-x64.7z' }
+    'agent' = @{ sourceFile = 'FuseCP-Agent.7z'; fullFile = 'FuseCP-Agent-Windows-x64.7z' }
 }
 
 function Move-ReleaseAsset([string] $SourceFile, [string] $DestinationFile) {

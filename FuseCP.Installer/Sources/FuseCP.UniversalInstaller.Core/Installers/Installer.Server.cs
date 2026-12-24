@@ -37,7 +37,7 @@ namespace FuseCP.UniversalInstaller;
 public abstract partial class Installer
 {
 	public virtual string ServerSiteId => $"{FuseCP}Server";
-	public virtual string UnixServerServiceId => "fusecp-server";
+	public virtual string UnixServerServiceId => "fusecp-agent";
 
 	public virtual void InstallServerPrerequisites() { }
 	public virtual void RemoveServerPrerequisites() { }
@@ -104,13 +104,13 @@ public abstract partial class Installer
 	public virtual void InstallServerWebsite()
 	{
 		var web = Settings.Server.InstallPath;
-		var dll = Path.Combine(web, "bin_dotnet", "FuseCP.Server.dll");
+		var dll = Path.Combine(web, "bin_dotnet", "FuseCP.Agent.dll");
 		InstallWebsite(ServerSiteId,
 			web,
 			Settings.Server,
 			FuseCPUnixGroup,
 			dll,
-			"FuseCP.Server service, the server management service for the FuseCP control panel.",
+			"FuseCP.Agent service, the server management service for the FuseCP control panel.",
 			UnixServerServiceId);
 	}
 	public virtual void RemoveServerWebsite()
@@ -149,7 +149,7 @@ public abstract partial class Installer
 
 			Settings.Server.ServerPasswordSHA = Settings.Server.ServerPassword = "";
 			// server password
-			var password = configuration?.Element("FuseCP.server/security/password");
+			var password = configuration?.Element("FuseCP.agent/security/password");
 			if (password != null)
 			{
 				Settings.Server.ServerPasswordSHA = password.Attribute("value")?.Value;
@@ -314,7 +314,7 @@ public abstract partial class Installer
 		ConfigureCertificateNetFX(settings, configuration);
 
 		// Server password
-		var server = configuration.Element("FuseCP.server");
+		var server = configuration.Element("FuseCP.agent");
 		var security = server?.Element("security");
 		var password = security?.Element("password");
 		var pwsha = string.IsNullOrEmpty(settings.ServerPassword) ? settings.ServerPasswordSHA : CryptoUtils.ComputeSHAServerPassword(settings.ServerPassword);

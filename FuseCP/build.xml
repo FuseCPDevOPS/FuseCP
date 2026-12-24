@@ -33,9 +33,9 @@
 
 		<PortalSrc>$(TrunkFolder)\Sources\FuseCP.WebPortal</PortalSrc>
 		<WebDavPortalSrc>$(TrunkFolder)\Sources\FuseCP.WebDavPortal</WebDavPortalSrc>
-		<ServerSrc>$(TrunkFolder)\Sources\FuseCP.Server</ServerSrc>
-		<EnterpriseServerSrc>$(TrunkFolder)\Sources\FuseCP.EnterpriseServer</EnterpriseServerSrc>
-		<EnterpriseServerDataSrc>$(TrunkFolder)\Sources\FuseCP.EnterpriseServer.Data</EnterpriseServerDataSrc>
+		<ServerSrc>$(TrunkFolder)\Sources\FuseCP.Agent</ServerSrc>
+		<EnterpriseServerSrc>$(TrunkFolder)\Sources\FuseCP.Core</EnterpriseServerSrc>
+		<EnterpriseServerDataSrc>$(TrunkFolder)\Sources\FuseCP.Core.Data</EnterpriseServerDataSrc>
 		<ImportCsvSrc>$(TrunkFolder)\Sources\Tools\FuseCP.Import.CsvBulk\bin\$(BuildConfiguration)</ImportCsvSrc>
 		<HyperVUtilsSrc>$(RootFolder)\FuseCP.HyperV.Utils\Sources\FuseCP.HyperV.Utils\bin\$(BuildConfiguration)</HyperVUtilsSrc>
 		<VMConfigSrc>$(RootFolder)\FuseCP.VmConfig\Sources\FuseCP.VmConfig\bin\$(BuildConfiguration)</VMConfigSrc>
@@ -134,8 +134,8 @@
 	</Target>
 
 	<Target Name="RestorePackages" DependsOnTargets="ShowParameters">
-		<Exec Command="dotnet restore $(TrunkFolder)\Sources\FuseCP.Server.sln" />
-		<Exec Command="dotnet restore $(TrunkFolder)\Sources\FuseCP.WebPortalAndEnterpriseServer.sln" />
+		<Exec Command="dotnet restore $(TrunkFolder)\Sources\FuseCP.Agent.sln" />
+		<Exec Command="dotnet restore $(TrunkFolder)\Sources\FuseCP.WebPortalAndCore.sln" />
 		<!-- WebDavPortal uses legacy packages.config imports (..\packages\*.targets); restore with NuGet.exe to populate Sources\packages on CI. -->
 		<Exec Command="&quot;$(TrunkFolder)\Sources\.nuget\NuGet.exe&quot; restore &quot;$(TrunkFolder)\Sources\FuseCP.WebDavPortal.sln&quot; -PackagesDirectory &quot;$(TrunkFolder)\Sources\packages&quot;" Condition="'$(BuildWebDavPortal)' == 'true'" />
 		<Exec Command="dotnet restore $(TrunkFolder)\Sources\Tools\FuseCP.Import.CsvBulk.sln" Condition="'$(BuildLegacyNet48Tools)' == 'true'" />
@@ -191,8 +191,8 @@
 			<CommonBuildProperties>Configuration=$(BuildConfiguration);Platform=$(Platform);UseSharedCompilation=false</CommonBuildProperties>
 		</PropertyGroup>
 		<!-- FuseCP -->
-		<MSBuild Projects="$(TrunkFolder)\Sources\FuseCP.Server.sln" Properties="$(CommonBuildProperties)" />
-		<MSBuild Projects="$(TrunkFolder)\Sources\FuseCP.WebPortalAndEnterpriseServer.sln" Properties="$(CommonBuildProperties)" />
+		<MSBuild Projects="$(TrunkFolder)\Sources\FuseCP.Agent.sln" Properties="$(CommonBuildProperties)" />
+		<MSBuild Projects="$(TrunkFolder)\Sources\FuseCP.WebPortalAndCore.sln" Properties="$(CommonBuildProperties)" />
 		<Exec Command="&quot;$(MsBuildExe)&quot; &quot;$(TrunkFolder)\Sources\FuseCP.WebDavPortal.sln&quot; &quot;/p:$(CommonBuildProperties);RestorePackages=false;ResolveNuGetPackages=false&quot; $(MsBuildSwitches)" Condition="'$(BuildWebDavPortal)' == 'true'" />
 
 		<!--<MSBuild Projects="$(TrunkFolder)\Sources\FuseCP.WebDavPortal.sln" Properties="Configuration=$(BuildConfiguration);Platform=$(Platform)" />-->
@@ -591,7 +591,7 @@
 		<RemoveDir Directories="$(ServerInstall)"/>
 		<MakeDir Directories="$(ServerInstall)"/>
 		<Copy SourceFiles="@(ServerDeployFiles)" DestinationFolder="$(ServerInstall)\%(RecursiveDir)" />
-		<XmlUpdate XmlFileName="$(ServerInstall)\web.config" Xpath="//configuration/FuseCP.server/security/password/@value" Value="${installer.server.password}" />
+		<XmlUpdate XmlFileName="$(ServerInstall)\web.config" Xpath="//configuration/FuseCP.agent/security/password/@value" Value="${installer.server.password}" />
 	</Target>
 
 	<Target Name="CreateEnterpriseServerInstall" DependsOnTargets="CreateServerInstall">
@@ -997,8 +997,8 @@
 		<!--
 		<Zip Files="@(PortalInstallFiles)" ZipFileName="$(DeployFolder)\FuseCP-Portal-$(Version).zip" WorkingDirectory="$(PortalInstall)" />
 		<Zip Files="@(WebDavPortalInstallFiles)" ZipFileName="$(DeployFolder)\FuseCP-Web-Dav-Portal-$(Version).zip" WorkingDirectory="$(WebDavPortalInstall)" />
-		<Zip Files="@(EnterpriseServerInstallFiles)" ZipFileName="$(DeployFolder)\FuseCP-EnterpriseServer-$(Version).zip" WorkingDirectory="$(EnterpriseServerInstall)" />
-		<Zip Files="@(ServerInstallFiles)" ZipFileName="$(DeployFolder)\FuseCP-Server-$(Version).zip" WorkingDirectory="$(ServerInstall)" />
+		<Zip Files="@(EnterpriseServerInstallFiles)" ZipFileName="$(DeployFolder)\FuseCP-Core-$(Version).zip" WorkingDirectory="$(EnterpriseServerInstall)" />
+		<Zip Files="@(ServerInstallFiles)" ZipFileName="$(DeployFolder)\FuseCP-Agent-$(Version).zip" WorkingDirectory="$(ServerInstall)" />
 		<Zip Files="@(StandaloneInstallFiles)" ZipFileName="$(DeployFolder)\FuseCP-StandaloneServerSetup-$(Version).zip" WorkingDirectory="$(StandaloneInstall)" />
 		-->
 		<Message Text="Zip Portal" Importance="high" />
@@ -1011,11 +1011,11 @@
 	</Target>
 	<Target Name="ZipEnterpriseServer" DependsOnTargets="ZipWebDavPortal">
 		<Message Text="Zip EnterpriseServer" Importance="high" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-EnterpriseServer$(ZipExt)&quot; &quot;$(EnterpriseServerInstall)\*&quot;" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Core$(ZipExt)&quot; &quot;$(EnterpriseServerInstall)\*&quot;" />
 	</Target>
 	<Target Name="ZipServer" DependsOnTargets="ZipEnterpriseServer">
 		<Message Text="Zip Server" Importance="high" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Server$(ZipExt)&quot; &quot;$(ServerInstall)\*&quot;" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Agent$(ZipExt)&quot; &quot;$(ServerInstall)\*&quot;" />
 	</Target>
 	<Target Name="ZipStandalone" DependsOnTargets="ZipServer">
 		<Message Text="Zip StandaloneServerSetup" Importance="high" />
@@ -1041,8 +1041,8 @@
 
 
 		<Zip Files="@(PortalUpdateFiles)" ZipFileName="$(DeployFolder)\FuseCP-Portal-$(Version)-Update.zip" WorkingDirectory="$(PortalUpdate)" />
-		<Zip Files="@(EnterpriseServerUpdateFiles)" ZipFileName="$(DeployFolder)\FuseCP-EnterpriseServer-$(Version)-Update.zip" WorkingDirectory="$(EnterpriseServerUpdate)" />
-		<Zip Files="@(ServerUpdateFiles)" ZipFileName="$(DeployFolder)\FuseCP-Server-$(Version)-Update.zip" WorkingDirectory="$(ServerUpdate)" />
+		<Zip Files="@(EnterpriseServerUpdateFiles)" ZipFileName="$(DeployFolder)\FuseCP-Core-$(Version)-Update.zip" WorkingDirectory="$(EnterpriseServerUpdate)" />
+		<Zip Files="@(ServerUpdateFiles)" ZipFileName="$(DeployFolder)\FuseCP-Agent-$(Version)-Update.zip" WorkingDirectory="$(ServerUpdate)" />
 		<Zip Files="@(ManualUpdateFiles)" ZipFileName="$(DeployFolder)\Manual-Update.zip" WorkingDirectory="$(UpdateFolder)" />
 		<Zip Files="@(InstallerUpdateFiles)" ZipFileName="$(DeployFolder)\FuseCP-Installer-$(Version)-Update.zip" WorkingDirectory="$(InstallerBuild)" />
 		-->
@@ -1050,8 +1050,8 @@
 		<Message Text="Skipping unpublished update archives" Importance="high" Condition="'$(PublishReleaseAssetsOnly)' == 'true'" />
 		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Portal-Update$(ZipExt)&quot; &quot;$(PortalUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
 		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-WebDavPortal-Update$(ZipExt)&quot; &quot;$(WebDavPortalUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-EnterpriseServer-Update$(ZipExt)&quot; &quot;$(EnterpriseServerUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
-		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Server-Update$(ZipExt)&quot; &quot;$(ServerUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Core-Update$(ZipExt)&quot; &quot;$(EnterpriseServerUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
+		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Agent-Update$(ZipExt)&quot; &quot;$(ServerUpdate)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
 		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Manual-Update$(ZipExt)&quot; &quot;$(UpdateFolder)\*&quot;" Condition="'$(PublishReleaseAssetsOnly)' != 'true'" />
 	</Target>
 
@@ -1176,12 +1176,12 @@
   <Target Name="uploadtoftp">
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Portal$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Portal$(ZipExt)" />
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Web-Dav-Portal$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Web-Dav-Portal$(ZipExt)" />
-	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-EnterpriseServer$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-EnterpriseServer$(ZipExt)" />
-	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Server$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Server$(ZipExt)" />
+	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Core$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Core$(ZipExt)" />
+	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Agent$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Agent$(ZipExt)" />
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-StandaloneServerSetup$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-StandaloneServerSetup$(ZipExt)" />
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Portal-Update$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Portal-Update$(ZipExt)" />
-	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-EnterpriseServer-Update$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-EnterpriseServer-Update$(ZipExt)" />
-	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Server-Update$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Server-Update$(ZipExt)" />
+	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Core-Update$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Core-Update$(ZipExt)" />
+	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Agent-Update$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Agent-Update$(ZipExt)" />
 	<FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Installer-Update$(ZipExt)" LocalFile="$(DeployFolder)\FuseCP-Installer-Update$(ZipExt)" />
     <FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Installer-Unix-$(Version).zip" LocalFile="$(DeployFolder)\FuseCP-Installer-Unix-$(Version).zip" />
     <FtpUpload Username="$(ftpUsername)" password="$(ftpPassword)" RemoteUri="ftp://$(ftphost)/FuseCP-Import-CsvBulk$(ZipExt)" LocalFile="$(ToolsFolder)\FuseCP-Import-CsvBulk$(ZipExt)" />

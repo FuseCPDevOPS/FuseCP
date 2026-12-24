@@ -6,7 +6,7 @@
 		<AssemblyTitle>FuseCP.Providers.DNS.MsDNS</AssemblyTitle>
 		<Product>FuseCP.Providers.DNS.MsDNS</Product>
 		<GenerateAssemblyInfo>False</GenerateAssemblyInfo>
-		<OutputPath>..\FuseCP.Server\bin\Providers\DNS\</OutputPath>
+		<OutputPath>..\FuseCP.Agent\bin\Providers\DNS\</OutputPath>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
 		<LangVersion>11</LangVersion>
@@ -30,7 +30,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
-		<ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+		<ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
 	</ItemGroup>
 </Project>
 

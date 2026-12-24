@@ -255,16 +255,16 @@ Function FuseCPmenu() {
 ####################################################################################################################################################################################
 # Functions for the Main Menu Options are below here
 ####################################################################################################################################################################################
-# Main Menu - Option 1 - Present Sub Menu for FuseCP Enterprise Server and Portal Server deployment types
-Function MainMenu_Option_1() { # Function to show the user a Sub Menu for the FuseCP Enterprise Server and Portal Server deployment options
+# Main Menu - Option 1 - Present Sub Menu for FuseCP Core and Portal Server deployment types
+Function MainMenu_Option_1() { # Function to show the user a Sub Menu for the FuseCP Core and Portal Server deployment options
 	do {
 		do {
 		cls
 			Write-Host "`n`tFuseCP Setup Menu - Enterprise Server and Portal Server`n" -ForegroundColor Magenta
 			Write-Host "`t  Please select the Enterprise Server and Portal Server deployment you want to install`n`n" -ForegroundColor Cyan
 	$menu = @"
-	    A. FuseCP Enterprise Server and Portal Server (single Machine)
-	    B. FuseCP Enterprise Server ONLY
+	    A. FuseCP Core and Portal Server (single Machine)
+	    B. FuseCP Core ONLY
 	    C. FuseCP Portal Server ONLY
 
 	    X. Exit back to Main Menu
@@ -279,8 +279,8 @@ Function MainMenu_Option_1() { # Function to show the user a Sub Menu for the Fu
 		} until ( $ok )
 
 		switch -Regex ( $choice1 ) {
-			"A" { dInstallConfirm "FuseCP Enterprise Server and Portal Server (single Machine)" $function:MainMenu_Option_1_A }
-			"B" { dInstallConfirm "FuseCP Enterprise Server ONLY" $function:MainMenu_Option_1_B }
+			"A" { dInstallConfirm "FuseCP Core and Portal Server (single Machine)" $function:MainMenu_Option_1_A }
+			"B" { dInstallConfirm "FuseCP Core ONLY" $function:MainMenu_Option_1_B }
 			"C" { dInstallConfirm "FuseCP Portal Server ONLY" $function:MainMenu_Option_1_C }
 		}
 	} until ( $choice1 -match "X" )
@@ -288,14 +288,14 @@ Function MainMenu_Option_1() { # Function to show the user a Sub Menu for the Fu
 
 ####################################################################################################################################################################################
 # Main Menu - Option 1 - Sub Menu A - Install FuseCP Enterpeise Server and Portal Server
-Function MainMenu_Option_1_A() { # Function to call multiple functions to install FuseCP Enterprise Server and Portal
+Function MainMenu_Option_1_A() { # Function to call multiple functions to install FuseCP Core and Portal
 	CheckFuseCPdomainUser "Enterprise"
 	CheckFuseCPdomainUser "Portal"
 	dCheckIPaddressesSet
 	CLS
 	Write-Host "`n`n`n`n`n`n`n`n"  # This brings the text down by 8 lines to allow fo the Windows Features installation overlay
 	dCheckMsSQLpassword
-	Write-Host "`n Installing the 'FuseCP Enterprise Server and Portal'" -ForegroundColor Magenta
+	Write-Host "`n Installing the 'FuseCP Core and Portal'" -ForegroundColor Magenta
 	Write-Host "`tStarting server setup for FuseCP`n" -ForegroundColor Gray
 	InstallCommonFeatures
 	InstallIISforFuseCP
@@ -315,13 +315,13 @@ Function MainMenu_Option_1_A() { # Function to call multiple functions to instal
 
 ####################################################################################################################################################################################
 # Main Menu - Option 1 - Sub Menu B - Install FuseCP Enterpeise Server ONLY
-Function MainMenu_Option_1_B() { # Function to call multiple functions to install FuseCP Enterprise Server and Portal
+Function MainMenu_Option_1_B() { # Function to call multiple functions to install FuseCP Core and Portal
 	CheckFuseCPdomainUser "Enterprise"
 	dCheckIPaddressesSet
 	CLS
 	Write-Host "`n`n`n`n`n`n`n`n"  # This brings the text down by 8 lines to allow fo the Windows Features installation overlay
 	dCheckMsSQLpassword
-	Write-Host "`n Installing the 'FuseCP Enterprise Server'" -ForegroundColor Magenta
+	Write-Host "`n Installing the 'FuseCP Core'" -ForegroundColor Magenta
 	Write-Host "`tStarting server setup for FuseCP`n" -ForegroundColor Gray
 	InstallCommonFeatures
 	InstallIISforFuseCP
@@ -340,7 +340,7 @@ Function MainMenu_Option_1_B() { # Function to call multiple functions to instal
 
 ####################################################################################################################################################################################
 # Main Menu - Option 1 - Sub Menu C - Install FuseCP Portal Server ONLY
-Function MainMenu_Option_1_C() { # Function to call multiple functions to install FuseCP Enterprise Server and Portal
+Function MainMenu_Option_1_C() { # Function to call multiple functions to install FuseCP Core and Portal
 	CheckFuseCPdomainUser "Portal"
 	dCheckIPaddressesSet
 	CLS
@@ -1489,7 +1489,7 @@ Function dCheckIPaddressesSet() {                            # Function to check
 			Write-Host "`n`t *************************************************" -ForegroundColor Yellow
 			Write-Host "`t *                                               *" -ForegroundColor Yellow
 			Write-Host "`t *     You have not specified the IP Address     *" -ForegroundColor Yellow
-			Write-Host "`t *      for your FuseCP Enterprise Server!      *" -ForegroundColor Yellow
+			Write-Host "`t *      for your FuseCP Core!      *" -ForegroundColor Yellow
 			Write-Host "`t *                                               *" -ForegroundColor Yellow
 			Write-Host "`t *      You can set this at the top of this      *" -ForegroundColor Yellow
 			Write-Host "`t *           script before running it.           *" -ForegroundColor Yellow
@@ -1519,7 +1519,7 @@ Function dCheckIPaddressesSet() {                            # Function to check
 			Write-Host "`t *                                               *" -ForegroundColor Yellow
 			Write-Host "`t *************************************************" -ForegroundColor Yellow
 
-			$choice = Read-Host "`n`tDo you want to enter the IP Address of your FuseCP Enterprise Server`? (Y/N)"
+			$choice = Read-Host "`n`tDo you want to enter the IP Address of your FuseCP Core`? (Y/N)"
 			$ok = $choice -match '[y|n]'
 
 			if ( -not $ok) { Write-Host "`t Invalid selection" -ForegroundColor Yellow ; start-Sleep -Seconds 1 }
@@ -1529,7 +1529,7 @@ Function dCheckIPaddressesSet() {                            # Function to check
 			"Y" {
 				do { # Ask for the Enterprise Server IP Address (can be single IP or in CIDR format)
 					$ok_EntSvrIP = ""
-					$script:dFuseCPEnterpriseSvrIP = Read-Host "`n`tPlease enter the FuseCP Enterprise Server IPV4 Address"
+					$script:dFuseCPEnterpriseSvrIP = Read-Host "`n`tPlease enter the FuseCP Core IPV4 Address"
 					$ok_EntSvrIP = CheckIP -IPV4 "$dFuseCPEnterpriseSvrIP"
 					if ( -not $ok_EntSvrIP) { Write-Host "`t Invalid selection" -ForegroundColor Yellow ; start-Sleep -Seconds 1 }
 				} until ( $ok_EntSvrIP )
@@ -1758,7 +1758,7 @@ Function InstallCommonFeatures()                            # Function for commo
 		if ($dFCPfirewallUNCshareIPs) { $IPV4addresses_UNC = $dFCPfirewallUNCshareIPs.replace(' ','').split(';') } # Build the array of IP Addresses
 		if ($dFuseCPEnterpriseSvrIP) { $IPV4addresses_UNC += "$dFuseCPEnterpriseSvrIP" }                         # Add the Enterprise Server IP Address to the array
 		if ($IPV4addresses_UNC) { # If the array is not empty then create and enable the firewall rule
-			(New-NetFirewallRule -DisplayName "Allow FuseCP UNC Share" -Description "Firewall rule to allow remote UNC access to the default share from the FuseCP Enterprise Server" -Protocol "TCP" -LocalPort "445" -RemoteAddress $IPV4addresses_UNC -WarningAction SilentlyContinue) | Out-Null
+			(New-NetFirewallRule -DisplayName "Allow FuseCP UNC Share" -Description "Firewall rule to allow remote UNC access to the default share from the FuseCP Core" -Protocol "TCP" -LocalPort "445" -RemoteAddress $IPV4addresses_UNC -WarningAction SilentlyContinue) | Out-Null
 			(Enable-NetFirewallRule -DisplayName "Allow FuseCP UNC Share") | Out-Null
 		}
 	}
@@ -2868,9 +2868,9 @@ Function InstallDisablePasswdComplex()  # Disable Password Complexity Policy �
 
 
 ####################################################################################################################################################################################
-Function InstallIISforESandPortal()     # Function to install additional IIS features required by the FuseCP Enterprise Server and Portal
+Function InstallIISforESandPortal()     # Function to install additional IIS features required by the FuseCP Core and Portal
 {
-	Write-Host "`tInstalling the features required for the FuseCP Enterprise Server and Portal" -ForegroundColor Cyan
+	Write-Host "`tInstalling the features required for the FuseCP Core and Portal" -ForegroundColor Cyan
 	# Install the additional features required for FuseCP to be able to send emails from the Enterpeise Server
 	(Add-WindowsFeature -Name Web-Lgcy-Mgmt-Console, SMTP-Server) | Out-Null
 	# Change the "Default Website" port from 80 to 8080 so that we can install FuseCP on Port 80
@@ -4370,10 +4370,10 @@ Function InstallWebDavFeatures()                            # Function to instal
 		Write-Host "`n`t *************************************************" -ForegroundColor Yellow
 		Write-Host "`t *                                               *" -ForegroundColor Yellow
 		Write-Host "`t *          The firewall check to your           *" -ForegroundColor Yellow
-		Write-Host "`t *     FuseCP Enterprise Server has failed      *" -ForegroundColor Yellow
+		Write-Host "`t *     FuseCP Core has failed      *" -ForegroundColor Yellow
 		Write-Host "`t *                                               *" -ForegroundColor Yellow
 		Write-Host "`t *    UNC Access is required from this server    *" -ForegroundColor Yellow
-		Write-Host "`t *       to your FuseCP Enterprise Server       *" -ForegroundColor Yellow
+		Write-Host "`t *       to your FuseCP Core       *" -ForegroundColor Yellow
 		Write-Host "`t *                                               *" -ForegroundColor Yellow
 		Write-Host "`t *************************************************" -ForegroundColor Yellow
 		dPressAnyKeyToExit
@@ -5927,16 +5927,16 @@ Function InstallAwStats()               # Function for downloading and installin
 		InstallAwStatsRegKeys | Out-Null
 		# Update the AWstats web.config file to hold the corect values for the connection to the Enterprise Server for authentication
 		ModifyXML "C:\AWStats\wwwroot\web.config" "Update" "//configuration/appSettings/add[@key='AWStats.ConfigFileAuthenticationProvider.DataFolder']/@value"    "C:\AWStats\data"
-		# Check if the FuseCP Enterprise Server URL has been set, if not ask for it
+		# Check if the FuseCP Core URL has been set, if not ask for it
 		if (!($dFuseCPEnterpriseSvrURL)) {
 			Write-Host "`t You have not set the `"`$dFuseCPEnterpriseSvrURL`" variable at the top of this script" -ForegroundColor Yellow
-			do { $script:dFuseCPEnterpriseSvrURL = Read-Host "`tPlease enter the FuseCP Enterprise Server URL (i.e. http://PublicIP:9002)" }
+			do { $script:dFuseCPEnterpriseSvrURL = Read-Host "`tPlease enter the FuseCP Core URL (i.e. http://PublicIP:9002)" }
 			until (!([string]::IsNullOrEmpty($dFuseCPEnterpriseSvrURL)))
 		}
 		ModifyXML "C:\AWStats\wwwroot\web.config" "Update" "//configuration/appSettings/add[@key='AWStats.FuseCPAuthenticationProvider.EnterpriseServer']/@value" "$dFuseCPEnterpriseSvrURL"
 		# Make the required changes ONLY if the FuseCP AwStats site exists
 		if (Test-Path "IIS:\Sites\FuseCP AwStats" -pathType container) {
-			# Get the Application Pool for the FuseCP Enterprise Server ready to make changes
+			# Get the Application Pool for the FuseCP Core ready to make changes
 			$pool = Get-Item 'IIS:\AppPools\FuseCP AwStats .NET v4'
 			$pool.autoStart = 'True'                                # Enable Auto-Start
 			$pool.startMode = 'AlwaysRunning'                       # Set Start Mode as Always Running
@@ -6310,7 +6310,7 @@ Function InstallFuseCPInstaller()          # Function to download and install th
 Function CheckFuseCPdomainUser($dComponent)                        # Function to check if the FuseCP user account exists in Active Directory
 {# Usage - CheckFuseCPdomainUser Enterprise|Portal|Server|WebDav
 	if ($dDomainMember) {
-		if ($dComponent -eq "Enterprise") { # Check if the FuseCP Enterprise Server user account exists in Active Directory
+		if ($dComponent -eq "Enterprise") { # Check if the FuseCP Core user account exists in Active Directory
 			if ([adsi]::Exists("LDAP://CN=FCPEnterprise,CN=Users,$dRootDN")) {
 				Write-Host "`n`t *************************************************" -ForegroundColor Yellow
 				Write-Host "`t *                                               *" -ForegroundColor Yellow
@@ -6323,7 +6323,7 @@ Function CheckFuseCPdomainUser($dComponent)                        # Function to
 				Write-Host "`t *  Either remove the user from Active Directory *" -ForegroundColor Yellow
 				Write-Host "`t *           and run this script again           *" -ForegroundColor Yellow
 				Write-Host "`t *          or manually configure a new          *" -ForegroundColor Yellow
-				Write-Host "`t *           FuseCP Enterprise Server           *" -ForegroundColor Yellow
+				Write-Host "`t *           FuseCP Core           *" -ForegroundColor Yellow
 				Write-Host "`t *                                               *" -ForegroundColor Yellow
 				Write-Host "`t *************************************************" -ForegroundColor Yellow
 				dPressAnyKeyToExit
@@ -6462,55 +6462,55 @@ Function InstallFuseCPcomponent()  # Function to install the required FuseCP Com
 		Import-Module WebAdministration
 		# Install the additional IIS Application Initialization to speed up website loading times
 		(Add-WindowsFeature -Name Web-AppInit -ErrorAction SilentlyContinue) | Out-Null
-		if ($Enterprise) {   # Install the FuseCP Enterprise Server component
+		if ($Enterprise) {   # Install the FuseCP Core component
 			if (!(Test-Path "C:\FuseCP\Enterprise Server")) { # Check to see if it is already installed, if not then install it
 				if ($Pass) {$dFuseCPportalPassword = $Pass} # set the password if it has been specified as part of the function
 				if (!($dFuseCPportalPassword)) { # Ask the user to enter the password they want to for the WebDav component (for communication between the Server and the Enterprise Server)
 					$dFuseCPportalPassword = Read-Host "Please enter the password you want to use for the FuseCP Portal Component (Web GUI ServerAdmin account)"
 				}
 				Write-Host "`tDownloading and Installing the FuseCP `"Enterprise Server`" component" -ForegroundColor Cyan
-				if ($dDomainMember) { # If this server is joined to a domain then install the FuseCP Enterprise Server component Service Account in Active Directory
-					$dRandomPasswordEntSvr = [guid]::NewGuid() # Generate a random password for the Domain FuseCP Enterprise Server Service Account
+				if ($dDomainMember) { # If this server is joined to a domain then install the FuseCP Core component Service Account in Active Directory
+					$dRandomPasswordEntSvr = [guid]::NewGuid() # Generate a random password for the Domain FuseCP Core Service Account
 					(Start-Process -FilePath "C:\Program Files (x86)\FuseCP Installer\FuseCP.SilentInstaller.exe" -Argumentlist "/cname:`"Enterprise Server`" /passw:`"$dFuseCPportalPassword`" /webip:`"*`" /webport:`"9002`" /udomaim:`"$env:USERDNSDOMAIN`" /uname:`"FCPEnterprise`" /upassw:`"$dRandomPasswordEntSvr`"" -Wait -Passthru).ExitCode | Out-Null
-				}else{ # If the server is not joined to a domain then install the FuseCP Enterprise Server component normally
+				}else{ # If the server is not joined to a domain then install the FuseCP Core component normally
 					(Start-Process -FilePath "C:\Program Files (x86)\FuseCP Installer\FuseCP.SilentInstaller.exe" -Argumentlist "/cname:`"Enterprise Server`" /passw:`"$dFuseCPportalPassword`" /webip:`"*`" /webport:`"9002`"" -Wait -Passthru).ExitCode | Out-Null
 				}
-				# Set the Machine Key in IIS for the FuseCP Enterprise Server Component
+				# Set the Machine Key in IIS for the FuseCP Core Component
 				GenerateIISMachineKey "C:\FuseCP\Enterprise Server\web.config"
-				# Make the required changes ONLY if the FuseCP Enterprise Server site exists
-				if (Test-Path "IIS:\Sites\FuseCP Enterprise Server" -pathType container) {
-					# Get the Application Pool for the FuseCP Enterprise Server ready to make changes
-					$pool = Get-Item 'IIS:\AppPools\FuseCP Enterprise Server Pool'
+				# Make the required changes ONLY if the FuseCP Core site exists
+				if (Test-Path "IIS:\Sites\FuseCP Core" -pathType container) {
+					# Get the Application Pool for the FuseCP Core ready to make changes
+					$pool = Get-Item 'IIS:\AppPools\FuseCP Core Pool'
 					$pool.autoStart = 'True'                                # Enable Auto-Start
 					$pool.startMode = 'AlwaysRunning'                       # Set Start Mode as Always Running
 					$pool.processModel.idleTimeout = [TimeSpan]::Zero       # Set Idele TimeOut as 0 Minutes
 					$pool.recycling.periodicRestart.time = [TimeSpan]::Zero # Set Regular time interval as 0 Minutes
-					$pool | Set-Item                                        # Set all of the above for the FuseCP Enterprise Server Application Pool
-					# Remove any schedules for the FuseCP Enterprise Server Application Pool and set the time to be 3.00am as it needs to be recycled once a day
-					Clear-ItemProperty "IIS:\AppPools\FuseCP Enterprise Server Pool" -Name recycling.periodicRestart.schedule
-					Set-ItemProperty "IIS:\AppPools\FuseCP Enterprise Server Pool" -Name recycling.periodicRestart.schedule -Value @{value='03:00:00'}
-					# Disable Anonymous Authentication on the FuseCP Enterprise Server website
-					#Get-WebConfiguration "system.webServer/security/authentication/anonymousAuthentication" -PSPath IIS:\ -Location "FuseCP Enterprise Server" -Value @{enabled="False"}
-					# Disable Windows Authentication on the FuseCP Enterprise Server website
-					Set-WebConfiguration system.webServer/security/authentication/windowsAuthentication -PSPath IIS:\ -Location "FuseCP Enterprise Server" -Value @{enabled="False"}
+					$pool | Set-Item                                        # Set all of the above for the FuseCP Core Application Pool
+					# Remove any schedules for the FuseCP Core Application Pool and set the time to be 3.00am as it needs to be recycled once a day
+					Clear-ItemProperty "IIS:\AppPools\FuseCP Core Pool" -Name recycling.periodicRestart.schedule
+					Set-ItemProperty "IIS:\AppPools\FuseCP Core Pool" -Name recycling.periodicRestart.schedule -Value @{value='03:00:00'}
+					# Disable Anonymous Authentication on the FuseCP Core website
+					#Get-WebConfiguration "system.webServer/security/authentication/anonymousAuthentication" -PSPath IIS:\ -Location "FuseCP Core" -Value @{enabled="False"}
+					# Disable Windows Authentication on the FuseCP Core website
+					Set-WebConfiguration system.webServer/security/authentication/windowsAuthentication -PSPath IIS:\ -Location "FuseCP Core" -Value @{enabled="False"}
 					# Set the "preloadEnabled" value to True to speed up loading on the FuseCP component
-					if ((Get-ItemProperty "IIS:\Sites\FuseCP Enterprise Server" -Name applicationDefaults.preloadEnabled).Value -eq $false) {
-						Set-ItemProperty "IIS:\Sites\FuseCP Enterprise Server" -Name applicationDefaults.preloadEnabled -Value $true
+					if ((Get-ItemProperty "IIS:\Sites\FuseCP Core" -Name applicationDefaults.preloadEnabled).Value -eq $false) {
+						Set-ItemProperty "IIS:\Sites\FuseCP Core" -Name applicationDefaults.preloadEnabled -Value $true
 					}
 				}
 			}
 		}elseif ($Portal) {  # Install the FuseCP Portal component
 			if (!(Test-Path "C:\FuseCP\Portal")) { # Check to see if it is already installed, if not then install it
 				if (!($dFuseCPEnterpriseSvrURL)) { # Chec to see if the Enterpeise Server URL is defined
-					if ( (Test-Path "C:\FuseCP\Enterprise Server") -and (Get-WebBinding -Name 'FuseCP Enterprise Server') ) { # Check to see if the Enterprise Server is installed on this machine
-						# Find the FuseCP Enterprise Server URL and port so that it can be used in the portal installation only if it
-						if (((Get-WebBinding -Name 'FuseCP Enterprise Server').bindingInformation).substring(((Get-WebBinding -Name 'FuseCP Enterprise Server').bindingInformation).length -1,1) -eq "`:") {
-							$dFuseCPEnterpriseSvrURL = ((Get-WebBinding -Name 'FuseCP Enterprise Server').protocol) + "://" + ((((Get-WebBinding -Name 'FuseCP Enterprise Server').bindingInformation).substring(0,((Get-WebBinding -Name 'FuseCP Enterprise Server').bindingInformation).length -1) -replace '[*]','127.0.0.1') -replace '[\[\]]','')
+					if ( (Test-Path "C:\FuseCP\Enterprise Server") -and (Get-WebBinding -Name 'FuseCP Core') ) { # Check to see if the Enterprise Server is installed on this machine
+						# Find the FuseCP Core URL and port so that it can be used in the portal installation only if it
+						if (((Get-WebBinding -Name 'FuseCP Core').bindingInformation).substring(((Get-WebBinding -Name 'FuseCP Core').bindingInformation).length -1,1) -eq "`:") {
+							$dFuseCPEnterpriseSvrURL = ((Get-WebBinding -Name 'FuseCP Core').protocol) + "://" + ((((Get-WebBinding -Name 'FuseCP Core').bindingInformation).substring(0,((Get-WebBinding -Name 'FuseCP Core').bindingInformation).length -1) -replace '[*]','127.0.0.1') -replace '[\[\]]','')
 						}else{
-							$dFuseCPEnterpriseSvrURL = ((Get-WebBinding -Name 'FuseCP Enterprise Server').protocol) + "://" + ((((Get-WebBinding -Name 'FuseCP Enterprise Server').bindingInformation) -replace '[*]','127.0.0.1') -replace '[\[\]]','')
+							$dFuseCPEnterpriseSvrURL = ((Get-WebBinding -Name 'FuseCP Core').protocol) + "://" + ((((Get-WebBinding -Name 'FuseCP Core').bindingInformation) -replace '[*]','127.0.0.1') -replace '[\[\]]','')
 						}
 					}else{ # Otherwise ask for the Enterprise Server URL
-							$dFuseCPEnterpriseSvrURL = Read-Host "Please enter the FuseCP Enterprise Server URL (i.e. http://127.0.0.1:9002)"
+							$dFuseCPEnterpriseSvrURL = Read-Host "Please enter the FuseCP Core URL (i.e. http://127.0.0.1:9002)"
 					}
 				}
 				Write-Host "`tDownloading and Installing the FuseCP `"Portal`" component" -ForegroundColor Cyan
@@ -6580,7 +6580,7 @@ Function InstallFuseCPcomponent()  # Function to install the required FuseCP Com
 					(Start-Process -FilePath "C:\Program Files (x86)\FuseCP Installer\FuseCP.SilentInstaller.exe" -Argumentlist "/cname:`"Server`" /passw:`"$dFuseCPserverPassword`" /webip:`"$dIPAddres`" /webport:`"9003`"" -Wait -Passthru).ExitCode | Out-Null
 					(AddLocalUserToLocalGroup "Administrators File Access" "FCPServer") | Out-Null                     # Add the "FCPServer" User to the new group called "Administrators File Access"
 				}
-				# Add the firewall rule to open Port 9003 for the FuseCP Enterprise Server only if the Enterprise Server IP is set also add RDP Allowed IP's
+				# Add the firewall rule to open Port 9003 for the FuseCP Core only if the Enterprise Server IP is set also add RDP Allowed IP's
 				if ($dFCPfirewallRDPaccess) { $dFuseCPServerPort9003ips = $dFCPfirewallRDPaccess.replace(' ','').split(';') } # Build the array of IP Addresses
 				if ($dFuseCPEnterpriseSvrIP) { $dFuseCPServerPort9003ips += "$dFuseCPEnterpriseSvrIP" }                     # Add the Enterprise Server IP Address to the array
 				if ($dFuseCPServerPort9003ips) { # If the array is not empty then create and enable the firewall rule with the correct IPs
@@ -6630,10 +6630,10 @@ Function InstallFuseCPcomponent()  # Function to install the required FuseCP Com
 		}elseif ($WebDav) {  # Install the FuseCP WebDav (Cloud Storage Portal) component
 			if (!(Test-Path "C:\FuseCP\Cloud Storage Portal")) { # Check to see if it is already installed, if not then install it
 				if (!($dFuseCPEnterpriseSvrURL)) { # Check if the Enterprise Server URL has been set, if not ask for it
-					$dFuseCPEnterpriseSvrURL = Read-Host "`tPlease enter the FuseCP Enterprise Server URL (i.e. http://PublicIP:9002)"
+					$dFuseCPEnterpriseSvrURL = Read-Host "`tPlease enter the FuseCP Core URL (i.e. http://PublicIP:9002)"
 				}
 				if (!($dFuseCPEnterpriseSvrIP)) { # Check if the Enterprise Server IP has been set, if not ask for it
-					$dFuseCPEnterpriseSvrIP = Read-Host "`tPlease enter the FuseCP Enterprise Server IP Address ONLY (i.e. 192.168.1.1)"
+					$dFuseCPEnterpriseSvrIP = Read-Host "`tPlease enter the FuseCP Core IP Address ONLY (i.e. 192.168.1.1)"
 				}
 				if (!($dWebDavStorageHostName)) { # As the user for to choose the FQDN for the WebDav Server
 					do {

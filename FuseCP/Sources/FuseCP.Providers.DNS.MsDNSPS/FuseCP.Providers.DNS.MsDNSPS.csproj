@@ -10,7 +10,7 @@
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 		<ProduceReferenceAssembly>true</ProduceReferenceAssembly>
 		<Nullable>disable</Nullable>
-        <OutputPath>..\FuseCP.Server\bin\Providers\DNS\</OutputPath>
+        <OutputPath>..\FuseCP.Agent\bin\Providers\DNS\</OutputPath>
     </PropertyGroup>
 	<PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
 		<DebugType>full</DebugType>
@@ -28,7 +28,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
-		<ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+		<ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
 	</ItemGroup>
 </Project>
 

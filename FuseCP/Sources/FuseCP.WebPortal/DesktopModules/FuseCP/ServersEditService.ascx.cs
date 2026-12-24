@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using Nito.AsyncEx;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System;
 using System.Collections;
 using System.Collections.Generic;

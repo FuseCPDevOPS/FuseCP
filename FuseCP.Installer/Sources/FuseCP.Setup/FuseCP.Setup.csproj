@@ -58,7 +58,7 @@
         <ProjectReference Include="..\FuseCP.UniversalInstaller.UI.WinForms\FuseCP.UniversalInstaller.UI.WinForms.csproj" Condition="'$(TargetFramework)' == 'net10.0-windows'">
             <SetTargetFramework>TargetFramework=net10.0-windows</SetTargetFramework>
         </ProjectReference>
-        <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Data\FuseCP.EnterpriseServer.Data.csproj">
+        <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Core.Data\FuseCP.Core.Data.csproj">
             <SetTargetFramework>TargetFramework=net10.0</SetTargetFramework>
         </ProjectReference>
     </ItemGroup>
@@ -131,7 +131,7 @@
         </EmbeddedResource>
 
 
-        <EmbeddedResource Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Data\bin\$(Configuration)\net10.0\runtimes\**\*.*">
+        <EmbeddedResource Include="..\..\..\FuseCP\Sources\FuseCP.Core.Data\bin\$(Configuration)\net10.0\runtimes\**\*.*">
             <LogicalName>DllsNetCore/runtimes/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
             <Link>DllsNetCore\runtimes\%(RecursiveDir)%(Filename)%(Extension)</Link>
         </EmbeddedResource>

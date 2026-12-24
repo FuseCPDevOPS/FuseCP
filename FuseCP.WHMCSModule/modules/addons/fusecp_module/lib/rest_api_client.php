@@ -6,7 +6,7 @@
  * FuseCP REST API Client — HMAC-SHA256 authentication
  *
  * Provides a REST-over-HTTPS client as the preferred communication method
- * for FuseCP Enterprise Server v2+.  Falls back to the legacy SOAP client
+ * for FuseCP Core v2+.  Falls back to the legacy SOAP client
  * (FuseCP_EnterpriseServer) when the REST endpoint is unavailable, and
  * logs a deprecation notice when the fallback is used.
  *
@@ -91,7 +91,7 @@ class FuseCPRestClient
     }
 
     /**
-     * Execute a REST API call against the FuseCP Enterprise Server.
+     * Execute a REST API call against the FuseCP Core.
      *
      * @param string $endpoint  e.g. '/api/v2/users'
      * @param string $method    HTTP verb ('GET', 'POST', 'PUT', 'DELETE')

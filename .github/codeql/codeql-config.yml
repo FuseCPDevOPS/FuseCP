@@ -7,7 +7,7 @@ paths-ignore:
   - "FuseCP/Lib/**"
   - "**/CryptSharp/**"
   - "**/*ModelSnapshot.cs"
-  - "FuseCP/Sources/FuseCP.EnterpriseServer.Data/CodeTemplates/**"
+  - "FuseCP/Sources/FuseCP.Core.Data/CodeTemplates/**"
   - "FuseCP/Sources/FuseCP.Build/**/*.cshtml"
   - "**/*.g.cs"
   # High-volume third-party vendor files (not owned, not fixable)
@@ -23,7 +23,7 @@ paths-ignore:
   - "FuseCP/Sources/FuseCP.WebDavPortal/Scripts/jquery.validate-vsdoc.js"
   - "FuseCP/Sources/FuseCP.WebPortal/App_Themes/Default/js/bootstrap/bootstrap.js"
   - "FuseCP/Sources/FuseCP.WebPortal/JavaScript/bootstrap/bootstrap.js"
-  - "FuseCP/Sources/FuseCP.Server.Utils/PInvoke.cs"
+  - "FuseCP/Sources/FuseCP.Agent.Utils/PInvoke.cs"
   - "FuseCP/Sources/FuseCP.Providers.Base/OS/WindowsOSInfo.cs"
   - "tools/MSBuildCommunityTasks/**"
 
@@ -36,7 +36,7 @@ query-filters:
   - exclude:
       id: cs/exposure-of-sensitive-information
       paths:
-        - "FuseCP/Sources/FuseCP.Server.Utils/Log.cs"
+        - "FuseCP/Sources/FuseCP.Agent.Utils/Log.cs"
   # Transmission flagged at the portal message box's render sink. Displayed text is HTML-encoded
   # and localized; raw exception text is hidden behind a reference ID, so the flagged flow is a
   # data dependency through name-matched password sources rather than an actual disclosure.

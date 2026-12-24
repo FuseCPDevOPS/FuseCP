@@ -21,7 +21,7 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using FuseCP.Providers.Virtualization;
 using FuseCP.Providers.Common;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 ﻿using FuseCP.Portal.Code.Helpers;
 using System.IO;
 

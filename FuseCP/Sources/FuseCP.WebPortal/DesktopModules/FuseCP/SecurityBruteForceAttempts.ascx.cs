@@ -178,7 +178,7 @@ namespace FuseCP.Portal
             {
                 var targetSkip = pageIndex * PageSize;
                 var targetTake = PageSize + 1;
-                var filteredAttempts = new List<FuseCP.EnterpriseServer.BruteForceAttemptInfo>(targetSkip + targetTake);
+                var filteredAttempts = new List<FuseCP.Core.BruteForceAttemptInfo>(targetSkip + targetTake);
 
                 for (var skip = 0; skip < MaxScannedRows && filteredAttempts.Count < targetSkip + targetTake; skip += ServiceBatchSize)
                 {

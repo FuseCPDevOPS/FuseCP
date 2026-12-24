@@ -48,14 +48,14 @@ def sha256(path):
 components = []
 package_dirs = {}
 for code, name, directory, pattern, description in (
-    ("server-deb", "Linux Server Debian package", server_packages, "*.deb",
-     "Experimental Linux Server package for Debian and Ubuntu (amd64)."),
-    ("server-rpm", "Linux Server RPM package", server_packages, "*.rpm",
-     "Experimental Linux Server package for Fedora and compatible distributions (x86_64)."),
-    ("enterprise-deb", "Linux Enterprise Server Debian package", enterprise_packages, "*.deb",
-     "Experimental Linux Enterprise Server package for Debian and Ubuntu (amd64)."),
-    ("enterprise-rpm", "Linux Enterprise Server RPM package", enterprise_packages, "*.rpm",
-     "Experimental Linux Enterprise Server package for Fedora and compatible distributions (x86_64)."),
+    ("agent-deb", "Linux Agent Debian package", server_packages, "*.deb",
+     "Experimental Linux Agent package for Debian and Ubuntu (amd64)."),
+    ("agent-rpm", "Linux Agent RPM package", server_packages, "*.rpm",
+     "Experimental Linux Agent package for Fedora and compatible distributions (x86_64)."),
+    ("core-deb", "Linux Core Debian package", enterprise_packages, "*.deb",
+     "Experimental Linux Core package for Debian and Ubuntu (amd64)."),
+    ("core-rpm", "Linux Core RPM package", enterprise_packages, "*.rpm",
+     "Experimental Linux Core package for Fedora and compatible distributions (x86_64)."),
     ("portal-deb", "Linux Portal Debian package", portal_packages, "*.deb",
      "Experimental Linux Portal package for Debian and Ubuntu (amd64)."),
     ("portal-rpm", "Linux Portal RPM package", portal_packages, "*.rpm",
@@ -86,10 +86,10 @@ PY
 
 while IFS= read -r filename; do
     case "$filename" in
-        fusecp-server_*)
+        fusecp-agent_*)
             cp "$work/server-packages/$filename" "$output/$filename"
             ;;
-        fusecp-enterprise_*)
+        fusecp-core_*)
             cp "$work/enterprise-packages/$filename" "$output/$filename"
             ;;
         fusecp-portal_*)

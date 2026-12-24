@@ -17,7 +17,7 @@ using System;
 using System.Collections.Generic;
 using FuseCP.Portal.Code.UserControls;
 using FuseCP.WebPortal;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.HostedSolution;
 
 namespace FuseCP.Portal.ExchangeServer.UserControls

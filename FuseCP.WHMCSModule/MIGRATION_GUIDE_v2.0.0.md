@@ -64,7 +64,7 @@ To verify connectivity, go to **System Settings → Servers**, select your FuseC
 
 ### Step 5: Review security settings (optional but recommended)
 
-If your FuseCP Enterprise Server is accessed over HTTPS and has a valid TLS certificate, you can enable SSL certificate verification:
+If your FuseCP Core is accessed over HTTPS and has a valid TLS certificate, you can enable SSL certificate verification:
 
 - In the module settings or server configuration, set `verifySsl = TRUE` (this is the default for new installs).
 
@@ -95,7 +95,7 @@ The server passwords stored in WHMCS `tblservers.password` are encrypted with WH
 
 ### Module Not Connecting to FuseCP After Upgrade
 
-1. Check that the FuseCP Enterprise Server service is running on the configured host/port
+1. Check that the FuseCP Core service is running on the configured host/port
 2. Verify network connectivity: `telnet <host> <port>` or `curl https://<host>:<port>/esTest?WSDL`
 3. Check WHMCS activity log for specific error messages
 4. Review the `fusecp_audit_log` table for recent failure entries:
@@ -147,7 +147,7 @@ This table is created automatically on module activation. If the table does not 
 A: No. All existing configurations continue to work without changes.
 
 **Q: Does the new version still support SOAP authentication?**
-A: Yes. SOAP authentication remains the default and is fully supported. The new `rest_api_client.php` provides a REST/HMAC client for future use when FuseCP Enterprise Server v2+ REST endpoints are available.
+A: Yes. SOAP authentication remains the default and is fully supported. The new `rest_api_client.php` provides a REST/HMAC client for future use when FuseCP Core v2+ REST endpoints are available.
 
 **Q: What happened to `index.php`, `test.php`, and `phpinfo.php`?**
 A: These files contained `phpinfo()` output and debug code that exposed sensitive server information. They have been replaced with secure access-denied stubs.

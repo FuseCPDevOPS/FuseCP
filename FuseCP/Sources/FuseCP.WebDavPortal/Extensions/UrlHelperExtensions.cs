@@ -18,7 +18,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core.Base.HostedSolution;
 using FuseCP.WebDav.Core;
 using FuseCP.WebDav.Core.Config;
 using FuseCP.WebDavPortal.UI.Routes;

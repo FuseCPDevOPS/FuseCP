@@ -19,7 +19,7 @@ using System.Globalization;
 using System.Linq;
 using System.Web;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.DNS;
 using FuseCP.Providers.HostedSolution;
 using FuseCP.Providers.SharePoint;
@@ -148,7 +148,7 @@ namespace FuseCP.Portal
 
                 //DomainInfo[] domains = ES.Services.Servers.GetMyDomains(PanelSecurity.PackageId);
 
-                EnterpriseServer.DomainInfo[] domains = ES.Services.Servers.GetDomains(PanelSecurity.PackageId);
+                Core.DomainInfo[] domains = ES.Services.Servers.GetDomains(PanelSecurity.PackageId);
 
                 if (domains.Length == 0)
                 {

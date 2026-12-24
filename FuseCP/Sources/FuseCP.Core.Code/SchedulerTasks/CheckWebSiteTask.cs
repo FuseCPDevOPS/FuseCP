@@ -1,0 +1,242 @@
+// Copyright (C) 2025 FuseCP
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+using System;
+using System.IO;
+using System.Net;
+using System.Collections.Generic;
+using System.Text;
+using System.Threading;
+#if NET5_0_OR_GREATER
+using System.Net.Http;
+#endif
+
+namespace FuseCP.Core
+{
+    public class CheckWebSiteTask : SchedulerTask
+    {
+        private class WebSiteResponse
+        {
+            public int Status;
+            public string Text;
+        }
+
+        public override void DoWork()
+        {
+            BackgroundTask topTask = TaskManager.TopTask;
+
+            string url = (string)topTask.GetParamValue("URL");
+            string username = (string)topTask.GetParamValue("USERNAME");
+            string password = (string)topTask.GetParamValue("PASSWORD");
+            string strResponseStatus = (string)topTask.GetParamValue("RESPONSE_STATUS");
+            string responseContains = (string)topTask.GetParamValue("RESPONSE_CONTAIN");
+            string responseNotContains = (string)topTask.GetParamValue("RESPONSE_DOESNT_CONTAIN");
+
+            bool useResponseStatus = Convert.ToBoolean(topTask.GetParamValue("USE_RESPONSE_STATUS"));
+            bool useResponseContains = Convert.ToBoolean(topTask.GetParamValue("USE_RESPONSE_CONTAIN"));
+            bool useResponseDoesntContain = Convert.ToBoolean(topTask.GetParamValue("USE_RESPONSE_DOESNT_CONTAIN"));
+
+            if (String.IsNullOrEmpty(url))
+            {
+                TaskManager.WriteWarning("Specify 'Web Site URL' task parameter.");
+                return;
+            }
+
+            bool isResponseStatusNotConfigured = String.IsNullOrEmpty(strResponseStatus) || !useResponseStatus;
+            bool isResponseContainsNotConfigured = String.IsNullOrEmpty(responseContains) || !useResponseContains;
+            bool isResponseNotContainsNotConfigured = String.IsNullOrEmpty(responseNotContains) || !useResponseDoesntContain;
+            if (isResponseStatusNotConfigured
+                && isResponseContainsNotConfigured
+                && isResponseNotContainsNotConfigured)
+            {
+                TaskManager.WriteWarning("Specify one of 'Response Status', 'Response Contain' or 'Response Doesn't Contain' parameters.");
+                return;
+            }
+
+            int responseStatus = Utils.ParseInt(strResponseStatus, -1);
+            if (!String.IsNullOrEmpty(strResponseStatus) && responseStatus == -1)
+            {
+                TaskManager.WriteWarning("Specify correct response HTTP status, e.g. 404, 500, 503, etc.");
+                return;
+            }
+
+            WebSiteResponse resp = GetWebDocument(url, username, password);
+
+            if (resp.Status == -1)
+            {
+                SendMailMessage(url, resp.Text, "");
+            }
+
+            bool sendMessage = false;
+
+            if (responseStatus != -1)
+            {
+                sendMessage |= ((resp.Status == responseStatus) && useResponseStatus);
+            }
+
+            if (!String.IsNullOrEmpty(responseContains))
+            {
+                sendMessage |= ((resp.Text.ToLower().IndexOf(responseContains.ToLower()) != -1) && useResponseContains);
+            }
+
+            if (!String.IsNullOrEmpty(responseNotContains))
+            {
+                sendMessage |= ((resp.Text.ToLower().IndexOf(responseNotContains.ToLower()) == -1) && useResponseDoesntContain);
+            }
+
+            if (sendMessage)
+                SendMailMessage(url, "", resp.Text);
+        }
+
+        private void SendMailMessage(string url, string message, string content)
+        {
+            BackgroundTask topTask = TaskManager.TopTask;
+
+            string mailFrom = (string)topTask.GetParamValue("MAIL_FROM");
+            string mailTo = (string)topTask.GetParamValue("MAIL_TO");
+            string mailSubject = (string)topTask.GetParamValue("MAIL_SUBJECT");
+            string mailBody = (string)topTask.GetParamValue("MAIL_BODY");
+
+            if (String.IsNullOrEmpty(mailTo))
+            {
+                TaskManager.WriteWarning("The e-mail message has not been sent because 'Mail To' is empty.");
+                return;
+            }
+
+            try
+            {
+                if (String.IsNullOrEmpty(mailFrom))
+                    mailFrom = "automatic@localhost";
+
+                if (!String.IsNullOrEmpty(mailSubject))
+                {
+                    mailSubject = Utils.ReplaceStringVariable(mailSubject, "url", url);
+                }
+
+                if (!String.IsNullOrEmpty(mailBody))
+                {
+                    mailBody = Utils.ReplaceStringVariable(mailBody, "url", url);
+                    mailBody = Utils.ReplaceStringVariable(mailBody, "message", message);
+                    mailBody = Utils.ReplaceStringVariable(mailBody, "content", content);
+                }
+                else
+                {
+                    mailBody = message;
+                }
+
+                MailHelper.SendMessage(mailFrom, mailTo, mailSubject, mailBody, false);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                TaskManager.WriteError("Website notification e-mail failed for '{0}'. Error: {1}", url, ex.ToString());
+            }
+        }
+
+        private WebSiteResponse GetWebDocument(string url, string username, string password)
+        {
+            WebSiteResponse result = new WebSiteResponse();
+#if !NET5_0_OR_GREATER
+            HttpWebResponse resp = null;
+            StringBuilder sb = new StringBuilder();
+            Stream respStream = null;
+#endif
+            try
+            {
+#if NET5_0_OR_GREATER
+                using (var handler = new HttpClientHandler())
+                {
+                    if (!String.IsNullOrEmpty(username))
+                    {
+                        handler.Credentials = new NetworkCredential(username, password);
+                    }
+
+                    using (var client = new HttpClient(handler))
+                    {
+                        using var response = client.GetAsync(url).GetAwaiter().GetResult();
+                        result.Status = (int)response.StatusCode;
+                        result.Text = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    }
+                }
+#else
+                if (url.StartsWith("https://"))
+                {
+                    TaskManager.Write("Identified as SSL Website");
+                    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls | SecurityProtocolType.Tls12;
+                }
+
+                WebRequest req = WebRequest.Create(url);
+
+                if (!String.IsNullOrEmpty(username))
+                {
+                    req.Credentials = new NetworkCredential(username, password);
+                }
+
+                resp = (HttpWebResponse)req.GetResponse();
+                respStream = resp.GetResponseStream();
+                string charSet = !String.IsNullOrEmpty(resp.CharacterSet) ? resp.CharacterSet : "utf-8";
+                Encoding encode = System.Text.Encoding.GetEncoding(charSet);
+
+                using StreamReader sr = new StreamReader(respStream, encode);
+
+                Char[] read = new Char[256];
+                int count = sr.Read(read, 0, 256);
+
+                while (count > 0)
+                {
+                    String str = new String(read, 0, count);
+                    sb.Append(str);
+                    count = sr.Read(read, 0, 256);
+                }
+
+                result.Status = (int)resp.StatusCode;
+                result.Text = sb.ToString();
+#endif
+            }
+            catch (ThreadAbortException swallowedEx)
+            {
+                System.Diagnostics.Trace.TraceWarning("Exception swallowed:" + swallowedEx.Message);
+            }
+            catch (WebException ex)
+            {
+                result.Status = (int)((HttpWebResponse)ex.Response).StatusCode;
+                result.Text = ex.ToString();
+                TaskManager.WriteError(ex.ToString());
+            }
+            catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
+            {
+                result.Status = -1;
+                result.Text = ex.ToString();
+                TaskManager.WriteError(ex.ToString());
+            }
+            finally
+            {
+#if !NET5_0_OR_GREATER
+                if (respStream != null)
+                {
+                    respStream.Close();
+                }
+                
+                if (resp != null)
+                {
+                    resp.Close();
+                }
+#endif
+
+            }
+
+            return result;
+        }
+    }
+}

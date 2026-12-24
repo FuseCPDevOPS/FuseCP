@@ -39,7 +39,7 @@ namespace FuseCP.Providers.OS
     }
 
     /// <summary>
-    /// Used to forward a local port on the FuseCP.WebPanel server to a port on a server where FuseCP.Server is running.
+    /// Used to forward a local port on the FuseCP.WebPanel server to a port on a server where FuseCP.Agent is running.
     /// The forwarding is done over WebSockets.
     /// </summary>
     public class PortTunnels

@@ -198,11 +198,11 @@ namespace FuseCP.Web.Clients
                 {
                     if (loadEnterpriseServer)
                     {
-                        var eserver = Assembly.Load("FuseCP.EnterpriseServer");
+                        var eserver = Assembly.Load("FuseCP.Core");
                         if (eserver != null)
                         {
                             // init password validator
-                            var validatorType = eserver.GetType("FuseCP.EnterpriseServer.UsernamePasswordValidator");
+                            var validatorType = eserver.GetType("FuseCP.Core.UsernamePasswordValidator");
                             var init = validatorType.GetMethod("Init", BindingFlags.Public | BindingFlags.Static);
                             init.Invoke(null, new object[0]);
                         }
@@ -212,10 +212,10 @@ namespace FuseCP.Web.Clients
 
                 try
                 {
-                    var server = Assembly.Load("FuseCP.Server");
+                    var server = Assembly.Load("FuseCP.Agent");
                     if (server != null)
                     {
-                        var validatorType = server.GetType("FuseCP.Server.PasswordValidator");
+                        var validatorType = server.GetType("FuseCP.Agent.PasswordValidator");
                         var init = validatorType.GetMethod("Init", BindingFlags.Public | BindingFlags.Static);
                         init.Invoke(null, new object[0]);
                     }

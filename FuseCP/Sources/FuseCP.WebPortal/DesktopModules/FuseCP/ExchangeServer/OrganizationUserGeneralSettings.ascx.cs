@@ -17,8 +17,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core;
+using FuseCP.Core.Base.HostedSolution;
 using FuseCP.Providers.HostedSolution;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.ResultObjects;
@@ -191,9 +191,9 @@ if (cntx.Quotas.TryGetValue(Quotas.ORGANIZATION_ALLOWCHANGEUPN, out var allowCha
                         if (user.AccountType == ExchangeAccountType.Mailbox)
                         {
                             ddlEmailAddresses.Visible = true;
-                            FuseCP.EnterpriseServer.ExchangeEmailAddress[] emails = ES.Services.ExchangeServer.GetMailboxEmailAddresses(PanelRequest.ItemID, PanelRequest.AccountID);
+                            FuseCP.Core.ExchangeEmailAddress[] emails = ES.Services.ExchangeServer.GetMailboxEmailAddresses(PanelRequest.ItemID, PanelRequest.AccountID);
 
-                            foreach (FuseCP.EnterpriseServer.ExchangeEmailAddress mail in emails)
+                            foreach (FuseCP.Core.ExchangeEmailAddress mail in emails)
                             {
                                 ListItem li = new ListItem();
                                 li.Text = mail.EmailAddress;

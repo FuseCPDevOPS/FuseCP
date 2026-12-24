@@ -15,7 +15,7 @@
 
 using Microsoft.Win32;
 using FuseCP.Providers.FTP.CerberusFTP6Proxy;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System;
 using System.Collections;
 using System.IO;

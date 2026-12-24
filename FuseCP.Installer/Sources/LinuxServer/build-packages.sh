@@ -23,7 +23,7 @@ done
 server=$(cd "$server" && pwd -P)
 output=$(cd "$output" && pwd -P)
 work="$(cd "$(dirname "$work")" && pwd -P)/$(basename "$work")"
-for file in FuseCP.Server FuseCP.Server.dll libcoreclr.so libhostfxr.so Mono.Unix.dll libMono.Unix.so; do
+for file in FuseCP.Agent FuseCP.Agent.dll libcoreclr.so libhostfxr.so Mono.Unix.dll libMono.Unix.so; do
     [ -f "$server/$file" ] || { echo "Server payload is missing $file." >&2; exit 1; }
 done
 for provider in OS.Unix Web.Apache FTP.VsFtp DNS.Bind DNS.PowerDNS Database.MySQL Database.MariaDB Statistics.AWStats; do
@@ -38,13 +38,13 @@ if find "$server" -type l -print -quit | grep -q .; then
     exit 1
 fi
 
-deb_file="$output/fusecp-server_${version}_amd64.deb"
-rpm_file="$output/fusecp-server_${version}_x86_64.rpm"
+deb_file="$output/fusecp-agent_${version}_amd64.deb"
+rpm_file="$output/fusecp-agent_${version}_x86_64.rpm"
 if [ "${#version}" -gt 200 ]; then
     version_digest=$(printf '%s' "$version" | sha256sum)
     version_digest=${version_digest%% *}
-    deb_file="$output/fusecp-server_${version_digest}_amd64.deb"
-    rpm_file="$output/fusecp-server_${version_digest}_x86_64.rpm"
+    deb_file="$output/fusecp-agent_${version_digest}_amd64.deb"
+    rpm_file="$output/fusecp-agent_${version_digest}_x86_64.rpm"
 fi
 if [ -e "$deb_file" ] || [ -e "$rpm_file" ]; then
     echo "Package output already exists; refusing to overwrite it." >&2
@@ -54,23 +54,23 @@ mkdir "$work"
 payload="$work/payload"
 deb="$work/deb"
 top="$work/rpmbuild"
-mkdir -p "$payload/usr/lib/fusecp/server" \
+mkdir -p "$payload/usr/lib/fusecp/agent" \
     "$payload/usr/lib/systemd/system" "$payload/usr/bin" "$deb/DEBIAN" \
     "$top/BUILD" "$top/BUILDROOT" "$top/RPMS" "$top/SOURCES" "$top/SPECS" "$top/SRPMS" "$top/tmp"
-cp -a "$server/." "$payload/usr/lib/fusecp/server/"
+cp -a "$server/." "$payload/usr/lib/fusecp/agent/"
 find "$payload" -type d -exec chmod 755 {} +
 find "$payload" -type f -exec chmod 644 {} +
-chmod 755 "$payload/usr/lib/fusecp/server/FuseCP.Server"
-for executable in "$payload/usr/lib/fusecp/server/createdump"; do
+chmod 755 "$payload/usr/lib/fusecp/agent/FuseCP.Agent"
+for executable in "$payload/usr/lib/fusecp/agent/createdump"; do
     if [ -f "$executable" ]; then chmod 755 "$executable"; fi
 done
-install -m 644 "$source_dir/fusecp-server.service" "$payload/usr/lib/systemd/system/fusecp-server.service"
-install -m 644 "$source_dir/fusecp-server-certificate-activator.service" "$payload/usr/lib/systemd/system/fusecp-server-certificate-activator.service"
-install -m 755 "$source_dir/fusecp-server-setup" "$payload/usr/bin/fusecp-server-setup"
+install -m 644 "$source_dir/fusecp-agent.service" "$payload/usr/lib/systemd/system/fusecp-agent.service"
+install -m 644 "$source_dir/fusecp-agent-certificate-activator.service" "$payload/usr/lib/systemd/system/fusecp-agent-certificate-activator.service"
+install -m 755 "$source_dir/fusecp-agent-setup" "$payload/usr/bin/fusecp-agent-setup"
 cp -a "$payload/." "$deb/"
 
 cat > "$deb/DEBIAN/control" <<EOF
-Package: fusecp-server
+Package: fusecp-agent
 Version: $native_version
 Section: admin
 Priority: optional
@@ -111,9 +111,9 @@ EOF
 chmod 755 "$deb/DEBIAN/"{preinst,postinst,prerm,postrm}
 dpkg-deb --root-owner-group -Zzstd -z6 --build "$deb" "$deb_file"
 
-spec="$top/SPECS/fusecp-server.spec"
+spec="$top/SPECS/fusecp-agent.spec"
 cat > "$spec" <<EOF
-Name: fusecp-server
+Name: fusecp-agent
 Version: $native_version
 Release: 1
 Summary: FuseCP Server and console setup
@@ -133,10 +133,10 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 
 %files
 %dir /usr/lib/fusecp
-/usr/lib/fusecp/server
-/usr/lib/systemd/system/fusecp-server.service
-/usr/lib/systemd/system/fusecp-server-certificate-activator.service
-/usr/bin/fusecp-server-setup
+/usr/lib/fusecp/agent
+/usr/lib/systemd/system/fusecp-agent.service
+/usr/lib/systemd/system/fusecp-agent-certificate-activator.service
+/usr/bin/fusecp-agent-setup
 EOF
 for section in pre post preun postun; do
     printf '\n%%%s\nset -eu\n' "$section" >> "$spec"
@@ -166,7 +166,7 @@ rpmbuild --define "_topdir $top" --define "_fusecp_payload $payload" \
     --define "_tmppath $top/tmp" \
     --define "_build_name_fmt %{ARCH}/%{NAME}.%{ARCH}.rpm" \
     --define "_binary_payload w6.zstdio" --buildroot "$top/BUILDROOT/package" --target x86_64 -bb "$spec"
-rpm_built="$top/RPMS/x86_64/fusecp-server.x86_64.rpm"
+rpm_built="$top/RPMS/x86_64/fusecp-agent.x86_64.rpm"
 [ -f "$rpm_built" ] || { echo "RPM build did not produce the expected package." >&2; exit 1; }
 cp "$rpm_built" "$rpm_file"
 echo "Built $deb_file and $rpm_file."

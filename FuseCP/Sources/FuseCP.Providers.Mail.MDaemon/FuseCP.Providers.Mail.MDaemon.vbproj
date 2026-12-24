@@ -6,7 +6,7 @@
 		<DefineTrace>true</DefineTrace>
 		<DocumentationFile />
 		<NoWarn>42016,41999,42017,42018,42019,42032,42036,42020,42021,42022,42353,42354,42355</NoWarn>
-		<OutputPath>..\FuseCP.Server\bin\Providers\</OutputPath>
+		<OutputPath>..\FuseCP.Agent\bin\Providers\</OutputPath>
 		<CodeAnalysisRuleSet>..\AllRules.ruleset</CodeAnalysisRuleSet>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
@@ -65,7 +65,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
-		<ProjectReference Include="..\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+		<ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 	  <PackageReference Include="System.Configuration.ConfigurationManager" Version="10.0.0" />

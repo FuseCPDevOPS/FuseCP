@@ -31,8 +31,8 @@ public sealed class IisApplicationLayout
 		ArgumentException.ThrowIfNullOrWhiteSpace(installPath);
 		var assembly = settings switch
 		{
-			ServerSettings => "FuseCP.Server",
-			EnterpriseServerSettings => "FuseCP.EnterpriseServer",
+			ServerSettings => "FuseCP.Agent",
+			EnterpriseServerSettings => "FuseCP.Core",
 			WebPortalSettings => "FuseCP.WebPortal",
 			WebDavPortalSettings => "FuseCP.WebDavPortal",
 			_ => throw new ArgumentException("Unsupported IIS component.", nameof(settings))

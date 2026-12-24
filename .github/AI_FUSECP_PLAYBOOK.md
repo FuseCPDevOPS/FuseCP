@@ -32,10 +32,10 @@ This playbook gives AI coding agents a safe, fast starting workflow for FuseCP.
   - Enterprise: `-Scope Enterprise`
   - Server: `-Scope Server`
 - Scope note:
-  - `Portal` already builds `FuseCP.WebPortalAndEnterpriseServer.sln`.
+  - `Portal` already builds `FuseCP.WebPortalAndCore.sln`.
   - If both `Portal` and `Enterprise` are selected, validation now skips the redundant Enterprise-only build automatically.
 - Solution sync rule:
-  - Keep `FuseCP.sln` in sync with `FuseCP/Sources/FuseCP.WebPortal.sln`, `FuseCP/Sources/FuseCP.EnterpriseServer.sln`, and `FuseCP/Sources/FuseCP.Server.sln` for project add/remove/rename changes.
+  - Keep `FuseCP.sln` in sync with `FuseCP/Sources/FuseCP.WebPortal.sln`, `FuseCP/Sources/FuseCP.Core.sln`, and `FuseCP/Sources/FuseCP.Agent.sln` for project add/remove/rename changes.
   - If a project is intended to participate in build scope solutions, update both the scoped solution(s) and `FuseCP.sln` in the same PR.
 - Mandatory relation gate (when project graph files change):
   - If `*.sln`, `*.csproj`, `*.vbproj`, `*.vcxproj`, or `*.shproj` files are touched, include explicit solution-sync verification in PR notes and run affected scope validation before merge.
@@ -75,9 +75,9 @@ Regression-prevention requirements during warning work:
 
 - Do not remove or weaken project dependency edges/output-copy behavior to silence warnings.
 - If any package/reference/project-reference/output-path change is made, verify critical runtime assemblies still resolve:
-  - `FuseCP.EnterpriseServer.dll`
-  - `FuseCP.Server.dll`
-  - `FuseCP.EnterpriseServer.Client.dll`
+  - `FuseCP.Core.dll`
+  - `FuseCP.Agent.dll`
+  - `FuseCP.Core.Client.dll`
 - Treat Portal/Enterprise/Server as coupled scopes for compatibility checks.
 
 For dependency/CVE updates:

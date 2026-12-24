@@ -26,7 +26,7 @@ using System.Web.UI.HtmlControls;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Text;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal.ProviderControls
 {

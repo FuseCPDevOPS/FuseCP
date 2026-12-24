@@ -19,7 +19,7 @@ using System.Text;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Common;
 
 namespace FuseCP.Portal.UserControls
@@ -77,8 +77,8 @@ namespace FuseCP.Portal.UserControls
             }
             searchBox.AjaxData = this.GetSearchBoxAjaxData();
 
-            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.EnterpriseServer.UserRole.User;
-            bool isUserLogged = PanelSecurity.EffectiveUser.Role == FuseCP.EnterpriseServer.UserRole.User;
+            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.Core.UserRole.User;
+            bool isUserLogged = PanelSecurity.EffectiveUser.Role == FuseCP.Core.UserRole.User;
             spaceOwner = PanelSecurity.EffectiveUserId == PanelSecurity.SelectedUserId;
 
             gvAddresses.Columns[6].Visible = !isUserSelected; // space

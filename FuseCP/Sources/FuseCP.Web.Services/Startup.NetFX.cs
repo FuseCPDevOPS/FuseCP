@@ -56,16 +56,16 @@ namespace FuseCP.Web.Services
 
             var a = Assembly.GetEntryAssembly();
             var srvcAssemblies = AppDomain.CurrentDomain.GetAssemblies()
-                .Select(assembly => assembly.GetName().Name.Replace('.', ' '))
-                .Where(name => name == "FuseCP Server" || name == "FuseCP EnterpriseServer" ||
+                .Select(assembly => StartupCore.NormalizeServiceAssemblyName(assembly.GetName().Name.Replace('.', ' ')))
+                .Where(name => name == "FuseCP Agent" || name == "FuseCP Core" ||
                     name == "FuseCP WebApp");
-            var title = $"{string.Join(" & ", srvcAssemblies.ToArray())} API";
+            var title = $"{string.Join(" & ", srvcAssemblies.Distinct().ToArray())} API";
 
-			var hasServer = title.Contains("FuseCP Server");
-			var hasEnterprise = title.Contains("FuseCP EnterpriseServer");
+			var hasServer = title.Contains("FuseCP Agent");
+			var hasEnterprise = title.Contains("FuseCP Core");
 
 			var openServices = $"{(hasServer || hasEnterprise ? "but the " : "")}{(hasEnterprise ? $"esAuthentication{(hasServer ? ", " : " & ")}esTest{(hasServer ? ", " : " ")}" : "")}{(hasServer ? "AutoDiscovery & Test " : "")}";
-			var clientAssembly = $"{(hasEnterprise ? "FuseCP.EnterpriseServer.Client " : "")}{(hasEnterprise && hasServer ? "& " : "")}{(hasServer ? "FuseCP.Server.Client " : "")}";
+			var clientAssembly = $"{(hasEnterprise ? "FuseCP.Core.Client " : "")}{(hasEnterprise && hasServer ? "& " : "")}{(hasServer ? "FuseCP.Agent.Client " : "")}";
 			var info = new SwaggerWcf.Models.Info
 			{
 				Version = "1.0.0",

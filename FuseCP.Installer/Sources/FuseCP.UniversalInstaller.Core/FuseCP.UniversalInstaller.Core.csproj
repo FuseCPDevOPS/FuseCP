@@ -24,17 +24,17 @@
     <Using Remove="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Base\FuseCP.EnterpriseServer.Base.csproj" />
-    <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.EnterpriseServer.Data\FuseCP.EnterpriseServer.Data.csproj" />
+    <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Core.Base\FuseCP.Core.Base.csproj" />
+    <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Core.Data\FuseCP.Core.Data.csproj" />
     <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
-    <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Server.Utils\FuseCP.Server.Utils.csproj" />
+    <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
     <ProjectReference Include="..\..\..\FuseCP\Sources\FuseCP.Update.Core\FuseCP.Update.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\..\FuseCP\Sources\VersionInfo.cs" Link="VersionInfo.cs" />
-    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
-    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\LinuxServerServiceConfiguration.cs" Link="LinuxServerServiceConfiguration.cs" />
-    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Server\Code\ServerSelfSignedCertificate.cs" Link="ServerSelfSignedCertificate.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Agent\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Agent\Code\LinuxServerServiceConfiguration.cs" Link="LinuxServerServiceConfiguration.cs" />
+    <Compile Include="..\..\..\FuseCP\Sources\FuseCP.Agent\Code\ServerSelfSignedCertificate.cs" Link="ServerSelfSignedCertificate.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\EULA.rtf" />

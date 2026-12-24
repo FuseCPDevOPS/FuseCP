@@ -33,9 +33,9 @@ if [ "$1" = show ]; then
             printf '%s\n' "$FUSECP_TEST_SIGNER_FILE_STATE" ;;
         *--property=ActiveState*certificate-signer.service)
             printf '%s\n' "$FUSECP_TEST_SIGNER_STATE" ;;
-        *--property=ActiveState*fusecp-server-certificate-activator.service)
+        *--property=ActiveState*fusecp-agent-certificate-activator.service)
             printf '%s\n' "${FUSECP_TEST_ACTIVATOR_STATE:-$FUSECP_TEST_STATE}" ;;
-        *--property=ActiveState*fusecp-server.service)
+        *--property=ActiveState*fusecp-agent.service)
             printf '%s\n' "$FUSECP_TEST_STATE" ;;
         *--property=LoadState*)
             printf '%s\n' loaded ;;
@@ -49,13 +49,13 @@ for state in active activating reloading; do
     : > "$fixture/log"
     export FUSECP_TEST_STATE=$state FUSECP_TEST_ACTIVATOR_STATE=$state
     fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
-    test -f "$fixture/run/fusecp-server-package-restart"
-    test -f "$fixture/run/fusecp-server-activator-package-restart"
+    test -f "$fixture/run/fusecp-agent-package-restart"
+    test -f "$fixture/run/fusecp-agent-activator-package-restart"
     fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
-    grep -q '^stop fusecp-server.service$' "$fixture/log"
-    grep -q '^start fusecp-server.service$' "$fixture/log"
-    grep -q '^stop fusecp-server-certificate-activator.service$' "$fixture/log"
-    grep -q '^start fusecp-server-certificate-activator.service$' "$fixture/log"
+    grep -q '^stop fusecp-agent.service$' "$fixture/log"
+    grep -q '^start fusecp-agent.service$' "$fixture/log"
+    grep -q '^stop fusecp-agent-certificate-activator.service$' "$fixture/log"
+    grep -q '^start fusecp-agent-certificate-activator.service$' "$fixture/log"
     if grep -Eq '^(stop|start|disable|enable) fusecp-certificate-signer.service$' "$fixture/log"; then
         echo "An Enterprise-owned signer was changed during Server package upgrade." >&2
         exit 1
@@ -67,7 +67,7 @@ for state in inactive failed; do
     export FUSECP_TEST_STATE=$state FUSECP_TEST_ACTIVATOR_STATE=$state
     fusecp_prepare_upgrade "$fixture/systemd" "$fixture/run" "$fixture/systemctl"
     fusecp_finish_package "$fixture/systemd" "$fixture/run" "$fixture/systemctl" yes
-    if grep -q '^start fusecp-server' "$fixture/log"; then
+    if grep -q '^start fusecp-agent' "$fixture/log"; then
         echo "An inactive $state Server or activator was unexpectedly started." >&2
         exit 1
     fi
@@ -134,24 +134,24 @@ grep -q '^start fusecp-certificate-signer.service$' "$fixture/log"
 
 : > "$fixture/log"
 fusecp_remove_service "$fixture/systemd" "$fixture/systemctl"
-grep -q '^stop fusecp-server.service$' "$fixture/log"
-grep -q '^stop fusecp-server-certificate-activator.service$' "$fixture/log"
+grep -q '^stop fusecp-agent.service$' "$fixture/log"
+grep -q '^stop fusecp-agent-certificate-activator.service$' "$fixture/log"
 if grep -Eq '^(stop|start|disable|enable) fusecp-certificate-signer.service$' "$fixture/log"; then
     echo "Server package removal unexpectedly changed the Enterprise-owned signer." >&2
     exit 1
 fi
 
 export FUSECP_TEST_SERVER_CONFIG="$fixture/appsettings.json"
-if ! fusecp_post_install_hint no | grep -q 'fusecp-server-setup'; then
+if ! fusecp_post_install_hint no | grep -q 'fusecp-agent-setup'; then
     echo "A fresh Server installation did not print the setup hint." >&2
     exit 1
 fi
-if fusecp_post_install_hint yes | grep -q 'fusecp-server-setup'; then
+if fusecp_post_install_hint yes | grep -q 'fusecp-agent-setup'; then
     echo "A Server package upgrade unexpectedly printed the setup hint." >&2
     exit 1
 fi
 : > "$fixture/appsettings.json"
-if fusecp_post_install_hint no | grep -q 'fusecp-server-setup'; then
+if fusecp_post_install_hint no | grep -q 'fusecp-agent-setup'; then
     echo "The setup hint was printed although Server configuration exists." >&2
     exit 1
 fi

@@ -18,7 +18,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
-using FuseCP.EnterpriseServer.Base.RDS;
+using FuseCP.Core.Base.RDS;
 using FuseCP.Providers.HostedSolution;
 
 namespace FuseCP.Providers.RemoteDesktopServices

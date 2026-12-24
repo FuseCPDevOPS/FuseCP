@@ -17,7 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Database;
 using FuseCP.Providers.Mail;
 using System.Xml;

@@ -206,7 +206,7 @@ function SetCreateZipFocus()
                 return false;
 
             // Get editable extensions from settings without mutating the shared static default list.
-            EnterpriseServer.SystemSettings settings = ES.Services.Files.GetFileManagerSettings();
+            Core.SystemSettings settings = ES.Services.Files.GetFileManagerSettings();
             string allowedEditExtensions = ALLOWED_EDIT_EXTENSIONS;
             if (!String.IsNullOrEmpty(settings["EditableExtensions"]))
             {
@@ -874,7 +874,7 @@ function SetCreateZipFocus()
         {
             if (e.Exception != null)
             {
-                if (PanelSecurity.SelectedUser.Role == FuseCP.EnterpriseServer.UserRole.Administrator)
+                if (PanelSecurity.SelectedUser.Role == FuseCP.Core.UserRole.Administrator)
                     messageBox.ShowWarningMessage("FILES_GET_LIST");
                 else
                     messageBox.ShowErrorMessage("FILES_GET_LIST", e.Exception);

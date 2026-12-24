@@ -1,6 +1,6 @@
 <%@ Control Language="c#" AutoEventWireup="true" %>
 <%@ Implements interface="FuseCP.Portal.IWebInstallerSettings" %>
-<%@ Import namespace="FuseCP.EnterpriseServer" %>
+<%@ Import namespace="FuseCP.Core" %>
 <%@ Import Namespace="System.Text" %>
 <%@ Import Namespace="System.Security.Cryptography" %>
 

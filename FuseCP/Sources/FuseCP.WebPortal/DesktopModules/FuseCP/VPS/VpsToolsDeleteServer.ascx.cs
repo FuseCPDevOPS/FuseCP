@@ -53,7 +53,7 @@ namespace FuseCP.Portal.VPS
             }
 
             // load export settings
-            if (PanelSecurity.EffectiveUser.Role == FuseCP.EnterpriseServer.UserRole.Administrator)
+            if (PanelSecurity.EffectiveUser.Role == FuseCP.Core.UserRole.Administrator)
             {
                 txtExportPath.Text = ES.Services.VPS.GetDefaultExportPath(PanelRequest.ItemID);
             }

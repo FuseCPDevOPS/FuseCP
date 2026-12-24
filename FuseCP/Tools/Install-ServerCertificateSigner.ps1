@@ -68,8 +68,8 @@ if (-not [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
     throw 'The Windows certificate signer installer can only run on Windows.'
 }
 $assemblyPath = (Resolve-Path -LiteralPath $EnterpriseAssemblyPath).Path
-if ([System.IO.Path]::GetFileName($assemblyPath) -ne 'FuseCP.EnterpriseServer.dll') {
-    throw 'EnterpriseAssemblyPath must point to FuseCP.EnterpriseServer.dll.'
+if ([System.IO.Path]::GetFileName($assemblyPath) -ne 'FuseCP.Core.dll') {
+    throw 'EnterpriseAssemblyPath must point to FuseCP.Core.dll.'
 }
 
 $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue

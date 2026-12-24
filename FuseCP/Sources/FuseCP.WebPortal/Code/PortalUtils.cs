@@ -36,8 +36,8 @@ using MailKit.Security;
 using MailKit.Net.Smtp;
 using System.Security.Cryptography;
 
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Client;
+using FuseCP.Core;
+using FuseCP.Core.Client;
 using FuseCP.WebPortal;
 using System.Collections;
 using System.Security.Authentication;

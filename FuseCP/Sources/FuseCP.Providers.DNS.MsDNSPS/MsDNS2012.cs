@@ -18,7 +18,7 @@ using System.Management.Automation;
 using System.Text;
 using Microsoft.Win32;
 
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using FuseCP.Providers.Utils;
 using FuseCP.Providers.OS;
 using System.Linq;

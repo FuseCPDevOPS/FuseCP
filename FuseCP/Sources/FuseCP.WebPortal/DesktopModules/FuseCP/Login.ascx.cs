@@ -23,7 +23,7 @@ using System.Web.UI.WebControls;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Portal.WebAuthn;
 using Microsoft.Extensions.DependencyInjection;
 using WebAuthn.Net.Models.Protocol.Enums;
@@ -31,7 +31,7 @@ using WebAuthn.Net.Models.Protocol.Json.AuthenticationCeremony.VerifyAssertion;
 using WebAuthn.Net.Services.AuthenticationCeremony;
 using WebAuthn.Net.Services.AuthenticationCeremony.Models.CreateOptions;
 using WebAuthn.Net.Services.AuthenticationCeremony.Models.VerifyAssertion;
-using FCP = FuseCP.EnterpriseServer;
+using FCP = FuseCP.Core;
 
 
 

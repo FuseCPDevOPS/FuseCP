@@ -75,7 +75,7 @@ namespace FuseCP.WebDav.Core.Owa
 
             catch (Exception e) when (!(e is OutOfMemoryException) && !(e is StackOverflowException) && !(e is AccessViolationException))
             {
-                Server.Utils.Log.WriteError("Cobalt manager Process request", e);
+                Agent.Utils.Log.WriteError("Cobalt manager Process request", e);
 
                 throw;
             }

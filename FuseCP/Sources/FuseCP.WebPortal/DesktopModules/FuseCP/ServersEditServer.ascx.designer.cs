@@ -102,7 +102,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblNewPassword;
-
+        
         /// <summary>
         /// ServerCertificateHeader control.
         /// </summary>
@@ -111,7 +111,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::FuseCP.Portal.CollapsiblePanel ServerCertificateHeader;
-
+        
         /// <summary>
         /// ServerCertificatePanel control.
         /// </summary>
@@ -120,7 +120,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Panel ServerCertificatePanel;
-
+        
         /// <summary>
         /// lblCertificateSafetyNote control.
         /// </summary>
@@ -129,7 +129,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblCertificateSafetyNote;
-
+        
         /// <summary>
         /// lblCertificateEligibility control.
         /// </summary>
@@ -138,42 +138,70 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblCertificateEligibility;
-
+        
         /// <summary>
         /// btnInspectServerCertificate control.
         /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
         protected global::System.Web.UI.WebControls.Button btnInspectServerCertificate;
-
+        
         /// <summary>
         /// pnlServerCertificateFingerprint control.
         /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
         protected global::System.Web.UI.WebControls.Panel pnlServerCertificateFingerprint;
-
+        
         /// <summary>
         /// hfServerCertificateFingerprint control.
         /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
         protected global::System.Web.UI.WebControls.HiddenField hfServerCertificateFingerprint;
-
+        
         /// <summary>
         /// lblServerCertificateFingerprint control.
         /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblServerCertificateFingerprint;
-
+        
         /// <summary>
         /// chkConfirmServerCertificateFingerprint control.
         /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
         protected global::System.Web.UI.WebControls.CheckBox chkConfirmServerCertificateFingerprint;
-
+        
         /// <summary>
         /// lblConfirmServerCertificateFingerprint control.
         /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblConfirmServerCertificateFingerprint;
-
+        
         /// <summary>
         /// btnImportServerCertificateFingerprint control.
         /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
         protected global::System.Web.UI.WebControls.Button btnImportServerCertificateFingerprint;
-
+        
         /// <summary>
         /// btnIssueServerCertificate control.
         /// </summary>
@@ -182,7 +210,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Button btnIssueServerCertificate;
-
+        
         /// <summary>
         /// btnActivateServerCertificate control.
         /// </summary>
@@ -191,7 +219,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Button btnActivateServerCertificate;
-
+        
         /// <summary>
         /// lblCertificateActionStatus control.
         /// </summary>
@@ -200,7 +228,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblCertificateActionStatus;
-
+        
         /// <summary>
         /// pnlCertificateHistory control.
         /// </summary>
@@ -209,7 +237,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Panel pnlCertificateHistory;
-
+        
         /// <summary>
         /// rptServerCertificateEnrollments control.
         /// </summary>
@@ -218,7 +246,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Repeater rptServerCertificateEnrollments;
-
+        
         /// <summary>
         /// ADHeader control.
         /// </summary>
@@ -226,7 +254,7 @@ namespace FuseCP.Portal {
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-protected global::FuseCP.Portal.CollapsiblePanel ADHeader;
+        protected global::FuseCP.Portal.CollapsiblePanel ADHeader;
         
         /// <summary>
         /// ADPanel control.

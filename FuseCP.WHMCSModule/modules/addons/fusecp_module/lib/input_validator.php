@@ -7,7 +7,7 @@
  *
  * Centralised input sanitisation and validation for all data received from
  * WHMCS hooks, module calls and admin-panel form submissions before it is
- * passed to the FuseCP Enterprise Server or stored in the database.
+ * passed to the FuseCP Core or stored in the database.
  *
  * @author FuseCP
  * @link https://fusecp.com/

@@ -86,10 +86,10 @@ jobs:
         run: |
           $scopeSolution = ""
           if ("${{ matrix.build_scope }}" -eq "server") {
-            $scopeSolution = ".\FuseCP\Sources\FuseCP.Server.sln"
+            $scopeSolution = ".\FuseCP\Sources\FuseCP.Agent.sln"
           }
           elseif ("${{ matrix.build_scope }}" -eq "enterprise") {
-            $scopeSolution = ".\FuseCP\Sources\FuseCP.EnterpriseServer.sln"
+            $scopeSolution = ".\FuseCP\Sources\FuseCP.Core.sln"
           }
           elseif ("${{ matrix.build_scope }}" -eq "webportal") {
             $scopeSolution = ".\FuseCP\Sources\FuseCP.WebPortal.sln"

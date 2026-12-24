@@ -17,7 +17,7 @@
 using System.Linq;
 using System.Text;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Virtualization;
 
 namespace FuseCP.Portal.VPS2012
@@ -38,7 +38,7 @@ namespace FuseCP.Portal.VPS2012
 
             // toggle columns
             gvServers.Columns[3].Visible = PackagesHelper.IsQuotaEnabled(PanelSecurity.PackageId, Quotas.VPS2012_DMZ_NETWORK_ENABLED);
-            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.EnterpriseServer.UserRole.User;
+            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.Core.UserRole.User;
             gvServers.Columns[4].Visible = !isUserSelected;
             gvServers.Columns[5].Visible = !isUserSelected;
 

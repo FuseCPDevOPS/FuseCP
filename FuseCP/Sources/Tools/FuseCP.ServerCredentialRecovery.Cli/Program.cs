@@ -11,8 +11,8 @@ using System.Data.Common;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
-using FuseCP.EnterpriseServer.Data;
-using FuseCP.EnterpriseServer.Data.Entities;
+using FuseCP.Core.Data;
+using FuseCP.Core.Data.Entities;
 using FuseCP.Providers;
 using Microsoft.Win32;
 
@@ -37,7 +37,7 @@ namespace FuseCP.Tools.ServerCredentialRecovery.Cli
 
 				var config = EnterpriseConfiguration.Load(options.ConfigPath);
 				var dbType = DbSettings.GetDbType(config.ConnectionString);
-				using var context = new FuseCP.EnterpriseServer.Data.DbContext(config.ConnectionString, dbType);
+				using var context = new FuseCP.Core.Data.DbContext(config.ConnectionString, dbType);
 
 				var server = ResolveServer(context, options);
 				if (server == null)
@@ -84,7 +84,7 @@ namespace FuseCP.Tools.ServerCredentialRecovery.Cli
 			}
 		}
 
-		private static Server? ResolveServer(FuseCP.EnterpriseServer.Data.DbContext context, Options options)
+		private static Server? ResolveServer(FuseCP.Core.Data.DbContext context, Options options)
 		{
 			if (options.ServerId.HasValue)
 				return context.Servers.FirstOrDefault(server => server.ServerId == options.ServerId.Value);
@@ -243,8 +243,8 @@ namespace FuseCP.Tools.ServerCredentialRecovery.Cli
 				var candidates = new[]
 				{
 					Path.Combine(Environment.CurrentDirectory, "Web.config"),
-					Path.Combine(Environment.CurrentDirectory, "FuseCP.EnterpriseServer", "Web.config"),
-					Path.Combine(Environment.CurrentDirectory, "FuseCP", "Sources", "FuseCP.EnterpriseServer", "Web.config")
+					Path.Combine(Environment.CurrentDirectory, "FuseCP.Core", "Web.config"),
+					Path.Combine(Environment.CurrentDirectory, "FuseCP", "Sources", "FuseCP.Core", "Web.config")
 				};
 
 				var resolvedPath = candidates.FirstOrDefault(File.Exists);

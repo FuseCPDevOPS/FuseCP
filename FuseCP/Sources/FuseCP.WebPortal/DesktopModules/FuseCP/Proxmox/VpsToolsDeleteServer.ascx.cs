@@ -55,7 +55,7 @@ namespace FuseCP.Portal.Proxmox
             }
 
             // load export settings
-            if (PanelSecurity.EffectiveUser.Role == FuseCP.EnterpriseServer.UserRole.Administrator)
+            if (PanelSecurity.EffectiveUser.Role == FuseCP.Core.UserRole.Administrator)
             {
                 txtExportPath.Text = ES.Services.Proxmox.GetDefaultExportPath(PanelRequest.ItemID);
             }

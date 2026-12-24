@@ -28,7 +28,7 @@ using System.Reflection;
 using System.Collections.Specialized;
 using System.Data.SqlClient;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.ResultObjects;
 using FuseCP.UniversalInstaller;

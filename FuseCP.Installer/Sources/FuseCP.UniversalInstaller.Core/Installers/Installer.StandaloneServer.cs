@@ -19,7 +19,7 @@ using FuseCP.Providers;
 using FuseCP.Providers.Web;
 using FuseCP.Providers.OS;
 using FuseCP.Providers.Utils;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using System.Globalization;
 using System.Security.Policy;
 using System.Diagnostics.Contracts;

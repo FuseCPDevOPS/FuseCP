@@ -16,7 +16,7 @@
 using System;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.ResultObjects;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal.ExchangeServer
 {

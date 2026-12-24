@@ -16,7 +16,7 @@
 using System;
 using System.Security.Cryptography;
 using System.Web.Security;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.ResultObjects;
 using FuseCP.Providers.HostedSolution;
 

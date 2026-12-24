@@ -99,7 +99,7 @@ public static class LinuxEnterpriseCertificateSignerService
 	{
 		if (string.IsNullOrWhiteSpace(username) ||
 			string.Equals(username, "root", StringComparison.OrdinalIgnoreCase))
-			return "fusecp-enterprise";
+			return "fusecp-core";
 		if (!Regex.IsMatch(username, @"\A[a-z_][a-z0-9_-]*\z", RegexOptions.CultureInvariant))
 			throw new InvalidOperationException("Enterprise must use a valid non-root Linux service account.");
 		return username;

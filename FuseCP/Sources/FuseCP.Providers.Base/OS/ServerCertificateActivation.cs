@@ -212,7 +212,7 @@ namespace FuseCP.Providers.OS
 
 	public static class ServerCertificateActivationClient
 	{
-		public const string PipeName = "FuseCP.ServerCertificateActivator";
+		public const string PipeName = "FuseCP.AgentCertificateActivator";
 		private const int MaximumMessageBytes = 128 * 1024;
 		private const int ConnectionTimeoutMilliseconds = 5000;
 
@@ -481,7 +481,14 @@ namespace FuseCP.Providers.OS
 				throw new NotSupportedException("Linux Server certificate activation requires identified coordination.");
 
 			using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-			socket.ConnectAsync(new UnixDomainSocketEndPoint(LinuxServerCertificateActivationSocket.Path), System.Threading.CancellationToken.None)
+			// Transitional: prefer the renamed socket; fall back to the pre-rename
+			// socket path when only an older activator helper is present.
+			var endpointPath = System.IO.File.Exists(LinuxServerCertificateActivationSocket.Path)
+				? LinuxServerCertificateActivationSocket.Path
+				: System.IO.File.Exists(LinuxServerCertificateActivationSocket.LegacyPath)
+					? LinuxServerCertificateActivationSocket.LegacyPath
+					: LinuxServerCertificateActivationSocket.Path;
+			socket.ConnectAsync(new UnixDomainSocketEndPoint(endpointPath), System.Threading.CancellationToken.None)
 				.AsTask().WaitAsync(TimeSpan.FromMilliseconds(ConnectionTimeoutMilliseconds)).GetAwaiter().GetResult();
 			LinuxServerCertificateActivationSocket.RequireRootPeer(socket);
 			using var stream = new NetworkStream(socket, ownsSocket: false)

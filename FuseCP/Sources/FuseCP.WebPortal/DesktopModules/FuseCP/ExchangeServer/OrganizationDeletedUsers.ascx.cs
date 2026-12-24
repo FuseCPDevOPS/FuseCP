@@ -18,8 +18,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Web.UI.WebControls;
 using FuseCP.Providers.HostedSolution;
-using FuseCP.EnterpriseServer;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core;
+using FuseCP.Core.Base.HostedSolution;
 using System.IO;
 
 namespace FuseCP.Portal.HostedSolution

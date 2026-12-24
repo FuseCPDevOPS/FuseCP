@@ -18,7 +18,7 @@ using System.Linq;
 using System.IO;
 using System.Text;
 using System.Web.UI.WebControls;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using FuseCP.Providers.Virtualization;
 
 namespace FuseCP.Portal.Proxmox
@@ -38,7 +38,7 @@ namespace FuseCP.Portal.Proxmox
             searchBox.AjaxData = this.GetSearchBoxAjaxData();
 
             // toggle columns
-            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.EnterpriseServer.UserRole.User;
+            bool isUserSelected = PanelSecurity.SelectedUser.Role == FuseCP.Core.UserRole.User;
             gvServers.Columns[3].Visible = !isUserSelected;
             gvServers.Columns[4].Visible = !isUserSelected;
 

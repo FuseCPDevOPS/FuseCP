@@ -20,7 +20,7 @@ using System.Net;
 using System.Data;
 using System.Xml;
 using System.Xml.Linq;
-using FuseCP.EnterpriseServer.Data;
+using FuseCP.Core.Data;
 using FuseCP.Providers.OS;
 using ReleaseCore = FuseCP.UniversalInstaller.Releases;
 

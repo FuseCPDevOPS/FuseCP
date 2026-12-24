@@ -25,7 +25,7 @@ using MySql.Data.MySqlClient;
 using System.IO;
 using System.Runtime.Versioning;
 
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using FuseCP.Providers.Utils;
 using FuseCP.Providers.OS;
 using FuseCP.Providers;

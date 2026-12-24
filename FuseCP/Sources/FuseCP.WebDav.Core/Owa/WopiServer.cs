@@ -20,7 +20,7 @@ using System.Net.Mime;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using Cobalt;
-using FuseCP.EnterpriseServer.Base.HostedSolution;
+using FuseCP.Core.Base.HostedSolution;
 using FuseCP.WebDav.Core.Client;
 using FuseCP.WebDav.Core.Config;
 using FuseCP.WebDav.Core.Entities.Owa;

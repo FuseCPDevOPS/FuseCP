@@ -1,0 +1,74 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <LangVersion>13</LangVersion>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <TestTfmsInParallel>false</TestTfmsInParallel>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Reference Include="Microsoft.Web.Administration">
+            <HintPath>..\..\Lib\References\Microsoft\Microsoft.Web.Administration.dll</HintPath>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="MSTest.TestAdapter" />
+        <PackageReference Include="MSTest.TestFramework" />
+        <PackageReference Include="coverlet.collector" Version="6.0.4">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="System.ServiceModel.Primitives" />
+        <PackageReference Include="System.Management.Automation" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\FuseCP.Providers.Base\FuseCP.Providers.Base.csproj" />
+        <ProjectReference Include="..\FuseCP.Agent.Utils\FuseCP.Agent.Utils.csproj" />
+        <ProjectReference Include="..\FuseCP.Web.Services\FuseCP.Web.Services.csproj" />
+        <ProjectReference Include="..\FuseCP.Agent\WebServices\FuseCP.Build\FuseCP.Agent.Client.csproj" />
+        <ProjectReference Include="..\FuseCP.Tests\FuseCP.Tests.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\FuseCP.Agent\OperatingSystem.asmx.cs" Link="ServerOperatingSystem.asmx.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\WindowsServerCertificateActivator.cs" Link="WindowsServerCertificateActivator.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\ServerCertificateActivationValidation.cs" Link="ServerCertificateActivationValidation.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerServiceConfiguration.cs" Link="LinuxServerServiceConfiguration.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateAddresses.cs" Link="LinuxServerCertificateAddresses.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\ServerAuthenticationSettingsPath.cs" Link="ServerAuthenticationSettingsPath.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\ServerSelfSignedCertificate.cs" Link="ServerSelfSignedCertificate.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateKeys.cs" Link="LinuxServerCertificateKeys.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateActivation.cs" Link="LinuxServerCertificateActivation.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerLiveCertificate.cs" Link="LinuxServerLiveCertificate.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateOperationFence.cs" Link="LinuxServerCertificateOperationFence.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateTransaction.cs" Link="LinuxServerCertificateTransaction.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateActivator.cs" Link="LinuxServerCertificateActivator.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateActivatorService.cs" Link="LinuxServerCertificateActivatorService.cs" />
+        <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\LinuxServerSetup.cs" Link="LinuxServerSetup.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\ServerUpdateManager.cs" Link="ServerUpdateManager.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\ServerUpdateTransfer.cs" Link="ServerUpdateTransfer.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\ServerUpdatePackageGuard.cs" Link="ServerUpdatePackageGuard.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\ServerUpdateHelperScripts.cs" Link="ServerUpdateHelperScripts.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="TestResults\" />
+    </ItemGroup>
+
+    <Target Name="BuildWindowsOsProviderForCertificateTests" BeforeTargets="BeforeBuild" Condition="'$(OS)' == 'Windows_NT'">
+        <MSBuild Projects="..\FuseCP.Providers.OS.Windows2022\FuseCP.Providers.OS.Windows2022.csproj"
+                 Targets="Build"
+                 Properties="Configuration=$(Configuration)" />
+    </Target>
+
+</Project>
+
+

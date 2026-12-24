@@ -23,8 +23,8 @@ namespace FuseCP.Portal
 	public class DbHelper
 	{
 
-		static EnterpriseServer.Data.DbType? dbType = null;
-		public static EnterpriseServer.Data.DbType DbType => dbType ??= ES.Services.System.GetDatabaseType();
+		static Core.Data.DbType? dbType = null;
+		public static Core.Data.DbType DbType => dbType ??= ES.Services.System.GetDatabaseType();
 
 		static bool? useEntityFramework = null;
 		public static bool UseEntityFramework
@@ -50,6 +50,6 @@ namespace FuseCP.Portal
 
 		static bool? showUseEntityFrameworkCheckbox = null;
 		public static bool ShowUseEntityFrameworkCheckbox => PortalUtils.AuthTicket != null && PortalUtils.AuthTicket.Name == "serveradmin" && (showUseEntityFrameworkCheckbox ??=
-			DbType == EnterpriseServer.Data.DbType.SqlServer && UseEntityFramework);
+			DbType == Core.Data.DbType.SqlServer && UseEntityFramework);
 	}
 }

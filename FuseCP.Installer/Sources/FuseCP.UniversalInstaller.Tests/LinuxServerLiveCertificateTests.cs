@@ -10,7 +10,7 @@ using System.IO;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using FuseCP.Server;
+using FuseCP.Agent;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Mono.Unix.Native;
 

@@ -18,7 +18,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace FuseCP.EnterpriseServer.Base.RDS
+namespace FuseCP.Core.Base.RDS
 {
     public class RdsServerSetting
     {

@@ -23,9 +23,9 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Web.UI.WebControls.WebParts;
 using System.Web.UI.HtmlControls;
-using FCP = FuseCP.EnterpriseServer;
+using FCP = FuseCP.Core;
 
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Xml;
 using System.Collections.Generic;
 

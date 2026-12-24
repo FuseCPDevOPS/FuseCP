@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 using System.Web.Security;
 using System.Data;
 using System.Web;

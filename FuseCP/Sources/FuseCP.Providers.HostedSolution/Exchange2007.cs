@@ -35,7 +35,7 @@ using FuseCP.Providers;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.HostedSolution;
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using FuseCP.Providers.ResultObjects;
 using Microsoft.Exchange.Data.Directory.Recipient;
 using Microsoft.Win32;

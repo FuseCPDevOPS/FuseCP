@@ -235,7 +235,7 @@
     <value>Dom�nen</value>
   </data>
   <data name="ModuleTitle.FuseCPEnterpriseServerSettings" xml:space="preserve">
-    <value>FuseCP Enterprise Server-Einstellungen</value>
+    <value>FuseCP Core-Einstellungen</value>
   </data>
   <data name="ModuleTitle.EditAccountSettings" xml:space="preserve">
     <value>Kontoeinstellungen bearbeiten</value>

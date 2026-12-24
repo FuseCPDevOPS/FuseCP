@@ -17,7 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Web.UI.WebControls;
 using FuseCP.Providers.Common;
-using FuseCP.EnterpriseServer;
+using FuseCP.Core;
 
 namespace FuseCP.Portal.Proxmox
 {

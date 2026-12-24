@@ -17,7 +17,7 @@ using Mono.Unix;
 using FuseCP.Providers.DNS;
 using FuseCP.Providers.DomainLookup;
 using FuseCP.Providers.Utils;
-using FuseCP.Server.Utils;
+using FuseCP.Agent.Utils;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -41,14 +41,14 @@ public class Unix : HostingServiceProviderBase, IUnixOperatingSystem, IServerCer
 	{
 		if (!System.OperatingSystem.IsLinux())
 			throw new PlatformNotSupportedException("Unix Server certificate operations require Linux.");
-		return FuseCP.Server.LinuxServerCertificateKeys.Create(Directory.GetCurrentDirectory());
+		return FuseCP.Agent.LinuxServerCertificateKeys.Create(Directory.GetCurrentDirectory());
 	}
 
 	public void DeleteServerCertificatePrivateKey(Guid keyId)
 	{
 		if (!System.OperatingSystem.IsLinux())
 			throw new PlatformNotSupportedException("Unix Server certificate operations require Linux.");
-		FuseCP.Server.LinuxServerCertificateKeys.Delete(Directory.GetCurrentDirectory(), keyId);
+		FuseCP.Agent.LinuxServerCertificateKeys.Delete(Directory.GetCurrentDirectory(), keyId);
 	}
 
 	public Guid PrepareServerCertificateHelperIdentity(ServerCertificateCoordinationRequest request)
