@@ -14,20 +14,20 @@
       "FuseCP/Sources/**/*.sln": "allow",
       "FuseCP/Tools/**/*.ps1": "allow",
       "**/*.md": "allow",
-      "**/main.css": "deny",
-      "**/install.*.sql": "deny",
+      "**/main.css": "ask",
+      "**/install.*.sql": "ask",
       "**/Web.config": "ask",
       "**/web.config": "ask",
       "**/appsettings.json": "ask",
-      "**/*ModelSnapshot*.cs": "deny",
+      "**/*ModelSnapshot*.cs": "ask",
       "**/Migrations/**/*.cs": "ask",
-      "**Release/**": "allow"
+      "**/Release/**": "allow"
     },
     "read": "allow",
     "glob": "allow",
     "grep": "allow",
     "webfetch": "allow",
-    "external_directory": "deny"
+    "external_directory": "ask"
   },
   "compaction": {
     "auto": true,
