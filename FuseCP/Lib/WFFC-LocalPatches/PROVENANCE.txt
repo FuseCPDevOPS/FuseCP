@@ -1,0 +1,44 @@
+WFFC-LocalPatches\net10.0\System.Web.dll (+ System.Web.pdb)
+
+INTERIM VENDORED PATCH — assembly System.Web, version 10.0.15.0, public key token
+b03f5f7f11d50a3a (identity-identical drop-in for NuGet package
+EstrellasDeEsperanza.WebFormsForCore.Web 1.4.6).
+
+WHY
+The NuGet WFFC packages (1.4.6 and 1.5.2) do not override WorkerRequest.IsSecure()
+in AspNetCoreWorkerRequest, so Request.IsSecureConnection is always false under
+IIS/ANCM even on real TLS. Combined with <forms requireSSL="true"> in the portal
+Web.config this produces an infinite login redirect loop: the auth ticket is issued
+on POST but rejected on the next request by FormsAuthenticationModule
+("valid ticket over non-SSL" path), which clears the cookie and bounces to Login.
+
+PATCH (one line)
+src/WebFormsForCore.Web/WebFormsForCore/AspNetCoreHosting/AspNetCoreWorkerRequest.cs:
+    public override bool IsSecure() => Context?.Request?.IsHttps ?? false;
+
+BUILT FROM
+FuseCP/WebFormsForCore submodule @ 309d2a883473856945330bd8be3131b2147670f
+(recorded submodule tip / branch corewcf-1.9.1) plus the edit above, on 2026-12-24:
+    dotnet build src/WebFormsForCore.Web -c Release -f net10.0 -p:NoWarn=NU1605%3BSYSLIB0011
+(NU1605 comes from the repo-root Directory.Build.targets pin of System.Data.OleDb 10.0.12
+leaking into the submodule build; SYSLIB0011 is error-by-default in .NET 8+.)
+
+CONSUMED BY
+Post-build target "ApplyLocalWffcPatch" and post-publish target "ApplyLocalWffcPatchPublish" in:
+    FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj
+    FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj
+Both projects output to Sources\FuseCP.WebPortal\bin and both reference the unpatched
+package; the targets overwrite the package's System.Web.dll/.pdb after Build (bin, used by
+the Windows release chain deploy-release.bat -> build.xml /target:Deploy) and after Publish
+($(PublishDir), used by the Linux release assets flow "dotnet publish -o" in
+FuseCP.Installer/Sources/LinuxRelease/build-portal-package.sh, which would otherwise copy
+System.Web.dll straight from the NuGet cache). Paths use $(MSBuildThisFileDirectory) +
+forward slashes so they resolve on both Windows and Linux runners. The NuGet
+PackageReferences cannot simply be removed: nine sibling
+EstrellasDeEsperanza.WebFormsForCore.* packages depend on .Web 1.4.6 transitively
+(AjaxControlToolkit, Web.Extensions, Web.Mobile, Web.Optimization(.WebForms), WebGrease,
+Build, Web.Infrastructure).
+
+REMOVE WHEN
+An upstream WFFC release ships the IsSecure fix (fork branch: fix/issecure-https-detection
+on github.com/FuseCP/WebFormsForCore). Then delete this folder and both targets.

@@ -8777,6 +8777,22 @@
               SkipUnchangedFiles="true" />
     </Target>
 
+    <!-- Interim local patch: this project shares ..\..\bin output with FuseCP.WebPortal and also
+         references the unpatched WFFC Web package; keep the vendored IsSecure-patched System.Web.dll
+         winning after every build. See ..\..\..\..\Lib\WFFC-LocalPatches\PROVENANCE.txt -->
+    <Target Name="ApplyLocalWffcPatch" AfterTargets="Build">
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)../../../../Lib/WFFC-LocalPatches/net10.0/System.Web.dll" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)../../../../Lib/WFFC-LocalPatches/net10.0/System.Web.pdb" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" Condition="Exists('$(MSBuildThisFileDirectory)../../../../Lib/WFFC-LocalPatches/net10.0/System.Web.pdb')" />
+        <Message Text="Applied local WFFC IsSecure patch to System.Web.dll in $(OutputPath)" Importance="high" />
+    </Target>
+
+    <!-- Same patch for dotnet publish output (Linux release assets are published, not built into bin). -->
+    <Target Name="ApplyLocalWffcPatchPublish" AfterTargets="Publish">
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)../../../../Lib/WFFC-LocalPatches/net10.0/System.Web.dll" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'$(PublishDir)' != '' and Exists('$(PublishDir)')" />
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)../../../../Lib/WFFC-LocalPatches/net10.0/System.Web.pdb" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'$(PublishDir)' != '' and Exists('$(PublishDir)') and Exists('$(MSBuildThisFileDirectory)../../../../Lib/WFFC-LocalPatches/net10.0/System.Web.pdb')" />
+        <Message Text="Applied local WFFC IsSecure patch to System.Web.dll in $(PublishDir)" Importance="high" />
+    </Target>
+
 </Project>
 
 

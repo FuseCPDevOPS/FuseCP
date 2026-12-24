@@ -281,6 +281,23 @@
         <Copy SourceFiles="@(DllsToCopy)" DestinationFolder="bin" />
     </Target>-->
 
+    <!-- Interim local patch: overwrite the unpatched System.Web.dll from NuGet package
+         EstrellasDeEsperanza.WebFormsForCore.Web 1.4.6 with the vendored build containing the
+         AspNetCoreWorkerRequest.IsSecure() fix (login loop under requireSSL="true").
+         See ..\..\Lib\WFFC-LocalPatches\PROVENANCE.txt; remove once upstream ships the fix. -->
+    <Target Name="ApplyLocalWffcPatch" AfterTargets="Build">
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)../../Lib/WFFC-LocalPatches/net10.0/System.Web.dll" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)../../Lib/WFFC-LocalPatches/net10.0/System.Web.pdb" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" Condition="Exists('$(MSBuildThisFileDirectory)../../Lib/WFFC-LocalPatches/net10.0/System.Web.pdb')" />
+        <Message Text="Applied local WFFC IsSecure patch to System.Web.dll in $(OutputPath)" Importance="high" />
+    </Target>
+
+    <!-- Same patch for dotnet publish output (Linux release assets are published, not built into bin). -->
+    <Target Name="ApplyLocalWffcPatchPublish" AfterTargets="Publish">
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)../../Lib/WFFC-LocalPatches/net10.0/System.Web.dll" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'$(PublishDir)' != '' and Exists('$(PublishDir)')" />
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)../../Lib/WFFC-LocalPatches/net10.0/System.Web.pdb" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'$(PublishDir)' != '' and Exists('$(PublishDir)') and Exists('$(MSBuildThisFileDirectory)../../Lib/WFFC-LocalPatches/net10.0/System.Web.pdb')" />
+        <Message Text="Applied local WFFC IsSecure patch to System.Web.dll in $(PublishDir)" Importance="high" />
+    </Target>
+
 </Project>
 
 
