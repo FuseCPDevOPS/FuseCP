@@ -10306,10 +10306,10 @@ namespace FuseCP.Core
 					throw new AccessViolationException("You are not allowed to access this package");
 
 				var packages = Packages
-					.Where(p => p.ParentPackageId == packageId &&
-						(statusId == 0 || p.StatusId == statusId) &&
-						(planId == 0 || p.PlanId == planId) &&
-						(serverId == 0 || p.ServerId == serverId))
+					.Where(p => p.ParentPackageId == packageId)
+					.Where(p => statusId == 0 || p.StatusId == statusId)
+					.Where(p => planId == 0 || p.PlanId == planId)
+					.Where(p => serverId == 0 || p.ServerId == serverId)
 					.Select(p => new
 					{
 						p.PackageId,

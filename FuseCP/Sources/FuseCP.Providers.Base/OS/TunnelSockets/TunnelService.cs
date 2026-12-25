@@ -91,21 +91,15 @@ namespace FuseCP.Providers.OS
             if (type != null) return type;
             if (typeName == null) return null;
 
-            foreach (var pair in LegacyTypeMaps)
+            foreach (var pair in LegacyTypeMaps.Where(pair => typeName.Contains(pair[0], StringComparison.Ordinal)))
             {
-                if (typeName.Contains(pair[0], StringComparison.Ordinal))
-                {
-                    type = Type.GetType(typeName.Replace(pair[0], pair[1], StringComparison.Ordinal));
-                    if (type != null) return type;
-                }
+                type = Type.GetType(typeName.Replace(pair[0], pair[1], StringComparison.Ordinal));
+                if (type != null) return type;
             }
-            foreach (var pair in ReverseLegacyTypeMaps)
+            foreach (var pair in ReverseLegacyTypeMaps.Where(pair => typeName.Contains(pair[0], StringComparison.Ordinal)))
             {
-                if (typeName.Contains(pair[0], StringComparison.Ordinal))
-                {
-                    type = Type.GetType(typeName.Replace(pair[0], pair[1], StringComparison.Ordinal));
-                    if (type != null) return type;
-                }
+                type = Type.GetType(typeName.Replace(pair[0], pair[1], StringComparison.Ordinal));
+                if (type != null) return type;
             }
             return null;
         }

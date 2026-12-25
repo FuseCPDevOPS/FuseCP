@@ -115,10 +115,10 @@ namespace FuseCP.Core
 				try
 				{
 					var mirrorVersions = await EnumerateMirrorCoreAsync();
-					foreach (var mirrorVersion in mirrorVersions)
+					foreach (var mirrorVersion in mirrorVersions
+						.Where(mirrorVersion => !versions.Any(v => VersionEquals(v.Version, mirrorVersion.Version))))
 					{
-						if (!versions.Any(v => VersionEquals(v.Version, mirrorVersion.Version)))
-							versions.Add(mirrorVersion);
+						versions.Add(mirrorVersion);
 					}
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
@@ -244,7 +244,7 @@ namespace FuseCP.Core
 				mirror = new StableMirrorReleases(uri, client, true);
 				return true;
 			}
-			catch
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 			{
 				client.Dispose();
 				return false;
@@ -308,12 +308,11 @@ namespace FuseCP.Core
 				?? throw new InvalidDataException($"Release {release.TagName} has an empty release.json manifest.");
 
 			var results = new List<ServerUpdateVersionInfo>();
-			foreach (var element in elements)
+			foreach (var element in elements
+				.Where(element => element != null &&
+					string.Equals(element.code, ComponentCode, StringComparison.OrdinalIgnoreCase) &&
+					SupportsAnyServerPlatform(element.platforms)))
 			{
-				if (element == null || !string.Equals(element.code, ComponentCode, StringComparison.OrdinalIgnoreCase))
-					continue;
-				if (!SupportsAnyServerPlatform(element.platforms))
-					continue;
 
 				var useUpdate = !string.IsNullOrWhiteSpace(element.updateFile) &&
 					Sha256Regex.IsMatch(element.updateSha256 ?? string.Empty);
