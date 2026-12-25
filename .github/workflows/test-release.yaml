@@ -81,27 +81,37 @@ jobs:
     - name: Ensure WSL Ubuntu prerequisites
       shell: pwsh
       run: |
-        # WSL writes UTF-16 output that arrives mangled in Actions logs, so
-        # availability is probed by exit code instead of matching list text.
-        wsl --set-default-version 2
-        $script:DistroReady = {
-          wsl --distribution Ubuntu-24.04 --user root bash -lc "echo distro-ready"
-          $LASTEXITCODE -eq 0
+        # wsl.exe emits UTF-16 output and hard-fails with stderr + nonzero exit
+        # when a distro is missing; disable native-command error promotion so
+        # probes can observe $LASTEXITCODE instead of terminating the script.
+        $ErrorActionPreference = 'Continue'
+        $PSNativeCommandUseErrorActionPreference = $false
+
+        wsl --set-default-version 2 | Out-Host
+        if ($LASTEXITCODE -ne 0) { Write-Warning "wsl --set-default-version 2 returned $LASTEXITCODE" }
+
+        function Test-UbuntuDistro {
+            wsl --distribution Ubuntu-24.04 --user root bash -lc "echo distro-ready" *> $null
+            return ($LASTEXITCODE -eq 0)
         }
-        if (-not (& $DistroReady)) {
-          Write-Host "Ubuntu-24.04 not usable yet; installing via wsl --install."
-          wsl --install -d Ubuntu-24.04 --no-launch
-          if (-not (& $DistroReady)) {
-            Write-Host "First attempt did not produce a usable distro; retrying with --web-download."
-            wsl --install -d Ubuntu-24.04 --no-launch --web-download
-          }
+
+        if (-not (Test-UbuntuDistro)) {
+            Write-Host "Ubuntu-24.04 not usable yet; installing via wsl --install."
+            wsl --install -d Ubuntu-24.04 --no-launch
+            if (-not (Test-UbuntuDistro)) {
+                Write-Host "First attempt did not produce a usable distro; retrying with --web-download."
+                wsl --install -d Ubuntu-24.04 --no-launch --web-download
+            }
         }
-        if (-not (& $DistroReady)) {
-          throw "Ubuntu-24.04 is not usable in WSL after install attempts."
+        if (-not (Test-UbuntuDistro)) {
+            throw "Ubuntu-24.04 is not usable in WSL after install attempts."
         }
 
         # Required by follow-up dotnet bootstrap in WSL.
         wsl --distribution Ubuntu-24.04 --user root bash -lc "apt-get update && apt-get install -y wget ca-certificates"
+        if ($LASTEXITCODE -ne 0) {
+            throw "WSL prerequisite apt-get install failed with exit code $LASTEXITCODE."
+        }
 
     - name: Ensure .NET SDK 10 in WSL
       shell: pwsh
