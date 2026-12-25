@@ -8,8 +8,10 @@
         <asp:CheckBox runat="server" ID="chkUseEntityFramework" AutoPostBack="True" Text="Use EntityFramework for database access"
             OnCheckedChanged="chkUseEntityFramework_CheckedChanged" meta:resourcekey="chkUseEntityFramework" />
     </asp:Panel>
-    <div class="col-md-3 Version">
-        <asp:Localize ID="locVersion" runat="server" meta:resourcekey="locVersion" />
-        <fcp:ProductVersion ID="fcpVersion" runat="server" AssemblyName="FuseCP.Portal.Modules" />
-    </div>
+    <asp:PlaceHolder runat="server" ID="versionHolder">
+        <div class="col-md-3 Version">
+            <asp:Localize ID="locVersion" runat="server" meta:resourcekey="locVersion" />
+            <fcp:ProductVersion ID="fcpVersion" runat="server" AssemblyName="FuseCP.Portal.Modules" />
+        </div>
+    </asp:PlaceHolder>
 </div>
