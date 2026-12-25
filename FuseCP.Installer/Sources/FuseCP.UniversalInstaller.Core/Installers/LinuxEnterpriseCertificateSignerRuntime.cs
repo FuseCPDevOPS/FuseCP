@@ -86,10 +86,10 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 	}
 
 	public static string CurrentAssembly(string runtimeRoot = RuntimeRoot) =>
-		Path.Combine(Normalize(runtimeRoot), "current", "FuseCP.Core.dll");
+		Path.Join(Normalize(runtimeRoot), "current", "FuseCP.Core.dll");
 
 	public static string CurrentRecoveryAssembly(string runtimeRoot = RecoveryRuntimeRoot) =>
-		Path.Combine(Normalize(runtimeRoot), "current", "FuseCP.Installer.dll");
+		Path.Join(Normalize(runtimeRoot), "current", "FuseCP.Installer.dll");
 
 	public static bool HasPublishedRuntime(string runtimeRoot = RuntimeRoot)
 	{
@@ -97,7 +97,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			throw new PlatformNotSupportedException("The isolated signer runtime requires Linux.");
 		if (Syscall.geteuid() != 0)
 			throw new InvalidOperationException("The isolated signer runtime must be inspected as root.");
-		return EntryExists(Path.Combine(Normalize(runtimeRoot), "current"));
+		return EntryExists(Path.Join(Normalize(runtimeRoot), "current"));
 	}
 
 	public static bool HasPublishedRecoveryRuntime(string runtimeRoot = RecoveryRuntimeRoot)
@@ -106,7 +106,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			throw new PlatformNotSupportedException("The isolated signer runtime requires Linux.");
 		if (Syscall.geteuid() != 0)
 			throw new InvalidOperationException("The isolated signer recovery runtime must be inspected as root.");
-		return EntryExists(Path.Combine(Normalize(runtimeRoot), "current"));
+		return EntryExists(Path.Join(Normalize(runtimeRoot), "current"));
 	}
 
 	public static void EnsureFresh(string runtimeRoot = RuntimeRoot)
@@ -119,7 +119,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 		EnsureRuntimeRoot(runtimeRoot);
 		using var lease = AcquireUpgradeLease(runtimeRoot);
 		RejectUpgradeState(runtimeRoot);
-		string current = Path.Combine(runtimeRoot, "current");
+		string current = Path.Join(runtimeRoot, "current");
 		if (Syscall.lstat(current, out _) == 0)
 			throw new InvalidOperationException("An isolated signer runtime already exists; automated upgrade is not yet available.");
 		if (Stdlib.GetLastError() != Errno.ENOENT)
@@ -137,7 +137,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 		ValidatePath(source, isDirectory: true, allowSticky: false);
 		EnsureRuntimeRoot(runtimeRoot);
 
-		string stage = Path.Combine(runtimeRoot, ".stage-" + Guid.NewGuid().ToString("N"));
+		string stage = Path.Join(runtimeRoot, ".stage-" + Guid.NewGuid().ToString("N"));
 		if (Syscall.mkdir(stage, FilePermissions.S_IRWXU) != 0)
 			throw new IOException($"Could not create the isolated signer staging directory: {Stdlib.GetLastError()}.");
 		bool complete = false;
@@ -174,7 +174,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			throw new InvalidOperationException("The isolated signer runtime must be verified as root.");
 		directory = Normalize(directory);
 		ValidatePath(directory, isDirectory: true, allowSticky: false);
-		string manifestPath = Path.Combine(directory, ManifestName);
+		string manifestPath = Path.Join(directory, ManifestName);
 		ValidatePath(manifestPath, isDirectory: false, allowSticky: false);
 		RuntimeManifest manifest;
 		try
@@ -248,7 +248,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			throw new InvalidOperationException("The isolated signer runtime must be managed as root.");
 		runtimeRoot = Normalize(runtimeRoot);
 		EnsureRuntimeRoot(runtimeRoot);
-		string path = Path.Combine(runtimeRoot, lockName);
+		string path = Path.Join(runtimeRoot, lockName);
 		int descriptor = Syscall.open(path, OpenFlags.O_CREAT | OpenFlags.O_RDWR | OpenFlags.O_CLOEXEC |
 			OpenFlags.O_NOFOLLOW | OpenFlags.O_NONBLOCK, FilePermissions.S_IRUSR | FilePermissions.S_IWUSR);
 		if (descriptor < 0)
@@ -346,11 +346,11 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 	{
 		private readonly string root;
 		private readonly SafeFileHandle handle;
-		private string Current => Path.Combine(root, "current");
-		private string Previous => Path.Combine(root, ".upgrade-previous");
-		private string Failed => Path.Combine(root, ".upgrade-failed");
-		private string Pending => Path.Combine(root, ".upgrade-pending");
-		private string Committed => Path.Combine(root, ".upgrade-committed");
+		private string Current => Path.Join(root, "current");
+		private string Previous => Path.Join(root, ".upgrade-previous");
+		private string Failed => Path.Join(root, ".upgrade-failed");
+		private string Pending => Path.Join(root, ".upgrade-pending");
+		private string Committed => Path.Join(root, ".upgrade-committed");
 
 		internal UpgradeLease(string root, SafeFileHandle handle)
 		{
@@ -375,14 +375,14 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 					throw new InvalidOperationException("The signer runtime upgrade journal contains conflicting states.");
 				if (journal.RollbackReady)
 				{
-					if (!current || previous || failed || EntryExists(Path.Combine(root, journal.StageName)))
+					if (!current || previous || failed || EntryExists(Path.Join(root, journal.StageName)))
 						throw new InvalidOperationException("The signer runtime rollback-ready state is inconsistent.");
 					VerifyVerifiedRuntime(Current, journal.PreviousSha256);
 					return RecoveryState.RollbackReady;
 				}
 				if (journal.CandidateReady && current && previous && !failed)
 				{
-					if (EntryExists(Path.Combine(root, journal.StageName)))
+					if (EntryExists(Path.Join(root, journal.StageName)))
 						throw new InvalidOperationException("The signer runtime candidate-ready state is inconsistent.");
 					return RecoveryState.CandidateReady;
 				}
@@ -411,7 +411,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 				UpgradeJournal journal = ReadJournal(Pending);
 				VerifyVerifiedRuntime(Current, journal.CandidateSha256);
 				VerifyVerifiedRuntime(Previous, journal.PreviousSha256);
-				return journal.SignerWasRunning.Value;
+				return journal.SignerWasRunning ?? throw new InvalidDataException("The signer upgrade journal is invalid.");
 			}
 			if (state == RecoveryState.RollbackReady)
 				return ReadJournal(Pending).SignerWasRunning.Value;
@@ -468,7 +468,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			if (journal.RollbackReady || journal.CandidateReady || EntryExists(Committed) ||
 				EntryExists(Previous) || EntryExists(Failed))
 				throw new InvalidOperationException("The signer upgrade requires recovery before switching.");
-			string stage = Path.Combine(root, journal.StageName);
+			string stage = Path.Join(root, journal.StageName);
 			VerifyVerifiedRuntime(Current, journal.PreviousSha256);
 			VerifyVerifiedRuntime(stage, journal.CandidateSha256);
 			RenameExclusive(Current, Previous);
@@ -489,7 +489,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			{
 				if (GetRecoveryState() != RecoveryState.RollbackReady)
 					throw new InvalidOperationException("The signer runtime rollback-ready state is inconsistent.");
-				return journal.SignerWasRunning.Value;
+				return journal.SignerWasRunning ?? throw new InvalidDataException("The signer upgrade journal is invalid.");
 			}
 			if (EntryExists(Previous))
 			{
@@ -507,14 +507,14 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			}
 			VerifyVerifiedRuntime(Current, journal.PreviousSha256);
 			DeleteRuntimeDirectory(Failed);
-			DeleteRuntimeDirectory(Path.Combine(root, journal.StageName));
+			DeleteRuntimeDirectory(Path.Join(root, journal.StageName));
 			if (!journal.RollbackReady)
 			{
 				journal.CandidateReady = false;
 				journal.RollbackReady = true;
 				WritePendingJournal(journal, replace: true);
 			}
-			return journal.SignerWasRunning.Value;
+			return journal.SignerWasRunning ?? throw new InvalidDataException("The signer upgrade journal is invalid.");
 		}
 
 		public void FinishRollback()
@@ -522,7 +522,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			CheckOpen();
 			UpgradeJournal journal = ReadJournal(Pending);
 			if (!journal.RollbackReady || EntryExists(Committed) || EntryExists(Previous) || EntryExists(Failed) ||
-				EntryExists(Path.Combine(root, journal.StageName)))
+				EntryExists(Path.Join(root, journal.StageName)))
 				throw new InvalidOperationException("The signer runtime rollback is not complete.");
 			VerifyVerifiedRuntime(Current, journal.PreviousSha256);
 			File.Delete(Pending);
@@ -578,7 +578,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 
 		private void WritePendingJournal(UpgradeJournal journal, bool replace)
 		{
-			string temporary = Path.Combine(root, ".upgrade-journal-" + Guid.NewGuid().ToString("N"));
+			string temporary = Path.Join(root, ".upgrade-journal-" + Guid.NewGuid().ToString("N"));
 			try
 			{
 				using (var file = new FileStream(temporary, System.IO.FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -634,7 +634,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 	private static void RejectUpgradeState(string root)
 	{
 		foreach (string name in new[] { ".upgrade-pending", ".upgrade-committed", ".upgrade-previous", ".upgrade-failed" })
-			if (EntryExists(Path.Combine(root, name)))
+			if (EntryExists(Path.Join(root, name)))
 				throw new InvalidOperationException("A previous signer runtime upgrade needs recovery.");
 	}
 
@@ -677,7 +677,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			"FuseCP.Core.runtimeconfig.json"
 		};
 		foreach (string name in names)
-			if (!File.Exists(Path.Combine(stage, name)))
+			if (!File.Exists(Path.Join(stage, name)))
 				throw new InvalidDataException($"The trusted package is missing {kind} runtime file '{name}'.");
 	}
 
@@ -696,7 +696,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			throw new InvalidOperationException("The signer runtime staging directory is invalid.");
 		ValidatePath(runtimeRoot, isDirectory: true, allowSticky: false);
 		ValidatePath(stage, isDirectory: true, allowSticky: false);
-		string current = Path.Combine(runtimeRoot, "current");
+		string current = Path.Join(runtimeRoot, "current");
 		if (Syscall.lstat(current, out _) == 0)
 			throw new InvalidOperationException("An isolated signer runtime already exists; automated upgrade is not yet available.");
 		if (Stdlib.GetLastError() != Errno.ENOENT)
@@ -766,7 +766,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			if (type == FilePermissions.S_IFDIR)
 			{
 				ValidateEntry(path, stat, isDirectory: true, allowSticky: false);
-				string child = Path.Combine(destination, Path.GetFileName(path));
+				string child = Path.Join(destination, Path.GetFileName(path));
 				Directory.CreateDirectory(child, DirectoryMode);
 				File.SetUnixFileMode(child, DirectoryMode);
 				CopyCodeTree(path, child);
@@ -775,7 +775,7 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			{
 				ValidateEntry(path, stat, isDirectory: false, allowSticky: false);
 				if (IsRuntimeFile(Path.GetFileName(path)))
-					CopyFile(path, Path.Combine(destination, Path.GetFileName(path)), stat);
+					CopyFile(path, Path.Join(destination, Path.GetFileName(path)), stat);
 			}
 			else
 			{

@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Runtime.Versioning;
 using FuseCP.Providers.OS;
@@ -50,9 +51,11 @@ public static class LinuxEnterpriseCertificateSignerService
 				string result = Run("show", "--property=LoadState", "--property=ActiveState", unit);
 				string loadState = null;
 				string activeState = null;
-				foreach (string line in result.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+				foreach (string value in result.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+					.Select(line => line.TrimEnd('\r'))
+					.Where(property => property.StartsWith("LoadState=", StringComparison.Ordinal) ||
+						property.StartsWith("ActiveState=", StringComparison.Ordinal)))
 				{
-					string value = line.TrimEnd('\r');
 					if (value.StartsWith("LoadState=", StringComparison.Ordinal))
 						loadState = value.Substring("LoadState=".Length);
 					else if (value.StartsWith("ActiveState=", StringComparison.Ordinal))
@@ -135,7 +138,7 @@ public static class LinuxEnterpriseCertificateSignerService
 	}
 
 	public static string UnitPath(string unitDirectory = UnitDirectory) =>
-		Path.Combine(unitDirectory, ServiceId + ".service");
+		Path.Join(unitDirectory, ServiceId + ".service");
 
 	public static void Install(
 		string enterpriseAssembly,
@@ -182,7 +185,7 @@ public static class LinuxEnterpriseCertificateSignerService
 	}
 
 	public static string RecoveryUnitPath(string unitDirectory = UnitDirectory) =>
-		Path.Combine(unitDirectory, RecoveryServiceId + ".service");
+		Path.Join(unitDirectory, RecoveryServiceId + ".service");
 
 	public static void ValidateRecoveryInstallation(string unitDirectory = UnitDirectory, string recoveryCommand = RecoveryCommand)
 	{
@@ -403,7 +406,7 @@ public static class LinuxEnterpriseCertificateSignerService
 		ValidateManagedFile(fullPath, "overwrite");
 		Directory.CreateDirectory(directory);
 
-		string temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+		string temporaryPath = Path.Join(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
 		try
 		{
 			File.WriteAllText(temporaryPath, content.Replace("\r\n", "\n", StringComparison.Ordinal));

@@ -253,7 +253,7 @@ public static class LinuxServerSetup
 			},
 			ServerCertificate = certificateBytes == null ? null : new
 			{
-				File = Path.Combine(directory, "server.pfx"),
+				File = Path.Join(directory, "server.pfx"),
 				Password = certificatePassword
 			}
 		};
@@ -263,11 +263,11 @@ public static class LinuxServerSetup
 			LinuxServerFileSecurity.CreateConfigurationDirectory(directory);
 			if (certificateBytes != null)
 			{
-				WritePrivateFile(Path.Combine(directory, "server.pfx"), certificateBytes);
-				WritePrivateFile(Path.Combine(directory, "server.crt"), publicCertificate);
+				WritePrivateFile(Path.Join(directory, "server.pfx"), certificateBytes);
+				WritePrivateFile(Path.Join(directory, "server.crt"), publicCertificate);
 			}
-			WritePrivateFile(Path.Combine(directory, "appsettings.hardened.json"), Encoding.UTF8.GetBytes("{}\n"));
-			WritePrivateFile(Path.Combine(directory, "appsettings.json"),
+			WritePrivateFile(Path.Join(directory, "appsettings.hardened.json"), Encoding.UTF8.GetBytes("{}\n"));
+			WritePrivateFile(Path.Join(directory, "appsettings.json"),
 				Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(settings, Formatting.Indented)));
 			LinuxServerFileSecurity.ValidateConfigurationDirectory(directory);
 		}

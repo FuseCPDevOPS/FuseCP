@@ -95,7 +95,7 @@ public static partial class LinuxCertificateSignerSetup
 		{
 			try
 			{
-				string candidate = Path.Combine(directory.Trim(), "dotnet");
+				string candidate = Path.Join(directory.Trim(), "dotnet");
 				if (File.Exists(candidate))
 					return candidate;
 			}
