@@ -2723,7 +2723,7 @@ permission to enable managed Linux certificates.
   --property=ActiveState --value`); a command failure or a unit that does not
   become active is reported as a warning with a `journalctl -u <unit> -n 50`
   hint and never as a false "started" (beta.17 lesson, mirroring the
-  provision-enterprise.sh polling pattern). Failures are caught individually
+  provision-core.sh polling pattern). Failures are caught individually
   with the remaining manual commands and there is no rollback; a failed
   Enterprise restart does not block the signer start attempt. Declining prints
   the manual restart/enable commands so the console outcome is unambiguous.

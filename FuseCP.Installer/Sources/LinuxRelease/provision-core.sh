@@ -16,8 +16,8 @@
 # is preserved: a local PostgreSQL database reached over the peer-auth socket.
 #
 # Usage:
-#   provision-enterprise.sh configure [fresh|upgrade]
-#   provision-enterprise.sh remove
+#   provision-core.sh configure [fresh|upgrade]
+#   provision-core.sh remove
 #
 # "fresh"   - first install: enable and start the service.
 # "upgrade" - package update: a running service is left untouched so an active

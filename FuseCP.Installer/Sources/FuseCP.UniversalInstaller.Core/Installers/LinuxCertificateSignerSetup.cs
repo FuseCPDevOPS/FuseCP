@@ -28,7 +28,7 @@ namespace FuseCP.UniversalInstaller;
 [SupportedOSPlatform("linux")]
 public static partial class LinuxCertificateSignerSetup
 {
-	// Conventional standalone Enterprise publish directory (build-enterprise-package.sh).
+	// Conventional standalone Enterprise publish directory (build-core-package.sh).
 	private const string LocalEnterpriseDirectory = "/usr/lib/fusecp/core/bin_dotnet";
 	private const string AuthorityDirectory = "/etc/fusecp/certificate-authority";
 	private const string SignerConfiguration = "/etc/fusecp/certificate-signer.conf";

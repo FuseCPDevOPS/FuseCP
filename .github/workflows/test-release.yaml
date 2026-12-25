@@ -432,5 +432,5 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        bash FuseCP.Installer/Sources/LinuxRelease/build-server-packages.sh \
+        bash FuseCP.Installer/Sources/LinuxRelease/build-agent-packages.sh \
           2.0.0-beta.1 "$RUNNER_TEMP/fusecp-packages"

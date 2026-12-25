@@ -88,8 +88,8 @@ The **Build** workflow (`deploy-release.yaml`) can also be run manually with
 as a separate Actions artifact. It includes SHA-256 checksums and a warning;
 these are not published release assets and are intended only for disposable
 test machines. The Linux build recipes are centralized in
-`FuseCP.Installer/Sources/LinuxRelease/` scripts (`build-server-packages.sh`,
-`build-enterprise-package.sh`, and `build-portal-package.sh`) that the Build, Test, and Publish workflows all
+`FuseCP.Installer/Sources/LinuxRelease/` scripts (`build-agent-packages.sh`,
+`build-core-package.sh`, and `build-portal-package.sh`) that the Build, Test, and Publish workflows all
 invoke, so a recipe change is made once. The legacy `FuseCP.InstallPackages`
 (`InstallPackages.proj`, WSL-based) Debian/RPM packages are no longer built by
 CI; produce them only with a local `deploy-release.bat` run.
@@ -121,7 +121,7 @@ signer right after provisioning succeeds; the unattended opt-in path still
 enables and starts nothing, leaving the signer unit disabled and stopped.
 
 The Linux Enterprise deb/rpm packages are self-provisioning from their package
-hooks: `postinst` runs the bundled `LinuxRelease/provision-enterprise.sh`
+hooks: `postinst` runs the bundled `LinuxRelease/provision-core.sh`
 (`configure fresh` on a first install, `configure upgrade` otherwise) and `prerm`
 runs `remove`. On a fresh deb install `postinst` first asks the administrator via
 debconf which database engine to use (local PostgreSQL, remote PostgreSQL, MySQL,
@@ -765,7 +765,7 @@ The workflow produces Windows x64 full packages and an installer archive, not
 an MSI. For prereleases, a separate Ubuntu job builds experimental Linux
 Enterprise, Portal, and Server component packages for publication alongside the
 platform-aware manifest, using the same shared `LinuxRelease/` scripts
-(`build-enterprise-package.sh`, `build-portal-package.sh`, `build-server-packages.sh`)
+(`build-core-package.sh`, `build-portal-package.sh`, `build-agent-packages.sh`)
 that the Build and Test workflows invoke. Each component package is
 self-provisioning and installs independently of the others. Stable releases remain Windows-only.
 Linux assets are not production-certified. The workflow does not build the unpublished WebDAV

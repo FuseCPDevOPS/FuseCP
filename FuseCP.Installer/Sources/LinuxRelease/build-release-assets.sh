@@ -23,12 +23,12 @@ fi
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/fusecp-linux-release-build.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-bash "$script_dir/build-server-packages.sh" "$version" "$work/server-packages"
-bash "$script_dir/build-enterprise-package.sh" "$version" "$work/enterprise-packages"
+bash "$script_dir/build-agent-packages.sh" "$version" "$work/agent-packages"
+bash "$script_dir/build-core-package.sh" "$version" "$work/core-packages"
 bash "$script_dir/build-portal-package.sh" "$version" "$work/portal-packages"
 
 python3 - "$version" "$output/linux-release.json" \
-    "$work/server-packages" "$work/enterprise-packages" "$work/portal-packages" <<'PY'
+    "$work/agent-packages" "$work/core-packages" "$work/portal-packages" <<'PY'
 import glob
 import hashlib
 import json
@@ -87,10 +87,10 @@ PY
 while IFS= read -r filename; do
     case "$filename" in
         fusecp-agent_*)
-            cp "$work/server-packages/$filename" "$output/$filename"
+            cp "$work/agent-packages/$filename" "$output/$filename"
             ;;
         fusecp-core_*)
-            cp "$work/enterprise-packages/$filename" "$output/$filename"
+            cp "$work/core-packages/$filename" "$output/$filename"
             ;;
         fusecp-portal_*)
             cp "$work/portal-packages/$filename" "$output/$filename"

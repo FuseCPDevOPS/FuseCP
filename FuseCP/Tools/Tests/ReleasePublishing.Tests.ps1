@@ -57,24 +57,24 @@ try {
     $linuxBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-release-assets.sh') -Raw
     $linuxPortalPackageBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-portal-package.sh') -Raw
     $webPortalProject = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.WebPortal\FuseCP.WebPortal.csproj') -Raw
-    $linuxServerBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-server-packages.sh') -Raw
+    $linuxServerBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-agent-packages.sh') -Raw
     Assert-True ($installerWeavers -match '<PortableCostura[^>]*LoadAtModuleInit="true"') 'Installer embedded dependencies must be resolvable before Main is JIT-compiled.'
-    Assert-True ($linuxPortalPackageBuilder.Contains('ErrorOnDuplicatePublishOutputFiles=false')) 'Linux Portal package publish must tolerate the replaced Enterprise Web.config.'
+    Assert-True ($linuxPortalPackageBuilder.Contains('ErrorOnDuplicatePublishOutputFiles=false')) 'Linux Portal package publish must tolerate the replaced Core Web.config.'
     Assert-True ($linuxPortalPackageBuilder.Contains('BuildProjectReferences=false')) 'Linux Portal modules must reuse the already-published Portal build.'
     Assert-True (!$linuxPortalPackageBuilder.Contains('bin/wwwroot')) 'Linux Portal package publish must not stage build outputs into the repository; stale files under bin are picked up by the Portal content globs and break later publishes.'
     Assert-True ($webPortalProject.Contains('<Content Remove="bin\**\*.*"')) 'Portal publish content must exclude bin so stale build outputs cannot leak into publish output.'
     Assert-True ($webPortalProject.Contains('<Content Remove="obj\**\*.*"')) 'Portal publish content must exclude obj so stale build outputs cannot leak into publish output.'
-    Assert-True ($linuxServerBuilder.Contains('test-live-certificate.sh')) 'Linux Server package build must exercise the live-certificate guard.'
-    Assert-True ($linuxServerBuilder.Contains('build-packages.sh')) 'Linux Server package build must produce the Debian and RPM packages.'
-    Assert-True ($linuxBuilder.Contains('build-server-packages.sh') -and
-        $linuxBuilder.Contains('build-enterprise-package.sh') -and
-        $linuxBuilder.Contains('build-portal-package.sh')) 'Linux release builder must produce the Server, Enterprise, and Portal packages.'
+    Assert-True ($linuxServerBuilder.Contains('test-live-certificate.sh')) 'Linux Agent package build must exercise the live-certificate guard.'
+    Assert-True ($linuxServerBuilder.Contains('build-packages.sh')) 'Linux Agent package build must produce the Debian and RPM packages.'
+    Assert-True ($linuxBuilder.Contains('build-agent-packages.sh') -and
+        $linuxBuilder.Contains('build-core-package.sh') -and
+        $linuxBuilder.Contains('build-portal-package.sh')) 'Linux release builder must produce the Agent, Core, and Portal packages.'
     Assert-True (!$linuxBuilder.Contains('build-embedded-portal.sh') -and
         !$linuxBuilder.Contains('build-installer-package.sh') -and
         !$linuxBuilder.Contains('Embedded-Portal-Offline')) 'Linux release builder must not reference retired installer or embedded bundle artifacts.'
     foreach ($workflowName in @('deploy-release.yaml', 'test-release.yaml')) {
         $linuxWorkflow = Get-Content -LiteralPath (Join-Path $repository ".github\workflows\$workflowName") -Raw
-        Assert-True ($linuxWorkflow.Contains('build-server-packages.sh')) "$workflowName must build the Linux Server packages through the shared script."
+        Assert-True ($linuxWorkflow.Contains('build-agent-packages.sh')) "$workflowName must build the Linux Agent packages through the shared script."
         Assert-True (!$linuxWorkflow.Contains('BuildLinuxInstallPackages: "true"')) "$workflowName must not build the legacy Linux install packages."
     }
     $deployWorkflow = Get-Content -LiteralPath (Join-Path $repository '.github\workflows\deploy-release.yaml') -Raw
@@ -104,8 +104,8 @@ try {
     foreach ($packageCode in @('core-deb', 'core-rpm', 'portal-deb', 'portal-rpm')) {
         Assert-True ($workflow.Contains("Code = '$packageCode'")) "Prerelease notes must select the $packageCode package from the release manifest."
     }
-    Assert-True ($workflow.Contains('Linux Server for Debian/Ubuntu (.deb, amd64)')) 'Prerelease notes must label the Debian package for its target distributions and architecture.'
-    Assert-True ($workflow.Contains('Linux Server for RPM-based systems (.rpm, x86_64)')) 'Prerelease notes must label the RPM package for its target architecture.'
+    Assert-True ($workflow.Contains('Linux Agent for Debian/Ubuntu (.deb, amd64)')) 'Prerelease notes must label the Debian package for its target distributions and architecture.'
+    Assert-True ($workflow.Contains('Linux Agent for RPM-based systems (.rpm, x86_64)')) 'Prerelease notes must label the RPM package for its target architecture.'
     foreach ($packageLabel in @(
         'Linux Core for Debian/Ubuntu (.deb, amd64)',
         'Linux Core for RPM-based systems (.rpm, x86_64)',
@@ -321,11 +321,11 @@ function git {
 
     $portalSource = Join-Path $fixtureRoot 'PortalSource'
     $portalFixture = Join-Path $fixtureRoot 'Portal'
-    $enterpriseFixture = Join-Path $fixtureRoot 'Enterprise'
+    $coreFixture = Join-Path $fixtureRoot 'Enterprise'
     $setupFixture = Join-Path $fixtureRoot 'Setup'
     foreach ($path in @(
         (Join-Path $portalSource 'bin'),
-        (Join-Path $enterpriseFixture 'bin'),
+        (Join-Path $coreFixture 'bin'),
         $setupFixture
     )) {
         New-Item -ItemType Directory -Path $path -Force | Out-Null
@@ -351,17 +351,17 @@ function git {
     Assert-True ($web.authentication.mode -ceq 'Forms' -and $web.authentication.forms.name -ceq '.FuseCPPORTALAUTHASPX') 'Portal build must enable Forms authentication with the existing cookie name.'
     Assert-True ($web.siteMap.defaultProvider -ceq 'FuseCPSiteMapProvider' -and @($web.siteMap.providers.add | Where-Object { $_.name -ceq 'FuseCPSiteMapProvider' -and $_.type -ceq 'FuseCP.WebPortal.FuseCPSiteMapProvider, FuseCP.WebPortal' }).Count -eq 1) 'Portal build must configure the custom sitemap provider.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $portalFixture 'Global.asax') -Raw) -match 'Inherits="FuseCP\.WebPortal\.Global"') 'Portal build must preserve the application lifecycle declaration.'
-    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.Core.dll') -Value 'enterprise' -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\FuseCP.Core.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'bin\appsettings.json') -Value '{}' -Encoding utf8NoBOM
-    Copy-Item -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.Core\Core.Web.config') -Destination (Join-Path $enterpriseFixture 'bin\Web.config')
-    Set-Content -LiteralPath (Join-Path $enterpriseFixture 'Web.config') -Value '<configuration />' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $coreFixture 'bin\FuseCP.Core.dll') -Value 'enterprise' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $coreFixture 'bin\FuseCP.Core.runtimeconfig.json') -Value '{"runtimeOptions":{"tfm":"net10.0"}}' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $coreFixture 'bin\appsettings.json') -Value '{}' -Encoding utf8NoBOM
+    Copy-Item -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.Core\Core.Web.config') -Destination (Join-Path $coreFixture 'bin\Web.config')
+    Set-Content -LiteralPath (Join-Path $coreFixture 'Web.config') -Value '<configuration />' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $setupFixture 'Setup2.dll') -Value 'setup' -Encoding utf8NoBOM
 
     $sevenZip = Join-Path $repository 'tools\7-Zip\7z.exe'
     foreach ($source in @(
         @{ Root = $portalFixture; Archive = (Join-Path $directory 'FuseCP-Portal.7z') },
-        @{ Root = $enterpriseFixture; Archive = (Join-Path $directory 'FuseCP-Core.7z') },
+        @{ Root = $coreFixture; Archive = (Join-Path $directory 'FuseCP-Core.7z') },
         @{ Root = $setupFixture; Archive = (Join-Path $directory 'Setup2.dll.7z') }
     )) {
         & $sevenZip a -t7z -mx=1 -bd -r $source.Archive (Join-Path $source.Root '*')

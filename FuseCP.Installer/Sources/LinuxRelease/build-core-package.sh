@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-    echo "Usage: build-enterprise-package.sh VERSION OUTPUT_DIR" >&2
+    echo "Usage: build-core-package.sh VERSION OUTPUT_DIR" >&2
     exit 2
 fi
 
@@ -129,7 +129,7 @@ for sql_type in postgresql mysql sqlserver sqlite; do
     cmp -s "$sql_src" "$sql_mig" || { echo "install.$sql_type.sql copies differ; regenerate the migration script." >&2; exit 1; }
     install -m 644 "$sql_src" "$payload/usr/lib/fusecp/core/install.$sql_type.sql"
 done
-install -m 755 "$script_dir/provision-enterprise.sh" "$payload/usr/lib/fusecp/core/provision-enterprise.sh"
+install -m 755 "$script_dir/provision-core.sh" "$payload/usr/lib/fusecp/core/provision-core.sh"
 
 cat > "$payload/usr/lib/systemd/system/fusecp-core.service" <<'EOF'
 [Unit]
@@ -202,7 +202,7 @@ previous=${2:-}
 
 # On a first install, ask the administrator which database engine to use and
 # how to reach it. The answers are stored in /etc/fusecp/enterprise-db.conf and
-# consumed by provision-enterprise.sh. Non-interactive installs (or systems
+# consumed by provision-core.sh. Non-interactive installs (or systems
 # without debconf) fall back to the local PostgreSQL defaults.
 configure_database() {
     conf=/etc/fusecp/enterprise-db.conf
@@ -261,9 +261,9 @@ case "$action" in
         # $previous is the previously installed version; empty on a first install.
         if [ -z "$previous" ]; then
             configure_database
-            /usr/lib/fusecp/core/provision-enterprise.sh configure fresh
+            /usr/lib/fusecp/core/provision-core.sh configure fresh
         else
-            /usr/lib/fusecp/core/provision-enterprise.sh configure upgrade
+            /usr/lib/fusecp/core/provision-core.sh configure upgrade
         fi
         ;;
     abort-upgrade|abort-install|disappear)
@@ -284,7 +284,7 @@ case "$1" in
     remove)
         # Best effort: stop and disable the service so removed files are not
         # kept in use. The database, role, account, and drop-ins are kept.
-        /usr/lib/fusecp/core/provision-enterprise.sh remove || true
+        /usr/lib/fusecp/core/provision-core.sh remove || true
         ;;
     *)
         ;;
@@ -377,7 +377,7 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 %dir /usr/lib/fusecp
 %dir /usr/lib/fusecp/core
 /usr/lib/fusecp/core/bin_dotnet
-/usr/lib/fusecp/core/provision-enterprise.sh
+/usr/lib/fusecp/core/provision-core.sh
 /usr/lib/fusecp/core/install.postgresql.sql
 /usr/lib/fusecp/core/install.mysql.sql
 /usr/lib/fusecp/core/install.sqlserver.sql
@@ -389,14 +389,14 @@ cp -a "%{_fusecp_payload}/." "%{buildroot}/"
 
 %post
 if [ "\$1" = "1" ]; then
-    /usr/lib/fusecp/core/provision-enterprise.sh configure fresh
+    /usr/lib/fusecp/core/provision-core.sh configure fresh
 else
-    /usr/lib/fusecp/core/provision-enterprise.sh configure upgrade
+    /usr/lib/fusecp/core/provision-core.sh configure upgrade
 fi
 
 %preun
 if [ "\$1" = "0" ]; then
-    /usr/lib/fusecp/core/provision-enterprise.sh remove
+    /usr/lib/fusecp/core/provision-core.sh remove
 fi
 EOF
 

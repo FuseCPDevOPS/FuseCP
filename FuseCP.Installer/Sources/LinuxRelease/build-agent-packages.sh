@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== build-server-packages.sh STARTED ==="
+echo "=== build-agent-packages.sh STARTED ==="
 echo "Arguments: $# ($*)"
 
 if [ "$#" -ne 2 ]; then
-    echo "Usage: build-server-packages.sh VERSION PACKAGES_DIR" >&2
+    echo "Usage: build-agent-packages.sh VERSION PACKAGES_DIR" >&2
     exit 2
 fi
 
