@@ -317,7 +317,6 @@ FuseCP/                         Build, deploy, and tooling scripts
   Tools/                        PowerShell dev and CI tooling scripts
   Bin/                          Shared compiled output
 FuseCP.Installer/               Universal installer sources and packaging
-FuseCP.WebSite/                 Standalone website package
 Languages/                      Localization resource files
 tools/                          Third-party build tools (7-Zip, WebDeploy, etc.)
 artifacts/                      Local build and session artifacts (gitignored)

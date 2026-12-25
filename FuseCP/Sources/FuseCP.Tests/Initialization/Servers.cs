@@ -39,7 +39,6 @@ public enum Component
 	EnterpriseServer = 1,
 	Portal = 2,
 	WebDavPortal = 3,
-	Installer = 4,
 }
 
 public enum Framework

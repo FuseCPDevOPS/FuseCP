@@ -7,7 +7,6 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		..\..\FuseCP\build.xml = ..\..\FuseCP\build.xml
 		FuseCP.UniversalInstaller\bin\Debug\net8.0\installer.settings.json = FuseCP.UniversalInstaller\bin\Debug\net8.0\installer.settings.json
 		..\..\LICENSE.txt = ..\..\LICENSE.txt
-		..\..\FuseCP.WebSite\Sources\FuseCP.WebSite\Data\ProductReleasesFeed.xml = ..\..\FuseCP.WebSite\Sources\FuseCP.WebSite\Data\ProductReleasesFeed.xml
 		README.md = README.md
 		Release.json = Release.json
 		VersionInfo.cs = VersionInfo.cs

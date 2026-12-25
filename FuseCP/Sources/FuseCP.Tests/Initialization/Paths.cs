@@ -50,7 +50,6 @@ namespace FuseCP.Tests
 		public static string Server => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\{App}.Agent"));
 		public static string Portal => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\{App}.WebPortal"));
 		public static string WebDavPortal => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\{App}.WebDavPortal"));
-		public static string Installer => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\..\..\{App}.WebSite\Sources\{App}.WebSite\Sources\"));
 
 		// Maps the test Component enum onto the renamed host project/assembly names
 		// (FuseCP.Core / FuseCP.Agent); the enum member names are kept for stability.
@@ -79,8 +78,6 @@ namespace FuseCP.Tests
 					return Portal;
 				case Component.WebDavPortal:
 					return WebDavPortal;
-				case Component.Installer:
-					return Installer;
 				default:
 					throw new ArgumentOutOfRangeException(nameof(server), server, null);
 			}
