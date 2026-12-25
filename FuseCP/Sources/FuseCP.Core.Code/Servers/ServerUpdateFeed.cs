@@ -313,7 +313,6 @@ namespace FuseCP.Core
 					string.Equals(element.code, ComponentCode, StringComparison.OrdinalIgnoreCase) &&
 					SupportsAnyServerPlatform(element.platforms)))
 			{
-
 				var useUpdate = !string.IsNullOrWhiteSpace(element.updateFile) &&
 					Sha256Regex.IsMatch(element.updateSha256 ?? string.Empty);
 				var file = useUpdate ? element.updateFile : element.fullFile;
