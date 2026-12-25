@@ -35,14 +35,14 @@ namespace FuseCP.WebDav.Core.Config.Entities
         public bool IsEnabled {
             get
             {
-                return GetWebdavSystemSettigns().GetValueOrDefault(Core.SystemSettings.WEBDAV_OWA_ENABLED_KEY, false);
+                return GetWebdavSystemSettigns().GetValueOrDefault(FuseCP.Core.SystemSettings.WEBDAV_OWA_ENABLED_KEY, false);
             }
         }
         public string Url
         {
             get
             {
-                return GetWebdavSystemSettigns().GetValueOrDefault(Core.SystemSettings.WEBDAV_OWA_URL, string.Empty);
+                return GetWebdavSystemSettigns().GetValueOrDefault(FuseCP.Core.SystemSettings.WEBDAV_OWA_URL, string.Empty);
             }
         }
 
