@@ -184,8 +184,7 @@ namespace FuseCP.Agent
 			}
 
 			bool listening = false;
-			bool legacyListening = false;
-			Socket legacyListener = null;
+			string legacyBoundPath = null;
 			try
 			{
 				using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -194,30 +193,39 @@ namespace FuseCP.Agent
 				listener.Listen(8);
 				listening = true;
 
+				Socket legacyCandidate = null;
 				if (legacySocketPath != null)
 				{
 					try
 					{
-						legacyListener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-						legacyListener.Bind(new UnixDomainSocketEndPoint(legacySocketPath));
+						legacyCandidate = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+						legacyCandidate.Bind(new UnixDomainSocketEndPoint(legacySocketPath));
 						File.SetUnixFileMode(legacySocketPath, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite);
-						legacyListener.Listen(8);
-						legacyListening = true;
+						legacyCandidate.Listen(8);
 					}
 					catch (Exception ex) when (!IsFatal(ex))
 					{
 						logger.LogWarning(ex, "Unable to bind the legacy activation socket '{Path}'; continuing with the renamed socket only.", legacySocketPath);
-						legacyListener?.Dispose();
-						legacyListener = null;
-						legacyListening = false;
-						legacySocketPath = null;
+						legacyCandidate?.Dispose();
+						legacyCandidate = null;
 					}
+					if (legacyCandidate != null)
+						legacyBoundPath = legacySocketPath;
 				}
 
 				var loops = new List<Task> { AcceptLoopAsync(listener, socketPath, stoppingToken) };
-				if (legacyListening)
-					loops.Add(AcceptLoopAsync(legacyListener, legacySocketPath, stoppingToken));
-				await Task.WhenAll(loops);
+				if (legacyCandidate != null)
+				{
+					loops.Add(AcceptLoopAsync(legacyCandidate, legacySocketPath, stoppingToken));
+					using (legacyCandidate)
+					{
+						await Task.WhenAll(loops);
+					}
+				}
+				else
+				{
+					await Task.WhenAll(loops);
+				}
 			}
 			catch (OperationCanceledException) when (listening && stoppingToken.IsCancellationRequested)
 			{
@@ -225,11 +233,8 @@ namespace FuseCP.Agent
 			}
 			finally
 			{
-				if (legacyListening)
-				{
-					legacyListener.Dispose();
-					File.Delete(legacySocketPath);
-				}
+				if (legacyBoundPath != null)
+					File.Delete(legacyBoundPath);
 				if (listening)
 					File.Delete(socketPath);
 			}

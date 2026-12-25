@@ -16,6 +16,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace FuseCP.Agent.Code
@@ -67,7 +68,7 @@ namespace FuseCP.Agent.Code
 				if (process == null) return null;
 				if (!process.WaitForExit(15000))
 				{
-					try { process.Kill(true); } catch { /* best effort */ }
+					try { process.Kill(true); } catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) { /* best effort */ }
 					return null;
 				}
 
@@ -112,18 +113,17 @@ namespace FuseCP.Agent.Code
 				return null;
 
 			var directory = Path.GetFullPath(installDirectory);
-			foreach (var candidate in GetProbePaths(directory))
-			{
-				var owner = probe.GetOwner(candidate);
-				if (!string.IsNullOrWhiteSpace(owner))
-					return RefusalMessage + $" (owned by package '{owner}')";
-			}
+			var owned = GetProbePaths(directory)
+				.Select(candidate => (Candidate: candidate, Owner: probe.GetOwner(candidate)))
+				.FirstOrDefault(entry => !string.IsNullOrWhiteSpace(entry.Owner));
+			if (owned.Owner != null)
+				return RefusalMessage + $" (owned by package '{owned.Owner}')";
 			return null;
 		}
 
 		private static System.Collections.Generic.IEnumerable<string> GetProbePaths(string installDirectory)
 		{
-			yield return Path.Combine(installDirectory, "FuseCP.Agent.dll");
+			yield return Path.Join(installDirectory, "FuseCP.Agent.dll");
 			yield return "/usr/bin/fusecp-agent-setup";
 			yield return "/usr/lib/systemd/system/fusecp-agent.service";
 		}

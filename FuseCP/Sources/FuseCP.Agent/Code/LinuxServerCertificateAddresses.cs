@@ -46,17 +46,11 @@ namespace FuseCP.Agent
 			if (!System.OperatingSystem.IsLinux())
 				throw new PlatformNotSupportedException("Linux address discovery requires Linux.");
 
-			var interfaces = new HashSet<uint>();
-			foreach (NetworkInterface network in NetworkInterface.GetAllNetworkInterfaces().Where(network =>
-				network.OperationalStatus == OperationalStatus.Up &&
-				network.NetworkInterfaceType != NetworkInterfaceType.Loopback))
-			{
-				IPInterfaceProperties properties = network.GetIPProperties();
-				IPv4InterfaceProperties ipv4 = properties.GetIPv4Properties();
-				IPv6InterfaceProperties ipv6 = properties.GetIPv6Properties();
-				if (ipv4 != null && ipv4.Index > 0) interfaces.Add((uint)ipv4.Index);
-				if (ipv6 != null && ipv6.Index > 0) interfaces.Add((uint)ipv6.Index);
-			}
+			var interfaces = new HashSet<uint>(NetworkInterface.GetAllNetworkInterfaces()
+				.Where(network =>
+					network.OperationalStatus == OperationalStatus.Up &&
+					network.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+				.SelectMany(GetInterfaceAddressIndexes));
 
 			int socket = Socket(AfNetlink, SockRaw | SockCloexec, NetlinkRoute);
 			if (socket < 0) throw NativeError("open the address discovery socket");
@@ -102,6 +96,15 @@ namespace FuseCP.Agent
 				if (Close(socket) != 0)
 					throw NativeError("close the address discovery socket");
 			}
+		}
+
+		private static IEnumerable<uint> GetInterfaceAddressIndexes(NetworkInterface network)
+		{
+			IPInterfaceProperties properties = network.GetIPProperties();
+			IPv4InterfaceProperties ipv4 = properties.GetIPv4Properties();
+			IPv6InterfaceProperties ipv6 = properties.GetIPv6Properties();
+			if (ipv4 != null && ipv4.Index > 0) yield return (uint)ipv4.Index;
+			if (ipv6 != null && ipv6.Index > 0) yield return (uint)ipv6.Index;
 		}
 
 		internal static bool ParseDatagram(ReadOnlySpan<byte> data, ISet<uint> interfaces, List<string> addresses)

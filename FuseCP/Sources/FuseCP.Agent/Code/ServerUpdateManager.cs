@@ -104,7 +104,7 @@ namespace FuseCP.Agent.Code
 				try
 				{
 					Directory.CreateDirectory(candidate);
-					var probe = Path.Combine(candidate, ".write-probe");
+					var probe = Path.Join(candidate, ".write-probe");
 					File.WriteAllText(probe, DateTime.UtcNow.ToString("O"));
 					File.Delete(probe);
 					resolvedStagingRoot = candidate;
@@ -128,25 +128,25 @@ namespace FuseCP.Agent.Code
 			{
 				var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 				if (!string.IsNullOrEmpty(programData))
-					yield return Path.Combine(programData, "FuseCP", "ServerUpdates");
+					yield return Path.Join(programData, "FuseCP", "ServerUpdates");
 			}
 			else if (System.OperatingSystem.IsLinux())
 			{
 				yield return "/var/lib/fusecp/updates";
 			}
 
-			yield return Path.Combine(GetInstallDirectory(), ".fusecp-updates");
+			yield return Path.Join(GetInstallDirectory(), ".fusecp-updates");
 		}
 
-		internal static string GetPendingFilePath() => Path.Combine(ResolveStagingRoot(), "pending.json");
-		internal static string GetResultFilePath() => Path.Combine(ResolveStagingRoot(), "result.json");
-		public static string GetHelperLogPath() => Path.Combine(ResolveStagingRoot(), "helper.log");
+		internal static string GetPendingFilePath() => Path.Join(ResolveStagingRoot(), "pending.json");
+		internal static string GetResultFilePath() => Path.Join(ResolveStagingRoot(), "result.json");
+		public static string GetHelperLogPath() => Path.Join(ResolveStagingRoot(), "helper.log");
 
-		private static string GetDownloadsDirectory() => Path.Combine(ResolveStagingRoot(), "downloads");
-		private static string GetStagedDirectory(string version) => Path.Combine(ResolveStagingRoot(), "staged", version);
-		private static string GetPreviousDirectory() => Path.Combine(ResolveStagingRoot(), "previous");
+		private static string GetDownloadsDirectory() => Path.Join(ResolveStagingRoot(), "downloads");
+		private static string GetStagedDirectory(string version) => Path.Join(ResolveStagingRoot(), "staged", version);
+		private static string GetPreviousDirectory() => Path.Join(ResolveStagingRoot(), "previous");
 		private static string GetWorkDirectory() => ResolveStagingRoot();
-		private static string GetHelperDirectory() => Path.Combine(ResolveStagingRoot(), "helper");
+		private static string GetHelperDirectory() => Path.Join(ResolveStagingRoot(), "helper");
 
 		internal static string GetMainAssemblyPath()
 		{
@@ -155,11 +155,11 @@ namespace FuseCP.Agent.Code
 				var installDirectory = GetInstallDirectory();
 				foreach (var subDirectory in new[] { string.Empty, "bin_dotnet", "bin" })
 				{
-					var candidate = Path.Combine(installDirectory, subDirectory, "FuseCP.Agent.dll");
+					var candidate = Path.Join(installDirectory, subDirectory, "FuseCP.Agent.dll");
 					if (File.Exists(candidate)) return candidate;
 				}
 			}
-			return Path.Combine(AppContext.BaseDirectory, "FuseCP.Agent.dll");
+			return Path.Join(AppContext.BaseDirectory, "FuseCP.Agent.dll");
 		}
 
 		#endregion
@@ -239,7 +239,7 @@ namespace FuseCP.Agent.Code
 
 				CleanupStaleStaging(stagingRoot);
 
-				var archivePath = Path.Combine(GetDownloadsDirectory(), "FuseCP-Server-" + Guid.NewGuid().ToString("N") + ".zip");
+				var archivePath = Path.Join(GetDownloadsDirectory(), "FuseCP-Server-" + Guid.NewGuid().ToString("N") + ".zip");
 				try
 				{
 					ServerUpdateTransfer.DownloadVerifiedAsync(url, archivePath, sha256).GetAwaiter().GetResult();
@@ -348,7 +348,7 @@ namespace FuseCP.Agent.Code
 				CleanupStaleStaging(ResolveStagingRoot());
 				DisposePushSession();
 
-				var archivePath = Path.Combine(GetDownloadsDirectory(), "FuseCP-Server-pushed-" + Guid.NewGuid().ToString("N") + ".zip");
+				var archivePath = Path.Join(GetDownloadsDirectory(), "FuseCP-Server-pushed-" + Guid.NewGuid().ToString("N") + ".zip");
 				Directory.CreateDirectory(Path.GetDirectoryName(archivePath));
 				FileStream stream;
 				try
@@ -555,7 +555,7 @@ namespace FuseCP.Agent.Code
 			var session = pushSession;
 			pushSession = null;
 			if (session == null) return;
-			try { session.Stream?.Dispose(); } catch { /* best effort */ }
+			try { session.Stream?.Dispose(); } catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) { /* best effort */ }
 			TryDeleteFile(session.ArchivePath);
 		}
 
@@ -637,7 +637,7 @@ namespace FuseCP.Agent.Code
 
 			if (System.OperatingSystem.IsWindows())
 			{
-				var scriptPath = Path.Combine(helperDirectory, ServerUpdateHelperScripts.WindowsScriptFileName);
+				var scriptPath = Path.Join(helperDirectory, ServerUpdateHelperScripts.WindowsScriptFileName);
 				File.WriteAllText(scriptPath, ServerUpdateHelperScripts.GetWindowsScript());
 
 				var hostingMode = FuseCP.Web.Services.StartupCore.IsIIS ? "iis" : "service";
@@ -681,7 +681,7 @@ namespace FuseCP.Agent.Code
 			}
 			else
 			{
-				var scriptPath = Path.Combine(helperDirectory, ServerUpdateHelperScripts.LinuxScriptFileName);
+				var scriptPath = Path.Join(helperDirectory, ServerUpdateHelperScripts.LinuxScriptFileName);
 				File.WriteAllText(scriptPath, ServerUpdateHelperScripts.GetLinuxScript());
 				try
 				{
@@ -798,20 +798,20 @@ namespace FuseCP.Agent.Code
 		{
 			try
 			{
-				var stagedRoot = Path.Combine(stagingRoot, "staged");
+				var stagedRoot = Path.Join(stagingRoot, "staged");
 				if (Directory.Exists(stagedRoot))
 					foreach (var directory in Directory.EnumerateDirectories(stagedRoot))
 						TryDeleteDirectory(directory);
 
-				var downloads = Path.Combine(stagingRoot, "downloads");
+				var downloads = Path.Join(stagingRoot, "downloads");
 				if (Directory.Exists(downloads))
-					foreach (var file in Directory.EnumerateFiles(downloads))
+					foreach (var file in Directory.EnumerateFiles(downloads)
+						.Where(candidate => !string.Equals(candidate, keepArchive, StringComparison.OrdinalIgnoreCase)))
 					{
-						if (string.Equals(file, keepArchive, StringComparison.OrdinalIgnoreCase)) continue;
 						TryDeleteFile(file);
 					}
 
-				var oldResult = Path.Combine(stagingRoot, "result.json");
+				var oldResult = Path.Join(stagingRoot, "result.json");
 				if (File.Exists(oldResult)) TryDeleteFile(oldResult);
 			}
 			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
@@ -823,13 +823,13 @@ namespace FuseCP.Agent.Code
 		private static void TryDeleteFile(string path)
 		{
 			try { if (File.Exists(path)) File.Delete(path); }
-			catch (IOException) { }
+			catch (IOException ex) { Trace.TraceWarning("Could not delete update staging file '{0}'. Reason: {1}", path, ex.Message); }
 		}
 
 		private static void TryDeleteDirectory(string path)
 		{
 			try { if (Directory.Exists(path)) Directory.Delete(path, true); }
-			catch (IOException) { }
+			catch (IOException ex) { Trace.TraceWarning("Could not delete update staging directory '{0}'. Reason: {1}", path, ex.Message); }
 		}
 
 		private static T Failure<T>(string errorCode, string message, string version) where T : IServerUpdateResult, new()

@@ -124,7 +124,7 @@ namespace FuseCP.Agent.Code
 			finally
 			{
 				try { if (File.Exists(temporaryFile)) File.Delete(temporaryFile); }
-				catch (IOException) { }
+				catch (IOException ex) { System.Diagnostics.Trace.TraceWarning("Could not delete the temporary update download file '{0}'. Reason: {1}", temporaryFile, ex.Message); }
 			}
 		}
 
@@ -181,8 +181,10 @@ namespace FuseCP.Agent.Code
 				var normalized = fullEntryPath.Replace('\\', '/').TrimStart('/');
 				if (normalized.Split('/', StringSplitOptions.RemoveEmptyEntries).Any(segment => segment == ".."))
 					throw new ServerUpdateUnsafeArchiveException($"The update archive contains an unsafe entry path: {fullEntryPath}");
+				if (normalized.Length > 0 && Path.IsPathRooted(normalized))
+					throw new ServerUpdateUnsafeArchiveException($"The update archive contains an entry that escapes the destination directory: {fullEntryPath}");
 
-				var targetPath = Path.GetFullPath(Path.Combine(root, normalized));
+				var targetPath = Path.GetFullPath(Path.Join(root, normalized));
 				if (!targetPath.StartsWith(rootPrefix, PathComparison()))
 					throw new ServerUpdateUnsafeArchiveException($"The update archive contains an entry that escapes the destination directory: {fullEntryPath}");
 
