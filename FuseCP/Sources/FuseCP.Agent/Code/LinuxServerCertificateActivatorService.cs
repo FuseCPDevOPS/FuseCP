@@ -194,6 +194,7 @@ namespace FuseCP.Agent
 				listening = true;
 
 				Socket legacyCandidate = null;
+				Task legacyLoop = null;
 				if (legacySocketPath != null)
 				{
 					try
@@ -210,13 +211,17 @@ namespace FuseCP.Agent
 						legacyCandidate = null;
 					}
 					if (legacyCandidate != null)
+					{
 						legacyBoundPath = legacySocketPath;
+						legacyLoop = AcceptLoopAsync(legacyCandidate, legacySocketPath, stoppingToken);
+					}
 				}
 
 				var loops = new List<Task> { AcceptLoopAsync(listener, socketPath, stoppingToken) };
+				if (legacyLoop != null)
+					loops.Add(legacyLoop);
 				if (legacyCandidate != null)
 				{
-					loops.Add(AcceptLoopAsync(legacyCandidate, legacySocketPath, stoppingToken));
 					using (legacyCandidate)
 					{
 						await Task.WhenAll(loops);
