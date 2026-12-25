@@ -25,11 +25,11 @@ namespace FuseCP.Tests
 {
 	public class Server
 	{
-		public const string AssemblyUrl = $"assembly://{Paths.App}.Server";
+		public const string AssemblyUrl = $"assembly://{Paths.App}.Agent";
 		public const string Password = "cRDtpNCeBiql5KOQsKVyrA0sAiA=";
 		public static void Init()
 		{
-			AssemblyLoader.Init(@$"..\{Paths.App}.Server\bin;..\{Paths.App}.Server\bin\Lazy;..\{Paths.App}.Server\bin\netstandard", "none", false);
+			AssemblyLoader.Init(@$"..\{Paths.App}.Agent\bin;..\{Paths.App}.Agent\bin\Lazy;..\{Paths.App}.Agent\bin\netstandard", "none", false);
 
 			try
 			{

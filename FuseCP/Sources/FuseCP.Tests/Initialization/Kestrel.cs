@@ -53,7 +53,7 @@ namespace FuseCP.Tests
 			var workingDir = Path.Join(apppath, "bin");
 			var log = Path.GetFullPath(Path.Join(Paths.Test, "TestResults", $"Kestrel.log"));
 			if (!Directory.Exists(Path.GetDirectoryName(log))) Directory.CreateDirectory(Path.GetDirectoryName(log));
-			var dll = Path.Join(workingDir, $"{Paths.App}.{component}.dll");
+			var dll = Path.Join(workingDir, $"{Paths.HostAssembly(component)}.dll");
 			var pfx = Certificate.CertFilePath;
 
 			Shell shell;

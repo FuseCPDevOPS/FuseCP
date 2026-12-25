@@ -46,11 +46,22 @@ namespace FuseCP.Tests
 			}
 		}
 
-		public static string EnterpriseServer => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\{App}.EnterpriseServer"));
-		public static string Server => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\{App}.Server"));
+		public static string EnterpriseServer => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\{App}.Core"));
+		public static string Server => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\{App}.Agent"));
 		public static string Portal => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\{App}.WebPortal"));
 		public static string WebDavPortal => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\{App}.WebDavPortal"));
 		public static string Installer => IO.Path.GetFullPath(IO.Path.Join(Test, $@"..\..\..\{App}.WebSite\Sources\{App}.WebSite\Sources\"));
+
+		// Maps the test Component enum onto the renamed host project/assembly names
+		// (FuseCP.Core / FuseCP.Agent); the enum member names are kept for stability.
+		public static string HostAssembly(Component server) => server switch
+		{
+			Component.Server => $"{App}.Agent",
+			Component.EnterpriseServer => $"{App}.Core",
+			Component.Portal => $"{App}.WebPortal",
+			Component.WebDavPortal => $"{App}.WebDavPortal",
+			_ => throw new ArgumentOutOfRangeException(nameof(server), server, null)
+		};
 		public static string Wsl(string path)
 		{
 			if (path.Length > 1 && IO.Path.IsPathRooted(path)) path = char.ToLower(path[0]) + path.Substring(2);

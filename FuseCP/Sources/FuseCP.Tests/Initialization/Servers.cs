@@ -99,17 +99,17 @@ public class Servers
 	public static void Init(Component server)
 	{
 #if NETFRAMEWORK
-		AssemblyLoader.Init($@"..\{Paths.App}.EnterpriseServer\bin;" +
-				$@"..\{Paths.App}.EnterpriseServer\bin\Code;" +
-				$@"..\{Paths.App}.EnterpriseServer\bin\netstandard;" +
-				$@"..\{Paths.App}.Server\bin;" +
-				$@"..\{Paths.App}.Server\bin\netstandard;" +
-				$@"..\{Paths.App}.Server\bin\Lazy;", "none", false);
+		AssemblyLoader.Init($@"..\{Paths.App}.Core\bin;" +
+				$@"..\{Paths.App}.Core\bin\Code;" +
+				$@"..\{Paths.App}.Core\bin\netstandard;" +
+				$@"..\{Paths.App}.Agent\bin;" +
+				$@"..\{Paths.App}.Agent\bin\netstandard;" +
+				$@"..\{Paths.App}.Agent\bin\Lazy;", "none", false);
 #else
-		Configuration.ProbingPaths = $@"..\..\..\..\{Paths.App}.EnterpriseServer\bin;" +
-			$@"..\..\..\..\{Paths.App}.EnterpriseServer\bin\netstandard" +
-			$@"..\..\..\..\{Paths.App}.Server\bin;" +
-			$@"..\..\..\..\{Paths.App}.Server\bin\netstandard;";
+		Configuration.ProbingPaths = $@"..\..\..\..\{Paths.App}.Core\bin;" +
+			$@"..\..\..\..\{Paths.App}.Core\bin\netstandard" +
+			$@"..\..\..\..\{Paths.App}.Agent\bin;" +
+			$@"..\..\..\..\{Paths.App}.Agent\bin\netstandard;";
 		FuseCP.Web.Services.AssemblyLoaderNetCore.Init();
 #endif
 		// TODO rest of Server path
