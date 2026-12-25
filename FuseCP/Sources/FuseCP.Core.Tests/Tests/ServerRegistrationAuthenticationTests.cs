@@ -35,7 +35,9 @@ namespace FuseCP.Tests
 		[DataRow(false, false)]
 		public void RegistrationChecksCredentialsBeforeCreatingARecord(bool hmac, bool sha256)
 		{
-			using var server = new AuthenticationServer(hmac, sha256);
+			using var cancellation = new CancellationTokenSource();
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var server = new AuthenticationServer(listener, cancellation, hmac, sha256);
 			string path = Path.Join(Path.GetTempPath(), $"FuseCP-Registration-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
@@ -72,7 +74,9 @@ namespace FuseCP.Tests
 		[DoNotParallelize]
 		public void RegistrationFailsClosedWhenServerReportsNoAuthenticationMode()
 		{
-			using var server = new AuthenticationServer(false, true, reportUnsupported: true);
+			using var cancellation = new CancellationTokenSource();
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var server = new AuthenticationServer(listener, cancellation, false, true, reportUnsupported: true);
 			string path = Path.Join(Path.GetTempPath(), $"FuseCP-Registration-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
@@ -102,16 +106,18 @@ namespace FuseCP.Tests
 		private sealed class AuthenticationServer : IDisposable
 		{
 			public const string Password = "registration-test-password";
-			private readonly TcpListener listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
-			private readonly CancellationTokenSource cancellation = new CancellationTokenSource();
+			private readonly TcpListener listener;
+			private readonly CancellationTokenSource cancellation;
 			private readonly Task loop;
 			private readonly bool hmac;
 			private readonly bool sha256;
 			private readonly bool reportUnsupported;
 			private int authenticatedRequests;
 
-			public AuthenticationServer(bool hmac, bool sha256, bool reportUnsupported = false)
+			public AuthenticationServer(TcpListener listener, CancellationTokenSource cancellation, bool hmac, bool sha256, bool reportUnsupported = false)
 			{
+				this.listener = listener;
+				this.cancellation = cancellation;
 				this.hmac = hmac;
 				this.sha256 = sha256;
 				this.reportUnsupported = reportUnsupported;
@@ -244,16 +250,8 @@ namespace FuseCP.Tests
 
 			public void Dispose()
 			{
-				try
-				{
-					cancellation.Cancel();
-					loop.GetAwaiter().GetResult();
-				}
-				finally
-				{
-					listener.Dispose();
-					cancellation.Dispose();
-				}
+				cancellation.Cancel();
+				loop.GetAwaiter().GetResult();
 			}
 		}
 	}
