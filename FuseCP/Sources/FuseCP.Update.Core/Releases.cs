@@ -80,11 +80,16 @@ public class Releases
 		this.cancel = cancel;
 		ValidateLocalTestOptions(localPackageTest, Environment.GetCommandLineArgs());
 		ValidateOfflineBundleOptions(offlineBundle, Environment.GetCommandLineArgs());
-		if (offlineBundle != null && Interlocked.CompareExchange(ref offlineBundleAnnounced, true, false) == false)
-		{
-			UpdateLog.WriteInfo($"Using offline release bundle: {offlineBundle}");
-			UpdateLog.WriteInfo(OfflineBundleNotice);
-		}
+		if (offlineBundle != null)
+			AnnounceOfflineBundleOnce(offlineBundle);
+	}
+
+	private static void AnnounceOfflineBundleOnce(string bundlePath)
+	{
+		if (Interlocked.CompareExchange(ref offlineBundleAnnounced, true, false))
+			return;
+		UpdateLog.WriteInfo($"Using offline release bundle: {bundlePath}");
+		UpdateLog.WriteInfo(OfflineBundleNotice);
 	}
 
 	public static void ValidateLocalTestOptions(bool localPackageTest, string[] arguments)
@@ -138,10 +143,16 @@ public class Releases
 			throw new InvalidOperationException(mismatchMessage);
 	}
 
-	private static bool BelongsToSelectedSource(RemoteFile file, ReleaseSource selected) =>
-		(selected != ReleaseSource.GitHub || file.Release.GitHub) &&
-		(selected != ReleaseSource.StableMirror || file.Release.Mirror) &&
-		(selected != ReleaseSource.OfflineBundle || file.Release.Offline);
+	private static bool BelongsToSelectedSource(RemoteFile file, ReleaseSource selected)
+	{
+		if (selected == ReleaseSource.GitHub && !file.Release.GitHub)
+			return false;
+		if (selected == ReleaseSource.StableMirror && !file.Release.Mirror)
+			return false;
+		if (selected == ReleaseSource.OfflineBundle && !file.Release.Offline)
+			return false;
+		return true;
+	}
 
 	public const int MB = 1024 * 1024;
 	public const long ChunkSize = 2 * MB;
