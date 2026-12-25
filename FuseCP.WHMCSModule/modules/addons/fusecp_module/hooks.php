@@ -229,7 +229,7 @@ function fusecp_module_AddonActivation($params)
                 throw new Exception($addon['description']);
             }
             elseif(empty($addon)){
-                throw new Exception("WHMCS AddonID {$addonid} doesn't exists in".SOLIDCP_ADDONS_TABLE);
+                throw new Exception("WHMCS AddonID {$addonid} doesn't exists in".FUSECP_ADDONS_TABLE);
             }
             
             // Add the Addon Plan to the customer's FuseCP package / hosting space

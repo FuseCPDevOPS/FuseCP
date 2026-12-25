@@ -129,7 +129,7 @@ namespace FuseCP.WebDav.Core.Owa
 
         private string GetSessionKey(string filePath)
         {
-            return string.Format("{0}/{1}", ScpContext.User.AccountId, filePath);
+            return string.Format("{0}/{1}", FcpContext.User.AccountId, filePath);
         }
 
         private static string ResolveContentRootPath(string relativePath)

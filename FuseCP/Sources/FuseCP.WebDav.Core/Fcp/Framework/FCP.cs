@@ -23,7 +23,7 @@ using FuseCP.WebDav.Core.Config;
 using FuseCP.WebDav.Core.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FuseCP.WebDav.Core.Scp.Framework
+namespace FuseCP.WebDav.Core.Fcp.Framework
 {
     // FCP.Services
 

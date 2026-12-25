@@ -24,8 +24,8 @@
     {
         case FileOpenerType.OfficeOnline:
             isTargetBlank = !isMobile;
-            var pathPart = Model.Href.AbsolutePath.Replace("/" + ScpContext.User.OrganizationId, "").TrimStart('/'); 
-            href = string.Concat(Url.RouteUrl(FileSystemRouteNames.EditOfficeOnline, new { org = ScpContext.User.OrganizationId, pathPart = "" }), pathPart);
+            var pathPart = Model.Href.AbsolutePath.Replace("/" + FcpContext.User.OrganizationId, "").TrimStart('/'); 
+            href = string.Concat(Url.RouteUrl(FileSystemRouteNames.EditOfficeOnline, new { org = FcpContext.User.OrganizationId, pathPart = "" }), pathPart);
             break;
         default:
             isTargetBlank = false;

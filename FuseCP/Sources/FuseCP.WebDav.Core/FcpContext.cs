@@ -20,13 +20,13 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using FuseCP.WebDav.Core.Security.Authentication.Principals;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 
 namespace FuseCP.WebDav.Core
 {
-    public class ScpContext
+    public class FcpContext
     {
-        public static ScpPrincipal User { get { return Thread.CurrentPrincipal as ScpPrincipal; } }
+        public static FcpPrincipal User { get { return Thread.CurrentPrincipal as FcpPrincipal; } }
         public static FCP Services { get { return FCP.Services; } }
     }
 }

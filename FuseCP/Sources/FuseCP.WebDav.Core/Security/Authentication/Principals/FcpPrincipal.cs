@@ -21,7 +21,7 @@ using System.Xml.Serialization;
 
 namespace FuseCP.WebDav.Core.Security.Authentication.Principals
 {
-    public class ScpPrincipal : IPrincipal
+    public class FcpPrincipal : IPrincipal
     {
         public int AccountId { get; set; }
         public string OrganizationId { get; set; }
@@ -45,13 +45,13 @@ namespace FuseCP.WebDav.Core.Security.Authentication.Principals
 
         public string EncryptedPassword { get; set; }
 
-        public ScpPrincipal(string username)
+        public FcpPrincipal(string username)
         {
             Identity = new GenericIdentity(username);//new WindowsIdentity(username, "WindowsAuthentication");
             Login = username;
 	    }
 
-        public ScpPrincipal()
+        public FcpPrincipal()
         {
         }
 

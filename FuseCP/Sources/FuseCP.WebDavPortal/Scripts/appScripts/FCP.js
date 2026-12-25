@@ -1,7 +1,7 @@
 var fcp = {
-    messages: new ScpMessager('#message-area'),
-    fileBrowser: new ScpFileBrowser(),
-    dialogs: new ScpDialogs()
+    messages: new FcpMessager('#message-area'),
+    fileBrowser: new FcpFileBrowser(),
+    dialogs: new FcpDialogs()
 };
 
 

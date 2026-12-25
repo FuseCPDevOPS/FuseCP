@@ -52,14 +52,14 @@ namespace FuseCP.WebDav.Core.Owa
         {
             var resource = _webDavManager.GetResource(token.FilePath);
 
-            var permissions = _webDavAuthorizationService.GetPermissions(ScpContext.User, token.FilePath);
+            var permissions = _webDavAuthorizationService.GetPermissions(FcpContext.User, token.FilePath);
 
             var readOnly = !(permissions.HasFlag(WebDavPermissions.Write)) || !(permissions.HasFlag(WebDavPermissions.OwaEdit));
 
             var cFileInfo = new CheckFileInfo
             {
                 BaseFileName = resource == null ? token.FilePath.Split('/').Last() : resource.DisplayName.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries).LastOrDefault(),
-                OwnerId = ScpContext.User.Login,
+                OwnerId = FcpContext.User.Login,
                 Size = resource == null ? 0 : resource.ContentLength,
                 Version = DateTime.Now.ToString("s"),
                 SupportsCoauth = true,

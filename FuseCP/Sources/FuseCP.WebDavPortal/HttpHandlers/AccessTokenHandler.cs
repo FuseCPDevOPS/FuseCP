@@ -22,7 +22,7 @@ using Microsoft.AspNetCore.Http;
 using FuseCP.WebDav.Core.Interfaces.Managers;
 using FuseCP.WebDav.Core.Interfaces.Security;
 using FuseCP.WebDav.Core.Security.Cryptography;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 
 namespace FuseCP.WebDavPortal.HttpHandlers
 {

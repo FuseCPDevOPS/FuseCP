@@ -46,7 +46,7 @@ namespace FuseCP.WebDavPortal.ViewComponents
             IEnumerable<IHierarchyItem> children = string.IsNullOrEmpty(model.SearchValue)
                 ? _webdavManager.OpenFolder(pathPart)
                 : _webdavManager.SearchFiles(
-                    ScpContext.User.ItemId, pathPart, model.SearchValue, ScpContext.User.Login, true);
+                    FcpContext.User.ItemId, pathPart, model.SearchValue, FcpContext.User.Login, true);
 
             model.Items = children.Take(WebDavAppConfigManager.Instance.ElementsRendering.DefaultCount);
             return View("/Views/FileSystem/_ShowContentBigIcons.cshtml", model);

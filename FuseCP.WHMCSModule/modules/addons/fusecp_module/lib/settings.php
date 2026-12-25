@@ -65,7 +65,7 @@ Class fusecp_settings{
         }
         
         try{
-            $db_settings = Capsule::table(SOLIDCP_SETTINGS_TABLE)
+            $db_settings = Capsule::table(FUSECP_SETTINGS_TABLE)
                     ->select('*')
                     ->get();
             foreach ($db_settings as $value){
@@ -92,13 +92,13 @@ Class fusecp_settings{
                     $new_settings[$key] = strip_tags($new_settings[$key]);
                     if($new_settings[$key] == "on") $new_settings[$key] = 1;
                     if($new_settings[$key] != $value){
-                        Capsule::table(SOLIDCP_SETTINGS_TABLE)
+                        Capsule::table(FUSECP_SETTINGS_TABLE)
                             ->where('setting', $key)
                             ->update(['value' => $new_settings[$key], 'updated_at' => date('Y-m-d H:i:s')]);
                     }
                 }
                 elseif($value == 1){
-                        Capsule::table(SOLIDCP_SETTINGS_TABLE)
+                        Capsule::table(FUSECP_SETTINGS_TABLE)
                             ->where('setting', $key)
                             ->update(['value' => 0, 'updated_at' => date('Y-m-d H:i:s')]);
                 }

@@ -54,10 +54,10 @@ Class fusecp_addonautomation{
     public function getAddonAutomation(){
         try{
             $this->addonautomation = Capsule::select("(SELECT a.name, a.id AS whmcs_id, sa.fcp_id, sa.is_ipaddress, a.hidden FROM tbladdons AS a
-				LEFT JOIN ".SOLIDCP_ADDONS_TABLE." AS sa ON sa.whmcs_id=a.id)
+				LEFT JOIN ".FUSECP_ADDONS_TABLE." AS sa ON sa.whmcs_id=a.id)
                 UNION
                 (SELECT '*** Removed ***' AS name, sa.whmcs_id, sa.fcp_id, sa.is_ipaddress, 0 AS hidden FROM tbladdons AS a
-                RIGHT JOIN ".SOLIDCP_ADDONS_TABLE." AS sa ON sa.whmcs_id=a.id
+                RIGHT JOIN ".FUSECP_ADDONS_TABLE." AS sa ON sa.whmcs_id=a.id
                 WHERE a.id IS NULL)
 				ORDER BY name");
         }
@@ -71,11 +71,11 @@ Class fusecp_addonautomation{
         if($new['is_ipaddress']=="on") $new['is_ipaddress'] = 1;
         else $new['is_ipaddress'] = 0;
         try{
-            $count = Capsule::table(SOLIDCP_ADDONS_TABLE)
+            $count = Capsule::table(FUSECP_ADDONS_TABLE)
 				->where('whmcs_id', $new['whmcs_id'])
 				->count();
 			if ($count){
-				Capsule::table(SOLIDCP_ADDONS_TABLE)
+				Capsule::table(FUSECP_ADDONS_TABLE)
 					->where('whmcs_id', $new['whmcs_id'])
 					->update(
 					[
@@ -85,7 +85,7 @@ Class fusecp_addonautomation{
 					]
 				);
 			}else{
-				Capsule::table(SOLIDCP_ADDONS_TABLE)
+				Capsule::table(FUSECP_ADDONS_TABLE)
 					->insert(
 					[
 						'whmcs_id' => $new['whmcs_id'],
@@ -105,7 +105,7 @@ Class fusecp_addonautomation{
     public function deleteAddonAutomation($whmcs_id){
         $whmcs_id = strip_tags($whmcs_id);
         try{
-            Capsule::table(SOLIDCP_ADDONS_TABLE)
+            Capsule::table(FUSECP_ADDONS_TABLE)
                     ->where('whmcs_id', $whmcs_id)
                     ->delete();
         }

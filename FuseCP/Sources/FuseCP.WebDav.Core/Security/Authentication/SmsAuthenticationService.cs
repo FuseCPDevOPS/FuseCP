@@ -32,7 +32,7 @@ namespace FuseCP.WebDav.Core.Security.Authentication
 
         public bool VerifyResponse( Guid token, string response)
         {
-            var accessToken = ScpContext.Services.Organizations.GetPasswordresetAccessToken(token);
+            var accessToken = FcpContext.Services.Organizations.GetPasswordresetAccessToken(token);
 
             if (accessToken == null)
             {

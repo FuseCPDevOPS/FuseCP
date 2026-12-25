@@ -21,7 +21,7 @@ namespace FuseCP.WebDav.Core.Interfaces.Managers
 {
     public interface IAccessTokenManager
     {
-        WebDavAccessToken CreateToken(ScpPrincipal principal, string filePath);
+        WebDavAccessToken CreateToken(FcpPrincipal principal, string filePath);
         WebDavAccessToken GetToken(int id);
         WebDavAccessToken GetToken(Guid guid);
         void ClearExpiredTokens();

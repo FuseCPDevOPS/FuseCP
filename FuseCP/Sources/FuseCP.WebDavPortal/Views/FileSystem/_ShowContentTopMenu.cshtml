@@ -14,7 +14,7 @@
 <div id="breadcrumb_wrapper" class="container row prevent-deselect">
     @if (Model != null)
     {
-        string header = ScpContext.User.OrganizationId;
+        string header = FcpContext.User.OrganizationId;
         string[] elements = string.IsNullOrEmpty(Model.UrlSuffix) ? new string[0] : Model.UrlSuffix.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
 
         <div class="breadcrumb-fcp">
@@ -30,7 +30,7 @@
             }
             else
             {
-                <a href="@Url.RouteUrl(FileSystemRouteNames.ShowContentPath)" class="processing-dialog">@(elements.Any() ?elements.Last():ScpContext.User.OrganizationId)</a>
+                <a href="@Url.RouteUrl(FileSystemRouteNames.ShowContentPath)" class="processing-dialog">@(elements.Any() ?elements.Last():FcpContext.User.OrganizationId)</a>
                 <span style="top: 2px;"> / </span>
                 <span>@UI.SearchResults</span>
             }
@@ -90,8 +90,8 @@
             {
                 <div class="btn-toolbar change-view-block" role="toolbar">
                     <div class="btn-group">
-                        <a class="btn btn-secondary" title="@UI.Details" href="@Url.RouteUrl(FileSystemRouteNames.ChangeWebDavViewType, new {viewType = FolderViewTypes.BigIcons, org = ScpContext.User.OrganizationId, pathPart = Model.UrlSuffix})"><span class="bi bi-th-large" aria-hidden="true"></span></a>
-                        <a class="btn btn-secondary" title="@UI.Table" href="@Url.RouteUrl(FileSystemRouteNames.ChangeWebDavViewType, new {viewType = FolderViewTypes.Table, org = ScpContext.User.OrganizationId, pathPart = Model.UrlSuffix})"><span class="bi bi-th-list" aria-hidden="true"></span></a>
+                        <a class="btn btn-secondary" title="@UI.Details" href="@Url.RouteUrl(FileSystemRouteNames.ChangeWebDavViewType, new {viewType = FolderViewTypes.BigIcons, org = FcpContext.User.OrganizationId, pathPart = Model.UrlSuffix})"><span class="bi bi-th-large" aria-hidden="true"></span></a>
+                        <a class="btn btn-secondary" title="@UI.Table" href="@Url.RouteUrl(FileSystemRouteNames.ChangeWebDavViewType, new {viewType = FolderViewTypes.Table, org = FcpContext.User.OrganizationId, pathPart = Model.UrlSuffix})"><span class="bi bi-th-list" aria-hidden="true"></span></a>
                     </div>
                 </div>
             }

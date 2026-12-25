@@ -23,7 +23,7 @@ using FuseCP.Providers.HostedSolution;
 using FuseCP.WebDav.Core.Config;
 using FuseCP.WebDav.Core.Security.Authentication;
 using FuseCP.WebDav.Core.Security.Cryptography;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 using FuseCP.WebDavPortal.CustomAttributes;
 using FuseCP.WebDavPortal.Mapping;
 using FuseCP.WebDavPortal.Models;
@@ -59,16 +59,16 @@ namespace FuseCP.WebDavPortal.Controllers
         {
             Log.WriteStart("Login");
 
-            if (ScpContext.User != null && ScpContext.User.Identity.IsAuthenticated)
+            if (FcpContext.User != null && FcpContext.User.Identity.IsAuthenticated)
             {
-                return RedirectToRoute(FileSystemRouteNames.ShowContentPath, new { org = ScpContext.User.OrganizationId });
+                return RedirectToRoute(FileSystemRouteNames.ShowContentPath, new { org = FcpContext.User.OrganizationId });
             }
 
             var model = new AccountModel();
 
             try
             {
-                var settings = ScpContext.Services.Organizations.GetWebDavSystemSettings();
+                var settings = FcpContext.Services.Organizations.GetWebDavSystemSettings();
 
                 if (settings != null)
                 {
@@ -100,10 +100,10 @@ namespace FuseCP.WebDavPortal.Controllers
             if (user != null && user.Identity.IsAuthenticated)
             {
                 _authenticationService.CreateAuthenticationTicket(user);
-                var userSettings = ScpContext.Services.Organizations.GetUserGeneralSettings(user.ItemId, user.AccountId);
+                var userSettings = FcpContext.Services.Organizations.GetUserGeneralSettings(user.ItemId, user.AccountId);
                 if (userSettings.UserMustChangePassword) return RedirectToRoute(AccountRouteNames.PasswordChange);
 
-                return RedirectToRoute(FileSystemRouteNames.ShowContentPath, new { org = ScpContext.User.OrganizationId });
+                return RedirectToRoute(FileSystemRouteNames.ShowContentPath, new { org = FcpContext.User.OrganizationId });
             }
 
             Log.WriteEnd("Login with Model");
@@ -124,7 +124,7 @@ namespace FuseCP.WebDavPortal.Controllers
         [HttpGet]
         public ActionResult UserProfile()
         {
-            var model = GetUserProfileModel(ScpContext.User.ItemId, ScpContext.User.AccountId);
+            var model = GetUserProfileModel(FcpContext.User.ItemId, FcpContext.User.AccountId);
 
             return View(model);
         }
@@ -138,7 +138,7 @@ namespace FuseCP.WebDavPortal.Controllers
                 return View(model);
             }
 
-            UpdateUserProfile(ScpContext.User.ItemId, ScpContext.User.AccountId, model);
+            UpdateUserProfile(FcpContext.User.ItemId, FcpContext.User.AccountId, model);
 
             AddMessage(MessageType.Success, Resources.UI.UserProfileSuccessfullyUpdated);
 
@@ -149,8 +149,8 @@ namespace FuseCP.WebDavPortal.Controllers
         {
             var value = Request.Query.Any() ? Request.Query.First().Value.ToString() : string.Empty;
 
-            var result = !ScpContext.Services.Organizations.CheckPhoneNumberIsInUse(ScpContext.User.ItemId,
-                    value, ScpContext.User.Login);
+            var result = !FcpContext.Services.Organizations.CheckPhoneNumberIsInUse(FcpContext.User.ItemId,
+                    value, FcpContext.User.Login);
 
             return Json(result);
         }
@@ -172,18 +172,18 @@ namespace FuseCP.WebDavPortal.Controllers
                 return View(model);
             }
 
-            if (!(_authenticationService.ValidateAuthenticationData(ScpContext.User.Login, model.OldPassword)))
+            if (!(_authenticationService.ValidateAuthenticationData(FcpContext.User.Login, model.OldPassword)))
             {
                 AddMessage(MessageType.Error, Resources.Messages.OldPasswordIsNotCorrect);
 
                 return View(model);
             }
 
-            ScpContext.Services.Organizations.SetUserPassword(
-                    ScpContext.User.ItemId, ScpContext.User.AccountId,
+            FcpContext.Services.Organizations.SetUserPassword(
+                    FcpContext.User.ItemId, FcpContext.User.AccountId,
                     model.PasswordEditor.NewPassword);
 
-            var user = _authenticationService.LogIn(ScpContext.User.Login, model.PasswordEditor.NewPassword);
+            var user = _authenticationService.LogIn(FcpContext.User.Login, model.PasswordEditor.NewPassword);
 
             _authenticationService.CreateAuthenticationTicket(user);
 
@@ -211,7 +211,7 @@ namespace FuseCP.WebDavPortal.Controllers
                 return View(model);
             }
 
-            var exchangeAccount = ScpContext.Services.ExchangeServer.GetAccountByAccountNameWithoutItemId(model.Email);
+            var exchangeAccount = FcpContext.Services.ExchangeServer.GetAccountByAccountNameWithoutItemId(model.Email);
 
             if (exchangeAccount == null)
             {
@@ -220,7 +220,7 @@ namespace FuseCP.WebDavPortal.Controllers
                 return View(model);
             }
 
-            var tokenEntity = ScpContext.Services.Organizations.CreatePasswordResetAccessToken(exchangeAccount.ItemId, exchangeAccount.AccountId);
+            var tokenEntity = FcpContext.Services.Organizations.CreatePasswordResetAccessToken(exchangeAccount.ItemId, exchangeAccount.AccountId);
 
             return RedirectToRoute(AccountRouteNames.PasswordResetPincodeSendOptions, new {token = tokenEntity.AccessTokenGuid.ToString("N")});
         }
@@ -229,7 +229,7 @@ namespace FuseCP.WebDavPortal.Controllers
         [AllowAnonymous]
         public ActionResult PasswordResetPincodeSendOptions(Guid token)
         {
-            var accessToken = ScpContext.Services.Organizations.GetPasswordresetAccessToken(token);
+            var accessToken = FcpContext.Services.Organizations.GetPasswordresetAccessToken(token);
 
             if (accessToken == null)
             {
@@ -238,9 +238,9 @@ namespace FuseCP.WebDavPortal.Controllers
                 return RedirectToRoute(AccountRouteNames.PasswordResetLogin);
             }
 
-            var user = ScpContext.Services.Organizations.GetUserGeneralSettings(accessToken.ItemId, accessToken.AccountId);
+            var user = FcpContext.Services.Organizations.GetUserGeneralSettings(accessToken.ItemId, accessToken.AccountId);
 
-            var settings = ScpContext.Services.System.GetSystemSettingsActive(Core.SystemSettings.TWILIO_SETTINGS, false);
+            var settings = FcpContext.Services.System.GetSystemSettingsActive(Core.SystemSettings.TWILIO_SETTINGS, false);
 
             bool twilioEnabled = settings != null
                 && !string.IsNullOrEmpty(settings.GetValueOrDefault(Core.SystemSettings.TWILIO_ACCOUNTSID_KEY, string.Empty))
@@ -249,7 +249,7 @@ namespace FuseCP.WebDavPortal.Controllers
 
             if (string.IsNullOrEmpty(user.MobilePhone) || !(twilioEnabled))
             {
-                var result = ScpContext.Services.Organizations.SendResetUserPasswordPincodeEmail(accessToken.AccessTokenGuid, user.PrimaryEmailAddress);
+                var result = FcpContext.Services.Organizations.SendResetUserPasswordPincodeEmail(accessToken.AccessTokenGuid, user.PrimaryEmailAddress);
 
                 if (result.IsSuccess)
                 {
@@ -281,7 +281,7 @@ namespace FuseCP.WebDavPortal.Controllers
                 return View(model);
             }
 
-            var accessToken = ScpContext.Services.Organizations.GetPasswordresetAccessToken(token);
+            var accessToken = FcpContext.Services.Organizations.GetPasswordresetAccessToken(token);
 
             if (accessToken == null)
             {
@@ -290,13 +290,13 @@ namespace FuseCP.WebDavPortal.Controllers
                 return RedirectToRoute(AccountRouteNames.PasswordResetLogin);
             }
 
-            var user = ScpContext.Services.Organizations.GetUserGeneralSettings(accessToken.ItemId, accessToken.AccountId);
+            var user = FcpContext.Services.Organizations.GetUserGeneralSettings(accessToken.ItemId, accessToken.AccountId);
 
             switch (model.Method)
             {
                 case PincodeSendMethod.Mobile:
                 {
-                    var result = ScpContext.Services.Organizations.SendResetUserPasswordPincodeSms(accessToken.AccessTokenGuid, user.MobilePhone);
+                    var result = FcpContext.Services.Organizations.SendResetUserPasswordPincodeSms(accessToken.AccessTokenGuid, user.MobilePhone);
 
                     if (result.IsSuccess)
                     {
@@ -313,7 +313,7 @@ namespace FuseCP.WebDavPortal.Controllers
                 }
                 case PincodeSendMethod.Email:
                 {
-                    var result = ScpContext.Services.Organizations.SendResetUserPasswordPincodeEmail(accessToken.AccessTokenGuid, user.PrimaryEmailAddress);
+                    var result = FcpContext.Services.Organizations.SendResetUserPasswordPincodeEmail(accessToken.AccessTokenGuid, user.PrimaryEmailAddress);
 
                     if (result.IsSuccess)
                     {
@@ -340,7 +340,7 @@ namespace FuseCP.WebDavPortal.Controllers
         {
             var model = new PasswordResetPincodeModel();
 
-            var accessToken = ScpContext.Services.Organizations.GetPasswordresetAccessToken(token);
+            var accessToken = FcpContext.Services.Organizations.GetPasswordresetAccessToken(token);
 
             model.IsTokenExist = accessToken != null;
 
@@ -372,7 +372,7 @@ namespace FuseCP.WebDavPortal.Controllers
 
             if (_smsAuthService.VerifyResponse(token, model.Sms))
             {
-                var tokenEntity = ScpContext.Services.Organizations.GetPasswordresetAccessToken(token);
+                var tokenEntity = FcpContext.Services.Organizations.GetPasswordresetAccessToken(token);
 
                 HttpContext.Session.SetString(WebDavAppConfigManager.Instance.SessionKeys.PasswordResetSmsKey, model.Sms);
                 HttpContext.Session.SetInt32(WebDavAppConfigManager.Instance.SessionKeys.ItemId, tokenEntity.ItemId);
@@ -397,13 +397,13 @@ namespace FuseCP.WebDavPortal.Controllers
                 return result;
             }
 
-            var tokenEntity = ScpContext.Services.Organizations.GetPasswordresetAccessToken(token);
-            var account = ScpContext.Services.Organizations.GetUserGeneralSettings(tokenEntity.ItemId,
+            var tokenEntity = FcpContext.Services.Organizations.GetPasswordresetAccessToken(token);
+            var account = FcpContext.Services.Organizations.GetUserGeneralSettings(tokenEntity.ItemId,
                 tokenEntity.AccountId);
 
             var model = new PasswordResetFinalStepModel();
 
-            model.PasswordEditor.Settings = ScpContext.Services.Organizations.GetOrganizationPasswordSettings(tokenEntity.ItemId);
+            model.PasswordEditor.Settings = FcpContext.Services.Organizations.GetOrganizationPasswordSettings(tokenEntity.ItemId);
             model.Login = account.UserPrincipalName;
 
             return View(model);
@@ -426,13 +426,13 @@ namespace FuseCP.WebDavPortal.Controllers
                 return result;
             }
 
-            var tokenEntity = ScpContext.Services.Organizations.GetPasswordresetAccessToken(token);
+            var tokenEntity = FcpContext.Services.Organizations.GetPasswordresetAccessToken(token);
 
-            ScpContext.Services.Organizations.SetUserPassword(
+            FcpContext.Services.Organizations.SetUserPassword(
                     tokenEntity.ItemId, tokenEntity.AccountId,
                     model.PasswordEditor.NewPassword);
 
-            ScpContext.Services.Organizations.DeletePasswordresetAccessToken(token);
+            FcpContext.Services.Organizations.DeletePasswordresetAccessToken(token);
 
             return RedirectToRoute(AccountRouteNames.PasswordResetSuccess);
         }
@@ -467,7 +467,7 @@ namespace FuseCP.WebDavPortal.Controllers
                 return RedirectToRoute(AccountRouteNames.PasswordResetPincode); //todo
             }
 
-            var tokenEntity = ScpContext.Services.Organizations.GetPasswordresetAccessToken(token);
+            var tokenEntity = FcpContext.Services.Organizations.GetPasswordresetAccessToken(token);
 
             HttpContext.Session.SetInt32(WebDavAppConfigManager.Instance.SessionKeys.ItemId, tokenEntity.ItemId);
 
@@ -476,16 +476,16 @@ namespace FuseCP.WebDavPortal.Controllers
 
         private UserProfile GetUserProfileModel(int itemId, int accountId)
         {
-            var user = ScpContext.Services.Organizations.GetUserGeneralSettingsWithExtraData(itemId, accountId);
+            var user = FcpContext.Services.Organizations.GetUserGeneralSettingsWithExtraData(itemId, accountId);
 
             return AutoMapperPortalConfiguration.Mapper.Map<OrganizationUser, UserProfile>(user);
         }
 
         private int UpdateUserProfile(int itemId, int accountId, UserProfile model)
         {
-            var user = ScpContext.Services.Organizations.GetUserGeneralSettings(itemId, accountId);
+            var user = FcpContext.Services.Organizations.GetUserGeneralSettings(itemId, accountId);
 
-            return ScpContext.Services.Organizations.SetUserGeneralSettings(
+            return FcpContext.Services.Organizations.SetUserGeneralSettings(
                 itemId, accountId,
                 model.DisplayName,
                 string.Empty,

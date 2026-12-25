@@ -18,10 +18,7 @@ If you are running an older version, upgrade to a supported branch before reques
 
 Please do not report security vulnerabilities in public issues.
 
-Use one of these private channels:
-
-1. GitHub Security Advisory draft for this repository (preferred).
-2. Project team private contact form: https://solidcp.com/contact/
+Report privately through the GitHub Security Advisory draft for this repository (preferred channel).
 
 Include as much detail as possible:
 

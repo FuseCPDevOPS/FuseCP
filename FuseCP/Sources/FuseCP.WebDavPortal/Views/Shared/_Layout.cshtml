@@ -48,7 +48,7 @@
             <a class="navbar-brand" href="/">
                 <img class="header-logo processing-dialog" src="@Url.Content("~/Content/Images/logo.png")" />
             </a>
-            @if (ScpContext.User != null)
+            @if (FcpContext.User != null)
             {
                 <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#webdav-navbar-collapse">
                     <span class="navbar-toggler-icon"></span>
@@ -59,7 +59,7 @@
                             <a id="logout" class="nav-link" href="@Url.RouteUrl(AccountRouteNames.Logout)" title="@UI.LogOut"><i class="bi bi-box-arrow-right"></i></a>
                         </li>
                         <li class="nav-item">
-                            <a id="user-profile" class="nav-link" href="@Url.RouteUrl(AccountRouteNames.UserProfile)" title="@UI.Profile">@ScpContext.User.Login</a>
+                            <a id="user-profile" class="nav-link" href="@Url.RouteUrl(AccountRouteNames.UserProfile)" title="@UI.Profile">@FcpContext.User.Login</a>
                         </li>
                     </ul>
                 </div>
@@ -94,7 +94,7 @@
         <script src="~/Scripts/appScripts/validation/passwordeditor.unobtrusive.js"></script>
     </div>
 
-    @if (ScpContext.User != null)
+    @if (FcpContext.User != null)
     {
         <script src="~/Scripts/appScripts/authentication.js"></script>
         

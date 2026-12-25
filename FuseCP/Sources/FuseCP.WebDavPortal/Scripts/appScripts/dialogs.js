@@ -1,4 +1,4 @@
-﻿function ScpDialogs() {
+function FcpDialogs() {
     this.settings = {
         dialogId: "#confirm-dialog",
         processDialogId: "#processDialog",
@@ -6,7 +6,7 @@
     };
 }
 
-ScpDialogs.prototype =
+FcpDialogs.prototype =
 {
     showConfirmDialog: function(title, content, positiveButton, positiveClickFunction, dialogId) {
         dialogId = dialogId || this.settings.dialogId;

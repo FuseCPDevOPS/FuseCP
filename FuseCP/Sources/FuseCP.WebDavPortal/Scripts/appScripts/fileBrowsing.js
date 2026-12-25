@@ -1,4 +1,4 @@
-function ScpFileBrowser() {
+function FcpFileBrowser() {
     this.settings = {
         deletionBlockSelector: ".file-actions-menu .file-deletion",
         deletionUrl: "storage/files-group-action/delete",
@@ -18,7 +18,7 @@ function ScpFileBrowser() {
     this.searchTable = null;
 }
 
-ScpFileBrowser.prototype = {
+FcpFileBrowser.prototype = {
     setSettings: function(options) {
         this.settings = $.extend(this.settings, options);
     },

@@ -34,7 +34,7 @@ using FuseCP.WebDav.Core.Interfaces.Managers.Users;
 using FuseCP.WebDav.Core.Interfaces.Security;
 using FuseCP.WebDav.Core.Security.Authorization.Enums;
 using FuseCP.WebDav.Core.Security.Cryptography;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 using FuseCP.WebDavPortal.CustomAttributes;
 using FuseCP.WebDavPortal.Extensions;
 using FuseCP.WebDavPortal.FileOperations;
@@ -79,14 +79,14 @@ namespace FuseCP.WebDavPortal.Controllers
         [HttpGet]
         public ActionResult ChangeViewType(FolderViewTypes viewType, string org, string pathPart = "")
         {
-            _userSettingsManager.ChangeWebDavViewType(ScpContext.User.AccountId, viewType);
+            _userSettingsManager.ChangeWebDavViewType(FcpContext.User.AccountId, viewType);
 
             return RedirectToRoute(FileSystemRouteNames.ShowContentPath, new  { org, pathPart });
         }
 
         public ActionResult ShowContent(string org, string pathPart = "", string searchValue = "")
         {
-            if (org != ScpContext.User.OrganizationId)
+            if (org != FcpContext.User.OrganizationId)
             {
                 return StatusCode((int)HttpStatusCode.NoContent);
             }
@@ -105,8 +105,8 @@ namespace FuseCP.WebDavPortal.Controllers
                 var model = new ModelForWebDav
                 {
                     UrlSuffix = pathPart, 
-                    Permissions =_webDavAuthorizationService.GetPermissions(ScpContext.User, pathPart),
-                    UserSettings = _userSettingsManager.GetUserSettings(ScpContext.User.AccountId),
+                    Permissions =_webDavAuthorizationService.GetPermissions(FcpContext.User, pathPart),
+                    UserSettings = _userSettingsManager.GetUserSettings(FcpContext.User.AccountId),
                     SearchValue = searchValue
                 };
 
@@ -139,7 +139,7 @@ namespace FuseCP.WebDavPortal.Controllers
 
                 IEnumerable<IHierarchyItem> children;
 
-                children = string.IsNullOrEmpty(model.SearchValue) ? _webdavManager.OpenFolder(pathPart) : _webdavManager.SearchFiles(ScpContext.User.ItemId, pathPart, model.SearchValue, ScpContext.User.Login, true);
+                children = string.IsNullOrEmpty(model.SearchValue) ? _webdavManager.OpenFolder(pathPart) : _webdavManager.SearchFiles(FcpContext.User.ItemId, pathPart, model.SearchValue, FcpContext.User.Login, true);
 
 
 
@@ -169,7 +169,7 @@ namespace FuseCP.WebDavPortal.Controllers
             var dtRequest = BuildDataTableRequest();
             IEnumerable<WebDavResource> folderItems;
 
-            folderItems = !string.IsNullOrEmpty(dtRequest.Search.Value) ? _webdavManager.SearchFiles(ScpContext.User.ItemId, pathPart, dtRequest.Search.Value, ScpContext.User.Login, true).Cast<WebDavResource>() : _webdavManager.OpenFolder(pathPart).Cast<WebDavResource>();
+            folderItems = !string.IsNullOrEmpty(dtRequest.Search.Value) ? _webdavManager.SearchFiles(FcpContext.User.ItemId, pathPart, dtRequest.Search.Value, FcpContext.User.Login, true).Cast<WebDavResource>() : _webdavManager.OpenFolder(pathPart).Cast<WebDavResource>();
 
 
 
@@ -253,7 +253,7 @@ namespace FuseCP.WebDavPortal.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult ShowAdditionalContent(string path = "", int resourseRenderCount = 0)
         {
-            path = path.Replace(ScpContext.User.OrganizationId, "").Trim('/');
+            path = path.Replace(FcpContext.User.OrganizationId, "").Trim('/');
 
             IEnumerable<IHierarchyItem> children = _webdavManager.OpenFolder(path);
 
@@ -272,8 +272,8 @@ namespace FuseCP.WebDavPortal.Controllers
             var model = new ModelForWebDav
             {
                 UrlSuffix = pathPart,
-                Permissions = _webDavAuthorizationService.GetPermissions(ScpContext.User, pathPart),
-                UserSettings = _userSettingsManager.GetUserSettings(ScpContext.User.AccountId),
+                Permissions = _webDavAuthorizationService.GetPermissions(FcpContext.User, pathPart),
+                UserSettings = _userSettingsManager.GetUserSettings(FcpContext.User.AccountId),
                 SearchValue = searchValue
             };
 
@@ -283,7 +283,7 @@ namespace FuseCP.WebDavPortal.Controllers
         [HttpGet]
         public ActionResult DownloadFile(string org, string pathPart)
         {
-            if (org != ScpContext.User.OrganizationId)
+            if (org != FcpContext.User.OrganizationId)
             {
                 return StatusCode((int)HttpStatusCode.NoContent);
             }
@@ -396,7 +396,7 @@ namespace FuseCP.WebDavPortal.Controllers
         public ActionResult NewFolder(string org, string pathPart)
         {
             string folderPath = pathPart + "/" + Request.Form["foldername"];
-            var permissions = _webDavAuthorizationService.GetPermissions(ScpContext.User, pathPart);
+            var permissions = _webDavAuthorizationService.GetPermissions(FcpContext.User, pathPart);
             if (!permissions.HasFlag(WebDavPermissions.Write))
             {
                 var model = new ErrorModel
@@ -405,13 +405,13 @@ namespace FuseCP.WebDavPortal.Controllers
                 };
                 return Json(model);
             }
-            FCP.Services.EnterpriseStorage.CreateEnterpriseSubFolder(ScpContext.User.ItemId, folderPath);
+            FCP.Services.EnterpriseStorage.CreateEnterpriseSubFolder(FcpContext.User.ItemId, folderPath);
             return new RedirectToRouteResult(FileSystemRouteNames.ShowContentPath, null);
         }
 
         public ActionResult NewWebDavItem(string org, string pathPart)
         {
-            var permissions = _webDavAuthorizationService.GetPermissions(ScpContext.User, pathPart);
+            var permissions = _webDavAuthorizationService.GetPermissions(FcpContext.User, pathPart);
 
             var owaOpener = WebDavAppConfigManager.Instance.OfficeOnline.FirstOrDefault(x => x.Extension == Path.GetExtension(pathPart));
 
@@ -442,7 +442,7 @@ namespace FuseCP.WebDavPortal.Controllers
         public ActionResult ShowOfficeDocument(string org, string pathPart, string owaOpenerUri)
         {
             string fileUrl = WebDavAppConfigManager.Instance.WebdavRoot + org + "/" + pathPart.TrimStart('/');
-            var accessToken = _tokenManager.CreateToken(ScpContext.User, pathPart);
+            var accessToken = _tokenManager.CreateToken(FcpContext.User, pathPart);
 
             var urlPart = Url.RouteUrl(OwaRouteNames.CheckFileInfo, new { accessTokenId = accessToken.Id });
             var url = new Uri(new Uri(Request.GetDisplayUrl()), urlPart).ToString();
@@ -468,7 +468,7 @@ namespace FuseCP.WebDavPortal.Controllers
 
         public ActionResult EditOfficeDocument(string org, string pathPart)
         {
-            var permissions = _webDavAuthorizationService.GetPermissions(ScpContext.User, pathPart);
+            var permissions = _webDavAuthorizationService.GetPermissions(FcpContext.User, pathPart);
 
             if (!(permissions.HasFlag(WebDavPermissions.Write)) || !(permissions.HasFlag(WebDavPermissions.OwaEdit)) || IsMobileDevice())
             {
@@ -487,14 +487,14 @@ namespace FuseCP.WebDavPortal.Controllers
             foreach (var item in items)
             {
                 var opener = _openerManager[Path.GetExtension(item.DisplayName)];
-                //var pathPart = item.Href.ToString().Replace("/" + ScpContext.User.OrganizationId, "").TrimStart('/');
-                var pathPart = item.Href.ToStringPath().Replace("/" + ScpContext.User.OrganizationId, "").TrimStart('/');
+                //var pathPart = item.Href.ToString().Replace("/" + FcpContext.User.OrganizationId, "").TrimStart('/');
+                var pathPart = item.Href.ToStringPath().Replace("/" + FcpContext.User.OrganizationId, "").TrimStart('/');
 
                 switch (opener)
                 {
                     case FileOpenerType.OfficeOnline:
                     {
-                        item.Url = string.Concat(Url.RouteUrl(FileSystemRouteNames.EditOfficeOnline, new {org = ScpContext.User.OrganizationId, pathPart = ""}), pathPart);
+                        item.Url = string.Concat(Url.RouteUrl(FileSystemRouteNames.EditOfficeOnline, new {org = FcpContext.User.OrganizationId, pathPart = ""}), pathPart);
                         break;
                     }
                     default:

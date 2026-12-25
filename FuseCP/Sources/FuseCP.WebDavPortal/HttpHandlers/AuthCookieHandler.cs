@@ -77,7 +77,7 @@ namespace FuseCP.WebDavPortal.HttpHandlers
             try
             {
                 var userData = cryptography.Decrypt(cookieValue);
-                var principalSerialized = JsonSerializer.Deserialize<ScpPrincipal>(userData);
+                var principalSerialized = JsonSerializer.Deserialize<FcpPrincipal>(userData);
 
                 if (!string.IsNullOrWhiteSpace(principalSerialized?.Login)
                     && !string.IsNullOrWhiteSpace(principalSerialized.EncryptedPassword))

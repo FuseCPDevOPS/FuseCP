@@ -29,7 +29,7 @@ namespace FuseCP.WebDavPortal.Constraints
     {
         public bool Match(HttpContext httpContext, IRouter route, string routeKey, RouteValueDictionary values, RouteDirection routeDirection)
         {
-            if (ScpContext.User == null)
+            if (FcpContext.User == null)
             {
                 return false;
             }
@@ -42,7 +42,7 @@ namespace FuseCP.WebDavPortal.Constraints
             if (str == null)
                 return false;
 
-            return ScpContext.User.OrganizationId == str;
+            return FcpContext.User.OrganizationId == str;
         }
     }
 }

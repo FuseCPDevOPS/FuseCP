@@ -61,8 +61,8 @@ namespace FuseCP.WebDavPortal.FileOperations
             {
                 case FileOpenerType.OfficeOnline:
                 {
-                    var pathPart = item.Href.AbsolutePath.Replace("/" + ScpContext.User.OrganizationId, "").TrimStart('/');
-                    href = string.Concat(urlHelper.RouteUrl(FileSystemRouteNames.EditOfficeOnline, new { org = ScpContext.User.OrganizationId, pathPart = "" }), pathPart);
+                    var pathPart = item.Href.AbsolutePath.Replace("/" + FcpContext.User.OrganizationId, "").TrimStart('/');
+                    href = string.Concat(urlHelper.RouteUrl(FileSystemRouteNames.EditOfficeOnline, new { org = FcpContext.User.OrganizationId, pathPart = "" }), pathPart);
                     break;
                 }
                 default:

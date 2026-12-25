@@ -32,7 +32,7 @@ using FuseCP.WebDav.Core.Interfaces.Managers;
 using FuseCP.WebDav.Core.Interfaces.Security;
 using FuseCP.WebDav.Core.Resources;
 using FuseCP.WebDav.Core.Security.Cryptography;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 
 namespace FuseCP.WebDav.Core.Managers
 {
@@ -74,11 +74,11 @@ namespace FuseCP.WebDav.Core.Managers
             {
                 if (_currentFolder == null || _currentFolder.Path.ToString() != pathPart)
                 {
-                    _webDavSession.Credentials = new NetworkCredential(ScpContext.User.Login,
-                        _cryptography.Decrypt(ScpContext.User.EncryptedPassword),
+                    _webDavSession.Credentials = new NetworkCredential(FcpContext.User.Login,
+                        _cryptography.Decrypt(FcpContext.User.EncryptedPassword),
                         WebDavAppConfigManager.Instance.UserDomain);
 
-                    _currentFolder = _webDavSession.OpenFolder(string.Format("{0}{1}/{2}", WebDavAppConfigManager.Instance.WebdavRoot, ScpContext.User.OrganizationId, pathPart.TrimStart('/')));
+                    _currentFolder = _webDavSession.OpenFolder(string.Format("{0}{1}/{2}", WebDavAppConfigManager.Instance.WebdavRoot, FcpContext.User.OrganizationId, pathPart.TrimStart('/')));
                 }
 
                 children = FilterResult(_currentFolder.GetChildren()).ToArray();
@@ -102,11 +102,11 @@ namespace FuseCP.WebDav.Core.Managers
                 var rootItems = ConnectToWebDavServer().Select(x => x.Name).ToList();
                 rootItems.Insert(0, string.Empty);
 
-                items = ScpContext.Services.EnterpriseStorage.SearchFiles(itemId, rootItems.ToArray(), searchValue, uesrPrincipalName, recursive);
+                items = FcpContext.Services.EnterpriseStorage.SearchFiles(itemId, rootItems.ToArray(), searchValue, uesrPrincipalName, recursive);
             }
             else
             {
-                items = ScpContext.Services.EnterpriseStorage.SearchFiles(itemId, new []{pathPart}, searchValue, uesrPrincipalName, recursive);
+                items = FcpContext.Services.EnterpriseStorage.SearchFiles(itemId, new []{pathPart}, searchValue, uesrPrincipalName, recursive);
             }
 
             var resources = Convert(items, new Uri(WebDavAppConfigManager.Instance.WebdavRoot));
@@ -162,12 +162,12 @@ namespace FuseCP.WebDav.Core.Managers
             var resource = new WebDavResource();
 
             var fileUrl = new Uri(WebDavAppConfigManager.Instance.WebdavRoot)
-                .Append(ScpContext.User.OrganizationId)
+                .Append(FcpContext.User.OrganizationId)
                 .Append(path)
                 .Append(Path.GetFileName(file.FileName));
 
             resource.SetHref(fileUrl);
-            resource.SetCredentials(new NetworkCredential(ScpContext.User.Login,  _cryptography.Decrypt(ScpContext.User.EncryptedPassword)));
+            resource.SetCredentials(new NetworkCredential(FcpContext.User.Login,  _cryptography.Decrypt(FcpContext.User.EncryptedPassword)));
 
             using (var stream = file.OpenReadStream())
             {
@@ -183,11 +183,11 @@ namespace FuseCP.WebDav.Core.Managers
             var resource = new WebDavResource();
 
             var fileUrl = new Uri(WebDavAppConfigManager.Instance.WebdavRoot)
-                .Append(ScpContext.User.OrganizationId)
+                .Append(FcpContext.User.OrganizationId)
                 .Append(path);
 
             resource.SetHref(fileUrl);
-            resource.SetCredentials(new NetworkCredential(ScpContext.User.Login, _cryptography.Decrypt(ScpContext.User.EncryptedPassword)));
+            resource.SetCredentials(new NetworkCredential(FcpContext.User.Login, _cryptography.Decrypt(FcpContext.User.EncryptedPassword)));
 
             resource.Upload(bytes);
         }
@@ -197,11 +197,11 @@ namespace FuseCP.WebDav.Core.Managers
             var resource = new WebDavResource();
 
             var fileUrl = new Uri(WebDavAppConfigManager.Instance.WebdavRoot)
-                .Append(ScpContext.User.OrganizationId)
+                .Append(FcpContext.User.OrganizationId)
                 .Append(path);
 
             resource.SetHref(fileUrl);
-            resource.SetCredentials(new NetworkCredential(ScpContext.User.Login, _cryptography.Decrypt(ScpContext.User.EncryptedPassword)));
+            resource.SetCredentials(new NetworkCredential(FcpContext.User.Login, _cryptography.Decrypt(FcpContext.User.EncryptedPassword)));
 
             var bytes = ReadFully(stream);
 
@@ -213,11 +213,11 @@ namespace FuseCP.WebDav.Core.Managers
             var resource = new WebDavResource();
 
             var fileUrl = new Uri(WebDavAppConfigManager.Instance.WebdavRoot)
-                .Append(ScpContext.User.OrganizationId)
+                .Append(FcpContext.User.OrganizationId)
                 .Append(path);
 
             resource.SetHref(fileUrl);
-            resource.SetCredentials(new NetworkCredential(ScpContext.User.Login, _cryptography.Decrypt(ScpContext.User.EncryptedPassword)));
+            resource.SetCredentials(new NetworkCredential(FcpContext.User.Login, _cryptography.Decrypt(FcpContext.User.EncryptedPassword)));
 
             resource.Lock();
         }
@@ -227,7 +227,7 @@ namespace FuseCP.WebDav.Core.Managers
             path = RemoveLeadingFromPath(path, "office365");
             path = RemoveLeadingFromPath(path, "view");
             path = RemoveLeadingFromPath(path, "edit");
-            path = RemoveLeadingFromPath(path, ScpContext.User.OrganizationId);
+            path = RemoveLeadingFromPath(path, FcpContext.User.OrganizationId);
 
             string folderPath = GetFileFolderPath(path);
 
@@ -312,7 +312,7 @@ namespace FuseCP.WebDav.Core.Managers
         private IList<SystemFile> ConnectToWebDavServer()
         {
             var rootFolders = new List<SystemFile>();
-            var user = ScpContext.User;
+            var user = FcpContext.User;
 
             var folders = FCP.Services.EnterpriseStorage.GetEnterpriseFoldersPaged(user.ItemId, true, false, false, "", "", 0, int.MaxValue).PageItems;
 
@@ -342,8 +342,8 @@ namespace FuseCP.WebDav.Core.Managers
         {
             var convertResult = new List<WebDavResource>();
 
-            var credentials = new NetworkCredential(ScpContext.User.Login,
-                _cryptography.Decrypt(ScpContext.User.EncryptedPassword),
+            var credentials = new NetworkCredential(FcpContext.User.Login,
+                _cryptography.Decrypt(FcpContext.User.EncryptedPassword),
                 WebDavAppConfigManager.Instance.UserDomain);
 
             foreach (var file in files)
@@ -352,7 +352,7 @@ namespace FuseCP.WebDav.Core.Managers
 
                 webDavitem.SetCredentials(credentials);
 
-                webDavitem.SetHref(baseUri.Append(ScpContext.User.OrganizationId).Append(file.RelativeUrl.Replace("\\","/")));
+                webDavitem.SetHref(baseUri.Append(FcpContext.User.OrganizationId).Append(file.RelativeUrl.Replace("\\","/")));
 
                 webDavitem.SetItemType(file.IsDirectory? ItemType.Folder : ItemType.Resource);
                 webDavitem.SetLastModified(file.Changed);

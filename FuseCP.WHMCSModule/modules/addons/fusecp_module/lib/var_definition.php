@@ -43,10 +43,10 @@
  * @final
  */
 
-define('SOLIDCP_ENTERPRISE_SERVER_PORT', '9002');
-define('SOLIDCP_SETTINGS_TABLE', 'fusecp_settings');
-define('SOLIDCP_ADDONS_TABLE', 'fusecp_addons');
-define('SOLIDCP_CONFIGURABLE_OPTIONS_TABLE', 'fusecp_configurable');
+define('FUSECP_ENTERPRISE_SERVER_PORT', '9002');
+define('FUSECP_SETTINGS_TABLE', 'fusecp_settings');
+define('FUSECP_ADDONS_TABLE', 'fusecp_addons');
+define('FUSECP_CONFIGURABLE_OPTIONS_TABLE', 'fusecp_configurable');
 
 // v2.0.0 additions
 if (!defined('FUSECP_AUDIT_LOG_TABLE')) {

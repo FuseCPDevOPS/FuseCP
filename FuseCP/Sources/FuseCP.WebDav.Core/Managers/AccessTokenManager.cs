@@ -17,13 +17,13 @@ using System;
 using FuseCP.Core.Base.HostedSolution;
 using FuseCP.WebDav.Core.Interfaces.Managers;
 using FuseCP.WebDav.Core.Security.Authentication.Principals;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 
 namespace FuseCP.WebDav.Core.Managers
 {
     public class AccessTokenManager : IAccessTokenManager
     {
-        public WebDavAccessToken CreateToken(ScpPrincipal principal, string filePath)
+        public WebDavAccessToken CreateToken(FcpPrincipal principal, string filePath)
         {
             var token = new WebDavAccessToken();
 

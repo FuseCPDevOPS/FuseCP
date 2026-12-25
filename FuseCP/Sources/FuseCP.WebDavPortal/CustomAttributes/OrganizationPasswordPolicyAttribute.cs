@@ -30,9 +30,9 @@ namespace FuseCP.WebDavPortal.CustomAttributes
 
         public OrganizationPasswordPolicyAttribute()
         {
-            if (ScpContext.User != null)
+            if (FcpContext.User != null)
             {
-                ItemId = ScpContext.User.ItemId;
+                ItemId = FcpContext.User.ItemId;
             }
         }
 
@@ -42,7 +42,7 @@ namespace FuseCP.WebDavPortal.CustomAttributes
             {
                 var resultMessages = new List<string>();
 
-                var settings = ScpContext.Services.Organizations.GetOrganizationPasswordSettings(ItemId);
+                var settings = FcpContext.Services.Organizations.GetOrganizationPasswordSettings(ItemId);
 
                 if (settings != null)
                 {

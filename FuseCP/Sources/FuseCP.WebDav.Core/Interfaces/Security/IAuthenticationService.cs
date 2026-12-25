@@ -25,8 +25,8 @@ namespace FuseCP.WebDav.Core.Interfaces.Security
 {
     public interface IAuthenticationService
     {
-        ScpPrincipal LogIn(string login, string password);
-        void CreateAuthenticationTicket(ScpPrincipal principal);
+        FcpPrincipal LogIn(string login, string password);
+        void CreateAuthenticationTicket(FcpPrincipal principal);
         void LogOut();
         bool ValidateAuthenticationData(string login, string password);
     }

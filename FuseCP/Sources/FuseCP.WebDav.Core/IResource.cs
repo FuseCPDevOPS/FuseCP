@@ -403,7 +403,7 @@ namespace FuseCP.WebDav.Core
                                  "<D:lockscope><D:exclusive/></D:lockscope>" +
                                  "<D:locktype><D:write/></D:locktype>" +
                                  "<D:owner>{0}</D:owner>" +
-                                 "</D:lockinfo>", ScpContext.User.Login);
+                                 "</D:lockinfo>", FcpContext.User.Login);
 
                 using (var client = CreateHttpClient(credentials))
                 using (var request = new HttpRequestMessage(new HttpMethod("LOCK"), Href))

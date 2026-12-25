@@ -58,12 +58,12 @@ function checkMigration(){
     
     try{
         if(!$needTableMigration && !$needDbValuesMigration && !$needModulesDeactivation && !$needFilesDeletion){
-            Capsule::table(SOLIDCP_SETTINGS_TABLE)
+            Capsule::table(FUSECP_SETTINGS_TABLE)
                     ->where('setting', 'NeedMigration')
                     ->update(['value' => 0, 'updated_at' => date('Y-m-d H:i:s')]);
         }
         else{
-            Capsule::table(SOLIDCP_SETTINGS_TABLE)
+            Capsule::table(FUSECP_SETTINGS_TABLE)
                     ->where('setting', 'NeedMigration')
                     ->update(['value' => 1, 'updated_at' => date('Y-m-d H:i:s')]);
         }
@@ -266,10 +266,10 @@ function needTableMigration(){
             $old_tbl_addons = Capsule::table('tblfcpaddons')
                     ->select('*')
                     ->get();
-            $new_tbl_addons = Capsule::table(SOLIDCP_ADDONS_TABLE)
+            $new_tbl_addons = Capsule::table(FUSECP_ADDONS_TABLE)
                     ->select('*')
                     ->get();
-            if(count($old_tbl_addons) > 0 && count($new_tbl_addons) <= 0) $migrate_old_tables[] = ['old_tbl' => 'tblfcpaddons', 'new_tbl' => SOLIDCP_ADDONS_TABLE];
+            if(count($old_tbl_addons) > 0 && count($new_tbl_addons) <= 0) $migrate_old_tables[] = ['old_tbl' => 'tblfcpaddons', 'new_tbl' => FUSECP_ADDONS_TABLE];
         }
         
         // Before version 1.1.0
@@ -277,10 +277,10 @@ function needTableMigration(){
             $old_tbl_addons = Capsule::table('mod_fcpaddons')
                     ->select('*')
                     ->get();
-            $new_tbl_addons = Capsule::table(SOLIDCP_ADDONS_TABLE)
+            $new_tbl_addons = Capsule::table(FUSECP_ADDONS_TABLE)
                     ->select('*')
                     ->get();
-            if(count($old_tbl_addons) > 0 && count($new_tbl_addons) <= 0) $migrate_old_tables[] = ['old_tbl' => 'mod_fcpaddons', 'new_tbl' => SOLIDCP_ADDONS_TABLE];
+            if(count($old_tbl_addons) > 0 && count($new_tbl_addons) <= 0) $migrate_old_tables[] = ['old_tbl' => 'mod_fcpaddons', 'new_tbl' => FUSECP_ADDONS_TABLE];
         }
         
         // Before version 1.1.0
@@ -288,10 +288,10 @@ function needTableMigration(){
             $old_tbl_addons = Capsule::table('mod_fcpconfigurable')
                     ->select('*')
                     ->get();
-            $new_tbl_addons = Capsule::table(SOLIDCP_CONFIGURABLE_OPTIONS_TABLE)
+            $new_tbl_addons = Capsule::table(FUSECP_CONFIGURABLE_OPTIONS_TABLE)
                     ->select('*')
                     ->get();
-            if(count($old_tbl_addons) > 0 && count($new_tbl_addons) <= 0) $migrate_old_tables[] = ['old_tbl' => 'mod_fcpconfigurable', 'new_tbl' => SOLIDCP_CONFIGURABLE_OPTIONS_TABLE];
+            if(count($old_tbl_addons) > 0 && count($new_tbl_addons) <= 0) $migrate_old_tables[] = ['old_tbl' => 'mod_fcpconfigurable', 'new_tbl' => FUSECP_CONFIGURABLE_OPTIONS_TABLE];
         }
     }
     catch (Exception $e){

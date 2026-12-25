@@ -32,7 +32,7 @@ using FuseCP.WebDav.Core.Owa;
 using FuseCP.WebDav.Core.Security.Authentication;
 using FuseCP.WebDav.Core.Security.Authorization;
 using FuseCP.WebDav.Core.Security.Cryptography;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 using FuseCP.WebDav.Core.Services;
 using FuseCP.WebDav.Core.Storages;
 using FuseCP.WebDavPortal;

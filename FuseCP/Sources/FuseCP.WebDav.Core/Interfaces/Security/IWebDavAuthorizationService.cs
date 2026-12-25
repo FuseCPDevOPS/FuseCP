@@ -22,8 +22,8 @@ namespace FuseCP.WebDav.Core.Interfaces.Security
 {
     public interface IWebDavAuthorizationService
     {
-        bool HasAccess(ScpPrincipal principal, string path);
-        WebDavPermissions GetPermissions(ScpPrincipal principal, string path);
-        IEnumerable<ExchangeAccount> GetUserSecurityGroups(ScpPrincipal principal);
+        bool HasAccess(FcpPrincipal principal, string path);
+        WebDavPermissions GetPermissions(FcpPrincipal principal, string path);
+        IEnumerable<ExchangeAccount> GetUserSecurityGroups(FcpPrincipal principal);
     }
 }

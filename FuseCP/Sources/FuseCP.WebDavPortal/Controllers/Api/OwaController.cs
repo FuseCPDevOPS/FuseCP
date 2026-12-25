@@ -33,7 +33,7 @@ using FuseCP.WebDav.Core.Interfaces.Managers;
 using FuseCP.WebDav.Core.Interfaces.Owa;
 using FuseCP.WebDav.Core.Interfaces.Security;
 using FuseCP.WebDav.Core.Security.Cryptography;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 using FuseCP.WebDavPortal.Configurations.ActionSelectors;
 using FuseCP.WebDavPortal.Extensions;
 using FuseCP.WebDavPortal.UI.Routes;
@@ -79,7 +79,7 @@ namespace FuseCP.WebDavPortal.Controllers.Api
                 return Ok(fileInfo);
             }
 
-            var urlPart = Url.RouteUrl(FileSystemRouteNames.ShowContentPath, new { org = ScpContext.User.OrganizationId, pathPart = token.FilePath });
+            var urlPart = Url.RouteUrl(FileSystemRouteNames.ShowContentPath, new { org = FcpContext.User.OrganizationId, pathPart = token.FilePath });
             var url = new Uri(new Uri(Request.GetDisplayUrl()), urlPart).ToString();
 
             fileInfo.DownloadUrl = url;
@@ -150,10 +150,10 @@ namespace FuseCP.WebDavPortal.Controllers.Api
         private static bool IsAuthorizedToken(WebDavAccessToken token)
         {
             return token != null
-                && ScpContext.User != null
+                && FcpContext.User != null
                 && token.ExpirationDate > DateTime.UtcNow
-                && token.AccountId == ScpContext.User.AccountId
-                && token.ItemId == ScpContext.User.ItemId;
+                && token.AccountId == FcpContext.User.AccountId
+                && token.ItemId == FcpContext.User.ItemId;
         }
 
         private IActionResult Cobalt(int accessTokenId)
@@ -244,10 +244,10 @@ namespace FuseCP.WebDavPortal.Controllers.Api
 
             _webDavManager.UploadFile(newFilePath, bytes);
 
-            var newToken = _tokenManager.CreateToken(ScpContext.User,newFilePath);
+            var newToken = _tokenManager.CreateToken(FcpContext.User,newFilePath);
 
-            var readUrlPart = Url.RouteUrl(FileSystemRouteNames.ViewOfficeOnline, new { org = ScpContext.User.OrganizationId, pathPart = newFilePath});
-            var writeUrlPart = Url.RouteUrl(FileSystemRouteNames.EditOfficeOnline, new { org = ScpContext.User.OrganizationId, pathPart = newFilePath });
+            var readUrlPart = Url.RouteUrl(FileSystemRouteNames.ViewOfficeOnline, new { org = FcpContext.User.OrganizationId, pathPart = newFilePath});
+            var writeUrlPart = Url.RouteUrl(FileSystemRouteNames.EditOfficeOnline, new { org = FcpContext.User.OrganizationId, pathPart = newFilePath });
 
             result.HostEditUrl = new Uri(new Uri(Request.GetDisplayUrl()), writeUrlPart).ToString();
             result.HostViewUrl = new Uri(new Uri(Request.GetDisplayUrl()), readUrlPart).ToString();

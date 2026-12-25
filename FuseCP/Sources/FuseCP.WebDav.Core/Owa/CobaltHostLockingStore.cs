@@ -26,12 +26,12 @@ namespace FuseCP.WebDav.Core.Owa
         public override WhoAmIRequest.OutputType HandleWhoAmI(WhoAmIRequest.InputType input)
         {
             WhoAmIRequest.OutputType result = new WhoAmIRequest.OutputType();
-            result.UserIsAnonymous = ScpContext.User == null;
-            if (ScpContext.User != null)
+            result.UserIsAnonymous = FcpContext.User == null;
+            if (FcpContext.User != null)
             {
-                result.UserEmailAddress = ScpContext.User.Login;
-                result.UserLogin = ScpContext.User.Login;
-                result.UserName = ScpContext.User.DisplayName;
+                result.UserEmailAddress = FcpContext.User.Login;
+                result.UserLogin = FcpContext.User.Login;
+                result.UserName = FcpContext.User.DisplayName;
             }
 
             return result;

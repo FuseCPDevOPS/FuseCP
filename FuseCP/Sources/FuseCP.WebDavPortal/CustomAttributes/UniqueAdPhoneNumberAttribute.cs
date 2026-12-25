@@ -32,7 +32,7 @@ namespace FuseCP.WebDavPortal.CustomAttributes
         {
             var valueString = value as string;
 
-            if (!string.IsNullOrEmpty(valueString) && ScpContext.User != null)
+            if (!string.IsNullOrEmpty(valueString) && FcpContext.User != null)
             {
                 var attributes =
                     validationContext.ObjectType.GetProperty(validationContext.MemberName)
@@ -43,7 +43,7 @@ namespace FuseCP.WebDavPortal.CustomAttributes
                     : validationContext.DisplayName;
 
 
-                var result = !ScpContext.Services.Organizations.CheckPhoneNumberIsInUse(ScpContext.User.ItemId, valueString, ScpContext.User.Login);
+                var result = !FcpContext.Services.Organizations.CheckPhoneNumberIsInUse(FcpContext.User.ItemId, valueString, FcpContext.User.Login);
 
                 return result ? ValidationResult.Success :
                        new ValidationResult(string.Format(Resources.Messages.AlreadyInUse, displayName));

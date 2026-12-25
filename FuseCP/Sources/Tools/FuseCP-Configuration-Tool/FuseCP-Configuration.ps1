@@ -114,7 +114,7 @@ $dOutlookAnywhFQDN = ""                     # Set the FQDN for Outlook Anywhere
 $dExchangeAutoDisc = ""                     # Set the FQDN for Exchange Autodiscover - If this is empty it will use your Outlook Anywhere FQDN
 $dRDSconnBroker    = ""                     # Set the FQDN for your Remote Desktop Connection Broker
 $dRDSGatewayFQDN   = ""                     # Set the FQDN for your RD Gateway cluster
-$dSolidCp_OU_Name  = "FuseCP"              # Set the Active Directory Organisational Unit Name
+$dFuseCp_OU_Name  = "FuseCP"              # Set the Active Directory Organisational Unit Name
 $dFCPhstd_OU_Name  = "Hosted"               # Set the Active Directory Organisational Unit Name for your Hosted Accounts (Exchange / SharePoint / RDP)
 $dExchangeInstal   = "D:"                   # Set the installation directory of where your Exchange files are located (i.e. D: for the DVD)
 $dExchangeImportUserFirst = "FuseCP"                # Exchange Import/Export Active Directory Account First Name
@@ -521,7 +521,7 @@ Function MainMenu_Option_3_C() { # Function to call multiple functions to instal
 	dInstallConfirmNoCLS "Disable Password Complexity (Local)" $function:InstallDisablePasswdComplex   # Prompt to disable local password complexity
 	IIS_SMTP_InstallCheck                                                                              # Prompt to enable the SMTP Virtual Server in IIS
 	IIS_SMTP_VirtualServer                                                                             # Install the SMTP Virtual Server if required
-	dInstallConfirmNoCLS "FuseCP Server" $function:InstallFuseCPcomponentServer                      # Prompt to download and install the SOlidCP Installation Application and Server component
+	dInstallConfirmNoCLS "FuseCP Server" $function:InstallFuseCPcomponentServer                      # Prompt to download and install the FuseCP Installation Application and Server component
 	dInstallConfirmNoCLS "IIS SSL Hardening for security" $function:HardenIIS_SSL                      # Prompt to fix the SSL issues in IIS to resolve various issues regarding SSL Certificates
 	dInstallConfirmNoCLS "LetsEncrypt (ACMESharp)" $function:InstallLetsEncryptACMESharp               # Prompt to install LetsEncrypt for free SSL Certificates
 	dInstallConfirmNoCLS "Windows Updates" $function:EnableWindowsUpdates                              # Prompt to enable Windows Updates on this machine
@@ -800,7 +800,7 @@ Function MainMenu_Option_7_A() { # Function to call multiple functions to instal
 	InstallCommonFeatures
 	InstallIISforFuseCP
 	ExchangeMBX2016
-	dInstallConfirmNoCLS "FuseCP Installer Application" $function:InstallFuseCPInstaller  # Prompt to download and install the SOlidCP Installation Application
+	dInstallConfirmNoCLS "FuseCP Installer Application" $function:InstallFuseCPInstaller  # Prompt to download and install the FuseCP Installation Application
 	InstallFuseCPcomponent -Server -NoIP                                                   # Install the Server component ONLY of the installer is installed
 	Exchange2016_PostCheck
 	HardenIIS_SSL
@@ -2262,80 +2262,80 @@ Function CreateFuseCPdomainOU()        # Function to create the FuseCP Organisat
 		# Add the Remote Server Administration Tools for PowerShell to this server if it is a member of a domain
 		(Add-WindowsFeature -Name RSAT-AD-PowerShell) | Out-Null
 		# Check to make sure the Organisational Unit has been set at the top of the script, if not then ask for one
-		if (!($dSolidCp_OU_Name)) {
+		if (!($dFuseCp_OU_Name)) {
 			$choice = ""
 			Write-Host "`n`tIt is reccomended that you have a Dedicated Organisational Unit for FuseCP" -ForegroundColor Yellow
 			while ($choice -notmatch "[y|n]") {
 				$choice = Read-Host "`n`t Do you wan to install a new Organisational Unit for FuseCP`? (Y/N)"
 			}
 			if ($choice -eq "y") {
-				$script:dSolidCp_OU_Name = Read-Host "`n`t Please enter the name for the Organisational Unit"
-				if (!($dSolidCp_OU_Name)) {$script:dSolidCp_OU_Name = "FuseCP"}
+				$script:dFuseCp_OU_Name = Read-Host "`n`t Please enter the name for the Organisational Unit"
+				if (!($dFuseCp_OU_Name)) {$script:dFuseCp_OU_Name = "FuseCP"}
 			}
 		}
 		# Check to see if the FuseCP Organisational Unit exists in Active Directory, if not then create it
-		if (!([adsi]::Exists("LDAP://OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
-			New-ADOrganizationalUnit -Name "$dSolidCp_OU_Name" -Path "$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit"
-			do { $dCheckWebServersOUcreated = ([adsi]::Exists("LDAP://OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckWebServersOUcreated -eq $true)
-			Write-Host "`t Organisational Unit `"$dSolidCp_OU_Name`" created in Active Directory" -ForegroundColor Green
+		if (!([adsi]::Exists("LDAP://OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
+			New-ADOrganizationalUnit -Name "$dFuseCp_OU_Name" -Path "$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit"
+			do { $dCheckWebServersOUcreated = ([adsi]::Exists("LDAP://OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckWebServersOUcreated -eq $true)
+			Write-Host "`t Organisational Unit `"$dFuseCp_OU_Name`" created in Active Directory" -ForegroundColor Green
 		}
 		if ($Web_Server) {
 			# Check to see if the WebServers Organisational Unit is created in the FuseCP Organisational Unit created above
-			if (!([adsi]::Exists("LDAP://OU=WebServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
-				New-ADOrganizationalUnit -Name "WebServers" -Path "OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Web Servers"
-				do { $dCheckWebServersOUcreated = ([adsi]::Exists("LDAP://OU=WebServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckWebServersOUcreated -eq $true)
-				Write-Host "`t Organisational Unit `"$dSolidCp_OU_Name\WebServers`" created in Active Directory" -ForegroundColor Green
+			if (!([adsi]::Exists("LDAP://OU=WebServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
+				New-ADOrganizationalUnit -Name "WebServers" -Path "OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Web Servers"
+				do { $dCheckWebServersOUcreated = ([adsi]::Exists("LDAP://OU=WebServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckWebServersOUcreated -eq $true)
+				Write-Host "`t Organisational Unit `"$dFuseCp_OU_Name\WebServers`" created in Active Directory" -ForegroundColor Green
 			}
 			# Create an Organisational Unit with the Server Name in the WebServers Organisational Unit created above if it doesn't already exist
-			if (!([adsi]::Exists("LDAP://OU=$env:COMPUTERNAME,OU=WebServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
-				New-ADOrganizationalUnit -Name "$env:COMPUTERNAME" -Path "OU=WebServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit for $env:COMPUTERNAME"
-				do { $dCheckWebServerOUcreated1 = ([adsi]::Exists("LDAP://OU=$env:COMPUTERNAME,OU=WebServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckWebServerOUcreated1 -eq $true)
-				Write-Host "`t Organisational Unit `"$dSolidCp_OU_Name\WebServers\$env:COMPUTERNAME`" created in Active Directory" -ForegroundColor Green
+			if (!([adsi]::Exists("LDAP://OU=$env:COMPUTERNAME,OU=WebServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
+				New-ADOrganizationalUnit -Name "$env:COMPUTERNAME" -Path "OU=WebServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit for $env:COMPUTERNAME"
+				do { $dCheckWebServerOUcreated1 = ([adsi]::Exists("LDAP://OU=$env:COMPUTERNAME,OU=WebServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckWebServerOUcreated1 -eq $true)
+				Write-Host "`t Organisational Unit `"$dFuseCp_OU_Name\WebServers\$env:COMPUTERNAME`" created in Active Directory" -ForegroundColor Green
 			}
 			# Create an Organisational Unit called Users in the Server Name Organisational Unit created above if it doesn't already exist
-			if (!([adsi]::Exists("LDAP://OU=Users,OU=$env:COMPUTERNAME,OU=WebServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
-				New-ADOrganizationalUnit -Name "Users" -Path "OU=$env:COMPUTERNAME,OU=WebServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit for $env:COMPUTERNAME Web Users"
-				do { $dCheckWebServerOUcreated2 = ([adsi]::Exists("LDAP://OU=Users,OU=$env:COMPUTERNAME,OU=WebServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckWebServerOUcreated2 -eq $true)
-				Write-Host "`t Organisational Unit `"$dSolidCp_OU_Name\WebServers\$env:COMPUTERNAME\Users`" created in Active Directory" -ForegroundColor Green
+			if (!([adsi]::Exists("LDAP://OU=Users,OU=$env:COMPUTERNAME,OU=WebServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
+				New-ADOrganizationalUnit -Name "Users" -Path "OU=$env:COMPUTERNAME,OU=WebServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit for $env:COMPUTERNAME Web Users"
+				do { $dCheckWebServerOUcreated2 = ([adsi]::Exists("LDAP://OU=Users,OU=$env:COMPUTERNAME,OU=WebServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckWebServerOUcreated2 -eq $true)
+				Write-Host "`t Organisational Unit `"$dFuseCp_OU_Name\WebServers\$env:COMPUTERNAME\Users`" created in Active Directory" -ForegroundColor Green
 			}
 			# Create the FCP_IUSRS_ComputerName Security Group in the WebServers Organisational Unit if it doesn't already exist
 			if (!([bool](Get-ADGroup -LDAPFilter "(sAMAccountName=FCP_IUSRS_$env:COMPUTERNAME)"))) {
-				New-ADGroup -Name "FCP_IUSRS_$env:COMPUTERNAME" -SamAccountName "FCP_IUSRS_$env:COMPUTERNAME" -GroupCategory Security -GroupScope Global -Description "FuseCP System Group for $env:COMPUTERNAME" -Path "OU=$env:COMPUTERNAME,OU=WebServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"
+				New-ADGroup -Name "FCP_IUSRS_$env:COMPUTERNAME" -SamAccountName "FCP_IUSRS_$env:COMPUTERNAME" -GroupCategory Security -GroupScope Global -Description "FuseCP System Group for $env:COMPUTERNAME" -Path "OU=$env:COMPUTERNAME,OU=WebServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"
 				do { $dCheckWebServerUsercreated = ([bool](([ADSISearcher]"(sAMAccountName=FCP_IUSRS_$env:COMPUTERNAME)").FindOne())) } until ($dCheckWebServerUsercreated -eq $true)
 				Write-Host "`t The `"FCP_IUSRS_$env:COMPUTERNAME`" Security Group has been created in Active Directory" -ForegroundColor Green
 			}
 		}elseif ($FTP_Server) {
 			# Check to see if the FtpServers Organisational Unit is created in the FuseCP Organisational Unit created above
-			if (!([adsi]::Exists("LDAP://OU=FtpServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
-				New-ADOrganizationalUnit -Name "FtpServers" -Path "OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Web Servers"
-				do { $dCheckFtpServersOUcreated = ([adsi]::Exists("LDAP://OU=FtpServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckFtpServersOUcreated -eq $true)
-				Write-Host "`t Organisational Unit `"$dSolidCp_OU_Name\FtpServers`" created in Active Directory" -ForegroundColor Green
+			if (!([adsi]::Exists("LDAP://OU=FtpServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
+				New-ADOrganizationalUnit -Name "FtpServers" -Path "OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Web Servers"
+				do { $dCheckFtpServersOUcreated = ([adsi]::Exists("LDAP://OU=FtpServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckFtpServersOUcreated -eq $true)
+				Write-Host "`t Organisational Unit `"$dFuseCp_OU_Name\FtpServers`" created in Active Directory" -ForegroundColor Green
 			}
 			# Create an Organisational Unit with the Server Name in the FtpServers Organisational Unit created above if it doesn't already exist
-			if (!([adsi]::Exists("LDAP://OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
-				New-ADOrganizationalUnit -Name "$env:COMPUTERNAME" -Path "OU=FtpServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit for $env:COMPUTERNAME"
-				do { $dCheckFtpServerOUcreated1 = ([adsi]::Exists("LDAP://OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckFtpServerOUcreated1 -eq $true)
-				Write-Host "`t Organisational Unit `"$dSolidCp_OU_Name\FtpServers\$env:COMPUTERNAME`" created in Active Directory" -ForegroundColor Green
+			if (!([adsi]::Exists("LDAP://OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
+				New-ADOrganizationalUnit -Name "$env:COMPUTERNAME" -Path "OU=FtpServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit for $env:COMPUTERNAME"
+				do { $dCheckFtpServerOUcreated1 = ([adsi]::Exists("LDAP://OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckFtpServerOUcreated1 -eq $true)
+				Write-Host "`t Organisational Unit `"$dFuseCp_OU_Name\FtpServers\$env:COMPUTERNAME`" created in Active Directory" -ForegroundColor Green
 			}
 			# Create an Organisational Unit called Users in the Server Name Organisational Unit created above if it doesn't already exist
-			if (!([adsi]::Exists("LDAP://OU=Users,OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
-				New-ADOrganizationalUnit -Name "Users" -Path "OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit for $env:COMPUTERNAME Web Users"
-				do { $dCheckFtpServerOUcreated2 = ([adsi]::Exists("LDAP://OU=Users,OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckFtpServerOUcreated2 -eq $true)
-				Write-Host "`t Organisational Unit `"$dSolidCp_OU_Name\FtpServers\$env:COMPUTERNAME\Users`" created in Active Directory" -ForegroundColor Green
+			if (!([adsi]::Exists("LDAP://OU=Users,OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
+				New-ADOrganizationalUnit -Name "Users" -Path "OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Organisational Unit for $env:COMPUTERNAME Web Users"
+				do { $dCheckFtpServerOUcreated2 = ([adsi]::Exists("LDAP://OU=Users,OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckFtpServerOUcreated2 -eq $true)
+				Write-Host "`t Organisational Unit `"$dFuseCp_OU_Name\FtpServers\$env:COMPUTERNAME\Users`" created in Active Directory" -ForegroundColor Green
 			}
 			# Create the FCPFtpUsers_ComputerName Security Group in the FtpServers Organisational Unit if it doesn't already exist
 			if (!([bool](Get-ADGroup -LDAPFilter "(sAMAccountName=FCPFtpUsers_$env:COMPUTERNAME)"))) {
-				New-ADGroup -Name "FCPFtpUsers_$env:COMPUTERNAME" -SamAccountName "FCPFtpUsers_$env:COMPUTERNAME" -GroupCategory Security -GroupScope Global -Description "FuseCP System Group for $env:COMPUTERNAME" -Path "OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"
+				New-ADGroup -Name "FCPFtpUsers_$env:COMPUTERNAME" -SamAccountName "FCPFtpUsers_$env:COMPUTERNAME" -GroupCategory Security -GroupScope Global -Description "FuseCP System Group for $env:COMPUTERNAME" -Path "OU=$env:COMPUTERNAME,OU=FtpServers,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"
 				do { $dCheckFtpServerUsercreated = ([bool](([ADSISearcher]"(sAMAccountName=FCPFtpUsers_$env:COMPUTERNAME)").FindOne())) } until ($dCheckFtpServerUsercreated -eq $true)
 				Write-Host "`t The `"FCPFtpUsers_$env:COMPUTERNAME`" Security Group has been created in Active Directory" -ForegroundColor Green
 			}
 		}elseif ($Hosted) {
 			# Check to see if the Hosted Organisational Unit is created in the FuseCP Organisational Unit created above
 			if (!($dFCPhstd_OU_Name)) {$dFCPhstd_OU_Name = "Hosted"}
-			if (!([adsi]::Exists("LDAP://OU=$dFCPhstd_OU_Name,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
-				New-ADOrganizationalUnit -Name "$dFCPhstd_OU_Name" -Path "OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Web Servers"
-				do { $dCheckHostedOUcreated = ([adsi]::Exists("LDAP://OU=$dFCPhstd_OU_Name,OU=$dSolidCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckHostedOUcreated -eq $true)
-				Write-Host "`t Organisational Unit `"$dSolidCp_OU_Name\$dFCPhstd_OU_Name`" created in Active Directory" -ForegroundColor Green
+			if (!([adsi]::Exists("LDAP://OU=$dFCPhstd_OU_Name,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)"))) {
+				New-ADOrganizationalUnit -Name "$dFCPhstd_OU_Name" -Path "OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)" -Description "FuseCP Web Servers"
+				do { $dCheckHostedOUcreated = ([adsi]::Exists("LDAP://OU=$dFCPhstd_OU_Name,OU=$dFuseCp_OU_Name,$(([ADSI]"LDAP://RootDSE").rootDomainNamingContext)")) } until ($dCheckHostedOUcreated -eq $true)
+				Write-Host "`t Organisational Unit `"$dFuseCp_OU_Name\$dFCPhstd_OU_Name`" created in Active Directory" -ForegroundColor Green
 			}
 		}
 	}
@@ -4820,20 +4820,20 @@ Function Exchange2016_PreCheck()  # Function to check Exchange 2016 Installation
 		}
 		Write-Host "`t Your Exchange Organisation Name will be `"$dExchangeOrgNme`"" -ForegroundColor Green
 		# Check if a new Organisational Unit needs to be created for FuseCP
-		if (!($dSolidCp_OU_Name)) {
+		if (!($dFuseCp_OU_Name)) {
 			$choice = ""
 			Write-Host "`n`tIt is reccomended that you have a Dedicated Organisational Unit for FuseCP" -ForegroundColor Yellow
 			while ($choice -notmatch "[y|n]") {
 				$choice = Read-Host "`n`t Do you wan to install a new Organisational Unit for FuseCP`? (Y/N)"
 			}
 			if ($choice -eq "y") {
-				$script:dSolidCp_OU_Name = Read-Host "`n`t Please enter the name for the Organisational Unit"
-				if (!($dSolidCp_OU_Name)) {$script:dSolidCp_OU_Name = "FuseCP"}
+				$script:dFuseCp_OU_Name = Read-Host "`n`t Please enter the name for the Organisational Unit"
+				if (!($dFuseCp_OU_Name)) {$script:dFuseCp_OU_Name = "FuseCP"}
 			}
 		}
-		Write-Host "`t Your Dedicated Organisational Unit will be `"$dSolidCp_OU_Name`"" -ForegroundColor Green
-		##dCreateNewOU -Name "$dSolidCp_OU_Name" -Description "FuseCP Organisational Unit for Hosted Customers" -DiableInheritance -RemoveUserFromACL "S-1-5-32-554"
-		#dCreateNewOU -Name "$dSolidCp_OU_Name" -Description "FuseCP Organisational Unit for Hosted Customers"
+		Write-Host "`t Your Dedicated Organisational Unit will be `"$dFuseCp_OU_Name`"" -ForegroundColor Green
+		##dCreateNewOU -Name "$dFuseCp_OU_Name" -Description "FuseCP Organisational Unit for Hosted Customers" -DiableInheritance -RemoveUserFromACL "S-1-5-32-554"
+		#dCreateNewOU -Name "$dFuseCp_OU_Name" -Description "FuseCP Organisational Unit for Hosted Customers"
 		CreateFuseCPdomainOU -Hosted
 	}else{ # Otherwise get the Exchange Organisation Name from Active Directory
 		$script:dExchangeOrgNme = Get-ExchangeOrgName
@@ -6709,7 +6709,7 @@ Function InstallFuseCPcomponent()  # Function to install the required FuseCP Com
 ####################################################################################################################################################################################
 # Run the FuseCP Installation Menu as long as the logged in user is member of the Local "Administrators" group of the "Domain Admins" group
 if (!($dDomainMember)) { # Check to see if the machine is NOT joined to a domain
-	if (CheckGroupMembers "$dLangAdministratorGroup" "$dLoggedInUserName" "Local") { # Run the SOlidCP Menu if the logged in user is a Local Administrator
+	if (CheckGroupMembers "$dLangAdministratorGroup" "$dLoggedInUserName" "Local") { # Run the FuseCP Menu if the logged in user is a Local Administrator
 		Write-Host "`n`t This machine is NOT Joined to domain and you are logged in as Local Administrator Account" -ForegroundColor Green
 		Write-Host "`t The FuseCP menu is being loaded" -ForegroundColor Green
 		FuseCPmenu
@@ -6741,7 +6741,7 @@ if (!($dDomainMember)) { # Check to see if the machine is NOT joined to a domain
 	Write-Host "`t *************************************************" -ForegroundColor Yellow
 	dPressAnyKeyToExit
 }elseif ( ($dDomainMember) -and (!($dLoggedInLocally)) ) {
-	if (CheckGroupMembers "$dLangDomainAdminsGroup" "$dLoggedInUserName" "Domain") { # Run the SOlidCP Menu if the logged in user is a Domain Administrator
+	if (CheckGroupMembers "$dLangDomainAdminsGroup" "$dLoggedInUserName" "Domain") { # Run the FuseCP Menu if the logged in user is a Domain Administrator
 		Write-Host "`n`t This machine is Joined to domain and you are logged in as Domain Administrator Account" -ForegroundColor Green
 		Write-Host "`t The FuseCP menu is being loaded" -ForegroundColor Green
 		FuseCPmenu

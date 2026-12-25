@@ -48,7 +48,7 @@ namespace FuseCP.WebDav.Core.Config.Entities
 
         private SystemSettings GetWebdavSystemSettigns()
         {
-            return ScpContext.Services.Organizations.GetWebDavSystemSettings() ?? new SystemSettings();
+            return FcpContext.Services.Organizations.GetWebDavSystemSettings() ?? new SystemSettings();
         }
 
         public string NewFilePath { get; private set; }

@@ -25,7 +25,7 @@ using FuseCP.WebDav.Core.Extensions;
 using FuseCP.WebDav.Core.Interfaces.Security;
 using FuseCP.WebDav.Core.Security.Authentication.Principals;
 using FuseCP.WebDav.Core.Security.Authorization.Enums;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 
 namespace FuseCP.WebDav.Core.Security.Authorization
 {
@@ -46,7 +46,7 @@ namespace FuseCP.WebDav.Core.Security.Authorization
             }
         }
 
-        public bool HasAccess(ScpPrincipal principal, string path)
+        public bool HasAccess(FcpPrincipal principal, string path)
         {
             path = path.RemoveLeadingFromPath(principal.OrganizationId);
 
@@ -55,7 +55,7 @@ namespace FuseCP.WebDav.Core.Security.Authorization
             return permissions.HasFlag(WebDavPermissions.Read) || permissions.HasFlag(WebDavPermissions.Write);
         }
 
-        public WebDavPermissions GetPermissions(ScpPrincipal principal, string path)
+        public WebDavPermissions GetPermissions(FcpPrincipal principal, string path)
         {
             if (string.IsNullOrEmpty(path))
             {
@@ -108,7 +108,7 @@ namespace FuseCP.WebDav.Core.Security.Authorization
             return path.Split(new[]{'/'}, StringSplitOptions.RemoveEmptyEntries)[0];
         }
 
-        private IEnumerable<ESPermission> GetFolderEsPermissions(ScpPrincipal principal, string rootFolderName)
+        private IEnumerable<ESPermission> GetFolderEsPermissions(FcpPrincipal principal, string rootFolderName)
         {
             CurrentSession.TryGetValue(WebDavAppConfigManager.Instance.SessionKeys.WebDavRootFoldersPermissions, out var permissionsObj);
             var dictionary = permissionsObj as Dictionary<string, IEnumerable<ESPermission>>;
@@ -132,7 +132,7 @@ namespace FuseCP.WebDav.Core.Security.Authorization
             return dictionary.TryGetValue(rootFolderName, out var _ckv) ? _ckv : new ESPermission[0];
         }
 
-        public IEnumerable<ExchangeAccount> GetUserSecurityGroups(ScpPrincipal principal)
+        public IEnumerable<ExchangeAccount> GetUserSecurityGroups(FcpPrincipal principal)
         {
             CurrentSession.TryGetValue(WebDavAppConfigManager.Instance.SessionKeys.UserGroupsKey, out var groupsObj);
             var groups = groupsObj as IEnumerable<ExchangeAccount>;
@@ -147,7 +147,7 @@ namespace FuseCP.WebDav.Core.Security.Authorization
             return groups ?? new ExchangeAccount[0];
         }
 
-        private IEnumerable<string> GetOwaFoldersWithEditPermission(ScpPrincipal principal)
+        private IEnumerable<string> GetOwaFoldersWithEditPermission(FcpPrincipal principal)
         {
             CurrentSession.TryGetValue(WebDavAppConfigManager.Instance.SessionKeys.OwaEditFoldersSessionKey, out var foldersObj);
             var folders = foldersObj as IEnumerable<string>;
@@ -167,7 +167,7 @@ namespace FuseCP.WebDav.Core.Security.Authorization
 
             try
             {
-                folders = ScpContext.Services.EnterpriseStorage.GetUserEnterpriseFolderWithOwaEditPermission(principal.ItemId, accountsIds.ToArray());
+                folders = FcpContext.Services.EnterpriseStorage.GetUserEnterpriseFolderWithOwaEditPermission(principal.ItemId, accountsIds.ToArray());
             }
             catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
             {

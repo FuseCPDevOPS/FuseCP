@@ -55,12 +55,12 @@ Class fusecp_configurableoptions{
         try{
             $this->configurableoptions = Capsule::select("(SELECT CONCAT(g.name, ' -> ', o.optionname, ' -> ', os.optionname) AS name, os.id AS whmcs_id, c.fcp_id, c.is_ipaddress, os.hidden,
 				o.`order`, os.sortorder FROM tblproductconfigoptionssub AS os
-				LEFT JOIN ".SOLIDCP_CONFIGURABLE_OPTIONS_TABLE." AS c ON c.whmcs_id=os.id
+				LEFT JOIN ".FUSECP_CONFIGURABLE_OPTIONS_TABLE." AS c ON c.whmcs_id=os.id
 				LEFT JOIN tblproductconfigoptions AS o ON os.configid=o.id
 				LEFT JOIN tblproductconfiggroups AS g ON o.gid=g.id)
 				UNION
 				(SELECT '*** Removed ***' AS name, c.whmcs_id, c.fcp_id, c.is_ipaddress, 0 AS hidden, 0 AS `order`, 0 AS sortorder FROM tblproductconfigoptionssub AS os
-				RIGHT JOIN ".SOLIDCP_CONFIGURABLE_OPTIONS_TABLE." AS c ON c.whmcs_id=os.id
+				RIGHT JOIN ".FUSECP_CONFIGURABLE_OPTIONS_TABLE." AS c ON c.whmcs_id=os.id
 				WHERE os.id IS NULL)
 				ORDER BY name, `order`, sortorder");
         }
@@ -74,11 +74,11 @@ Class fusecp_configurableoptions{
         if($new['is_ipaddress']=="on") $new['is_ipaddress'] = 1;
         else $new['is_ipaddress'] = 0;
         try{
-			$count = Capsule::table(SOLIDCP_CONFIGURABLE_OPTIONS_TABLE)
+			$count = Capsule::table(FUSECP_CONFIGURABLE_OPTIONS_TABLE)
 				->where('whmcs_id', $new['whmcs_id'])
 				->count();
 			if ($count){
-				Capsule::table(SOLIDCP_CONFIGURABLE_OPTIONS_TABLE)
+				Capsule::table(FUSECP_CONFIGURABLE_OPTIONS_TABLE)
 					->where('whmcs_id', $new['whmcs_id'])
 					->update(
 					[
@@ -88,7 +88,7 @@ Class fusecp_configurableoptions{
 					]
 				);
 			}else{
-				Capsule::table(SOLIDCP_CONFIGURABLE_OPTIONS_TABLE)
+				Capsule::table(FUSECP_CONFIGURABLE_OPTIONS_TABLE)
 					->insert(
 					[
 						'whmcs_id' => $new['whmcs_id'],
@@ -108,7 +108,7 @@ Class fusecp_configurableoptions{
     public function deleteConfigurableOption($whmcs_id){
         $whmcs_id = strip_tags($whmcs_id);
         try{
-            Capsule::table(SOLIDCP_CONFIGURABLE_OPTIONS_TABLE)
+            Capsule::table(FUSECP_CONFIGURABLE_OPTIONS_TABLE)
                     ->where('whmcs_id', $whmcs_id)
                     ->delete();
         }

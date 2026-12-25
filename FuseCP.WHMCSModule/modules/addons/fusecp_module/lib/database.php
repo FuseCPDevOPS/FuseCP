@@ -55,8 +55,8 @@ Class fusecp_database{
      */
     public static function createSettingsTable(){
         try{
-            if(!Capsule::schema()->hasTable(SOLIDCP_SETTINGS_TABLE)){
-                Capsule::schema()->create(SOLIDCP_SETTINGS_TABLE,
+            if(!Capsule::schema()->hasTable(FUSECP_SETTINGS_TABLE)){
+                Capsule::schema()->create(FUSECP_SETTINGS_TABLE,
                     function ($table){
                         $table->engine='InnoDB';
                         $table->text('setting');
@@ -65,9 +65,9 @@ Class fusecp_database{
                     }
                 );
 
-                Capsule::statement('ALTER TABLE '.SOLIDCP_SETTINGS_TABLE.' ADD INDEX setting(setting(32));');
+                Capsule::statement('ALTER TABLE '.FUSECP_SETTINGS_TABLE.' ADD INDEX setting(setting(32));');
 
-                Capsule::table(SOLIDCP_SETTINGS_TABLE)->insert([
+                Capsule::table(FUSECP_SETTINGS_TABLE)->insert([
                     ['setting' => 'NeedFirstConfiguration', 'value' => '1', 'created_at' => date('Y-m-d H:i:s')],
                     ['setting' => 'NeedMigration', 'value' => '0', 'created_at' => date('Y-m-d H:i:s')],
                     ['setting' => 'DeleteTablesOnDeactivate', 'value' => '0', 'created_at' => date('Y-m-d H:i:s')],
@@ -84,7 +84,7 @@ Class fusecp_database{
             }
         }
         catch (Exception $e){
-            Capsule::schema()->dropIfExists(SOLIDCP_SETTINGS_TABLE);
+            Capsule::schema()->dropIfExists(FUSECP_SETTINGS_TABLE);
             return array('status' => 'error', 'description' => "Couldn't create settings table in database: (Code: {$e->getCode()}, Message: {$e->getMessage()}");
         }
     }
@@ -95,8 +95,8 @@ Class fusecp_database{
      */
     public static function createAddonsTable(){
         try{
-            if(!Capsule::schema()->hasTable(SOLIDCP_ADDONS_TABLE)){
-                Capsule::schema()->create(SOLIDCP_ADDONS_TABLE,
+            if(!Capsule::schema()->hasTable(FUSECP_ADDONS_TABLE)){
+                Capsule::schema()->create(FUSECP_ADDONS_TABLE,
                     function ($table){
                         $table->engine='InnoDB';
                         $table->integer('whmcs_id')->primary();
@@ -114,7 +114,7 @@ Class fusecp_database{
             }
         }
         catch (Exception $e){
-            Capsule::schema()->dropIfExists(SOLIDCP_ADDONS_TABLE);
+            Capsule::schema()->dropIfExists(FUSECP_ADDONS_TABLE);
             return array('status' => 'error', 'description' => "Couldn't create Addons table in database: (Code: {$e->getCode()}, Message: {$e->getMessage()}");
         }
     }
@@ -125,8 +125,8 @@ Class fusecp_database{
      */
     public static function createConfigurableOptionsTable(){
         try{
-            if(!Capsule::schema()->hasTable(SOLIDCP_CONFIGURABLE_OPTIONS_TABLE)){
-                Capsule::schema()->create(SOLIDCP_CONFIGURABLE_OPTIONS_TABLE,
+            if(!Capsule::schema()->hasTable(FUSECP_CONFIGURABLE_OPTIONS_TABLE)){
+                Capsule::schema()->create(FUSECP_CONFIGURABLE_OPTIONS_TABLE,
                     function ($table){
                         $table->engine='InnoDB';
                         $table->integer('whmcs_id')->primary();
@@ -144,7 +144,7 @@ Class fusecp_database{
             }
         }
         catch (Exception $e){
-            Capsule::schema()->dropIfExists(SOLIDCP_CONFIGURABLE_OPTIONS_TABLE);
+            Capsule::schema()->dropIfExists(FUSECP_CONFIGURABLE_OPTIONS_TABLE);
             return array('status' => 'error', 'description' => "Couldn't create configrable options table in database: (Code: {$e->getCode()}, Message: {$e->getMessage()}");
         }
     }
@@ -155,7 +155,7 @@ Class fusecp_database{
      */
     public static function deleteSettingsTable(){
         try{
-            Capsule::schema()->dropIfExists(SOLIDCP_SETTINGS_TABLE);
+            Capsule::schema()->dropIfExists(FUSECP_SETTINGS_TABLE);
             return array('status' => 'success', 'description' => "FuseCP settings table successfully deleted.");
         }
         catch (Exception $e){
@@ -169,7 +169,7 @@ Class fusecp_database{
      */
     public static function deleteAddonsTable(){
         try{
-            Capsule::schema()->dropIfExists(SOLIDCP_ADDONS_TABLE);
+            Capsule::schema()->dropIfExists(FUSECP_ADDONS_TABLE);
             return array('status' => 'success', 'description' => "FuseCP Addons table successfully deleted.");
         }
         catch (Exception $e){
@@ -183,7 +183,7 @@ Class fusecp_database{
      */
     public static function deleteConfigurableOptionsTable(){
         try{
-            Capsule::schema()->dropIfExists(SOLIDCP_CONFIGURABLE_OPTIONS_TABLE);
+            Capsule::schema()->dropIfExists(FUSECP_CONFIGURABLE_OPTIONS_TABLE);
             return array('status' => 'success', 'description' => "FuseCP configurable options table successfully deleted.");
         }
         catch (Exception $e){
@@ -197,7 +197,7 @@ Class fusecp_database{
      */
     public static function getFCPAddon($addonid){
         try{
-            $addon = Capsule::table(SOLIDCP_ADDONS_TABLE)->where('whmcs_id', $addonid)->first();
+            $addon = Capsule::table(FUSECP_ADDONS_TABLE)->where('whmcs_id', $addonid)->first();
             return $addon;
         }
         catch (Exception $e){
@@ -289,7 +289,7 @@ Class fusecp_database{
                     `tblhosting` AS h,
                     `tblservers` AS s,
                     `tblproducts` AS p,
-                    `".SOLIDCP_ADDONS_TABLE."` AS w
+                    `".FUSECP_ADDONS_TABLE."` AS w
                 WHERE
                     h.packageid = p.id
                     AND w.whmcs_id = ?
@@ -352,7 +352,7 @@ Class fusecp_database{
                     s.is_ipaddress as is_ipaddress
                 FROM
                     tblhostingaddons AS a,
-                    ".SOLIDCP_ADDONS_TABLE." as s
+                    ".FUSECP_ADDONS_TABLE." as s
                 WHERE 
                     a.addonid = s.whmcs_id
                     AND a.hostingid = ?

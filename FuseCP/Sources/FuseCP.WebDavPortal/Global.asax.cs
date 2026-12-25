@@ -120,7 +120,7 @@ namespace FuseCP.WebDavPortal
 
                     Log.WriteInfo("Try to get UserData from Auth-Cookie");
                     var serializer = new JavaScriptSerializer();
-                    var principalSerialized = serializer.Deserialize<ScpPrincipal>(authTicket.UserData);
+                    var principalSerialized = serializer.Deserialize<FcpPrincipal>(authTicket.UserData);
 
                     Log.WriteInfo("Try to Login ...");
                     authService.LogIn(principalSerialized.Login, cryptography.Decrypt(principalSerialized.EncryptedPassword));

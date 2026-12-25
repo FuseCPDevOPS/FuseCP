@@ -25,7 +25,7 @@ using FuseCP.WebDav.Core.Config;
 using FuseCP.WebDav.Core.Interfaces.Security;
 using FuseCP.WebDav.Core.Security.Authentication.Principals;
 using FuseCP.WebDav.Core.Security.Cryptography;
-using FuseCP.WebDav.Core.Scp.Framework;
+using FuseCP.WebDav.Core.Fcp.Framework;
 
 namespace FuseCP.WebDav.Core.Security.Authentication
 {
@@ -60,7 +60,7 @@ namespace FuseCP.WebDav.Core.Security.Authentication
             Log.WriteEnd("FormsAuthenticationService");
         }
 
-        public ScpPrincipal LogIn(string login, string password)
+        public FcpPrincipal LogIn(string login, string password)
         {
             Log.WriteStart("Login");
 
@@ -69,7 +69,7 @@ namespace FuseCP.WebDav.Core.Security.Authentication
                 return null;
             }
 
-            var principal = new ScpPrincipal(login);
+            var principal = new FcpPrincipal(login);
             
             var exchangeAccount = FCP.Services.ExchangeServer.GetAccountByAccountNameWithoutItemId(login);
             var organization = FCP.Services.Organizations.GetOrganization(exchangeAccount.ItemId);
@@ -97,7 +97,7 @@ namespace FuseCP.WebDav.Core.Security.Authentication
             return principal;
         }
 
-        public void CreateAuthenticationTicket(ScpPrincipal principal)
+        public void CreateAuthenticationTicket(FcpPrincipal principal)
         {
             if (_httpContextAccessor?.HttpContext == null)
             {

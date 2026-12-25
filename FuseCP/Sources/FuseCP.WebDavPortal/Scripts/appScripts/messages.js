@@ -1,4 +1,4 @@
-﻿function ScpMessager(messageDivId) {
+function FcpMessager(messageDivId) {
     this.settings = {
         messageDivId: messageDivId,
         successClass: "alert-success",
@@ -9,7 +9,7 @@
     };
 }
 
-ScpMessager.prototype = {
+FcpMessager.prototype = {
     addMessage: function(cssClass, message) {
         var messageDiv = jQuery.validator.format(this.settings.messageDivtemplate, cssClass, message);
 
