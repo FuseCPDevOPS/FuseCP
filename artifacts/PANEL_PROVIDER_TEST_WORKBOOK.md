@@ -15,6 +15,35 @@ Status values: `PASS` | `FAIL` | `PARTIAL` | `SKIP` (not installed / not applica
 
 ---
 
+## Component rename verification (2026-12-24/25) — automated checks only
+
+**Enterprise Server → FuseCP Core** and **Server → FuseCP Agent** landed on branch
+`shared/component-rename-core-agent` (rename commit plus test-harness fix; see README
+"Component naming (2.0)" for the full identity map). Verified automatically on
+Windows Server 2025 dev host:
+
+- Builds clean: `FuseCP.Core.sln`, `FuseCP.Agent.sln`, `FuseCP.WebPortalAndCore.sln`,
+  `FuseCP.Tests.sln`, `FuseCP.Installer.sln`.
+- `FuseCP.UniversalInstaller.Tests`: 268/268 PASS (pre-rename baseline: 263/263).
+- `FuseCP.Agent.Tests`: 171/171 PASS (after fixing fragment-composed host launch paths).
+- `FuseCP.Core.Tests`: 429/431 — `TestESAccess` fails with "Invalid user or password";
+  reproduced identically at pre-rename baseline `40d359d16` on this machine, so it is a
+  pre-existing environmental credential mismatch, not a rename regression.
+- `Orchestrate-Database-Workflow.ps1 -Mode Quick`: PASSED (MigrateRenamedComponentVocabulary
+  present for all four providers; install scripts regenerated).
+- `check-sln-scope-sync.ps1`: 68/68 projects in sync.
+
+**Manual panel/provider retest on renamed components: NOT YET DONE.** Every row below was
+recorded against pre-rename builds. When scheduling the next manual pass, remember the
+identity changes that affect deployment/test setup: install paths (`C:\FuseCP\Core|Agent`),
+service accounts (`FCPCore`, `FCPAgent-<host>`), IIS sites/pools (`FuseCP-Core`/`FuseCP-Agent`),
+appsettings sections (`Core:`/`Agent:` with legacy fallback), Linux packages
+(`fusecp-core`/`fusecp-agent`; remove the old package first), and pinned Windows service
+names. Legacy recognition should make beta installations upgrade transparently — validating
+that upgrade path end-to-end is part of the pending manual pass.
+
+---
+
 ## 0. Progress Tracker
 
 | Section | Provider / Area | Version | Status | Last tested |
