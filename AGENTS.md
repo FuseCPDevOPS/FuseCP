@@ -69,6 +69,7 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 - Commit only structural/runtime-safe Web.config changes; keep secrets local-only.
 - When `Web.config` needs functional fixes: create a sanitized commit-safe variant for git, then restore local secret-bearing values after commit and keep them local-only (for example via local git index flags such as `skip-worktree` where appropriate).
 - Runtime auth config: write to `appsettings.hardened.json` as narrow overlay, not base `appsettings.json`.
+- Template placeholder passwords in committed configs are guarded by `FuseCP/Tools/Check-ConfigSecretPlaceholders.ps1` (pre-commit hook via `Install-Git-Hooks.ps1` + CI workflow `config-secret-guard.yml`). Never change an allowed placeholder value without updating the guard manifest in the same commit and calling it out for review.
 - Avoid introducing insecure defaults. Flag security-sensitive changes for maintainer review.
 - Never delete `FuseCP.Installer/Sources/FuseCP.InstallPackages/src/bin/fusecp-installer` unless explicitly requested.
 

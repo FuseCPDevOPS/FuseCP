@@ -51,6 +51,7 @@ $hookContent = @"
 REPO_ROOT="`$(cd "`$(dirname "`$0")"/../.. && pwd)"
 TOOLS_DIR="`$REPO_ROOT/FuseCP/Tools"
 ORCHESTRATOR="`$TOOLS_DIR/Orchestrate-Database-Workflow.ps1"
+SECRET_GUARD="`$TOOLS_DIR/Check-ConfigSecretPlaceholders.ps1"
 
 echo ""
 echo "Running database workflow verification..."
@@ -95,6 +96,34 @@ else
     echo "⚠ Orchestrator script not found at: `$ORCHESTRATOR"
 fi
 
+if [ -f "`$SECRET_GUARD" ]; then
+    echo ""
+    echo "Checking config secret placeholders..."
+    echo ""
+    "`$POWERSHELL_CMD" -NoProfile -File "`$SECRET_GUARD"
+    GUARD_EXIT=`$?
+
+    if [ `$GUARD_EXIT -ne 0 ]; then
+        echo ""
+        echo "╔═══════════════════════════════════════════════════════════════╗"
+        echo "║  COMMIT BLOCKED: template password placeholder would change   ║"
+        echo "╚═══════════════════════════════════════════════════════════════╝"
+        echo ""
+        echo "Your commit was blocked because staged configuration carries a"
+        echo "non-canonical password value. Environment-specific secrets must"
+        echo "stay local-only (appsettings.hardened.json overlay or git"
+        echo "skip-worktree); they must not enter commits or pull requests."
+        echo ""
+        echo "For an intentional template rotation, update the Allowed values in"
+        echo "FuseCP/Tools/Check-ConfigSecretPlaceholders.ps1 within the same"
+        echo "commit and explain it in the PR description."
+        echo ""
+        exit 1
+    fi
+else
+    echo "⚠ Secret guard script not found at: `$SECRET_GUARD"
+fi
+
 exit 0
 "@
 
@@ -115,8 +144,10 @@ Write-Host "Hook will run on every commit and enforce:"
 Write-Host "  ✓ Entity/Configuration 1:1 alignment"
 Write-Host "  ✓ All configurations registered in DbContextBase"
 Write-Host "  ✓ Migration files present for all 4 providers"
+Write-Host "  ✓ Config password placeholders match canonical templates"
 Write-Host ""
-Write-Host "Commits that violate EF workflow will be blocked."
+Write-Host "Commits that violate EF workflow or change template password"
+Write-Host "placeholders will be blocked."
 Write-Host ""
 Write-Host "To disable for a specific commit:"
 Write-Host "  git commit --no-verify -m 'message'"
