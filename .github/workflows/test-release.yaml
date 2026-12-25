@@ -81,25 +81,23 @@ jobs:
     - name: Ensure WSL Ubuntu prerequisites
       shell: pwsh
       run: |
+        # WSL writes UTF-16 output that arrives mangled in Actions logs, so
+        # availability is probed by exit code instead of matching list text.
         wsl --set-default-version 2
-        $registered = (wsl -l -q | Out-String)
-        if ($registered -imatch 'Ubuntu-24\.04') {
-          Write-Host "Ubuntu-24.04 already registered."
-        } else {
-          Write-Host "Installing Ubuntu-24.04 via wsl --install."
+        $script:DistroReady = {
+          wsl --distribution Ubuntu-24.04 --user root bash -lc "echo distro-ready"
+          $LASTEXITCODE -eq 0
+        }
+        if (-not (& $DistroReady)) {
+          Write-Host "Ubuntu-24.04 not usable yet; installing via wsl --install."
           wsl --install -d Ubuntu-24.04 --no-launch
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "wsl --install returned $LASTEXITCODE; retrying with --web-download."
+          if (-not (& $DistroReady)) {
+            Write-Host "First attempt did not produce a usable distro; retrying with --web-download."
             wsl --install -d Ubuntu-24.04 --no-launch --web-download
           }
         }
-        $registered = (wsl -l -q | Out-String)
-        if ($registered -imatch 'Ubuntu-24\.04') {
-          Write-Host "Ubuntu-24.04 registered."
-        } else {
-          Write-Host "Available distributions:"
-          Write-Host $registered
-          throw "Ubuntu-24.04 is not available in WSL after install attempts."
+        if (-not (& $DistroReady)) {
+          throw "Ubuntu-24.04 is not usable in WSL after install attempts."
         }
 
         # Required by follow-up dotnet bootstrap in WSL.
