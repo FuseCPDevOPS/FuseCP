@@ -36,7 +36,6 @@ namespace FuseCP.Portal
 		private const string ErrorIdContextKey = "FuseCPErrorId";
 		private const string ErrorReportReferenceIdViewStateKey = "FuseCPErrorReportReferenceId";
 		private const string ErrorReportMessageViewStateKey = "FuseCPErrorReportMessage";
-		private const string ErrorReportDetailsViewStateKey = "FuseCPErrorReportDetails";
 		private const string ErrorReportPageUrlViewStateKey = "FuseCPErrorReportPageUrl";
 		private const string ErrorReportLoggedUserViewStateKey = "FuseCPErrorReportLoggedUser";
 		private const string ErrorReportSelectedUserViewStateKey = "FuseCPErrorReportSelectedUser";
@@ -103,7 +102,12 @@ namespace FuseCP.Portal
 						Environment.NewLine,
 						ex);
 
-					StoreErrorReportContext(errorId, safeMessage, detailsForAdmin, pageUrl, loggedUser, selectedUser, activeSpace);
+					// Raw exception details are never persisted into the report context:
+					// ViewState is client-visible, so storing details there would expose
+					// them to non-admin submitters even though the panel stays hidden.
+					// Server administrators still render them inline below, and every
+					// error is logged with its Reference ID for log-based follow-up.
+					StoreErrorReportContext(errorId, safeMessage, pageUrl, loggedUser, selectedUser, activeSpace);
 
 					litPageUrl.Text = PortalAntiXSS.Encode(pageUrl);
 					litLoggedUser.Text = PortalAntiXSS.Encode(loggedUser);
@@ -291,11 +295,10 @@ namespace FuseCP.Portal
 			return sb.ToString();
 		}
 
-		private void StoreErrorReportContext(string errorId, string message, string details, string pageUrl, string loggedUser, string selectedUser, string activeSpace)
+		private void StoreErrorReportContext(string errorId, string message, string pageUrl, string loggedUser, string selectedUser, string activeSpace)
 		{
 			ViewState[ErrorReportReferenceIdViewStateKey] = errorId ?? String.Empty;
 			ViewState[ErrorReportMessageViewStateKey] = message ?? String.Empty;
-			ViewState[ErrorReportDetailsViewStateKey] = details ?? String.Empty;
 			ViewState[ErrorReportPageUrlViewStateKey] = pageUrl ?? String.Empty;
 			ViewState[ErrorReportLoggedUserViewStateKey] = loggedUser ?? String.Empty;
 			ViewState[ErrorReportSelectedUserViewStateKey] = selectedUser ?? String.Empty;
@@ -306,7 +309,6 @@ namespace FuseCP.Portal
 		{
 			ViewState.Remove(ErrorReportReferenceIdViewStateKey);
 			ViewState.Remove(ErrorReportMessageViewStateKey);
-			ViewState.Remove(ErrorReportDetailsViewStateKey);
 			ViewState.Remove(ErrorReportPageUrlViewStateKey);
 			ViewState.Remove(ErrorReportLoggedUserViewStateKey);
 			ViewState.Remove(ErrorReportSelectedUserViewStateKey);
@@ -340,14 +342,12 @@ namespace FuseCP.Portal
 		{
 			string referenceId = ViewState[ErrorReportReferenceIdViewStateKey] as string ?? String.Empty;
 			string message = ViewState[ErrorReportMessageViewStateKey] as string ?? String.Empty;
-			string details = ViewState[ErrorReportDetailsViewStateKey] as string ?? String.Empty;
 			string pageUrl = ViewState[ErrorReportPageUrlViewStateKey] as string ?? String.Empty;
 			string loggedUser = ViewState[ErrorReportLoggedUserViewStateKey] as string ?? String.Empty;
 			string selectedUser = ViewState[ErrorReportSelectedUserViewStateKey] as string ?? String.Empty;
 			string activeSpace = ViewState[ErrorReportSpaceViewStateKey] as string ?? String.Empty;
 
 			string encodedComments = HttpUtility.HtmlEncode(comments ?? String.Empty).Replace("\r\n", "<br/>").Replace("\n", "<br/>");
-			string encodedDetails = HttpUtility.HtmlEncode(details).Replace("\r\n", "<br/>").Replace("\n", "<br/>");
 
 			StringBuilder body = new StringBuilder();
 			body.AppendLine("<html><head><title>FuseCP Error User Report</title></head><body>");
@@ -361,7 +361,7 @@ namespace FuseCP.Portal
 			body.AppendLine("<tr><td><strong>Work On Behalf</strong></td><td>" + HttpUtility.HtmlEncode(selectedUser) + "</td></tr>");
 			body.AppendLine("<tr><td><strong>Active Space</strong></td><td>" + HttpUtility.HtmlEncode(activeSpace) + "</td></tr>");
 			body.AppendLine("<tr><td><strong>Personal Comments</strong></td><td>" + encodedComments + "</td></tr>");
-			body.AppendLine("<tr><td><strong>Technical Details</strong></td><td><pre style=\"white-space:pre-wrap; margin:0;\">" + encodedDetails + "</pre></td></tr>");
+			body.AppendLine("<tr><td><strong>Technical Details</strong></td><td>Technical details are recorded in the server logs; look them up with the reference ID above.</td></tr>");
 			body.AppendLine("</table>");
 			body.AppendLine("</body></html>");
 
