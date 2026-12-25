@@ -82,9 +82,24 @@ jobs:
       shell: pwsh
       run: |
         wsl --set-default-version 2
-        wsl --install -d Ubuntu-24.04 --no-launch
-        if ($LASTEXITCODE -ne 0) {
-          Write-Host "wsl --install returned $LASTEXITCODE (continuing; distro may already be installed)."
+        $registered = (wsl -l -q | Out-String)
+        if ($registered -imatch 'Ubuntu-24\.04') {
+          Write-Host "Ubuntu-24.04 already registered."
+        } else {
+          Write-Host "Installing Ubuntu-24.04 via wsl --install."
+          wsl --install -d Ubuntu-24.04 --no-launch
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "wsl --install returned $LASTEXITCODE; retrying with --web-download."
+            wsl --install -d Ubuntu-24.04 --no-launch --web-download
+          }
+        }
+        $registered = (wsl -l -q | Out-String)
+        if ($registered -imatch 'Ubuntu-24\.04') {
+          Write-Host "Ubuntu-24.04 registered."
+        } else {
+          Write-Host "Available distributions:"
+          Write-Host $registered
+          throw "Ubuntu-24.04 is not available in WSL after install attempts."
         }
 
         # Required by follow-up dotnet bootstrap in WSL.

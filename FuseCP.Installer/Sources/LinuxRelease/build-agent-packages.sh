@@ -67,7 +67,7 @@ for contents in "$work/deb-contents" "$work/rpm-contents"; do
     grep -q 'usr/lib/systemd/system/fusecp-agent.service' "$contents"
     grep -q 'usr/lib/systemd/system/fusecp-agent-certificate-activator.service' "$contents"
     if grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp/(server|certificate-authority)' "$contents"; then
-        echo "Server package unexpectedly contains Enterprise signer payload or local configuration." >&2
+        echo "Agent package unexpectedly contains Core signer payload or local configuration." >&2
         exit 1
     fi
 done

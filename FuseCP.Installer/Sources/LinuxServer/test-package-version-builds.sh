@@ -43,23 +43,23 @@ for case_name in hyphen boundary long; do
     echo "DEBUG: Checking file paths exist..."
     for path in usr/lib/systemd/system/fusecp-agent.service \
         usr/lib/systemd/system/fusecp-agent-certificate-activator.service \
-        usr/lib/fusecp/server/FuseCP.Agent; do
+        usr/lib/fusecp/agent/FuseCP.Agent; do
         echo "DEBUG: Checking path: $path"
         dpkg-deb --contents "$deb" | grep -F "./$path" >/dev/null
         rpm -qpl "$rpm" | grep -Fx "/$path" >/dev/null
     done
     echo "DEBUG: File paths OK"
     
-    echo "DEBUG: Checking no Enterprise files present..."
+    echo "DEBUG: Checking no Core signer files present..."
     if dpkg-deb --contents "$deb" | grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp'; then
-        echo "Server package contains Enterprise signer or configuration files." >&2
+        echo "Agent package contains Core signer or configuration files." >&2
         exit 1
     fi
     if rpm -qpl "$rpm" | grep -Eq 'certificate-signer|usr/lib/fusecp/enterprise|etc/fusecp'; then
-        echo "Server RPM contains Enterprise signer or configuration files." >&2
+        echo "Agent RPM contains Core signer or configuration files." >&2
         exit 1
     fi
-    echo "DEBUG: No Enterprise files OK"
+    echo "DEBUG: No Core signer files OK"
     
     echo "DEBUG: Checking file permissions..."
     dpkg-deb --fsys-tarfile "$deb" | tar -tvf - | grep -E '^[-]rw-r--r-- .* ./usr/lib/systemd/system/fusecp-agent-certificate-activator.service$'
@@ -69,4 +69,4 @@ for case_name in hyphen boundary long; do
     echo "DEBUG: File permissions OK"
 done
 
-echo "Verified native package metadata, Enterprise signer exclusion, and prerelease filename boundaries."
+echo "Verified native package metadata, Core signer exclusion, and prerelease filename boundaries."
