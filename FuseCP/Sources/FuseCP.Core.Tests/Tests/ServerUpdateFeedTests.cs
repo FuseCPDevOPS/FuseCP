@@ -107,25 +107,22 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
-		public void ParseAcceptsLegacyServerComponentCode()
+		public void ParseRejectsLegacyServerComponentCode()
 		{
-			// Transitional: manifests published before the component rename label the
-			// Agent package with code "server"; both vocabularies must resolve.
+			// Strict contract: the feed matches only the renamed "agent" code. Old
+			// beta-era manifests carrying "server" are prereleases and are skipped
+			// before code matching regardless.
 			var json = "[{\"code\":\"server\",\"version\":\"v1.2.3\",\"platforms\":\"windows\",\"fullFile\":\"FuseCP-Agent.zip\",\"fullSha256\":\"" + Hash + "\"}]";
 			var release = Manifest(assets: Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip"));
 
-			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
-
-			Assert.HasCount(1, results);
-			Assert.IsFalse(results[0].IsUpdateArtifact);
-			Assert.AreEqual("FuseCP-Agent.zip", results[0].FileName);
+			Assert.IsEmpty(ServerUpdateFeed.ParseServerArtifacts(json, release));
 		}
 
 		[TestMethod]
 		public void ParseRejectsMissingChecksum()
 		{
-			var json = "[{\"code\":\"server\",\"version\":\"v1.2.3\",\"platforms\":\"windows\",\"fullFile\":\"FuseCP-Server.zip\",\"fullSha256\":\"\"}]";
-			var release = Manifest(assets: Asset("FuseCP-Server.zip", "https://example.invalid/full.zip"));
+			var json = "[{\"code\":\"agent\",\"version\":\"v1.2.3\",\"platforms\":\"windows\",\"fullFile\":\"FuseCP-Agent.zip\",\"fullSha256\":\"\"}]";
+			var release = Manifest(assets: Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip"));
 
 			Assert.Throws<InvalidDataException>(() => ServerUpdateFeed.ParseServerArtifacts(json, release));
 		}

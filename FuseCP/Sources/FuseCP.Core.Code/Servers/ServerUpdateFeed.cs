@@ -44,15 +44,6 @@ namespace FuseCP.Core
 		public const string MirrorSource = "mirror";
 		public const string ComponentCode = "agent";
 
-		// Transitional: release manifests published before the component rename use
-		// the legacy "server" code for the Agent package. Accept both while older
-		// feeds are still reachable; remove after one release cycle.
-		public const string LegacyComponentCode = "server";
-
-		internal static bool MatchesComponentCode(string code) =>
-			string.Equals(code, ComponentCode, StringComparison.OrdinalIgnoreCase) ||
-			string.Equals(code, LegacyComponentCode, StringComparison.OrdinalIgnoreCase);
-
 		private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
 		private const int ManifestConcurrency = 4;
 		private static readonly Regex Sha256Regex = new Regex(@"\A[0-9a-fA-F]{64}\z", RegexOptions.Compiled);
@@ -211,7 +202,8 @@ namespace FuseCP.Core
 			{
 				var version = await mirror.GetLatestVersionAsync();
 				var components = await mirror.GetComponentsAsync(version);
-				var component = components.FirstOrDefault(c => MatchesComponentCode(c.ComponentCode));
+				var component = components.FirstOrDefault(c =>
+					string.Equals(c.ComponentCode, ComponentCode, StringComparison.OrdinalIgnoreCase));
 				if (component == null)
 					return new List<ServerUpdateVersionInfo>();
 
@@ -318,7 +310,7 @@ namespace FuseCP.Core
 			var results = new List<ServerUpdateVersionInfo>();
 			foreach (var element in elements)
 			{
-				if (element == null || !MatchesComponentCode(element.code))
+				if (element == null || !string.Equals(element.code, ComponentCode, StringComparison.OrdinalIgnoreCase))
 					continue;
 				if (!SupportsAnyServerPlatform(element.platforms))
 					continue;
