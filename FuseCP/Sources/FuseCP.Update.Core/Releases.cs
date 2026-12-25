@@ -51,9 +51,8 @@ public class Releases
 	public static string GetOfflineBundleDirectory(string[] arguments, string installerDirectory)
 	{
 		ArgumentNullException.ThrowIfNull(arguments);
-		foreach (var argument in arguments)
+		foreach (var argument in arguments.Where(argument => argument != null))
 		{
-			if (argument == null) continue;
 			if (argument.Equals(OfflineBundleSwitch, StringComparison.OrdinalIgnoreCase))
 			{
 				if (string.IsNullOrWhiteSpace(installerDirectory))
@@ -81,9 +80,8 @@ public class Releases
 		this.cancel = cancel;
 		ValidateLocalTestOptions(localPackageTest, Environment.GetCommandLineArgs());
 		ValidateOfflineBundleOptions(offlineBundle, Environment.GetCommandLineArgs());
-		if (offlineBundle != null && !offlineBundleAnnounced)
+		if (offlineBundle != null && Interlocked.CompareExchange(ref offlineBundleAnnounced, true, false) == false)
 		{
-			offlineBundleAnnounced = true;
 			UpdateLog.WriteInfo($"Using offline release bundle: {offlineBundle}");
 			UpdateLog.WriteInfo(OfflineBundleNotice);
 		}
@@ -127,14 +125,23 @@ public class Releases
 
 	private static void EnsureSelectedSource(RemoteFile file, ReleaseSource selected)
 	{
-		if (file?.Release == null || !string.IsNullOrEmpty(file.DownloadUrl) ||
-			(file.Release.GitHub ? 1 : 0) + (file.Release.Mirror ? 1 : 0) + (file.Release.Offline ? 1 : 0) != 1 ||
-			(selected == ReleaseSource.GitHub && !file.Release.GitHub) ||
-			(selected == ReleaseSource.StableMirror && !file.Release.Mirror) ||
-			(selected == ReleaseSource.OfflineBundle && !file.Release.Offline) ||
-			!Enum.IsDefined(selected))
-			throw new InvalidOperationException("The package does not belong to the selected release source. Select it again before downloading.");
+		const string mismatchMessage = "The package does not belong to the selected release source. Select it again before downloading.";
+		if (file?.Release == null)
+			throw new InvalidOperationException(mismatchMessage);
+		if (!string.IsNullOrEmpty(file.DownloadUrl))
+			throw new InvalidOperationException(mismatchMessage);
+		if ((file.Release.GitHub ? 1 : 0) + (file.Release.Mirror ? 1 : 0) + (file.Release.Offline ? 1 : 0) != 1)
+			throw new InvalidOperationException(mismatchMessage);
+		if (!BelongsToSelectedSource(file, selected))
+			throw new InvalidOperationException(mismatchMessage);
+		if (!Enum.IsDefined(selected))
+			throw new InvalidOperationException(mismatchMessage);
 	}
+
+	private static bool BelongsToSelectedSource(RemoteFile file, ReleaseSource selected) =>
+		(selected != ReleaseSource.GitHub || file.Release.GitHub) &&
+		(selected != ReleaseSource.StableMirror || file.Release.Mirror) &&
+		(selected != ReleaseSource.OfflineBundle || file.Release.Offline);
 
 	public const int MB = 1024 * 1024;
 	public const long ChunkSize = 2 * MB;
@@ -148,7 +155,7 @@ public class Releases
 		=> Task.Run(() => GetComponentUpdateAsync(componentCode, release)).GetAwaiter().GetResult();
 	public async Task<ComponentUpdateInfo> GetComponentUpdateAsync(string componentCode, string release)
 	{
-		using (var alock = await Lock.LockAsync())
+		using (await Lock.LockAsync())
 		{
 			using var source = SelectedSource(SelectedReleaseSource);
 			return await source.GetComponentUpdateAsync(componentCode, release);
@@ -157,7 +164,7 @@ public class Releases
 	public List<ComponentInfo> GetAvailableComponents() => Task.Run(GetAvailableComponentsAsync).GetAwaiter().GetResult();
 	public async Task<List<ComponentInfo>> GetAvailableComponentsAsync()
 	{
-		using (var alock = await Lock.LockAsync()) {
+		using (await Lock.LockAsync()) {
 			using var source = SelectedSource(SelectedReleaseSource);
 			return await source.GetAvailableComponentsAsync();
 		}
@@ -166,7 +173,7 @@ public class Releases
 		Task.Run(() => GetLatestComponentUpdateAsync(componentCode)).GetAwaiter().GetResult();
 	public async Task<ComponentUpdateInfo> GetLatestComponentUpdateAsync(string componentCode)
 	{
-		using (var alock = await Lock.LockAsync())
+		using (await Lock.LockAsync())
 		{
 			using var source = SelectedSource(SelectedReleaseSource);
 			return await source.GetLatestComponentUpdateAsync(componentCode);
@@ -180,7 +187,7 @@ public class Releases
 
 	public async Task<ComponentUpdateInfo> GetReleaseFileInfoAsync(string componentCode, string version, RemoteFile originatingFile = null)
 	{
-		using (var alock = await Lock.LockAsync())
+		using (await Lock.LockAsync())
 		{
 			var selected = SelectedReleaseSource;
 			if (originatingFile != null) EnsureSelectedSource(originatingFile, selected);
@@ -237,7 +244,7 @@ public class Releases
 	{
 		var handler = ProxyHandler();
 		using var client = handler != null ? new HttpClient(handler) : new HttpClient();
-		var request = new HttpRequestMessage(HttpMethod.Head, url);
+		using var request = new HttpRequestMessage(HttpMethod.Head, url);
 		using var response = await client.SendAsync(request);
 		response.EnsureSuccessStatusCode();
 		return response.Content.Headers.ContentLength ?? -1;
@@ -286,7 +293,7 @@ public class Releases
 	public async Task GetFileAsync(RemoteFile file, string destinationFile, Action<long, long> progress = null,
 		CancellationToken cancellationToken = default)
 	{
-		using (var alock = await Lock.LockAsync())
+		using (await Lock.LockAsync())
 		{
 			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancel?.Token ?? CancellationToken.None, cancellationToken);
 			cancellation.Token.ThrowIfCancellationRequested();
@@ -299,7 +306,7 @@ public class Releases
 	public async Task GetFileAndUnzipAsync(RemoteFile file, string destinationFile, string destinationPath, Func<string, bool> filter = null, 
 		Action<long, long> progress = null, CancellationToken cancellationToken = default)
 	{
-		using (var alock = await Lock.LockAsync())
+		using (await Lock.LockAsync())
 		{
 			using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancel?.Token ?? CancellationToken.None, cancellationToken);
 			cancellation.Token.ThrowIfCancellationRequested();

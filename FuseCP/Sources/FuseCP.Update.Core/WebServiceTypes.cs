@@ -188,8 +188,7 @@ namespace FuseCP.UniversalInstaller
 			VersionName = raw.Version;
 			Version version;
 			var m = Regex.Match(raw.Version, "[0-9.]+");
-			if (m.Success && Version.TryParse(m.Value, out version)) Version = version;
-			else Version = default;
+			Version = m.Success && Version.TryParse(m.Value, out version) ? version : default;
 			Beta = raw.Beta;
 		}
 		public string VersionName { get; set; }

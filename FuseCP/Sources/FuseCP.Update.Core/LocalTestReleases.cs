@@ -45,9 +45,17 @@ public static class LocalTestReleases
 			if (!Regex.IsMatch(path, @"\A/releases/(?:latest\.json|v[0-9]+\.[0-9]+\.[0-9]+/[A-Za-z0-9._-]+)\z"))
 				throw new InvalidDataException("Invalid local test package path.");
 			var relative = path.Substring("/releases/".Length).Replace('/', Path.DirectorySeparatorChar);
-			var file = Path.Combine(directory, relative);
+			var file = Path.Join(directory, relative);
 			var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-			return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(stream) });
+			try
+			{
+				return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(stream) });
+			}
+			catch
+			{
+				stream.Dispose();
+				throw;
+			}
 		}
 	}
 }

@@ -46,7 +46,7 @@ public sealed class OfflineBundleReleases : IReleaseSource
 	public void Dispose() { }
 
 	public static bool IsBundleDirectory(string directory) =>
-		!string.IsNullOrWhiteSpace(directory) && File.Exists(Path.Combine(directory, ManifestFileName));
+		!string.IsNullOrWhiteSpace(directory) && File.Exists(Path.Join(directory, ManifestFileName));
 
 	private static string ValidateVersion(string version)
 	{
@@ -72,7 +72,7 @@ public sealed class OfflineBundleReleases : IReleaseSource
 
 	private async Task<List<ComponentInfo>> GetComponentsAsync()
 	{
-		var manifest = Path.Combine(directory, ManifestFileName);
+		var manifest = Path.Join(directory, ManifestFileName);
 		if (!File.Exists(manifest))
 			throw new FileNotFoundException($"The offline bundle manifest was not found: {manifest}. " +
 				"Place the release's release.json and its packages in the bundle folder.", manifest);
@@ -150,7 +150,7 @@ public sealed class OfflineBundleReleases : IReleaseSource
 		if (file?.Release?.Offline != true || file.Release.GitHub || file.Release.Mirror || !string.IsNullOrEmpty(file.DownloadUrl))
 			throw new ArgumentException("An offline bundle package is required.", nameof(file));
 		ValidateHash(file.Sha256);
-		var source = Path.Combine(directory, ValidateFilename(file.File));
+		var source = Path.Join(directory, ValidateFilename(file.File));
 		return Releases.DownloadVerifiedFileAsync(destination, file.Sha256,
 			temporaryFile => CopyToTemporaryFileAsync(source, temporaryFile, progress, cancellationToken), cancellationToken);
 	}

@@ -166,11 +166,9 @@ namespace FuseCP.UniversalInstaller
 		{
 			var release = await GetLatestAsync();
 
-			if (release != null && IsUpdateAvailable(version, release.TagName))
-			{
-				return SelectComponentUpdate(await ReleaseComponentsAsync(release), componentCode, CurrentPlatform);
-			}
-			else return null;
+			return release != null && IsUpdateAvailable(version, release.TagName)
+				? SelectComponentUpdate(await ReleaseComponentsAsync(release), componentCode, CurrentPlatform)
+				: null;
 		}
 
 		public static List<ComponentInfo> SelectAvailableComponents(IEnumerable<ComponentWithRelease> components) =>

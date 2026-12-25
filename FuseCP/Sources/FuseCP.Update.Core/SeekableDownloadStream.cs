@@ -36,11 +36,11 @@ public class SeekableDownloadStream : System.IO.Stream
 
 	(long Position, int Size, Task<Task> Data)[] Chunks;
 	FileStream Buffer;
-	Task<long> Size = null;
-	string TmpFile;
-	AsyncLock ChunkLock = new AsyncLock();
-	AsyncLock IOLock = new AsyncLock();
-	DateTime Start;
+	readonly Task<long> Size = null;
+	readonly string TmpFile;
+	readonly AsyncLock ChunkLock = new AsyncLock();
+	readonly AsyncLock IOLock = new AsyncLock();
+	readonly DateTime Start;
 	TimeSpan DownloadTime = new TimeSpan(0);
 	public Task DownloadComplete;
 	public bool IsTemp;
@@ -72,19 +72,12 @@ public class SeekableDownloadStream : System.IO.Stream
 		// safety: ensure i is in bounds
 		if (i < 0 || i >= Chunks.Length) return false;
 
-		using (var alock = ChunkLock.Lock())
+		using (ChunkLock.Lock())
 		{
 			var chunk = Chunks[i];
 			if (Buffer != null && chunk.Data == null)
 			{
-				if (Buffer == null)
-				{
-					chunk.Position = 0;
-					chunk.Size = 0;
-					chunk.Data = Task.FromResult(Task.CompletedTask);
-					return false;
-				}
-				using (var iolock = IOLock.Lock())
+				using (IOLock.Lock())
 				{
 					chunk.Position = Buffer.Length;
 					var bufpos = ((long)i) * ChunkSize;
@@ -98,7 +91,7 @@ public class SeekableDownloadStream : System.IO.Stream
 						var rented = buffer;
 						try
 						{
-							using (var iolock = await IOLock.LockAsync())
+							using (await IOLock.LockAsync())
 							{
 								if (Buffer != null)
 								{
@@ -179,7 +172,7 @@ public class SeekableDownloadStream : System.IO.Stream
 			if (offset + chunkcount > buffer.Length) chunkcount = buffer.Length - offset;
 			if (chunkcount <= 0) break;
 			chunk.Data.Unwrap().Wait();
-			using (var iolock = IOLock.Lock())
+			using (IOLock.Lock())
 			{
 				/*var cmpbuf = new byte[buffer.Length];
 				MainStream.Position = Position;
@@ -228,7 +221,7 @@ public class SeekableDownloadStream : System.IO.Stream
 			if (offset + chunkcount > buffer.Length) chunkcount = buffer.Length - offset;
 			if (chunkcount <= 0) break;
 			await chunk.Data.Unwrap();
-			using (var iolock = await IOLock.LockAsync())
+			using (await IOLock.LockAsync())
 			{
 				if (Buffer == null) return 0;
 				if (Buffer.Position != bufpos) Buffer.Seek(bufpos, SeekOrigin.Begin);
@@ -258,7 +251,7 @@ public class SeekableDownloadStream : System.IO.Stream
 		var posoffset = (int)(Position % ChunkSize);
 		var bufpos = chunk.Position + posoffset;
 		chunk.Data.Unwrap().Wait();
-		using (var iolock = IOLock.Lock())
+		using (IOLock.Lock())
 		{
 			if (Buffer == null) return -1;
 			if (Buffer.Position != bufpos) Buffer.Seek(bufpos, SeekOrigin.Begin);
@@ -327,9 +320,8 @@ public class SeekableDownloadStream : System.IO.Stream
 	}
 	protected override void Dispose(bool disposing)
 	{
-		const long MB = 1024 * 1024;
-		using (var chlock = ChunkLock.Lock())
-		using (var iolock = IOLock.Lock())
+		using (ChunkLock.Lock())
+		using (IOLock.Lock())
 		{
 			if (Buffer != null)
 			{
@@ -344,7 +336,10 @@ public class SeekableDownloadStream : System.IO.Stream
 				{
 					if (IsTemp) System.IO.File.Delete(bufferName);
 				}
-				catch { }
+				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+				{
+					Trace.TraceWarning("Could not delete the temporary download file '{0}'. Reason: {1}", bufferName, ex.Message);
+				}
 				Buffer = null;
 			}
 		}
