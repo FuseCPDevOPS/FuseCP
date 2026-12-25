@@ -34,10 +34,10 @@ jobs:
       matrix:
         include:
           - language: csharp
-            build_scope: server
+            build_scope: agent
             build_mode: manual
           - language: csharp
-            build_scope: enterprise
+            build_scope: core
             build_mode: manual
           - language: csharp
             build_scope: webportal
@@ -85,10 +85,10 @@ jobs:
         shell: pwsh
         run: |
           $scopeSolution = ""
-          if ("${{ matrix.build_scope }}" -eq "server") {
+          if ("${{ matrix.build_scope }}" -eq "agent") {
             $scopeSolution = ".\FuseCP\Sources\FuseCP.Agent.sln"
           }
-          elseif ("${{ matrix.build_scope }}" -eq "enterprise") {
+          elseif ("${{ matrix.build_scope }}" -eq "core") {
             $scopeSolution = ".\FuseCP\Sources\FuseCP.Core.sln"
           }
           elseif ("${{ matrix.build_scope }}" -eq "webportal") {

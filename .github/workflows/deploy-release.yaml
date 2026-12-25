@@ -43,7 +43,7 @@ on:
   workflow_dispatch:
     inputs:
       linux_test_only:
-        description: "Build only the experimental Linux Server test packages"
+        description: "Build only the experimental Linux Agent test packages"
         type: boolean
         default: true
   push:
@@ -213,7 +213,7 @@ jobs:
     #  run: |
     #    dotnet test FuseCP.Tests.sln -v n --logger trx --configuration Release
 
-  LinuxServerExperimental:
+  LinuxAgentExperimental:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -249,19 +249,19 @@ jobs:
         python3 -c 'import sys, xml.etree.ElementTree as ET; root = ET.parse(sys.argv[1]).getroot(); counters = root.find(".//{*}Counters"); assert counters is not None and int(counters.get("total", "0")) >= 34 and counters.get("total") == counters.get("executed") == counters.get("passed"), "At least 34 Linux setup and certificate tests must execute and pass with none skipped"' \
           "$RUNNER_TEMP/fusecp-linux-setup/linux-setup.trx"
 
-    - name: Build and verify experimental Linux Server packages
+    - name: Build and verify experimental Linux Agent packages
       shell: bash
       run: |
         set -euo pipefail
         version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
         bash FuseCP.Installer/Sources/LinuxRelease/build-server-packages.sh \
-          "$version" "$RUNNER_TEMP/fusecp-experimental-linux"
+          "$version" "$RUNNER_TEMP/fusecp-experimental-linux-agent"
 
-    - name: Upload experimental Linux Server packages
+    - name: Upload experimental Linux Agent packages
       uses: actions/upload-artifact@v7
       with:
-        name: experimental-linux-server-${{ github.run_id }}-${{ github.run_attempt }}
-        path: ${{ runner.temp }}/fusecp-experimental-linux/
+        name: experimental-linux-agent-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/fusecp-experimental-linux-agent/
         if-no-files-found: error
         retention-days: 7
 
@@ -303,7 +303,7 @@ jobs:
         if-no-files-found: error
         retention-days: 7
 
-  LinuxEnterprisePackage:
+  LinuxCorePackage:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -325,18 +325,18 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends rpm zstd
 
-    - name: Build experimental Linux Enterprise package
+    - name: Build experimental Linux Core package
       shell: bash
       run: |
         set -euo pipefail
         version="2.0.0-test.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
         bash FuseCP.Installer/Sources/LinuxRelease/build-enterprise-package.sh \
-          "$version" "$RUNNER_TEMP/fusecp-experimental-linux-enterprise"
+          "$version" "$RUNNER_TEMP/fusecp-experimental-linux-core"
 
-    - name: Upload experimental Linux Enterprise package
+    - name: Upload experimental Linux Core package
       uses: actions/upload-artifact@v7
       with:
-        name: experimental-linux-enterprise-${{ github.run_id }}-${{ github.run_attempt }}
-        path: ${{ runner.temp }}/fusecp-experimental-linux-enterprise/
+        name: experimental-linux-core-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/fusecp-experimental-linux-core/
         if-no-files-found: error
         retention-days: 7
