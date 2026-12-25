@@ -75,7 +75,7 @@ namespace FuseCP.Portal.SkinControls
 		protected global::System.Web.UI.WebControls.Localize locVersion;
 
 		/// <summary>
-		/// scpVersion control.
+		/// fcpVersion control.
 		/// </summary>
 		/// <remarks>
 		/// Auto-generated field.

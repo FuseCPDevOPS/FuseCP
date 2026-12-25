@@ -138,9 +138,9 @@ namespace FuseCP.Portal
 
 		private async Task EnsureFCPAAsync()
 		{
-			var enabledScpa = await ES.Services.Authentication.GetSystemSetupModeAsync().ConfigureAwait(false);
+			var enabledFcpa = await ES.Services.Authentication.GetSystemSetupModeAsync().ConfigureAwait(false);
 			//
-			if (!(enabledScpa))
+			if (!(enabledFcpa))
 			{
 				return;
 			}

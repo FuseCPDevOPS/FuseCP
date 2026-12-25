@@ -155,9 +155,9 @@ namespace FuseCP.Core
 				TaskManager.WriteParameter("Password B", passwordB);
 				TaskManager.WriteParameter("IP Address", ip);
 				//
-				var enabledScpaMode = GetSystemSetupMode();
+				var enabledFcpaMode = GetSystemSetupMode();
 				//
-				if (!(enabledScpaMode))
+				if (!(enabledFcpaMode))
 				{
 					//
 					TaskManager.WriteWarning("Attempt to execute FCPA procedure for an uknown reason");

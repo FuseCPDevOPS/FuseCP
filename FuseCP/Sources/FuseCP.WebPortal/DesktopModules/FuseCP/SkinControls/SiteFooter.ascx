@@ -10,6 +10,6 @@
     </asp:Panel>
     <div class="col-md-3 Version">
         <asp:Localize ID="locVersion" runat="server" meta:resourcekey="locVersion" />
-        <fcp:ProductVersion ID="scpVersion" runat="server" AssemblyName="FuseCP.Portal.Modules" />
+        <fcp:ProductVersion ID="fcpVersion" runat="server" AssemblyName="FuseCP.Portal.Modules" />
     </div>
 </div>

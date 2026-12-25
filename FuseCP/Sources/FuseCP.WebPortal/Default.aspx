@@ -4,7 +4,7 @@
 <html runat="server" id="htmltheme">
 <head runat="server">
     <meta http-equiv="X-UA-Compatible" content="IE=9">
-    <title>Solid CP</title>
+    <title>FuseCP</title>
     <link runat="server" rel="stylesheet" href="~/Styles/Import.css" type="text/css" id="AdaptersInvariantImportCSS" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <!-- Fav and touch icons -->

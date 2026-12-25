@@ -44,9 +44,9 @@ namespace FuseCP.Portal
 
 		private void EnsureFCPAEnabled()
 		{
-			var enabledScpa = ES.Services.Authentication.GetSystemSetupMode();
+			var enabledFcpa = ES.Services.Authentication.GetSystemSetupMode();
 			//
-			if (!(enabledScpa))
+			if (!(enabledFcpa))
 			{
 				Response.Redirect(EditUrl(""));
 			}
