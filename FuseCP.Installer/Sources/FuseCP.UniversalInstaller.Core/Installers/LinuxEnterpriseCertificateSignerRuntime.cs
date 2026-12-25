@@ -508,12 +508,9 @@ public static partial class LinuxEnterpriseCertificateSignerRuntime
 			VerifyVerifiedRuntime(Current, journal.PreviousSha256);
 			DeleteRuntimeDirectory(Failed);
 			DeleteRuntimeDirectory(Path.Join(root, journal.StageName));
-			if (!journal.RollbackReady)
-			{
-				journal.CandidateReady = false;
-				journal.RollbackReady = true;
-				WritePendingJournal(journal, replace: true);
-			}
+			journal.CandidateReady = false;
+			journal.RollbackReady = true;
+			WritePendingJournal(journal, replace: true);
 			return journal.SignerWasRunning ?? throw new InvalidDataException("The signer upgrade journal is invalid.");
 		}
 
