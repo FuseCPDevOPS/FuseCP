@@ -3,7 +3,7 @@ FuseCP Readme - FuseCP-Auto-Upgrade.ps1
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The FuseCP Auto Upgrade script needs to be run from your 
-FuseCP Core.
+FuseCP Enterprise Server.
 The script assumes that your FuseCP Portal Server is also 
 installed on the same server as your Enterprise Server.
 You MUST ensure that you are able to access the UNC share 
@@ -12,14 +12,14 @@ BEFORE running the script.
 
 There is an option to run the test to make sure your FuseCP 
 Enterprise Server can reach the UNC Path on each server listed 
-in your FuseCP Core Database.
+in your FuseCP Enterprise Server Database.
 
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Upgrade Process
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The FuseCP Core will be backed up along with 
+The FuseCP Enterprise Server will be backed up along with 
 the Database.
 Once this is complete it will upgrade your FuseCP Enterprise 
 Server and Database as well as adding the additional keys 

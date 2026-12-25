@@ -50,14 +50,14 @@ namespace FuseCP.Tests
 		private static ServerUpdateFeed.ServerReleaseAsset Asset(string name, string url) =>
 			new ServerUpdateFeed.ServerReleaseAsset { Name = name, BrowserDownloadUrl = url };
 
-		private static string ElementJson(string code = "server", string version = "v1.2.3", string fullFile = "FuseCP-Server.zip",
+		private static string ElementJson(string code = "agent", string version = "v1.2.3", string fullFile = "FuseCP-Agent.zip",
 			string updateFile = null, string hash = Hash, string platforms = "windows,unix") =>
-			$@"{{""application"":""FuseCP"",""name"":""Server"",""code"":""{code}"",""version"":""{version}"",""platforms"":""{platforms}"",""fullFile"":""{fullFile}"",""updateFile"":""{updateFile ?? string.Empty}"",""fullSha256"":""{hash}"",""updateSha256"":""{(string.IsNullOrEmpty(updateFile) ? string.Empty : hash)}""}}";
+			$@"{{""application"":""FuseCP"",""name"":""Agent"",""code"":""{code}"",""version"":""{version}"",""platforms"":""{platforms}"",""fullFile"":""{fullFile}"",""updateFile"":""{updateFile ?? string.Empty}"",""fullSha256"":""{hash}"",""updateSha256"":""{(string.IsNullOrEmpty(updateFile) ? string.Empty : hash)}""}}";
 
 		private static List<ServerUpdateVersionInfo> GitHubEntries(string version, string source = ServerUpdateFeed.GitHubSource) =>
 			new List<ServerUpdateVersionInfo>
 			{
-				new ServerUpdateVersionInfo { Version = version, Source = source, FileName = "FuseCP-Server.zip", DownloadUrl = "https://example.invalid/x.zip", Sha256 = Hash }
+				new ServerUpdateVersionInfo { Version = version, Source = source, FileName = "FuseCP-Agent.zip", DownloadUrl = "https://example.invalid/x.zip", Sha256 = Hash }
 			};
 
 		[TestInitialize]
@@ -68,17 +68,17 @@ namespace FuseCP.Tests
 		[TestMethod]
 		public void ParseSelectsUpdateArtifactWhenChecksummed()
 		{
-			var json = "[" + ElementJson(updateFile: "FuseCP-Server-Update.zip") + "]";
+			var json = "[" + ElementJson(updateFile: "FuseCP-Agent-Update.zip") + "]";
 			var release = Manifest(assets: new[] {
 				Asset("release.json", "https://example.invalid/release.json"),
-				Asset("FuseCP-Server.zip", "https://example.invalid/full.zip"),
-				Asset("FuseCP-Server-Update.zip", "https://example.invalid/update.zip") });
+				Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip"),
+				Asset("FuseCP-Agent-Update.zip", "https://example.invalid/update.zip") });
 
 			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
 
 			Assert.HasCount(1, results);
 			Assert.IsTrue(results[0].IsUpdateArtifact);
-			Assert.AreEqual("FuseCP-Server-Update.zip", results[0].FileName);
+			Assert.AreEqual("FuseCP-Agent-Update.zip", results[0].FileName);
 			Assert.AreEqual("https://example.invalid/update.zip", results[0].DownloadUrl);
 			Assert.AreEqual(Hash, results[0].Sha256);
 			Assert.AreEqual(ServerUpdateFeed.GitHubSource, results[0].Source);
@@ -88,13 +88,13 @@ namespace FuseCP.Tests
 		public void ParseFallsBackToFullArtifactWhenNoUpdateFile()
 		{
 			var json = "[" + ElementJson() + "]";
-			var release = Manifest(assets: new[] { Asset("FuseCP-Server.zip", "https://example.invalid/full.zip") });
+			var release = Manifest(assets: new[] { Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip") });
 
 			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
 
 			Assert.HasCount(1, results);
 			Assert.IsFalse(results[0].IsUpdateArtifact);
-			Assert.AreEqual("FuseCP-Server.zip", results[0].FileName);
+			Assert.AreEqual("FuseCP-Agent.zip", results[0].FileName);
 		}
 
 		[TestMethod]
@@ -104,6 +104,21 @@ namespace FuseCP.Tests
 			var release = Manifest();
 
 			Assert.IsEmpty(ServerUpdateFeed.ParseServerArtifacts(json, release));
+		}
+
+		[TestMethod]
+		public void ParseAcceptsLegacyServerComponentCode()
+		{
+			// Transitional: manifests published before the component rename label the
+			// Agent package with code "server"; both vocabularies must resolve.
+			var json = "[{\"code\":\"server\",\"version\":\"v1.2.3\",\"platforms\":\"windows\",\"fullFile\":\"FuseCP-Agent.zip\",\"fullSha256\":\"" + Hash + "\"}]";
+			var release = Manifest(assets: Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip"));
+
+			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
+
+			Assert.HasCount(1, results);
+			Assert.IsFalse(results[0].IsUpdateArtifact);
+			Assert.AreEqual("FuseCP-Agent.zip", results[0].FileName);
 		}
 
 		[TestMethod]
@@ -128,7 +143,7 @@ namespace FuseCP.Tests
 		public void ParseRejectsNonHttpsDownloadUrls()
 		{
 			var json = "[" + ElementJson() + "]";
-			var release = Manifest(assets: new[] { Asset("FuseCP-Server.zip", "http://example.invalid/full.zip") });
+			var release = Manifest(assets: new[] { Asset("FuseCP-Agent.zip", "http://example.invalid/full.zip") });
 
 			Assert.Throws<InvalidDataException>(() => ServerUpdateFeed.ParseServerArtifacts(json, release));
 		}

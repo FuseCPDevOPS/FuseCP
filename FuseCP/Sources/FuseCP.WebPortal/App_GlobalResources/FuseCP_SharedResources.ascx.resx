@@ -910,7 +910,7 @@
     <value>Error retrieving Enterprise CA details and issued certificates</value>
   </data>
   <data name="Error.SERVER_CERTIFICATE_AUTHORITY_NOT_PROVISIONED" xml:space="preserve">
-    <value>The Enterprise Server CA is not provisioned on this host. Run the FuseCP certificate signer setup as root on the Enterprise host, then restart the Enterprise service.</value>
+    <value>The FuseCP Core CA is not provisioned on this host. Run the FuseCP certificate signer setup as root on the Core host, then restart the Core service.</value>
   </data>
   <data name="Error.SERVER_CERTIFICATE_AUTHORITY_SIGNER_UNAVAILABLE" xml:space="preserve">
     <value>The Linux certificate signer service is not running or not reachable on the Enterprise host. Start fusecp-certificate-signer.service and retry.</value>
@@ -1648,7 +1648,7 @@
     <value>The user mailbox is not located on the receiving server; the server forwards the e-mail. </value>
   </data>
   <data name="Error.ES_CONNECT" xml:space="preserve">
-    <value>&lt;b&gt;The module is disconnected from Enterprise Server.&lt;/b&gt;&lt;br&gt; This is because you are logged under "host" or "admin" account. You should manage hosting resources being logged under account that exists on Enterprise Server, e.g. "serveradmin". Both "host" and "admin" accounts are DotNetNuke reserved accounts and should be used to manage DotNetNuke portal only.</value>
+    <value>&lt;b&gt;The module is disconnected from FuseCP Core.&lt;/b&gt;&lt;br&gt; This is because you are logged under "host" or "admin" account. You should manage hosting resources being logged under account that exists on FuseCP Core, e.g. "serveradmin". Both "host" and "admin" accounts are DotNetNuke reserved accounts and should be used to manage DotNetNuke portal only.</value>
   </data>
   <data name="Error.MODULE_LOAD" xml:space="preserve">
     <value>There was an error while loading module</value>

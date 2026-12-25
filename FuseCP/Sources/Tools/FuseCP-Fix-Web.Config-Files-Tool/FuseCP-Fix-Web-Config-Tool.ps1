@@ -138,7 +138,7 @@ Function dPressAnyKeyToExit()                               # Function to press 
 
 ####################################################################################################################################################################################
 Import-Module WebAdministration
-$FCP_EntSvr_Dir     = ((Get-ChildItem IIS:\Sites | Where-Object {$_.Name -match "FuseCP Core|WebsitePanel Enterprise Server|DotNetPanel Enterprise Server"}).physicalPath) # FuseCP Core Files Location
+$FCP_EntSvr_Dir     = ((Get-ChildItem IIS:\Sites | Where-Object {$_.Name -match "FuseCP Enterprise Server|WebsitePanel Enterprise Server|DotNetPanel Enterprise Server"}).physicalPath) # FuseCP Enterprise Server Files Location
 $FCP_Portal_Dir     = ((Get-ChildItem IIS:\Sites | Where-Object {$_.Name -match "FuseCP Portal|WebsitePanel Portal|DotNetPanel Portal"}).physicalPath)                                  # FuseCP Portal Files Location
 $FCP_Database_Name  = ( (([xml](Get-Content "$FCP_EntSvr_Dir\Web.config")).configuration.connectionStrings.add.connectionString) | `
                         Select-String '((Initial\sCatalog)|((Database)))\s*=(?<ic>[a-z\s0-9]+?);' | `

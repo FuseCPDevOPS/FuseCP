@@ -1588,7 +1588,7 @@
     <value>Das Benutzerpostfach wurde auf dem Empfangsserver nicht gefunden. Der Server leitet die E-Mail weiter.</value>
   </data>
   <data name="Error.ES_CONNECT" xml:space="preserve">
-    <value>&lt;b&gt;Das Modul ist vom Enterprise Server getrennt,&lt;/b&gt;&lt;br&gt;da sie mit dem "host"- oder "admin"-Konto angemeldet sind. Sie sollten Hostingressourcen mit einem Konto, das auf dem Enterprise Server existiert, z.B. "serveradmin" verwalten. Sowohl "host" als auch "admin" sind reservierte FuseCP-Konten und sollten nur zur FuseCP-Portalverwaltung genutzt werden.</value>
+    <value>&lt;b&gt;Das Modul ist vom FuseCP Core getrennt,&lt;/b&gt;&lt;br&gt;da sie mit dem "host"- oder "admin"-Konto angemeldet sind. Sie sollten Hostingressourcen mit einem Konto, das auf dem FuseCP Core existiert, z.B. "serveradmin" verwalten. Sowohl "host" als auch "admin" sind reservierte FuseCP-Konten und sollten nur zur FuseCP-Portalverwaltung genutzt werden.</value>
   </data>
   <data name="Error.MODULE_LOAD" xml:space="preserve">
     <value>Es gab einen Fehler beim Laden des Moduls.</value>

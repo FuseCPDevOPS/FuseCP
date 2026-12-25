@@ -31,7 +31,7 @@ using NuGet.Versioning;
 namespace FuseCP.Core
 {
 	/// <summary>
-	/// Resolves Server update artifacts with GitHub Releases as the primary source and the
+	/// Resolves Agent update artifacts with GitHub Releases as the primary source and the
 	/// stable mirror as a fallback: the mirror is consulted only when the GitHub leg fails
 	/// or yields no versions, and it defaults to the official
 	/// https://download.fusecp.com/releases/ directory. An unreachable fallback degrades
@@ -42,7 +42,16 @@ namespace FuseCP.Core
 	{
 		public const string GitHubSource = "github";
 		public const string MirrorSource = "mirror";
-		public const string ComponentCode = "server";
+		public const string ComponentCode = "agent";
+
+		// Transitional: release manifests published before the component rename use
+		// the legacy "server" code for the Agent package. Accept both while older
+		// feeds are still reachable; remove after one release cycle.
+		public const string LegacyComponentCode = "server";
+
+		internal static bool MatchesComponentCode(string code) =>
+			string.Equals(code, ComponentCode, StringComparison.OrdinalIgnoreCase) ||
+			string.Equals(code, LegacyComponentCode, StringComparison.OrdinalIgnoreCase);
 
 		private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
 		private const int ManifestConcurrency = 4;
@@ -159,7 +168,7 @@ namespace FuseCP.Core
 			ArgumentNullException.ThrowIfNull(artifact);
 			ValidateDownloadUrl(artifact.DownloadUrl);
 			if (!Sha256Regex.IsMatch(artifact.Sha256 ?? string.Empty))
-				throw new InvalidDataException("The release manifest must include a SHA-256 checksum for the Server package.");
+				throw new InvalidDataException("The release manifest must include a SHA-256 checksum for the Agent package.");
 
 			return Releases.DownloadVerifiedFileAsync(destinationFile, artifact.Sha256,
 				temporaryFile => CopyToTemporaryFileAsync(artifact.DownloadUrl, temporaryFile, progress, cancellationToken),
@@ -202,8 +211,7 @@ namespace FuseCP.Core
 			{
 				var version = await mirror.GetLatestVersionAsync();
 				var components = await mirror.GetComponentsAsync(version);
-				var component = components.FirstOrDefault(c =>
-					string.Equals(c.ComponentCode, ComponentCode, StringComparison.OrdinalIgnoreCase));
+				var component = components.FirstOrDefault(c => MatchesComponentCode(c.ComponentCode));
 				if (component == null)
 					return new List<ServerUpdateVersionInfo>();
 
@@ -212,7 +220,7 @@ namespace FuseCP.Core
 				var file = useUpdate ? component.UpgradeFilePath : component.FullFilePath;
 				var sha256 = useUpdate ? component.UpgradeSha256 : component.FullSha256;
 				if (string.IsNullOrWhiteSpace(file) || !Sha256Regex.IsMatch(sha256 ?? string.Empty))
-					throw new InvalidDataException($"The mirror manifest for {version} does not provide a checksummed Server package.");
+					throw new InvalidDataException($"The mirror manifest for {version} does not provide a checksummed Agent package.");
 
 				var downloadUri = mirror.GetDownloadUri(new RemoteFile(new ComponentUpdateInfo(component), !useUpdate));
 				var result = new List<ServerUpdateVersionInfo>();
@@ -310,7 +318,7 @@ namespace FuseCP.Core
 			var results = new List<ServerUpdateVersionInfo>();
 			foreach (var element in elements)
 			{
-				if (element == null || !string.Equals(element.code, ComponentCode, StringComparison.OrdinalIgnoreCase))
+				if (element == null || !MatchesComponentCode(element.code))
 					continue;
 				if (!SupportsAnyServerPlatform(element.platforms))
 					continue;
@@ -320,11 +328,11 @@ namespace FuseCP.Core
 				var file = useUpdate ? element.updateFile : element.fullFile;
 				var sha256 = useUpdate ? element.updateSha256 : element.fullSha256;
 				if (string.IsNullOrWhiteSpace(file) || !FilenameRegex.IsMatch(Path.GetFileName(file.Replace('\\', '/'))))
-					throw new InvalidDataException($"Release {release.TagName} declares a Server package with an invalid file name.");
+					throw new InvalidDataException($"Release {release.TagName} declares a Agent package with an invalid file name.");
 				if (file.Contains('/') || file.Contains('\\'))
-					throw new InvalidDataException($"Release {release.TagName} declares a path-qualified Server package file name.");
+					throw new InvalidDataException($"Release {release.TagName} declares a path-qualified Agent package file name.");
 				if (!Sha256Regex.IsMatch(sha256 ?? string.Empty))
-					throw new InvalidDataException($"Release {release.TagName} does not provide a SHA-256 checksum for the Server package.");
+					throw new InvalidDataException($"Release {release.TagName} does not provide a SHA-256 checksum for the Agent package.");
 
 				var asset = release.Assets?.FirstOrDefault(item =>
 					string.Equals(item.Name, Path.GetFileName(file.Replace('\\', '/')), StringComparison.Ordinal));
@@ -367,7 +375,7 @@ namespace FuseCP.Core
 				!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
 				!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
 				!string.IsNullOrEmpty(uri.UserInfo))
-				throw new InvalidDataException("The Server update package must be downloaded over HTTPS from an absolute URL without user information.");
+				throw new InvalidDataException("The Agent update package must be downloaded over HTTPS from an absolute URL without user information.");
 		}
 
 		internal static bool VersionEquals(string left, string right) =>

@@ -12,9 +12,24 @@ if (-not (Get-Item "$devroot\FuseCP\Sources\FuseCP.WebPortal\Web.config") ) {
 
 
 #Base (working) Install
-[xml]$SolidPortal = Get-Content -Path "C:\FuseCP\Portal\Web.config"
-[xml]$SolidEnterprise = Get-Content -Path "C:\FuseCP\Enterprise Server\Web.config"
-[xml]$SolidServer = Get-Content -Path "C:\FuseCP\Server\Web.config"
+# Prefer the renamed install folders; fall back to pre-rename locations so the
+# tool works against both current and older local installations.
+function Find-InstalledConfig([string[]]$candidates) {
+	foreach ($candidate in $candidates) {
+		if (Test-Path $candidate) { return $candidate }
+	}
+	return $null
+}
+$solidPortalPath = Find-InstalledConfig @("C:\FuseCP\Portal\Web.config")
+$solidEnterprisePath = Find-InstalledConfig @("C:\FuseCP\Core\Web.config", "C:\FuseCP\Enterprise Server\Web.config", "C:\FuseCP\EnterpriseServer\Web.config")
+$solidServerPath = Find-InstalledConfig @("C:\FuseCP\Agent\Web.config", "C:\FuseCP\Server\Web.config")
+if (-not $solidPortalPath -or -not $solidEnterprisePath -or -not $solidServerPath) {
+	Write-Host "Missing installed base configs under C:\FuseCP (Portal / Core / Agent)."
+	exit
+}
+[xml]$SolidPortal = Get-Content -Path $solidPortalPath
+[xml]$SolidEnterprise = Get-Content -Path $solidEnterprisePath
+[xml]$SolidServer = Get-Content -Path $solidServerPath
 
 #Dev (post merge) files
 [xml]$devPortal = Get-Content -Path "$devroot\FuseCP\Sources\FuseCP.WebPortal\Web.config"
@@ -30,8 +45,10 @@ $devEnterprise.configuration.connectionStrings.add.connectionString = $SolidEnte
 $SolidEnterprise.configuration.appSettings.add | ForEach { if ( $_.key -eq "FuseCP.CryptoKey" ) {$hold = $_.value } }
 $devEnterprise.configuration.appSettings.add | ForEach { if ( $_.key -eq "FuseCP.CryptoKey" ) { $_.value = $hold } }
 
-# Server WebConfig - server password
-$devServer.configuration.'FuseCP.agent'.security.password.value = $SolidServer.configuration.'FuseCP.agent'.security.password.value
+# Agent WebConfig - server password (source may use the pre-rename FuseCP.server section)
+$solidAgentSection = $SolidServer.configuration.'FuseCP.agent'
+if (-not $solidAgentSection) { $solidAgentSection = $SolidServer.configuration.'FuseCP.server' }
+$devServer.configuration.'FuseCP.agent'.security.password.value = $solidAgentSection.security.password.value
 
 # backup existing files w/ timestamp just in case of overwrite, so they can be restored if something really goes wrong
 $t = get-date -format "yyyyMMddhhmss"

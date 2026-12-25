@@ -67,10 +67,16 @@ if ([bool]((Get-Content "$scriptPath\msbuild.log") -match ' error ')) {
 }else{
 	Write-Host "Current directory: `'$((Get-Location).Path)`'"
 	Write-Host "`n`n`n Copying the config files over" -ForegroundColor Cyan
-	# Copy the "Enterprise Server" web.config over as long as it has been installed by the FuseCP Installer
-	if (Test-Path "$FuseCP_Path\Enterprise Server\web.config") {
-		Copy-Item -Path "$FuseCP_Path\Enterprise Server\web.config" -Destination "$scriptPath\Build\Release\EnterpriseServer" -Recurse -force
-		write-host " Enterprise Server - web.config" -ForegroundColor Green
+	# Copy the "Core" web.config over as long as it has been installed by the FuseCP Installer
+	# (prefer the renamed install folder; fall back to pre-rename locations)
+	$coreWebConfig = @(
+		"$FuseCP_Path\Core\web.config",
+		"$FuseCP_Path\Enterprise Server\web.config",
+		"$FuseCP_Path\EnterpriseServer\web.config"
+	) | Where-Object { Test-Path $_ } | Select-Object -First 1
+	if ($coreWebConfig) {
+		Copy-Item -Path $coreWebConfig -Destination "$scriptPath\Build\Release\EnterpriseServer" -Recurse -force
+		write-host " Core - web.config (from $coreWebConfig)" -ForegroundColor Green
 	}
 	# Copy the "Portal" web.config over as long as it has been installed by the FuseCP Installer
 	if (Test-Path "$FuseCP_Path\Portal\web.config") {
@@ -82,10 +88,15 @@ if ([bool]((Get-Content "$scriptPath\msbuild.log") -match ' error ')) {
 		Copy-Item -Path "$FuseCP_Path\Portal\App_Data\SiteSettings.config" -Destination "$scriptPath\Build\Release\Portal\App_Data" -Recurse -force
 		write-host " Portal - SiteSettings.config" -ForegroundColor Green
 	}
-	# Copy the "Server" web.config over as long as it has been installed by the FuseCP Installer
-	if (Test-Path "$FuseCP_Path\Server\web.config") {
-		Copy-Item -Path "$FuseCP_Path\Server\web.config" -Destination "$scriptPath\Build\Release\Server" -Recurse -force
-		write-host " Server - web.config" -ForegroundColor Green
+	# Copy the "Agent" web.config over as long as it has been installed by the FuseCP Installer
+	# (prefer the renamed install folder; fall back to the pre-rename location)
+	$agentWebConfig = @(
+		"$FuseCP_Path\Agent\web.config",
+		"$FuseCP_Path\Server\web.config"
+	) | Where-Object { Test-Path $_ } | Select-Object -First 1
+	if ($agentWebConfig) {
+		Copy-Item -Path $agentWebConfig -Destination "$scriptPath\Build\Release\Server" -Recurse -force
+		write-host " Agent - web.config (from $agentWebConfig)" -ForegroundColor Green
 	}
 	# Copy the "Cloud Storage Portal" web.config over as long as it has been installed by the FuseCP Installer
 	if (Test-Path "$FuseCP_Path\Cloud Storage Portal\web.config") {

@@ -14,7 +14,7 @@ foreach ($file in $files) {
 
     $registryContent = [regex]::Replace(
         $content,
-        'typeof\(FuseCP\.EnterpriseServer\.Services\.([A-Za-z_][A-Za-z0-9_]*)\)',
+        'typeof\(FuseCP\.Core\.Services\.([A-Za-z_][A-Za-z0-9_]*)\)',
         {
             param($registryMatch)
 
@@ -30,7 +30,7 @@ foreach ($file in $files) {
         $updated = $true
     }
 
-    $matches = [regex]::Matches($content, 'public\s+class\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*FuseCP\.EnterpriseServer\.\1\s*,')
+    $matches = [regex]::Matches($content, 'public\s+class\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*FuseCP\.Core\.\1\s*,')
     if ($matches.Count -eq 0) {
         if ($updated) {
             Set-Content -Path $file.FullName -Value $content -NoNewline
@@ -47,7 +47,7 @@ foreach ($file in $files) {
         if ($content -notmatch [regex]::Escape($aliasLine)) {
             $content = [regex]::Replace(
                 $content,
-                'using\s+FuseCP\.EnterpriseServer;\r?\n',
+                'using\s+FuseCP\.Core;\r?\n',
                 "using FuseCP.Core;`r`n$aliasLine`r`n",
                 1
             )
@@ -55,7 +55,7 @@ foreach ($file in $files) {
         }
 
         $escapedTypeName = [regex]::Escape($typeName)
-        $classPattern = "public\s+class\s+$escapedTypeName\s*:\s*FuseCP\.EnterpriseServer\.$escapedTypeName\s*,"
+        $classPattern = "public\s+class\s+$escapedTypeName\s*:\s*FuseCP\.Core\.$escapedTypeName\s*,"
         $replacement = "public class $serviceTypeName : $aliasName,"
         $newContent = [regex]::Replace($content, $classPattern, $replacement, 1)
         if ($newContent -ne $content) {
