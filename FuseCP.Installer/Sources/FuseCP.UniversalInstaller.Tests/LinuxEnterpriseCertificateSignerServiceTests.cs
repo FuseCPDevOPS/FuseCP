@@ -302,7 +302,7 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 			Assert.Inconclusive("The repository checkout was not found; the provisioning script drift guard needs the source tree.");
 			return;
 		}
-		string scriptPath = Path.Combine(repositoryRoot, "FuseCP.Installer", "Sources", "LinuxRelease", "provision-enterprise.sh");
+		string scriptPath = Path.Combine(repositoryRoot, "FuseCP.Installer", "Sources", "LinuxRelease", "provision-core.sh");
 		Assert.IsTrue(File.Exists(scriptPath), $"Expected the provisioning script at '{scriptPath}'.");
 		string script = File.ReadAllText(scriptPath).Replace("\r\n", "\n", StringComparison.Ordinal);
 		StringAssert.Contains(script, LinuxEnterpriseCertificateSignerService.PackageSetupCommandStub);
