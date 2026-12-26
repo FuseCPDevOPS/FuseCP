@@ -38,7 +38,7 @@
     <Compile Remove="Compatibility\SystemWebServicesCompat.cs" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="SSH.NET" Version="2026.0.0" />
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
     <PackageReference Include="System.DirectoryServices" Version="10.0.14" />
   </ItemGroup>
 </Project>

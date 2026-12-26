@@ -40,12 +40,12 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Corsinvest.ProxmoxVE.Api" Version="9.2.5" GeneratePathProperty="true" />
-		<PackageReference Include="Corsinvest.ProxmoxVE.Api.Shared" Version="9.2.5" GeneratePathProperty="true" />
+		<PackageReference Include="Corsinvest.ProxmoxVE.Api" Version="9.3.0" GeneratePathProperty="true" />
+		<PackageReference Include="Corsinvest.ProxmoxVE.Api.Shared" Version="9.3.0" GeneratePathProperty="true" />
 		<PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.14" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 		<PackageReference Include="RestSharp" Version="114.1.0" GeneratePathProperty="true" />
-		<PackageReference Include="SSH.NET" Version="2026.0.0" GeneratePathProperty="true" />
+		<PackageReference Include="SSH.NET" Version="2026.0.1" GeneratePathProperty="true" />
 		<PackageReference Include="System.ValueTuple" Version="4.6.2" />
 	</ItemGroup>
 	
@@ -68,8 +68,8 @@
 			<CopyToOutputFiles Include="$(PkgSkiaSharp)\lib\netstandard2.0\SkiaSharp.*" />
 			<CopyToOutputFiles Include="$(PkgRestSharp)\lib\netstandard2.0\RestSharp.*" />
 			<CopyToOutputFiles Include="$(PkgSSH_NET)\lib\netstandard2.0\Renci.SshNet.*" />
-			<CopyToOutputFiles Include="$(PkgCorsinvest_ProxmoxVE_Api)\lib\netstandard2.0\Corsinvest.ProxmoxVE.Api.*" />
-			<CopyToOutputFiles Include="$(PkgCorsinvest_ProxmoxVE_Api_Shared)\lib\netstandard2.0\Corsinvest.ProxmoxVE.Api.Shared.*" />
+			<CopyToOutputFiles Include="$(PkgCorsinvest_ProxmoxVE_Api)\lib\net10.0\Corsinvest.ProxmoxVE.Api.*" />
+			<CopyToOutputFiles Include="$(PkgCorsinvest_ProxmoxVE_Api_Shared)\lib\net10.0\Corsinvest.ProxmoxVE.Api.Shared.*" />
 			<!--<CopyNoVNCToPortal Include="" />-->
 		</ItemGroup>
 		

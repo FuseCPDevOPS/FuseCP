@@ -14,6 +14,9 @@
 		<DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
 	</PropertyGroup>
 
+	<!-- Keep in sync with the SDK-hosted Roslyn compiler (currently 5.9.0): FuseCP.Build is consumed
+	     as an analyzer/source generator by FuseCP.Core and FuseCP.Agent; a newer Microsoft.CodeAnalysis
+	     reference makes csc reject it (CS9057) and silently disables code generation. -->
 	<ItemGroup>
 		<PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0">
 			<IncludeAssets>all</IncludeAssets>

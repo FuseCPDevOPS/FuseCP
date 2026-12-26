@@ -14,8 +14,8 @@
         <AssemblyName>FuseCP.UniversalInstaller.Runtime.NetCore</AssemblyName>
     </PropertyGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-        <PackageReference Include="System.ServiceModel.Primitives" Version="10.0.652802" />
-        <PackageReference Include="System.ServiceModel.Http" Version="10.0.652802" />
+        <PackageReference Include="System.ServiceModel.Primitives" Version="10.1.0" />
+        <PackageReference Include="System.ServiceModel.Http" Version="10.1.0" />
         <PackageReference Include="System.Management" Version="10.0.0" GeneratePathProperty="true" IncludeAssets="None" ExcludeAssets="All" PrivateAssets="None" />
     </ItemGroup>
     <ItemGroup>

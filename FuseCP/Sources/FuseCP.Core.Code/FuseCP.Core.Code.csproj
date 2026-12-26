@@ -35,7 +35,7 @@
         <PackageReference Include="GoogleAuthenticator" />
         <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.14" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-        <PackageReference Include="QRCoder" Version="1.8.1" />
+        <PackageReference Include="QRCoder" Version="1.10.0" />
         <PackageReference Include="RestSharp" />
         <PackageReference Include="SkiaSharp" Version="3.119.1" GeneratePathProperty="true" ExcludeAssets="buildTransitive" />
         <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.1" GeneratePathProperty="true" ExcludeAssets="all" />
@@ -45,7 +45,7 @@
         <PackageReference Include="System.Diagnostics.EventLog" />
         <PackageReference Include="System.DirectoryServices" Version="10.0.14" />
         <PackageReference Include="System.IO.Pipes.AccessControl" />
-        <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+        <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.26.0" />
         <PackageReference Include="System.Linq.Dynamic.Core" />
         <PackageReference Include="System.ValueTuple" Version="4.6.2" />
         <PackageReference Include="Twilio" Version="7.14.9" />

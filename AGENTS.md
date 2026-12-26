@@ -16,7 +16,7 @@ Solutions are split across `FuseCP/Sources/`. Many have ordering/dependency rela
 
 - **Master solution**: root `FuseCP.sln` aggregates the three `FuseCP/Sources/*.sln` (Portal, Enterprise, Server); keep them in sync on project add/remove/rename (see Build Orchestration).
 - **Git submodules** (`.gitmodules`, all tracking branch `FuseCP`): `FuseCP/Lib/swaggerwcf`, `FuseCP/Lib/novnc-fusecp`, `FuseCP/Lib/WebFormsForCore`, `FuseCP/Sources/Tools/SSL-Certificate-Maker`, `tools/wpkg`, `tools/MSBuildCommunityTasks/Source`. Run `git submodule update --init` after cloning; do not edit or commit submodule contents directly — upstream changes go to the respective repos.
-- **Centralized version pinning**: package versions are pinned repo-wide via `PackageReference Update` in root `Directory.Build.targets` (e.g. bootstrap 5.3.8, MSTest 4.5.1, WebFormsForCore 1.4.6, CoreWCF 1.9.1) and crypto pins in `Directory.Build.props` / `FuseCP/Sources/Directory.Build.props`. Change versions there, not per-project.
+- **Centralized version pinning**: package versions are pinned repo-wide via `PackageReference Update` in root `Directory.Build.targets` (e.g. bootstrap 5.3.8, MSTest 4.5.3, WebFormsForCore 1.4.6, CoreWCF 1.9.2) and crypto pins in `Directory.Build.props` / `FuseCP/Sources/Directory.Build.props`. Change versions there, not per-project.
 
 ## Core Principles
 
