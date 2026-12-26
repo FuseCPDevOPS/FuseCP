@@ -111,21 +111,43 @@ namespace FuseCP.WebPortal
 #if NETFRAMEWORK
 			Web.Clients.CertificateValidator.Init();
 #endif
-			// start Enterprise Server
+			// start Enterprise Server (best-effort warm-up; never block application start)
 			string serverUrl = PortalConfiguration.SiteSettings["EnterpriseServer"];
-			if (serverUrl.StartsWith("http://") || serverUrl.StartsWith("https://"))
+			bool isHttpUrl = serverUrl.StartsWith("http://") || serverUrl.StartsWith("https://");
+			bool isAssemblyUrl = serverUrl.StartsWith("assembly://");
+			try
 			{
-				var httpClientHandler = new HttpClientHandler() { AllowAutoRedirect = false };
-				using (var client = new HttpClient(httpClientHandler))
-					client.GetAsync(serverUrl);
-			} else if (!serverUrl.StartsWith("assembly://"))
-			{ // Start EnterpriseServer
-				var esTestClient = new FuseCP.Core.Client.esTest();
-				esTestClient.Url = serverUrl;
-				TouchTask = esTestClient.TouchAsync();
+				bool requireHttps = PortalUtils.GetCoreServerRequireHttps();
+				if (isHttpUrl)
+				{
+					if (requireHttps && serverUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+						 !FuseCP.Core.EnterpriseServerProxyConfigurator.IsLoopbackUrl(serverUrl))
+					{
+						System.Diagnostics.Trace.WriteLine(
+							"WARNING: Skipping Core server warm-up probe: HTTPS enforcement is enabled (site setting 'CoreServerRequireHttps', " +
+							$"formerly 'EnterpriseServerRequireHttps') but the 'EnterpriseServer' site setting uses unencrypted http for a " +
+							$"non-loopback host ({serverUrl}). Configure an https:// Core server URL.");
+					}
+					else
+					{
+						var httpClientHandler = new HttpClientHandler() { AllowAutoRedirect = false };
+						using (var client = new HttpClient(httpClientHandler))
+							client.GetAsync(serverUrl);
+					}
+				}
+				else if (!isAssemblyUrl)
+				{ // Start EnterpriseServer
+					var esTestClient = new FuseCP.Core.Client.esTest();
+					esTestClient.Url = serverUrl;
+					TouchTask = esTestClient.TouchAsync();
+				}
+			}
+			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
+			{
+				System.Diagnostics.Trace.WriteLine("WARNING: Core server startup check failed: " + ex.Message);
 			}
 #if NETFRAMEWORK
-			else
+			if (!isHttpUrl && isAssemblyUrl)
 			{
 				Web.Clients.AssemblyLoader.Init();
 			}

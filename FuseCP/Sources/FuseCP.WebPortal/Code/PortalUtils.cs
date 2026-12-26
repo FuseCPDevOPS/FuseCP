@@ -959,6 +959,32 @@ public class PortalUtils
 		EnterpriseServerProxyConfigurator cnfg = new EnterpriseServerProxyConfigurator();
 		cnfg.EnterpriseServerUrl = serverUrl;
 
+		// optional Core connection security settings (App_Data/SiteSettings.config);
+		// CoreServer* keys are preferred, EnterpriseServer* keys kept as legacy fallbacks
+		cnfg.RequireHttps = GetCoreServerRequireHttps();
+		string fingerprintSettingKey;
+		string certificateFingerprint = ResolveEnterpriseSecuritySetting(
+			EnterpriseServerProxyConfigurator.RenamedCertificateFingerprintSettingKey,
+			EnterpriseServerProxyConfigurator.LegacyCertificateFingerprintSettingKey,
+			out fingerprintSettingKey);
+		if (!String.IsNullOrEmpty(certificateFingerprint))
+		{
+			ValidateEnterpriseCertificateFingerprintSetting(fingerprintSettingKey, certificateFingerprint);
+			cnfg.ServerCertificateFingerprint = certificateFingerprint;
+		}
+		string fingerprintsSettingKey;
+		string certificateFingerprints = ResolveEnterpriseSecuritySetting(
+			EnterpriseServerProxyConfigurator.RenamedCertificateFingerprintsSettingKey,
+			EnterpriseServerProxyConfigurator.LegacyCertificateFingerprintsSettingKey,
+			out fingerprintsSettingKey);
+		if (!String.IsNullOrEmpty(certificateFingerprints))
+		{
+			string[] fingerprints = certificateFingerprints.Split(ENTERPRISE_FINGERPRINT_DELIMITERS, StringSplitOptions.RemoveEmptyEntries);
+			foreach (string fingerprint in fingerprints)
+				ValidateEnterpriseCertificateFingerprintSetting(fingerprintsSettingKey, fingerprint);
+			cnfg.ServerCertificateFingerprints = fingerprints;
+		}
+
 		// create assertion
 		if (applyPolicy)
 		{
@@ -971,6 +997,38 @@ public class PortalUtils
 		}
 
 		cnfg.Configure(proxy);
+	}
+
+	public static bool GetCoreServerRequireHttps()
+	{
+		string requireHttpsSettingKey;
+		string value = ResolveEnterpriseSecuritySetting(
+			EnterpriseServerProxyConfigurator.RenamedRequireHttpsSettingKey,
+			EnterpriseServerProxyConfigurator.LegacyRequireHttpsSettingKey,
+			out requireHttpsSettingKey);
+		return EnterpriseServerProxyConfigurator.ParseRequireHttpsSiteSetting(value, requireHttpsSettingKey);
+	}
+
+	private static readonly char[] ENTERPRISE_FINGERPRINT_DELIMITERS = new[] { ',', ';', ' ', '\t', '\r', '\n' };
+
+	private static string ResolveEnterpriseSecuritySetting(string renamedKey, string legacyKey, out string effectiveSettingKey)
+	{
+		Func<string, string> getSetting = settingName => PortalConfiguration.SiteSettings[settingName];
+		effectiveSettingKey = EnterpriseServerProxyConfigurator.ResolveRenamedSiteSettingKey(getSetting, renamedKey, legacyKey);
+		return EnterpriseServerProxyConfigurator.ResolveRenamedSiteSetting(getSetting, renamedKey, legacyKey);
+	}
+
+	private static void ValidateEnterpriseCertificateFingerprintSetting(string settingName, string value)
+	{
+		try
+		{
+			Web.Clients.ClientBase.NormalizeCertificateFingerprint(value);
+		}
+		catch (ArgumentException ex)
+		{
+			throw new InvalidOperationException(
+				$"The '{settingName}' site setting in App_Data/SiteSettings.config is not a valid SHA-256 certificate fingerprint. {ex.Message}", ex);
+		}
 	}
 
 	public static XmlNode GetModuleContentNode(WebPortalControlBase module)

@@ -556,7 +556,11 @@ Enterprise HTTPS certificate. The Portal host must trust its issuing CA:
 On Windows, use the machine certificate stores accessible to the Portal IIS
 application pool. Install only verified public certificates, never a CA
 private key. Do not disable certificate validation to make a connection work.
-Embedded Enterprise is called in-process and does not need a separate
+For deployments where the Core server is addressed by IP rather than hostname,
+see *Securing Portal → FuseCP Core connections when Core is reached by IP*
+below for the `App_Data/SiteSettings.config` keys that enforce HTTPS and pin
+the Core certificate fingerprint. Embedded Enterprise is called in-process and does not
+need a separate
 Portal-to-Enterprise HTTPS certificate; Portal still needs its own HTTPS
 certificate. Serve the Portal over HTTPS before enabling logins; Forms
 Authentication requires secure cookies and does not put tickets in URLs.
@@ -675,6 +679,82 @@ To explicitly select the stable mirror instead, set
 `IncludePrereleases` is true, and may be older than GitHub. There is no
 automatic fallback between online sources or to the legacy installer service.
 The Windows source selection UI is not implemented yet.
+
+### Securing Portal → FuseCP Core connections when Core is reached by IP
+
+Public CA certificates normally cannot cover a bare IP address, so split
+installations that reach the Core server (FuseCP Core, formerly Enterprise
+Server) by IP need an explicit trust decision. Prefer an `https://` URL in the
+`EnterpriseServer` site setting (the Core URL key keeps its legacy name): an
+`http://` URL with a private-range IP is currently treated as a local
+connection and its transport security is silently downgraded to unencrypted,
+which would send Core credentials in cleartext. Only the `https://` scheme
+forces transport security for every Portal-to-Core call.
+
+Choose one of these trust strategies per deployment:
+
+- **Private CA or self-signed certificate with an IP SAN.** Serve Core over
+  HTTPS with a certificate whose Subject Alternative Name includes the IP
+  address, and import the public certificate (or its CA root) into the machine
+  trust store accessible to the Portal IIS application pool. Standard chain
+  validation then works; no fingerprint keys are needed. Obtain the public
+  certificate through a trusted channel and install only the public
+  certificate, never a private key.
+- **Self-signed certificate plus SHA-256 fingerprint pin** (recommended
+  default for IP access; requires no CA distribution). Read the certificate's
+  SHA-256 fingerprint through a trusted channel and enter it in SiteSettings.
+  The Portal fails closed on any mismatch, regardless of trust store state:
+
+  ```powershell
+  # From the PFX delivered over the trusted channel:
+  $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new('C:\secure\core.pfx')
+  $cert.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256)
+
+  # Or from the Core site's binding on the Core host:
+  Get-ChildItem Cert:\LocalMachine\My |
+    Where-Object { $_.Thumbprint -eq '<thumbprint-of-the-binding-certificate>' } |
+    ForEach-Object { $_.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256) }
+  ```
+
+Configure these optional keys in the Portal's `App_Data/SiteSettings.config`
+(`<SiteSettings><Key>Value</Key>...</SiteSettings>`); there is no portal admin
+UI for them, and values are cached when the application starts, so recycle the
+Portal application pool after changing them. Each `CoreServer*` key fully
+shadows its `EnterpriseServer*` counterpart when present; the two families are
+never merged, and a malformed value under the winning key fails closed instead
+of falling back to the other family:
+
+| Purpose | Setting key (`CoreServer*` preferred; legacy fallback in parentheses) | Default | Meaning |
+|---|---|---|---|
+| Enforce HTTPS | `CoreServerRequireHttps` (`EnterpriseServerRequireHttps`) | `false` | Rejects non-loopback `http://` Core URLs at proxy configuration time. Loopback (`127.0.0.1`, `::1`, `localhost`) stays allowed for embedded and development scenarios. |
+| Primary pinned certificate | `CoreServerCertificateFingerprint` (`EnterpriseServerCertificateFingerprint`) | empty | Primary pinned certificate for the Core TLS endpoint. Colons, dashes, and spaces are accepted as separators; case is ignored. Requires an `https://` Core URL. |
+| Rotation fingerprints | `CoreServerCertificateFingerprints` (`EnterpriseServerCertificateFingerprints`) | empty | Additional accepted fingerprints (comma-, semicolon-, or whitespace-separated) for controlled rotation. |
+
+Failure behavior when misconfigured (errors name the effective key):
+
+- A malformed fingerprint value raises a configuration error the first time a
+  Portal-to-Core proxy is configured after the settings change.
+- An unparseable HTTPS-enforcement value (anything other than `true` or
+  `false`) raises a configuration error naming the effective key instead of
+  silently falling back to disabled enforcement.
+- A pin combined with an `http://` Core URL fails closed with
+  "A pinned server certificate fingerprint requires an https server URL."
+- With HTTPS enforcement enabled (`CoreServerRequireHttps`, formerly
+  `EnterpriseServerRequireHttps`) and a plaintext non-loopback `http://` Core
+  URL, proxy configuration raises a configuration error naming both spellings
+  of the setting, and the startup warm-up probe is skipped with a logged
+  warning instead of contacting the plaintext endpoint.
+
+Rotate a pinned certificate by adding the new fingerprint to the
+`...CertificateFingerprints` rotation key, switching the Core certificate, and
+only then removing the old fingerprint from the `...CertificateFingerprint`
+primary key. Removing the old pin before the Core cert switch locks the Portal
+out until the setting is fixed.
+
+Never set `ClientBase.TrustAllCertificates` and never disable certificate
+validation to make this connection work; use one of the two strategies above.
+Embedded Core (`assembly://` URLs) is called in-process and needs neither
+HTTPS enforcement nor fingerprint pins.
 
 ## Offline installation
 
