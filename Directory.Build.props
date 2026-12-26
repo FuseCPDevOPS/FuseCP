@@ -15,5 +15,9 @@
     <!-- Force the patched 10.0.14 globally so projects outside FuseCP/Sources (e.g. HyperV.Utils, VmConfig)
          do not pull the vulnerable 10.0.12 transitively and trigger NU1902/NU1903. -->
     <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.14" />
+    <!-- Pin Microsoft.Bcl.Cryptography to the patched 10.0.16 for all SDK projects: the transitive
+         dependency pulled in via System.Security.Cryptography.Xml resolves to the vulnerable 10.0.2
+         (GHSA-jhxf-6qff-p2jg / CVE-2026-128145, .NET denial-of-service via crafted JSON/CBOR input). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 </Project>
