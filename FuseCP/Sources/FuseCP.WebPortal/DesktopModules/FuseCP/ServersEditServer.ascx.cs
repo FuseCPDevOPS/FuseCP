@@ -38,6 +38,8 @@ namespace FuseCP.Portal
 	{
 		private static readonly TimeSpan NonCriticalLoadTimeout = TimeSpan.FromSeconds(8);
 		private const string DiagnosticsUnavailableText = "Server unavailable";
+		private const string StoredServerUrlViewStateKey = "StoredServerUrl";
+		private const string HasStoredCertificatePinViewStateKey = "HasStoredCertificatePin";
 
 		int ServerId;
 		Task<ServerInfo> serverInfo = null;
@@ -94,6 +96,10 @@ namespace FuseCP.Portal
 				{
 					ShowErrorMessage("SERVER_CERTIFICATE_GET_ENROLLMENTS", ex);
 				}
+			}
+			else
+			{
+				UpdateCertificateMigrationVisibility();
 			}
 		}
 
@@ -324,6 +330,12 @@ namespace FuseCP.Portal
 
 			// connection
 			txtUrl.Text = server.ServerUrl;
+			ViewState[StoredServerUrlViewStateKey] = server.ServerUrl ?? string.Empty;
+			bool hasStoredCertificatePin = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint) != null;
+			ViewState[HasStoredCertificatePinViewStateKey] = hasStoredCertificatePin;
+			pnlCertificateMigration.Attributes["data-stored-url"] = server.ServerUrl ?? string.Empty;
+			pnlCertificateMigration.Attributes["data-has-pin"] = hasStoredCertificatePin ? "true" : "false";
+			UpdateCertificateMigrationVisibility();
 
 			// AD
 			rbUsersCreationMode.SelectedIndex = server.ADEnabled ? 1 : 0;
@@ -353,6 +365,32 @@ namespace FuseCP.Portal
 			lblServerCredentialGuidance.Text = hasStoredCredential
 				? "Portal only edits the server URL. Direct GUI and web API password reset is disabled. Rotate the secret on the server host, then reconcile Enterprise with Recover-ServerCredential.ps1."
 				: "Portal only edits the server URL. FuseCP does not currently have a stored server credential. Recover on the server host, then reconcile Enterprise with Recover-ServerCredential.ps1.";
+		}
+
+		private void UpdateCertificateMigrationVisibility()
+		{
+			if (pnlCertificateMigration == null || txtUrl == null)
+				return;
+
+			string storedUrl = ViewState[StoredServerUrlViewStateKey] as string ?? string.Empty;
+			bool hasStoredPin = ViewState[HasStoredCertificatePinViewStateKey] is bool pin && pin;
+			string candidateUrl = (txtUrl.Text ?? string.Empty).Trim();
+			bool urlChanged = !string.Equals(candidateUrl.TrimEnd('/'), storedUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+			bool candidateHttps = FuseCP.Web.Clients.ClientBase.IsHttpsUrl(candidateUrl);
+			bool showInspect = urlChanged && candidateHttps;
+			bool showRemove = urlChanged && !candidateHttps && hasStoredPin;
+
+			pnlCertificateMigration.Visible = showInspect || showRemove;
+			pnlCandidateFingerprintInspect.Visible = showInspect;
+			pnlRemoveCertificatePin.Visible = showRemove;
+			if (!showInspect)
+			{
+				pnlCandidateFingerprint.Visible = false;
+				hfCandidateFingerprint.Value = string.Empty;
+				chkConfirmCandidateFingerprint.Checked = false;
+			}
+			if (!showRemove)
+				chkRemoveCertificatePin.Checked = false;
 		}
 
 		private async Task BindServerVersion()
@@ -405,6 +443,10 @@ namespace FuseCP.Portal
 			// connection
 			server.ServerUrl = txtUrl.Text;
 
+			bool wantsCandidateFingerprint = chkConfirmCandidateFingerprint.Checked &&
+				!string.IsNullOrWhiteSpace(hfCandidateFingerprint.Value);
+			bool wantsFingerprintRemoval = chkRemoveCertificatePin.Checked;
+
 			// AD
 			server.ADEnabled = (rbUsersCreationMode.SelectedIndex == 1);
 			server.ADAuthenticationType = ddlAdAuthType.SelectedValue;
@@ -417,6 +459,17 @@ namespace FuseCP.Portal
 
 			try
 			{
+				if (wantsCandidateFingerprint && wantsFingerprintRemoval)
+					throw new InvalidOperationException("Inspect and confirm a certificate fingerprint or remove the stored fingerprint, but not both in the same update.");
+				if (wantsCandidateFingerprint && !FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
+					throw new ArgumentException("A certificate fingerprint can only be stored with an https:// server URL.", nameof(server.ServerUrl));
+				if (wantsFingerprintRemoval && FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
+					throw new ArgumentException("A stored certificate fingerprint can only be removed when the server URL does not use https.", nameof(server.ServerUrl));
+				if (wantsCandidateFingerprint)
+					server.CertificateFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(hfCandidateFingerprint.Value);
+				if (wantsFingerprintRemoval)
+					server.ClearCertificateFingerprint = true;
+
 				int result = ES.Services.Servers.UpdateServer(server);
 				if (result < 0)
 				{
@@ -497,6 +550,37 @@ namespace FuseCP.Portal
 			finally
 			{
 				btnInspectServerCertificate.Enabled = true;
+			}
+		}
+
+		protected async void btnInspectCandidateFingerprint_Click(object sender, EventArgs e)
+		{
+			btnInspectCandidateFingerprint.Enabled = false;
+			try
+			{
+				string fingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(
+					await ES.Services.Servers.ProbeServerCertificateFingerprintAsync((txtUrl.Text ?? string.Empty).Trim()));
+				if (fingerprint == null)
+					throw new UnauthorizedAccessException("The Enterprise Server did not authorize fingerprint inspection.");
+
+				ServerInfo server = await ServerInfo();
+				string storedFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server?.CertificateFingerprint);
+				lblCandidateFingerprint.Text = storedFingerprint == null
+					? $"Live SHA-256 fingerprint: {fingerprint}. No fingerprint is currently stored."
+					: $"Live SHA-256 fingerprint: {fingerprint}. Stored fingerprint: {storedFingerprint}.";
+				hfCandidateFingerprint.Value = fingerprint;
+				chkConfirmCandidateFingerprint.Checked = false;
+				pnlCandidateFingerprint.Visible = true;
+			}
+			catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) &&
+				!(ex is System.StackOverflowException) &&
+				!(ex is System.AccessViolationException))
+			{
+				ShowErrorMessage("SERVER_CERTIFICATE_FINGERPRINT_PROBE", ex);
+			}
+			finally
+			{
+				btnInspectCandidateFingerprint.Enabled = true;
 			}
 		}
 

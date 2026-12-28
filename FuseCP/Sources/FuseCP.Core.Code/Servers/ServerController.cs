@@ -615,13 +615,35 @@ namespace FuseCP.Core
 			server.Password = origServer.Password;
 			server.ADPassword = origServer.ADPassword;
 
-			// preserve the pinned certificate fingerprint unless a new one is provided
-			server.CertificateFingerprint =
-				FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint)
-				?? origServer.CertificateFingerprint;
-			if (server.CertificateFingerprint != null &&
-				!FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
-				throw new ArgumentException("A server certificate fingerprint can only be used with an https:// server URL.", nameof(server.ServerUrl));
+			// resolve the requested certificate fingerprint change: keep the stored pin unless a new one
+			// is provided, or it is explicitly removed for a migration back to a non-HTTPS URL
+			string requestedFingerprint = FuseCP.Web.Clients.ClientBase.NormalizeCertificateFingerprint(server.CertificateFingerprint);
+			bool removesFingerprint = server.ClearCertificateFingerprint;
+			bool changesFingerprint = removesFingerprint ||
+				!string.Equals(requestedFingerprint ?? string.Empty, origServer.CertificateFingerprint ?? string.Empty, StringComparison.Ordinal);
+			if (changesFingerprint &&
+				(SecurityContext.User.UserId <= 0 || SecurityContext.User.Status != UserStatus.Active))
+				throw new UnauthorizedAccessException("An active, non-demo administrator is required to change a Server certificate fingerprint.");
+			if (removesFingerprint && requestedFingerprint != null)
+				throw new ArgumentException("A certificate fingerprint cannot be provided together with a fingerprint removal.", nameof(server));
+			if (removesFingerprint)
+			{
+				if (FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
+					throw new ArgumentException("A stored certificate fingerprint can only be removed when the server URL does not use https.", nameof(server.ServerUrl));
+				server.CertificateFingerprint = null;
+			}
+			else
+			{
+				server.CertificateFingerprint = requestedFingerprint ?? origServer.CertificateFingerprint;
+				if (server.CertificateFingerprint != null &&
+					!FuseCP.Web.Clients.ClientBase.IsHttpsUrl(server.ServerUrl))
+					throw new ArgumentException("A server certificate fingerprint can only be used with an https:// server URL.", nameof(server.ServerUrl));
+			}
+			if (changesFingerprint && server.CertificateFingerprint != null)
+			{
+				using DataProvider revocationDatabase = Database.Context;
+				ServerCertificateEnrollmentStore.EnsureNotRevoked(revocationDatabase, server.CertificateFingerprint);
+			}
 
 			TaskManager.StartTask("SERVER", "UPDATE", origServer.ServerName, server.ServerId);
 
@@ -696,6 +718,32 @@ namespace FuseCP.Core
 			ServerInfo server = GetServerByIdInternal(serverId);
 			ValidateServerCertificateTarget(server);
 			return ServerCertificateFingerprintProbe.Read(server.ServerUrl);
+		}
+
+		public string ProbeServerCertificateFingerprint(string serverUrl)
+		{
+			int accountCheck = SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive
+				| DemandAccount.IsAdmin);
+			if (accountCheck < 0)
+				return null;
+			if (SecurityContext.User.UserId <= 0 || SecurityContext.User.Status != UserStatus.Active)
+				throw new UnauthorizedAccessException("An active, non-demo administrator is required to inspect a Server certificate fingerprint.");
+
+			// never persist embedded credentials into the task log; invalid targets are logged generically
+			string logTarget = Uri.TryCreate(serverUrl, UriKind.Absolute, out Uri probeUri) &&
+				string.IsNullOrEmpty(probeUri.UserInfo)
+				? probeUri.ToString()
+				: "<invalid-server-url>";
+
+			TaskManager.StartTask("SERVER", "PROBE_CERTIFICATE_FINGERPRINT", logTarget);
+			try
+			{
+				return ServerCertificateFingerprintProbe.Read(serverUrl);
+			}
+			finally
+			{
+				TaskManager.CompleteTask();
+			}
 		}
 
 		public int SetServerCertificateFingerprint(int serverId, string observedFingerprint, bool confirmed)

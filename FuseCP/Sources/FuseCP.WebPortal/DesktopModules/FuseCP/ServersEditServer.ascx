@@ -44,7 +44,44 @@
                                 <asp:Label ID="lblServerUrl" runat="server" meta:resourcekey="lblServerUrl"></asp:Label>
                             </td>
                             <td class="Normal">
-                                <asp:TextBox ID="txtUrl" runat="server" CssClass="form-control"></asp:TextBox>
+                                <asp:TextBox ID="txtUrl" runat="server" CssClass="form-control" onchange="fusecpCertificateMigrationChanged()"></asp:TextBox>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2">
+                                <asp:Panel ID="pnlCertificateMigration" runat="server" Visible="false" CssClass="border rounded p-3">
+                                    <div class="fw-bold mb-1">
+                                        <asp:Label ID="lblCertificateMigrationTitle" runat="server" meta:resourcekey="lblCertificateMigrationTitle" />
+                                    </div>
+                                    <asp:Label ID="lblCertificateMigrationHelp" runat="server" CssClass="form-text d-block mb-2" meta:resourcekey="lblCertificateMigrationHelp" />
+                                    <asp:Panel ID="pnlCandidateFingerprintInspect" runat="server" Visible="false">
+                                        <asp:Button ID="btnInspectCandidateFingerprint" runat="server" CssClass="btn btn-outline-warning"
+                                            CausesValidation="false" UseSubmitBehavior="false"
+                                            OnClick="btnInspectCandidateFingerprint_Click"
+                                            meta:resourcekey="btnInspectCandidateFingerprint" />
+                                        <asp:Panel ID="pnlCandidateFingerprint" runat="server" Visible="false" CssClass="border rounded p-3 mt-2">
+                                            <asp:HiddenField ID="hfCandidateFingerprint" runat="server" />
+                                            <asp:Label ID="lblCandidateFingerprint" runat="server" CssClass="d-block font-monospace mb-2" />
+                                            <div class="form-check mb-2">
+                                                <asp:CheckBox ID="chkConfirmCandidateFingerprint" runat="server" CssClass="form-check-input" />
+                                                <asp:Label ID="lblConfirmCandidateFingerprint" runat="server"
+                                                    AssociatedControlID="chkConfirmCandidateFingerprint" CssClass="form-check-label"
+                                                    meta:resourcekey="lblConfirmCandidateFingerprint" />
+                                            </div>
+                                            <div class="form-text">
+                                                <asp:Localize runat="server" meta:resourcekey="locCandidatePinSaveHint" Text="The confirmed fingerprint is stored when you press Update; the connection to the new URL is verified with it before the change is saved." />
+                                            </div>
+                                        </asp:Panel>
+                                    </asp:Panel>
+                                    <asp:Panel ID="pnlRemoveCertificatePin" runat="server" Visible="false">
+                                        <div class="form-check">
+                                            <asp:CheckBox ID="chkRemoveCertificatePin" runat="server" CssClass="form-check-input" />
+                                            <asp:Label ID="lblRemoveCertificatePin" runat="server"
+                                                AssociatedControlID="chkRemoveCertificatePin" CssClass="form-check-label text-danger"
+                                                meta:resourcekey="lblRemoveCertificatePin" />
+                                        </div>
+                                    </asp:Panel>
+                                </asp:Panel>
                             </td>
                         </tr>
                         <tr>
@@ -58,6 +95,31 @@
                             </td>
                         </tr>
                     </table>
+                    <script type="text/javascript">
+                        function fusecpCertificateMigrationChanged() {
+                            var root = document.getElementById('<%= pnlCertificateMigration.ClientID %>');
+                            if (!root) return;
+                            var urlInput = document.getElementById('<%= txtUrl.ClientID %>');
+                            var url = ((urlInput && urlInput.value) || '').trim().toLowerCase();
+                            var storedUrl = (root.getAttribute('data-stored-url') || '').trim().toLowerCase();
+                            var hasPin = root.getAttribute('data-has-pin') === 'true';
+                            var changed = url.replace(/\/+$/, '') !== storedUrl.replace(/\/+$/, '');
+                            var isHttps = url.indexOf('https:') === 0;
+                            var confirmBox = document.getElementById('<%= chkConfirmCandidateFingerprint.ClientID %>');
+                            var hiddenFingerprint = document.getElementById('<%= hfCandidateFingerprint.ClientID %>');
+                            var resultPanel = document.getElementById('<%= pnlCandidateFingerprint.ClientID %>');
+                            if (confirmBox) confirmBox.checked = false;
+                            if (hiddenFingerprint) hiddenFingerprint.value = '';
+                            if (resultPanel) resultPanel.style.display = 'none';
+                            var inspectPanel = document.getElementById('<%= pnlCandidateFingerprintInspect.ClientID %>');
+                            var removePanel = document.getElementById('<%= pnlRemoveCertificatePin.ClientID %>');
+                            var showInspect = changed && isHttps;
+                            var showRemove = changed && !isHttps && hasPin;
+                            if (inspectPanel) inspectPanel.style.display = showInspect ? '' : 'none';
+                            if (removePanel) removePanel.style.display = showRemove ? '' : 'none';
+                            root.style.display = (showInspect || showRemove) ? '' : 'none';
+                        }
+                    </script>
                 </asp:Panel>
                 <fcp:CollapsiblePanel ID="ServerCertificateHeader" runat="server" IsCollapsed="true"
                     TargetControlID="ServerCertificatePanel" ResourceKey="ServerCertificateHeader" Text="Server TLS Certificates"></fcp:CollapsiblePanel>

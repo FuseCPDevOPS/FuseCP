@@ -126,6 +126,12 @@ namespace FuseCP.Core
         }
 
         [WebMethod]
+        public string ProbeServerCertificateFingerprint(string serverUrl)
+        {
+            return ServerController.ProbeServerCertificateFingerprint(serverUrl);
+        }
+
+        [WebMethod]
         public int SetServerCertificateFingerprint(int serverId, string observedFingerprint, bool confirmed)
         {
             return ServerController.SetServerCertificateFingerprint(serverId, observedFingerprint, confirmed);

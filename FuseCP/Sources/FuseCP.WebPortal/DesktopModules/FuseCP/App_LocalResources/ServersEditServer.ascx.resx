@@ -141,6 +141,24 @@
   <data name="ConnectionHeader.Text" xml:space="preserve">
     <value>Connection Settings</value>
   </data>
+  <data name="lblCertificateMigrationTitle.Text" xml:space="preserve">
+    <value>Server TLS certificate pin (URL migration)</value>
+  </data>
+  <data name="lblCertificateMigrationHelp.Text" xml:space="preserve">
+    <value>The Server URL changed. If the new endpoint uses HTTPS with a certificate that is not trusted by the Enterprise host, inspect its live fingerprint and confirm it below before updating; the connection is then verified with that fingerprint while saving. Leaving this untouched keeps standard chain validation.</value>
+  </data>
+  <data name="btnInspectCandidateFingerprint.Text" xml:space="preserve">
+    <value>Inspect live fingerprint of this URL</value>
+  </data>
+  <data name="lblConfirmCandidateFingerprint.Text" xml:space="preserve">
+    <value>I verified that this is the intended Server and authorize storing this fingerprint with the updated URL.</value>
+  </data>
+  <data name="locCandidatePinSaveHint.Text" xml:space="preserve">
+    <value>The confirmed fingerprint is stored when you press Update; the connection to the new URL is verified with it before the change is saved.</value>
+  </data>
+  <data name="lblRemoveCertificatePin.Text" xml:space="preserve">
+    <value>Remove the stored certificate fingerprint because the Server URL will no longer use HTTPS. Connections will fall back to plain HTTP without certificate pinning.</value>
+  </data>
   <data name="ServerCertificateHeader.Text" xml:space="preserve">
     <value>Server TLS Certificates</value>
   </data>

@@ -927,6 +927,9 @@
   <data name="Error.SERVER_CERTIFICATE_FINGERPRINT_INSPECT" xml:space="preserve">
     <value>Error inspecting the live Server certificate fingerprint</value>
   </data>
+  <data name="Error.SERVER_CERTIFICATE_FINGERPRINT_PROBE" xml:space="preserve">
+    <value>Error inspecting the live certificate fingerprint of the target Server URL</value>
+  </data>
   <data name="Error.SERVER_CERTIFICATE_FINGERPRINT_IMPORT" xml:space="preserve">
     <value>Error importing the Server certificate fingerprint</value>
   </data>

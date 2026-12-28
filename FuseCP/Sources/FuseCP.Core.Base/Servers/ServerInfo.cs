@@ -155,5 +155,11 @@ namespace FuseCP.Core
 		/// Null or empty when the server relies on standard chain validation.
 		/// </summary>
 		public string CertificateFingerprint { get; set; }
+
+		/// <summary>
+		/// Explicitly removes the stored certificate fingerprint. Only valid when the
+		/// target server URL does not use https, so a migration back to plain HTTP is possible.
+		/// </summary>
+		public bool ClearCertificateFingerprint { get; set; }
 	}
 }

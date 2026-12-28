@@ -95,6 +95,123 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.TextBox txtUrl;
         
         /// <summary>
+        /// pnlCertificateMigration control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlCertificateMigration;
+        
+        /// <summary>
+        /// lblCertificateMigrationTitle control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblCertificateMigrationTitle;
+        
+        /// <summary>
+        /// lblCertificateMigrationHelp control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblCertificateMigrationHelp;
+        
+        /// <summary>
+        /// pnlCandidateFingerprintInspect control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlCandidateFingerprintInspect;
+        
+        /// <summary>
+        /// btnInspectCandidateFingerprint control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnInspectCandidateFingerprint;
+        
+        /// <summary>
+        /// pnlCandidateFingerprint control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlCandidateFingerprint;
+        
+        /// <summary>
+        /// hfCandidateFingerprint control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HiddenField hfCandidateFingerprint;
+        
+        /// <summary>
+        /// lblCandidateFingerprint control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblCandidateFingerprint;
+        
+        /// <summary>
+        /// chkConfirmCandidateFingerprint control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.CheckBox chkConfirmCandidateFingerprint;
+        
+        /// <summary>
+        /// lblConfirmCandidateFingerprint control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblConfirmCandidateFingerprint;
+        
+        /// <summary>
+        /// pnlRemoveCertificatePin control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlRemoveCertificatePin;
+        
+        /// <summary>
+        /// chkRemoveCertificatePin control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.CheckBox chkRemoveCertificatePin;
+        
+        /// <summary>
+        /// lblRemoveCertificatePin control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblRemoveCertificatePin;
+        
+        /// <summary>
         /// lblNewPassword control.
         /// </summary>
         /// <remarks>
