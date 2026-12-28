@@ -18,6 +18,7 @@ using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using WebAuthn.Net.Models;
 using WebAuthn.Net.Models.Protocol.Enums;
 using WebAuthn.Net.Services.Common.AttestationStatementDecoder.Models.AttestationStatements;
@@ -28,6 +29,7 @@ using WebAuthn.Net.Services.Common.AuthenticatorDataDecoder.Models;
 using WebAuthn.Net.Services.Cryptography.Sign;
 using WebAuthn.Net.Services.FidoMetadata;
 using WebAuthn.Net.Services.FidoMetadata.Models.FidoMetadataService;
+using WebAuthn.Net.Services.FidoMetadata.Models.FidoMetadataService.Enums;
 using WebAuthn.Net.Services.Providers;
 using WebAuthn.Net.Services.Serialization.Asn1;
 
@@ -50,8 +52,9 @@ namespace FuseCP.Portal.WebAuthn
 			ITimeProvider timeProvider,
 			IDigitalSignatureVerifier signatureVerifier,
 			IAsn1Deserializer asn1Deserializer,
-			IFidoMetadataSearchService<FuseCPWebAuthnContext> fidoMetadataSearchService)
-			: base(timeProvider, signatureVerifier, asn1Deserializer, fidoMetadataSearchService)
+			IFidoMetadataSearchService<FuseCPWebAuthnContext> fidoMetadataSearchService,
+			ILogger<DefaultPackedAttestationStatementVerifier<FuseCPWebAuthnContext>> logger)
+			: base(timeProvider, signatureVerifier, asn1Deserializer, fidoMetadataSearchService, logger)
 		{
 		}
 
@@ -64,10 +67,16 @@ namespace FuseCP.Portal.WebAuthn
 			byte[][] trustPath,
 			CancellationToken cancellationToken)
 		{
-			FidoMetadataResult metadata = await FidoMetadataSearchService.FindMetadataByAaguidAsync(
-				context,
-				authenticatorData.AttestedCredentialData.Aaguid,
-				cancellationToken);
+			// WebAuthn.Net 3.x wraps the lookup in Result<TValue,TError>; a search
+			// error is treated the same as "no metadata available" and falls through
+			// to the self-attestation path below.
+			Result<FidoMetadataResult, FidoMetadataSearchError> metadataResult =
+				await FidoMetadataSearchService.FindMetadataByAaguidAsync(
+					context,
+					authenticatorData.AttestedCredentialData.Aaguid,
+					cancellationToken);
+
+			FidoMetadataResult metadata = metadataResult.HasError ? null : metadataResult.Ok;
 
 			if (metadata != null)
 				return await base.VerifyPackedWithX5CAsync(

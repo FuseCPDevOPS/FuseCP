@@ -43,7 +43,7 @@
         <PackageReference Include="EstrellasDeEsperanza.WebFormsForCore.Web.Mobile" />
         <PackageReference Include="EstrellasDeEsperanza.WebFormsForCore.Web.Extensions" />
         <PackageReference Include="EstrellasDeEsperanza.WebFormsForCore.AjaxControlToolkit" />
-        <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.8" />
+        <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
     </ItemGroup>
 
     <ItemGroup>

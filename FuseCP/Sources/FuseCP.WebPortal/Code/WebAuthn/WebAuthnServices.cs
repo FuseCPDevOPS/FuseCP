@@ -75,24 +75,32 @@ namespace FuseCP.Portal.WebAuthn
 			// SameSite is switched to Lax: both postbacks are same-site requests.
 			// SecurePolicy.SameAsRequest keeps the Secure attribute on HTTPS
 			// deployments and drops it on HTTP, so both work.
-			services.AddWebAuthnCore<FuseCPWebAuthnContext>(configureBackgroundIngest: ingest => ingest.ThrowExceptionOnFailure = false)
+			services.AddWebAuthnCore<FuseCPWebAuthnContext>(configureIngestBackgroundService: ingest => ingest.ThrowExceptionOnFailure = false)
 				.AddContextFactory<FuseCPWebAuthnContext, WebAuthnContextFactory>()
 				.AddCredentialStorage<FuseCPWebAuthnContext, WebAuthnCredentialStorage>()
 				.AddDefaultStorages<FuseCPWebAuthnContext>(
 					configureRegistration: options => ConfigureCeremonyCookie(options.Cookie),
 					configureAuthentication: options => ConfigureCeremonyCookie(options.Cookie));
 
-			// The FIDO Metadata Service background ingest is a hosted service that
-			// downloads fidoalliance.org at startup. It has no disable flag, and its
-			// StartAsync escapes network failures (e.g. HTTP 429) and crashes the host.
-			// Since self-attested passkeys never consult MDS data, remove its
-			// registration. IFidoMetadataSearchService stays registered and simply
-			// returns no data.
-			Type ingestHostedService = typeof(global::WebAuthn.Net.Services.FidoMetadata.Implementation.FidoMetadataBackgroundIngest.FidoMetadataBackgroundIngestHostedService);
-			for (int i = services.Count - 1; i >= 0; i--)
+			// The FIDO Metadata Service and Android Key status background ingests
+			// are hosted services that reach out to the internet shortly after
+			// startup. Since self-attested passkeys never consult MDS data, and
+			// plain-HTTP deployments must not gain outbound network dependencies,
+			// remove both registrations. IFidoMetadataSearchService stays registered
+			// and simply returns no data; the custom packed verifier falls back to
+			// self-attestation in that case.
+			Type[] ingestHostedServices =
 			{
-				if (services[i].ImplementationType == ingestHostedService)
-					services.RemoveAt(i);
+				typeof(global::WebAuthn.Net.Services.FidoMetadata.Implementation.FidoMetadataIngest.FidoMetadataIngestBackgroundService),
+				typeof(global::WebAuthn.Net.Services.AndroidKeyAttestationStatus.Implementation.AndroidKeyAttestationStatusIngest.AndroidKeyAttestationStatusIngestBackgroundService),
+			};
+			foreach (Type ingestHostedService in ingestHostedServices)
+			{
+				for (int i = services.Count - 1; i >= 0; i--)
+				{
+					if (services[i].ImplementationType == ingestHostedService)
+						services.RemoveAt(i);
+				}
 			}
 		}
 

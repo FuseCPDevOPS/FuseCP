@@ -30,7 +30,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Panel pnlRegistrationIncomplete;
-
+        
         /// <summary>
         /// locRegistrationIncomplete control.
         /// </summary>
@@ -39,7 +39,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Localize locRegistrationIncomplete;
-
+        
         /// <summary>
         /// lnkRegisteredServer control.
         /// </summary>
@@ -48,7 +48,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.HyperLink lnkRegisteredServer;
-
+        
         /// <summary>
         /// ServersAddServerPanel control.
         /// </summary>
@@ -165,7 +165,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblSystemProvider;
-
+        
         /// <summary>
         /// ddlSystemProvider control.
         /// </summary>
@@ -174,7 +174,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.DropDownList ddlSystemProvider;
-
+        
         /// <summary>
         /// valSystemProvider control.
         /// </summary>
@@ -183,7 +183,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.RequiredFieldValidator valSystemProvider;
-
+        
         /// <summary>
         /// cbEnrollCertificate control.
         /// </summary>
@@ -192,7 +192,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.CheckBox cbEnrollCertificate;
-
+        
         /// <summary>
         /// locEnrollCertificateHelp control.
         /// </summary>
@@ -201,7 +201,7 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Localize locEnrollCertificateHelp;
-
+        
         /// <summary>
         /// cbAutoDiscovery control.
         /// </summary>

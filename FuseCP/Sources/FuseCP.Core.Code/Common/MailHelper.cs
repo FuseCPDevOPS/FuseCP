@@ -221,7 +221,7 @@ namespace FuseCP.Core
                             {
                                 Content = new MimeContent(attachment.ContentStream), // Get stream
                                 ContentDisposition = new ContentDisposition(ContentDisposition.Attachment), // Mark as attachment
-                                ContentTransferEncoding = attachment.TransferEncoding == System.Net.Mime.TransferEncoding.Base64 ? ContentEncoding.Base64 : ContentEncoding.Default, // Map encoding
+                                ContentTransferEncoding = attachment.TransferEncoding == System.Net.Mime.TransferEncoding.Base64 ? ContentEncoding.Base64 : ContentEncoding.Unspecified, // Map encoding
                                 FileName = attachment.Name // Set filename
                             };
 

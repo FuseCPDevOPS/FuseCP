@@ -211,7 +211,7 @@ public class LaunchdServiceController : ServiceController
 
 		using (var file = File.Create(serviceFile))
 		{
-			PropertyListParser.SaveAsXml(dict, file);
+			XmlPropertyListWriter.Write(dict, file);
 		}
 		Shell.Exec($"launchctl bootstrap system {serviceFile}");
 		Shell.Exec($"launchctl enable system/{serviceId}");
