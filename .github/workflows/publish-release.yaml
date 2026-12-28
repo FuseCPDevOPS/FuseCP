@@ -240,6 +240,12 @@ jobs:
             $actual = (Get-FileHash -LiteralPath (Join-Path $assets $component.fullFile) -Algorithm SHA256).Hash
             if ($actual -ine $component.fullSha256) { throw "Checksum mismatch: $($component.fullFile)" }
           }
+          $updatePackages = @($manifest | Where-Object { $_.updateFile } | ForEach-Object { $_.updateFile } | Sort-Object -Unique)
+          foreach ($package in $updatePackages) {
+            $path = Join-Path $assets $package
+            & $sevenZip t -bd $path
+            if ($LASTEXITCODE -ne 0) { throw "Archive validation failed: $package" }
+          }
           foreach ($line in Get-Content -LiteralPath (Join-Path $assets 'SHA256SUMS')) {
             $parts = $line -split '  ', 2
             $actual = (Get-FileHash -LiteralPath (Join-Path $assets $parts[1]) -Algorithm SHA256).Hash
@@ -334,6 +340,7 @@ jobs:
 
           $attestationSubjects = @(
             $manifest | ForEach-Object { "FuseCP/Deploy/Release/$($_.fullFile)" }
+            $manifest | Where-Object { $_.updateFile } | ForEach-Object { "FuseCP/Deploy/Release/$($_.updateFile)" }
             'FuseCP/Deploy/Release/FuseCP-Installer-Windows-x64.zip'
             'FuseCP/Deploy/Release/release.json'
             'FuseCP/Deploy/Release/SHA256SUMS'
@@ -358,6 +365,7 @@ jobs:
           $assets = Join-Path $PWD 'FuseCP\Deploy\Release'
           $manifest = @(Get-Content -LiteralPath (Join-Path $assets 'release.json') -Raw | ConvertFrom-Json)
           $files = @($manifest | ForEach-Object { $_.fullFile }) +
+            @($manifest | Where-Object { $_.updateFile } | ForEach-Object { $_.updateFile }) +
             @('FuseCP-Installer-Windows-x64.zip', 'release.json', 'SHA256SUMS')
           foreach ($file in $files) {
             & gh attestation verify (Join-Path $assets $file) `
@@ -408,6 +416,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Could not create draft release $tag." }
 
           $files = @($manifest | ForEach-Object { Join-Path $assets $_.fullFile })
+          $files += @($manifest | Where-Object { $_.updateFile } | ForEach-Object { Join-Path $assets $_.updateFile })
           $files += Join-Path $assets 'FuseCP-Installer-Windows-x64.zip'
           $files += Join-Path $assets 'release.json'
           $files += Join-Path $assets 'SHA256SUMS'

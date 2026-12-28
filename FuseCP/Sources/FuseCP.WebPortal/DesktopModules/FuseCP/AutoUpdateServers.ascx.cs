@@ -37,6 +37,7 @@ namespace FuseCP.Portal {
 					BindVersions();
 					BindServers();
 				}
+				BindLocalHosts();
 				UpdateConfirmationSummary();
 			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
 				ProcessException(ex);
@@ -44,24 +45,129 @@ namespace FuseCP.Portal {
 			}
 		}
 
+		private void BindLocalHosts() {
+			LocalhostComponentStatus[] statuses;
+			try {
+				statuses = ES.Services.Servers.GetLocalHostUpdateStatusesWithPrereleases(chkIncludePrereleases.Checked) ?? new LocalhostComponentStatus[0];
+			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+				throw new InvalidOperationException(Loc("ServerUpdate.FeedLoadFailed", "The Server update feed could not be loaded."), ex);
+			}
+
+			FillLocalHostCard(statuses.FirstOrDefault(s => string.Equals(s.Component, "core", StringComparison.OrdinalIgnoreCase)),
+				lblLocalCoreInfo, lblLocalCoreStatus, btnUpdateLocalCore);
+			FillLocalHostCard(statuses.FirstOrDefault(s => string.Equals(s.Component, "portal", StringComparison.OrdinalIgnoreCase)),
+				lblLocalPortalInfo, lblLocalPortalStatus, btnUpdateLocalPortal);
+		}
+
+		private void FillLocalHostCard(LocalhostComponentStatus status, System.Web.UI.WebControls.Label infoLabel,
+			System.Web.UI.WebControls.Label statusLabel, System.Web.UI.WebControls.Button updateButton) {
+			if (updateButton != null) {
+				updateButton.Visible = false;
+				updateButton.Enabled = true;
+			}
+			if (infoLabel == null || statusLabel == null)
+				return;
+			if (status == null) {
+				infoLabel.Text = Loc("ServerUpdate.LocalNotDetected", "Not detected on this machine.");
+				statusLabel.Text = string.Empty;
+				return;
+			}
+
+			infoLabel.Text = string.Format("{0}: {1}",
+				Loc("ServerUpdate.CurrentVersionLabel", "Current version"),
+				string.IsNullOrWhiteSpace(status.CurrentVersion) ? Loc("ServerUpdate.UnknownVersion", "unknown") : status.CurrentVersion);
+
+			if (!string.IsNullOrWhiteSpace(status.UnavailableReason)) {
+				statusLabel.Text = status.UnavailableReason;
+				return;
+			}
+
+			if (!string.IsNullOrWhiteSpace(status.UpdateMessage)) {
+				statusLabel.Text = status.UpdateMessage;
+			}
+
+			if (!string.IsNullOrWhiteSpace(status.TargetVersion)) {
+				if (updateButton != null) {
+					updateButton.Visible = true;
+					updateButton.CommandArgument = status.TargetVersion;
+				}
+				string packageType = GetPackageTypeLabel(status.TargetFileName);
+				statusLabel.Text = (statusLabel.Text.Length > 0 ? statusLabel.Text + " " : string.Empty) +
+					string.Format("{0} {1}{2}{3}",
+						Loc("ServerUpdate.AvailableTarget", "Available:"),
+						status.TargetVersion,
+						status.TargetIsPreRelease ? " (" + Loc("ServerUpdate.PreReleaseLabel", "pre-release") + ")" : string.Empty,
+						string.IsNullOrEmpty(packageType) ? string.Empty : " " + packageType);
+			}
+		}
+
+		private string GetPackageTypeLabel(string fileName) {
+			if (string.IsNullOrWhiteSpace(fileName))
+				return null;
+			switch (System.IO.Path.GetExtension(fileName).ToLowerInvariant()) {
+				case ".zip": return Loc("ServerUpdate.PackageTypeZip", "ZIP update");
+				case ".7z": return Loc("ServerUpdate.PackageType7z", "7z package");
+				case ".deb": return Loc("ServerUpdate.PackageTypeDeb", "DEB package");
+				case ".rpm": return Loc("ServerUpdate.PackageTypeRpm", "RPM package");
+				default: return null;
+			}
+		}
+
+		protected void btnUpdateLocalCore_Click(object sender, EventArgs e) {
+			UpdateLocalHostComponent("core");
+		}
+
+		protected void btnUpdateLocalPortal_Click(object sender, EventArgs e) {
+			UpdateLocalHostComponent("portal");
+		}
+
+		private void UpdateLocalHostComponent(string component) {
+			var button = component == "core" ? btnUpdateLocalCore : btnUpdateLocalPortal;
+			var targetVersion = button.CommandArgument as string;
+			if (string.IsNullOrWhiteSpace(targetVersion))
+				return;
+
+			button.Enabled = false;
+			try {
+				var result = ES.Services.Servers.UpdateLocalHostWithPrereleases(component, targetVersion, chkIncludePrereleases.Checked);
+				if (result != null && !string.IsNullOrWhiteSpace(result.UnavailableReason))
+					throw new InvalidOperationException(result.UnavailableReason);
+			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+				ProcessException(ex);
+			}
+			BindLocalHosts();
+		}
+
 		private void BindVersions() {
 			ServerUpdateVersionInfo[] versions;
 			try {
-				versions = ES.Services.Servers.GetServerUpdateVersions() ?? new ServerUpdateVersionInfo[0];
+				versions = ES.Services.Servers.GetServerUpdateVersionsWithPrereleases(chkIncludePrereleases.Checked) ?? new ServerUpdateVersionInfo[0];
 			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
 				throw new InvalidOperationException(Loc("ServerUpdate.FeedLoadFailed", "The Server update feed could not be loaded."), ex);
 			}
 
 			ddlSelectVersion.Items.Clear();
 			foreach (var version in versions) {
+				string packageType = GetPackageTypeLabel(version.FileName);
 				ddlSelectVersion.Items.Add(new ListItem {
 					Value = version.Version,
-					Text = string.Format("{0} ({1})", version.Version, version.Source)
+					Text = string.Format("{0} ({1}{2}{3})", version.Version, version.Source,
+						version.IsPreRelease ? ", " + Loc("ServerUpdate.PreReleaseLabel", "pre-release") : string.Empty,
+						string.IsNullOrEmpty(packageType) ? string.Empty : ", " + packageType)
 				});
 			}
 
 			pnlUpdateActions.Visible = ddlSelectVersion.Items.Count > 0;
 			lblNoVersions.Visible = ddlSelectVersion.Items.Count == 0;
+		}
+
+		protected void chkIncludePrereleases_CheckedChanged(object sender, EventArgs e) {
+			ViewState[ViewStateSelectedServers] = new int[0];
+			pnlConfirm.Visible = false;
+			pnlResults.Visible = false;
+			BindVersions();
+			BindLocalHosts();
+			UpdateConfirmationSummary();
 		}
 
 		private void BindServers() {
@@ -148,7 +254,7 @@ namespace FuseCP.Portal {
 
 			ServerUpdateBatchResult batch;
 			try {
-				batch = ES.Services.Servers.UpdateServers(selected, ddlSelectVersion.SelectedValue);
+				batch = ES.Services.Servers.UpdateServersWithPrereleases(selected, ddlSelectVersion.SelectedValue, chkIncludePrereleases.Checked);
 			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
 				ProcessException(ex);
 				return;

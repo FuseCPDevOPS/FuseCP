@@ -53,6 +53,7 @@ $components = @(
         }
         $component = $entries[0]
         $null = $component.Remove('id')
+        $templateUpdateFile = if ($component.Contains('updateFile')) { [string]$component['updateFile'] } else { $null }
         $null = $component.Remove('updateFile')
         $null = $component.Remove('upgradeFilePath')
         $null = $component.Remove('updateSha256')
@@ -61,6 +62,23 @@ $components = @(
         $component['platforms'] = 'windows'
         $component['version'] = $release.Tag
         $component['beta'] = $release.Prerelease
+
+        # Attach the differential update ZIP produced by build.xml (FuseCP-<code>-<version>-Update.zip)
+        # when present; releases without it keep the legacy full-package-only manifest shape.
+        if (![string]::IsNullOrWhiteSpace($templateUpdateFile)) {
+            $updateCandidates = @(Get-ChildItem -LiteralPath $AssetDirectory -Filter ('FuseCP-' + $code + '-*-Update.zip') -File |
+                Where-Object { $_.Name -ine $templateUpdateFile })
+            if ($updateCandidates.Count -gt 1) {
+                throw "Multiple differential update packages found for '$code': $($updateCandidates.Name -join ', ')"
+            }
+            if ($updateCandidates.Count -eq 1) {
+                if ($templateUpdateFile -notmatch '\A[A-Za-z0-9._-]+\z') {
+                    throw "Differential update package name is unsafe: $templateUpdateFile"
+                }
+                Move-Item -LiteralPath $updateCandidates[0].FullName -Destination (Join-Path $AssetDirectory $templateUpdateFile)
+                $component['updateFile'] = $templateUpdateFile
+            }
+        }
         $component
     }
     [ordered]@{
@@ -130,6 +148,14 @@ foreach ($component in $components) {
         throw "Required release package is missing or empty: $path"
     }
     $component['fullSha256'] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+
+    if ($component.Contains('updateFile')) {
+        $updatePath = Join-Path $AssetDirectory $component.updateFile
+        if (!(Test-Path -LiteralPath $updatePath -PathType Leaf) -or (Get-Item -LiteralPath $updatePath).Length -eq 0) {
+            throw "Differential update package is missing or empty: $updatePath"
+        }
+        $component['updateSha256'] = (Get-FileHash -LiteralPath $updatePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
 }
 
 $installer = Join-Path $AssetDirectory 'FuseCP-Installer-Windows-x64.zip'
@@ -139,7 +165,9 @@ if (!(Test-Path -LiteralPath $installer -PathType Leaf) -or (Get-Item -LiteralPa
 
 $manifest = Join-Path $AssetDirectory 'release.json'
 ConvertTo-Json -InputObject $components -Depth 10 | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
-$files = @($components | ForEach-Object { $_.fullFile }) + @('FuseCP-Installer-Windows-x64.zip', 'release.json')
+$files = @($components | ForEach-Object { $_.fullFile }) +
+    @($components | Where-Object { $_.Contains('updateFile') } | ForEach-Object { $_.updateFile }) +
+    @('FuseCP-Installer-Windows-x64.zip', 'release.json')
 $checksums = foreach ($file in $files) {
     $hash = (Get-FileHash -LiteralPath (Join-Path $AssetDirectory $file) -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $file"

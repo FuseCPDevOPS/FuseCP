@@ -3,6 +3,49 @@
 <%@ Import Namespace="FuseCP.Core" %>
 
 <div class="card-body">
+    <div class="mb-3">
+        <asp:CheckBox ID="chkIncludePrereleases" runat="server" AutoPostBack="true"
+            OnCheckedChanged="chkIncludePrereleases_CheckedChanged" meta:resourcekey="chkIncludePrereleases"
+            Text="Show pre-release versions (may be unstable)" />
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-md-6">
+            <div class="card border-secondary h-100">
+                <div class="card-header py-2">
+                    <h3 class="card-title m-0 d-flex align-items-center gap-2">
+                        <i class="bi bi-cpu" aria-hidden="true"></i>
+                        <span>Enterprise Server (Core)</span>
+                    </h3>
+                </div>
+                <div class="card-body py-2">
+                    <asp:Label ID="lblLocalCoreInfo" runat="server" CssClass="d-block"></asp:Label>
+                    <asp:Label ID="lblLocalCoreStatus" runat="server" CssClass="d-block text-muted small"></asp:Label>
+                    <asp:Button ID="btnUpdateLocalCore" runat="server" Visible="false"
+                        meta:resourcekey="btnUpdateLocalCore" Text="Update Core" CssClass="btn btn-warning btn-sm mt-2"
+                        OnClick="btnUpdateLocalCore_Click" OnClientClick="return confirm('Update the local Enterprise Server (Core) component now? The service will restart.');" />
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-secondary h-100">
+                <div class="card-header py-2">
+                    <h3 class="card-title m-0 d-flex align-items-center gap-2">
+                        <i class="bi bi-window" aria-hidden="true"></i>
+                        <span>Portal</span>
+                    </h3>
+                </div>
+                <div class="card-body py-2">
+                    <asp:Label ID="lblLocalPortalInfo" runat="server" CssClass="d-block"></asp:Label>
+                    <asp:Label ID="lblLocalPortalStatus" runat="server" CssClass="d-block text-muted small"></asp:Label>
+                    <asp:Button ID="btnUpdateLocalPortal" runat="server" Visible="false"
+                        meta:resourcekey="btnUpdateLocalPortal" Text="Update Portal" CssClass="btn btn-warning btn-sm mt-2"
+                        OnClick="btnUpdateLocalPortal_Click" OnClientClick="return confirm('Update the local Portal component now? The site will restart.');" />
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="pnlUpdateActions" runat="server" class="buttons-in-panel-header d-flex align-items-center gap-2 flex-wrap mb-3">
         <asp:Label ID="lblSelectVersion" runat="server" meta:resourcekey="lblSelectVersion">Select version</asp:Label>
         <asp:DropDownList ID="ddlSelectVersion" runat="server"></asp:DropDownList>

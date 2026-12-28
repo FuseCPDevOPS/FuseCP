@@ -14,6 +14,69 @@ namespace FuseCP.Portal {
     public partial class AutoUpdateServers {
         
         /// <summary>
+        /// chkIncludePrereleases control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.CheckBox chkIncludePrereleases;
+        
+        /// <summary>
+        /// lblLocalCoreInfo control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblLocalCoreInfo;
+        
+        /// <summary>
+        /// lblLocalCoreStatus control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblLocalCoreStatus;
+        
+        /// <summary>
+        /// btnUpdateLocalCore control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnUpdateLocalCore;
+        
+        /// <summary>
+        /// lblLocalPortalInfo control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblLocalPortalInfo;
+        
+        /// <summary>
+        /// lblLocalPortalStatus control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblLocalPortalStatus;
+        
+        /// <summary>
+        /// btnUpdateLocalPortal control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnUpdateLocalPortal;
+        
+        /// <summary>
         /// pnlUpdateActions control.
         /// </summary>
         /// <remarks>

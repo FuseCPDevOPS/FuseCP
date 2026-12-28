@@ -682,6 +682,10 @@ Components** to refresh the list. Prereleases may be unstable. Alternatively,
 set `Installer.IncludePrereleases` to `true` in `installer.settings.json` next
 to the running installer executable. The runtime configuration file
 `FuseCP.Installer.runtimeconfig.json` is not the installer settings file.
+The Portal's Admin → Servers → Auto Update module lists Agent versions from
+the same GitHub feed but defaults to stable only; administrators can enable
+**Show pre-release versions** on that page to include prerelease tags. Prerelease
+artifacts still require a valid SHA-256 manifest entry and HTTPS download.
 
 To explicitly select the stable mirror instead, set
 `Installer.ReleaseSource` to `StableMirror` in `installer.settings.json`

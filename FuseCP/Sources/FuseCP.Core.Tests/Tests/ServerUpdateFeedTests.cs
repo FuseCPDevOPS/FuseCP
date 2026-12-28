@@ -5,11 +5,12 @@
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Net.Http;
-using System.Threading.Tasks;
+		using System;
+		using System.Collections.Generic;
+		using System.IO;
+		using System.Linq;
+		using System.Net.Http;
+		using System.Threading.Tasks;
 using FuseCP.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -29,6 +30,8 @@ namespace FuseCP.Tests
 			public int MirrorCalls { get; private set; }
 
 			public TestFeed(string gitHubUrl, string mirrorUrl) : base(gitHubUrl, mirrorUrl) { }
+
+			public TestFeed(string gitHubUrl, string mirrorUrl, bool includePrereleases) : base(gitHubUrl, mirrorUrl, includePrereleases) { }
 
 			internal override Task<List<ServerUpdateVersionInfo>> EnumerateGitHubCoreAsync()
 			{
@@ -100,7 +103,8 @@ namespace FuseCP.Tests
 		[TestMethod]
 		public void ParseIgnoresNonServerComponentsAndUnsupportedPlatforms()
 		{
-			var json = "[" + ElementJson(code: "portal") + "," + ElementJson(platforms: "macos") + "]";
+			// "standalone" is not an updatable server component; macos platforms are unsupported.
+			var json = "[" + ElementJson(code: "standalone") + "," + ElementJson(platforms: "macos") + "]";
 			var release = Manifest();
 
 			Assert.IsEmpty(ServerUpdateFeed.ParseServerArtifacts(json, release));
@@ -161,6 +165,179 @@ namespace FuseCP.Tests
 
 			Assert.IsEmpty(ServerUpdateFeed.ParseServerArtifacts(json, Manifest(draft: true)));
 			Assert.IsEmpty(ServerUpdateFeed.ParseServerArtifacts(json, Manifest(prerelease: true)));
+		}
+
+		[TestMethod]
+		public void ParseIncludesPrereleasesWhenEnabled()
+		{
+			var json = "[" + ElementJson(version: "v2.0.0-beta.1") + "]";
+			var release = Manifest(tagName: "v2.0.0-beta.1", prerelease: true,
+				assets: new[] { Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip") });
+
+			var results = ServerUpdateFeed.ParseServerArtifacts(json, release, includePrereleases: true);
+
+			Assert.HasCount(1, results);
+			Assert.IsTrue(results[0].IsPreRelease);
+			Assert.AreEqual("v2.0.0-beta.1", results[0].Version);
+
+			// Drafts stay excluded even when prereleases are enabled.
+			Assert.IsEmpty(ServerUpdateFeed.ParseServerArtifacts(json, Manifest(tagName: "v2.0.0-beta.1", prerelease: true, draft: true), true));
+		}
+
+		[TestMethod]
+		public void ParseMarksStableReleasesAsNonPrerelease()
+		{
+			var json = "[" + ElementJson() + "]";
+			var release = Manifest(assets: new[] { Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip") });
+
+			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
+
+			Assert.IsFalse(results[0].IsPreRelease);
+		}
+
+		[TestMethod]
+		public void ParseTagsComponentsAndRejectsUnknownCodes()
+		{
+			var json = "[{\"application\":\"FuseCP\",\"code\":\"agent\",\"version\":\"v2.0.0\",\"platforms\":\"windows\",\"fullFile\":\"FuseCP-Agent-Windows-x64.7z\",\"fullSha256\":\"" + Hash + "\"}," +
+				"{\"application\":\"FuseCP\",\"code\":\"core\",\"version\":\"v2.0.0\",\"platforms\":\"windows\",\"fullFile\":\"FuseCP-Core-Update.zip\",\"updateFile\":\"FuseCP-Core-Update.zip\",\"updateSha256\":\"" + Hash + "\",\"fullSha256\":\"" + Hash + "\"}," +
+				"{\"application\":\"FuseCP\",\"code\":\"portal\",\"version\":\"v2.0.0\",\"platforms\":\"windows\",\"fullFile\":\"FuseCP-Portal-Windows-x64.7z\",\"fullSha256\":\"" + Hash + "\"}," +
+				"{\"application\":\"FuseCP\",\"code\":\"standalone\",\"version\":\"v2.0.0\",\"platforms\":\"windows\",\"fullFile\":\"FuseCP-Standalone.7z\",\"fullSha256\":\"" + Hash + "\"}]";
+			var release = Manifest(assets: new[] {
+				Asset("FuseCP-Agent-Windows-x64.7z", "https://example.invalid/agent.7z"),
+				Asset("FuseCP-Core-Update.zip", "https://example.invalid/core.zip"),
+				Asset("FuseCP-Portal-Windows-x64.7z", "https://example.invalid/portal.7z"),
+				Asset("FuseCP-Standalone.7z", "https://example.invalid/standalone.7z") });
+
+			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
+
+			Assert.HasCount(3, results);
+			Assert.AreEqual("agent", results[0].Component);
+			Assert.AreEqual("core", results[1].Component);
+			Assert.IsTrue(results[1].IsUpdateArtifact);
+			Assert.AreEqual("portal", results[2].Component);
+		}
+
+		[TestMethod]
+		public async Task LegacyAgentListExcludesCoreAndPortalComponents()
+		{
+			var mixed = new List<ServerUpdateVersionInfo>
+			{
+				new ServerUpdateVersionInfo { Version = "v2.0.0", Component = "agent", FileName = "a.zip", DownloadUrl = "https://example.invalid/a.zip", Sha256 = Hash },
+				new ServerUpdateVersionInfo { Version = "v2.0.0", Component = "core", FileName = "c.zip", DownloadUrl = "https://example.invalid/c.zip", Sha256 = Hash },
+				new ServerUpdateVersionInfo { Version = "v2.0.0", Component = "portal", FileName = "p.zip", DownloadUrl = "https://example.invalid/p.zip", Sha256 = Hash }
+			};
+			var feed = new TestFeed("https://github.test/repo", null)
+			{
+				GitHub = () => Task.FromResult(mixed)
+			};
+
+			var agents = await feed.GetAvailableVersionsAsync(true);
+			var all = await feed.GetAllComponentVersionsAsync(true);
+
+			Assert.HasCount(1, agents);
+			Assert.AreEqual("agent", agents[0].Component);
+			Assert.HasCount(3, all);
+		}
+
+		#endregion
+
+		#region Localhost artifact selection and guards
+
+		[TestMethod]
+		public void SelectArtifactPrefersZipUpdatePackagesOnWindows()
+		{
+			if (!OperatingSystem.IsWindows())
+				return; // selection is platform-specific by design
+
+			var spec = LocalhostUpdates.Components.First(c => c.Code == "core");
+			var candidates = new List<ServerUpdateVersionInfo>
+			{
+				new ServerUpdateVersionInfo { Version = "v2.0.0-beta.21", Component = "core", FileName = "FuseCP-Core-Windows-x64.7z",
+					DownloadUrl = "https://example.invalid/core.7z", Sha256 = Hash, IsUpdateArtifact = false },
+				new ServerUpdateVersionInfo { Version = "v2.0.0-beta.20", Component = "core", FileName = "FuseCP-Core-Update.zip",
+					DownloadUrl = "https://example.invalid/core-update.zip", Sha256 = Hash, IsUpdateArtifact = true },
+				new ServerUpdateVersionInfo { Version = "v2.0.0-beta.19", Component = "core", FileName = "fusecp-core_2.0.0-beta.19_amd64.deb",
+					DownloadUrl = "https://example.invalid/core.deb", Sha256 = Hash },
+				new ServerUpdateVersionInfo { Version = "v9.9.9", Component = "portal", FileName = "FuseCP-Portal-Update.zip",
+					DownloadUrl = "https://example.invalid/portal-update.zip", Sha256 = Hash, IsUpdateArtifact = true }
+			};
+
+			var selected = LocalhostUpdates.SelectArtifact(candidates, spec);
+
+			Assert.IsNotNull(selected);
+			Assert.AreEqual("FuseCP-Core-Update.zip", selected.FileName);
+			Assert.IsNull(LocalhostUpdates.SelectArtifact(candidates.Where(c => !c.IsUpdateArtifact), spec));
+		}
+
+		[TestMethod]
+		public void SourceTreeGuardRejectsCheckoutDirectories()
+		{
+			// The repository working directory must never be accepted as a packaged install tree.
+			var repoRoot = FindRepositoryRoot();
+			Assert.IsNotNull(repoRoot, "Could not locate the repository root for the guard test.");
+
+			Assert.IsNotNull(LocalhostUpdates.GetSourceTreeViolation(repoRoot));
+			Assert.IsNotNull(LocalhostUpdates.GetSourceTreeViolation(Path.Combine(repoRoot, "FuseCP", "Sources", "FuseCP.WebPortal")));
+		}
+
+		private static string FindRepositoryRoot()
+		{
+			var directory = new DirectoryInfo(AppContext.BaseDirectory);
+			while (directory != null)
+			{
+				if (Directory.Exists(Path.Combine(directory.FullName, ".git")))
+					return directory.FullName;
+				directory = directory.Parent;
+			}
+			return null;
+		}
+
+		[TestMethod]
+		public void ExcludedUpdatePathsProtectLocalConfiguration()
+		{
+			Assert.IsTrue(LocalhostUpdates.IsExcludedUpdatePath("Web.config"));
+			Assert.IsTrue(LocalhostUpdates.IsExcludedUpdatePath("bin/appsettings.json"));
+			Assert.IsTrue(LocalhostUpdates.IsExcludedUpdatePath("appsettings.hardened.json"));
+			Assert.IsTrue(LocalhostUpdates.IsExcludedUpdatePath("cert/server.pfx"));
+			Assert.IsTrue(LocalhostUpdates.IsExcludedUpdatePath(@"Setup\Setup2.dll"));
+			Assert.IsTrue(LocalhostUpdates.IsExcludedUpdatePath(".fusecp-updates/pending.json"));
+			Assert.IsFalse(LocalhostUpdates.IsExcludedUpdatePath("bin/FuseCP.Core.dll"));
+			Assert.IsFalse(LocalhostUpdates.IsExcludedUpdatePath("Providers/FuseCP.Providers.Web.Iis100.dll"));
+		}
+
+		#endregion
+
+		#region Prerelease opt-in
+
+		[TestMethod]
+		public async Task CacheDoesNotCollideAcrossPrereleaseFlags()
+		{
+			var stableEntries = GitHubEntries("v1.0.0");
+			var mixedEntries = new List<ServerUpdateVersionInfo>(GitHubEntries("v1.0.0"))
+			{
+				new ServerUpdateVersionInfo { Version = "v2.0.0-beta.1", Source = ServerUpdateFeed.GitHubSource,
+					FileName = "FuseCP-Agent.zip", DownloadUrl = "https://example.invalid/x.zip", Sha256 = Hash, IsPreRelease = true }
+			};
+
+			var stableFeed = new TestFeed("https://github.test/repo", null)
+			{
+				GitHub = () => Task.FromResult(stableEntries)
+			};
+			var prereleaseFeed = new TestFeed("https://github.test/repo", null, includePrereleases: true)
+			{
+				GitHub = () => Task.FromResult(mixedEntries)
+			};
+
+			var stableVersions = await stableFeed.GetAvailableVersionsAsync(false);
+			Assert.HasCount(1, stableVersions);
+
+			// Same URLs: the cached stable list must not be served to the prerelease-enabled feed.
+			var prereleaseVersions = await prereleaseFeed.GetAvailableVersionsAsync(false);
+			Assert.HasCount(2, prereleaseVersions);
+			Assert.AreEqual("v2.0.0-beta.1", prereleaseVersions[0].Version);
+
+			var cachedStableAgain = await stableFeed.GetAvailableVersionsAsync(false);
+			Assert.HasCount(1, cachedStableAgain);
 		}
 
 		#endregion

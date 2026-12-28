@@ -43,6 +43,32 @@ namespace FuseCP.Core
 		public const string GitHubSource = "github";
 		public const string MirrorSource = "mirror";
 		public const string ComponentCode = "agent";
+		public const string CoreComponentCode = "core";
+		public const string PortalComponentCode = "portal";
+
+		/// <summary>Maps a release.json element code to its base component ("agent"/"core"/"portal"), or null when unsupported.</summary>
+		internal static string NormalizeComponentCode(string code)
+		{
+			if (string.IsNullOrWhiteSpace(code))
+				return null;
+			var trimmed = code.Trim();
+			if (string.Equals(trimmed, ComponentCode, StringComparison.OrdinalIgnoreCase) ||
+				string.Equals(trimmed, CoreComponentCode, StringComparison.OrdinalIgnoreCase) ||
+				string.Equals(trimmed, PortalComponentCode, StringComparison.OrdinalIgnoreCase))
+				return trimmed.ToLowerInvariant();
+			foreach (var packageSuffix in new[] { "-deb", "-rpm" })
+			{
+				if (trimmed.Length > packageSuffix.Length &&
+					trimmed.EndsWith(packageSuffix, StringComparison.OrdinalIgnoreCase))
+				{
+					var baseCode = trimmed.Substring(0, trimmed.Length - packageSuffix.Length);
+					if (string.Equals(baseCode, CoreComponentCode, StringComparison.OrdinalIgnoreCase) ||
+						string.Equals(baseCode, PortalComponentCode, StringComparison.OrdinalIgnoreCase))
+						return baseCode.ToLowerInvariant();
+				}
+			}
+			return null;
+		}
 
 		private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
 		private const int ManifestConcurrency = 4;
@@ -58,17 +84,23 @@ namespace FuseCP.Core
 			public List<ServerUpdateVersionInfo> Versions { get; set; }
 		}
 
-		public ServerUpdateFeed(string gitHubUrl, string mirrorUrl)
+		public ServerUpdateFeed(string gitHubUrl, string mirrorUrl) : this(gitHubUrl, mirrorUrl, false) { }
+
+		public ServerUpdateFeed(string gitHubUrl, string mirrorUrl, bool includePrereleases)
 		{
 			GitHubUrl = string.IsNullOrWhiteSpace(gitHubUrl) ? null : gitHubUrl.Trim();
 			MirrorUrl = string.IsNullOrWhiteSpace(mirrorUrl) ? null : mirrorUrl.Trim();
+			IncludePrereleases = includePrereleases;
 		}
 
 		public string GitHubUrl { get; }
 		public string MirrorUrl { get; }
+		public bool IncludePrereleases { get; }
 
-		public static ServerUpdateFeed FromConfig() =>
-			new ServerUpdateFeed(ConfigSettings.ServerUpdateGitHubUrl, ConfigSettings.ServerUpdateMirrorUrl);
+		public static ServerUpdateFeed FromConfig() => FromConfig(false);
+
+		public static ServerUpdateFeed FromConfig(bool includePrereleases) =>
+			new ServerUpdateFeed(ConfigSettings.ServerUpdateGitHubUrl, ConfigSettings.ServerUpdateMirrorUrl, includePrereleases);
 
 		public static void InvalidateCache() => Cache.Clear();
 
@@ -77,7 +109,19 @@ namespace FuseCP.Core
 
 		public async Task<List<ServerUpdateVersionInfo>> GetAvailableVersionsAsync(bool refresh)
 		{
-			string cacheKey = (GitHubUrl ?? string.Empty) + "|" + (MirrorUrl ?? string.Empty);
+			var all = await GetAllComponentVersionsAsync(refresh);
+			var agents = all
+				.Where(v => string.Equals(v.Component ?? ComponentCode, ComponentCode, StringComparison.OrdinalIgnoreCase))
+				.GroupBy(v => v.Version, StringComparer.OrdinalIgnoreCase)
+				.Select(g => g.First())
+				.ToList();
+			return SortByDescendingVersion(agents);
+		}
+
+		/// <summary>All parsed artifacts including the local Core and Portal components (and their Linux package variants).</summary>
+		public async Task<List<ServerUpdateVersionInfo>> GetAllComponentVersionsAsync(bool refresh)
+		{
+			string cacheKey = (GitHubUrl ?? string.Empty) + "|" + (MirrorUrl ?? string.Empty) + "|" + IncludePrereleases;
 			if (!refresh && Cache.TryGetValue(cacheKey, out var cached) &&
 				(DateTime.UtcNow - cached.CachedUtc) <= CacheTtl)
 				return new List<ServerUpdateVersionInfo>(cached.Versions);
@@ -168,7 +212,7 @@ namespace FuseCP.Core
 
 		internal virtual async Task<List<ServerUpdateVersionInfo>> EnumerateGitHubCoreAsync()
 		{
-			using var gitHub = new GitHubReleases(GitHubUrl, () => Releases.CreateHttpHandler(null, true), false);
+			using var gitHub = new GitHubReleases(GitHubUrl, () => Releases.CreateHttpHandler(null, true), IncludePrereleases);
 			var releases = await gitHub.GetAllAsync();
 
 			using var throttle = new SemaphoreSlim(ManifestConcurrency);
@@ -266,7 +310,7 @@ namespace FuseCP.Core
 			public string BrowserDownloadUrl { get; set; }
 		}
 
-		private static async Task<List<ServerUpdateVersionInfo>> ExtractServerArtifactsAsync(Octokit.Release release)
+		private async Task<List<ServerUpdateVersionInfo>> ExtractServerArtifactsAsync(Octokit.Release release)
 		{
 			if (release == null || release.Draft)
 				return new List<ServerUpdateVersionInfo>();
@@ -294,14 +338,17 @@ namespace FuseCP.Core
 					BrowserDownloadUrl = asset.BrowserDownloadUrl
 				}).ToList() ?? new List<ServerReleaseAsset>()
 			};
-			return ParseServerArtifacts(json, manifest);
+			return ParseServerArtifacts(json, manifest, IncludePrereleases);
 		}
 
-		internal static List<ServerUpdateVersionInfo> ParseServerArtifacts(string json, ServerReleaseManifest release)
+		internal static List<ServerUpdateVersionInfo> ParseServerArtifacts(string json, ServerReleaseManifest release) =>
+			ParseServerArtifacts(json, release, false);
+
+		internal static List<ServerUpdateVersionInfo> ParseServerArtifacts(string json, ServerReleaseManifest release, bool includePrereleases)
 		{
 			if (release == null || release.Draft)
 				return new List<ServerUpdateVersionInfo>();
-			if (release.Prerelease)
+			if (release.Prerelease && !includePrereleases)
 				return new List<ServerUpdateVersionInfo>();
 
 			var elements = JsonConvert.DeserializeObject<ElementJson[]>(json, new VersionConverter(), new StringEnumConverter())
@@ -310,19 +357,20 @@ namespace FuseCP.Core
 			var results = new List<ServerUpdateVersionInfo>();
 			foreach (var element in elements
 				.Where(element => element != null &&
-					string.Equals(element.code, ComponentCode, StringComparison.OrdinalIgnoreCase) &&
+					NormalizeComponentCode(element.code) != null &&
 					SupportsAnyServerPlatform(element.platforms)))
 			{
+				var component = NormalizeComponentCode(element.code);
 				var useUpdate = !string.IsNullOrWhiteSpace(element.updateFile) &&
 					Sha256Regex.IsMatch(element.updateSha256 ?? string.Empty);
 				var file = useUpdate ? element.updateFile : element.fullFile;
 				var sha256 = useUpdate ? element.updateSha256 : element.fullSha256;
 				if (string.IsNullOrWhiteSpace(file) || !FilenameRegex.IsMatch(Path.GetFileName(file.Replace('\\', '/'))))
-					throw new InvalidDataException($"Release {release.TagName} declares a Agent package with an invalid file name.");
+					throw new InvalidDataException($"Release {release.TagName} declares a {component} package with an invalid file name.");
 				if (file.Contains('/') || file.Contains('\\'))
-					throw new InvalidDataException($"Release {release.TagName} declares a path-qualified Agent package file name.");
+					throw new InvalidDataException($"Release {release.TagName} declares a path-qualified {component} package file name.");
 				if (!Sha256Regex.IsMatch(sha256 ?? string.Empty))
-					throw new InvalidDataException($"Release {release.TagName} does not provide a SHA-256 checksum for the Agent package.");
+					throw new InvalidDataException($"Release {release.TagName} does not provide a SHA-256 checksum for the {component} package.");
 
 				var asset = release.Assets?.FirstOrDefault(item =>
 					string.Equals(item.Name, Path.GetFileName(file.Replace('\\', '/')), StringComparison.Ordinal));
@@ -337,7 +385,9 @@ namespace FuseCP.Core
 					FileName = Path.GetFileName(file.Replace('\\', '/')),
 					DownloadUrl = asset.BrowserDownloadUrl,
 					Sha256 = sha256,
-					IsUpdateArtifact = useUpdate
+					IsUpdateArtifact = useUpdate,
+					IsPreRelease = release.Prerelease,
+					Component = component
 				});
 			}
 			return results;
@@ -396,8 +446,6 @@ namespace FuseCP.Core
 		private static List<ServerUpdateVersionInfo> SortByDescendingVersion(List<ServerUpdateVersionInfo> versions)
 		{
 			return versions
-				.GroupBy(v => v.Version, StringComparer.OrdinalIgnoreCase)
-				.Select(g => g.First())
 				.OrderByDescending(v => ParseSortKey(v.Version))
 				.ThenByDescending(v => v.Source == GitHubSource ? 1 : 0)
 				.ToList();

@@ -37,6 +37,34 @@ namespace FuseCP.Core
 		public string Sha256 { get; set; }
 		/// <summary>True when the artifact comes from updateFile/updateSha256, false for the full package.</summary>
 		public bool IsUpdateArtifact { get; set; }
+		/// <summary>True when the release tag is a prerelease (e.g. "v2.0.0-beta.1").</summary>
+		public bool IsPreRelease { get; set; }
+		/// <summary>Release component code this artifact updates: "agent", "core", or "portal". Defaults to "agent" for backward compatibility.</summary>
+		public string Component { get; set; } = "agent";
+	}
+
+	/// <summary>Status of one updatable component installed on the Enterprise machine (Core or Portal).</summary>
+	[Serializable]
+	public class LocalhostComponentStatus
+	{
+		public string Component { get; set; }
+		public string DisplayName { get; set; }
+		/// <summary>False when the component's assemblies were not detected on this machine.</summary>
+		public bool Detected { get; set; }
+		/// <summary>Reason the component is unavailable (not detected, source tree, unsupported artifact, etc.).</summary>
+		public string UnavailableReason { get; set; }
+		/// <summary>Installed assembly file version, e.g. "2.0.0.0".</summary>
+		public string CurrentVersion { get; set; }
+		/// <summary>"iis", "service", "systemd", or "" when unknown.</summary>
+		public string HostingMode { get; set; }
+		public string ResolvedInstallDirectory { get; set; }
+		/// <summary>Highest feed version newer than the installed one that this host can apply.</summary>
+		public string TargetVersion { get; set; }
+		public string TargetFileName { get; set; }
+		public bool TargetIsPreRelease { get; set; }
+		/// <summary>Phase of a pending/applied operation: none, staged, apply-launched, applied, failed, rolled-back.</summary>
+		public string UpdatePhase { get; set; }
+		public string UpdateMessage { get; set; }
 	}
 
 	/// <summary>Per-server outcome of a Server update batch.</summary>

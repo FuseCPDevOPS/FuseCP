@@ -1361,15 +1361,53 @@ namespace FuseCP.Core
 		private static readonly TimeSpan ServerUpdateCallTimeout = TimeSpan.FromMinutes(30);
 		private static readonly TimeSpan ServerUpdatePollInterval = TimeSpan.FromSeconds(5);
 
-		public List<ServerUpdateVersionInfo> GetServerUpdateVersions()
+		public List<ServerUpdateVersionInfo> GetServerUpdateVersions() => GetServerUpdateVersions(false);
+
+		public List<ServerUpdateVersionInfo> GetServerUpdateVersions(bool includePrereleases)
 		{
 			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive) < 0)
 				return new List<ServerUpdateVersionInfo>();
 
-			return ServerUpdateFeed.FromConfig().GetAvailableVersions();
+			return ServerUpdateFeed.FromConfig(includePrereleases).GetAvailableVersions();
 		}
 
-		public ServerUpdateBatchResult UpdateServers(int[] serverIds, string targetVersion)
+		public List<LocalhostComponentStatus> GetLocalHostUpdateStatuses(bool includePrereleases)
+		{
+			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive) < 0)
+				return new List<LocalhostComponentStatus>();
+
+			return LocalhostUpdates.GetComponentStatuses(includePrereleases);
+		}
+
+		public LocalhostComponentStatus UpdateLocalHost(string component, string targetVersion, bool includePrereleases)
+		{
+			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive | DemandAccount.IsAdmin) < 0)
+				return new LocalhostComponentStatus { Component = component, Detected = false, UnavailableReason = "Insufficient permissions." };
+
+			TaskManager.StartTask("SERVER", "UPDATE_LOCALHOST", component + " " + targetVersion);
+			try
+			{
+				TaskManager.WriteParameter("Component", component);
+				TaskManager.WriteParameter("TargetVersion", targetVersion);
+				var status = LocalhostUpdates.ApplyUpdate(component, targetVersion, includePrereleases);
+				TaskManager.Write($"{status.Component}: update to {status.TargetVersion} launched; host will restart.");
+				return status;
+			}
+			catch (Exception ex)
+			{
+				TaskManager.WriteError(ex);
+				throw;
+			}
+			finally
+			{
+				TaskManager.CompleteTask();
+			}
+		}
+
+		public ServerUpdateBatchResult UpdateServers(int[] serverIds, string targetVersion) =>
+			UpdateServers(serverIds, targetVersion, false);
+
+		public ServerUpdateBatchResult UpdateServers(int[] serverIds, string targetVersion, bool includePrereleases)
 		{
 			var batch = new ServerUpdateBatchResult { TargetVersion = targetVersion, StartedUtc = DateTime.UtcNow };
 
@@ -1396,7 +1434,7 @@ namespace FuseCP.Core
 				try
 				{
 					// Resolve once per batch: manifest resolution is cached and asset URLs are pinned.
-					artifact = ServerUpdateFeed.FromConfig().ResolveArtifact(targetVersion);
+					artifact = ServerUpdateFeed.FromConfig(includePrereleases).ResolveArtifact(targetVersion);
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 				{

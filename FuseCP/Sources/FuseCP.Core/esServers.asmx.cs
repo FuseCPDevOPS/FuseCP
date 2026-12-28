@@ -192,9 +192,45 @@ namespace FuseCP.Core
         }
 
         [WebMethod]
+        public List<ServerUpdateVersionInfo> GetServerUpdateVersionsWithPrereleases(bool includePrereleases)
+        {
+            return ServerController.GetServerUpdateVersions(includePrereleases);
+        }
+
+        [WebMethod]
         public ServerUpdateBatchResult UpdateServers(int[] serverIds, string targetVersion)
         {
             return ServerController.UpdateServers(serverIds, targetVersion);
+        }
+
+        [WebMethod]
+        public ServerUpdateBatchResult UpdateServersWithPrereleases(int[] serverIds, string targetVersion, bool includePrereleases)
+        {
+            return ServerController.UpdateServers(serverIds, targetVersion, includePrereleases);
+        }
+
+        [WebMethod]
+        public List<LocalhostComponentStatus> GetLocalHostUpdateStatuses()
+        {
+            return ServerController.GetLocalHostUpdateStatuses(false);
+        }
+
+        [WebMethod]
+        public List<LocalhostComponentStatus> GetLocalHostUpdateStatusesWithPrereleases(bool includePrereleases)
+        {
+            return ServerController.GetLocalHostUpdateStatuses(includePrereleases);
+        }
+
+        [WebMethod]
+        public LocalhostComponentStatus UpdateLocalHost(string component, string targetVersion)
+        {
+            return ServerController.UpdateLocalHost(component, targetVersion, false);
+        }
+
+        [WebMethod]
+        public LocalhostComponentStatus UpdateLocalHostWithPrereleases(string component, string targetVersion, bool includePrereleases)
+        {
+            return ServerController.UpdateLocalHost(component, targetVersion, includePrereleases);
         }
         #endregion
 
