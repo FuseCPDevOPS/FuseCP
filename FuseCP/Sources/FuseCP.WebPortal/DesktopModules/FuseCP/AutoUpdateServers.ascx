@@ -110,8 +110,6 @@
                                     CssClass="btn btn-warning btn-sm ms-auto"
                                     OnClick="btnUpdateSingleServer_Click"
                                     OnClientClick="return confirm('Update this Server now? The service will restart.');" />
-                                <asp:Label ID="lblPackageManagedNote" runat="server" Visible='<%# Eval("ShowPackageManagedNote") %>'
-                                    CssClass="text-muted small ms-auto" Text='<%# Encode(Eval("PackageManagedNote") as string) %>' />
                             </asp:PlaceHolder>
                         </div>
                     </div>

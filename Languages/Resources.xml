@@ -13988,16 +13988,6 @@
   </Resource>
   <Resource>
     <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
-    <Key>ServerUpdate.PackageManagedDebNote</Key>
-    <DefaultValue>Managed by a DEB package; update it via your package manager.</DefaultValue>
-  </Resource>
-  <Resource>
-    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
-    <Key>ServerUpdate.PackageManagedRpmNote</Key>
-    <DefaultValue>Managed by an RPM package; update it via your package manager.</DefaultValue>
-  </Resource>
-  <Resource>
-    <File>App_GlobalResources\FuseCP_SharedResources.ascx.resx</File>
     <Key>ServerUpdate.FeedRefreshedFormat</Key>
     <DefaultValue>Feed refreshed at {0}: {1} version(s) listed.</DefaultValue>
   </Resource>

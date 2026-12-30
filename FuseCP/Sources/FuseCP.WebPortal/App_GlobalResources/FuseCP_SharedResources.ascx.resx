@@ -7081,12 +7081,6 @@
   <data name="ServerUpdate.InstallTypeUnknown" xml:space="preserve">
     <value>unknown</value>
   </data>
-  <data name="ServerUpdate.PackageManagedDebNote" xml:space="preserve">
-    <value>Managed by a DEB package; update it via your package manager.</value>
-  </data>
-  <data name="ServerUpdate.PackageManagedRpmNote" xml:space="preserve">
-    <value>Managed by an RPM package; update it via your package manager.</value>
-  </data>
   <data name="ServerUpdate.FeedRefreshedFormat" xml:space="preserve">
     <value>Feed refreshed at {0}: {1} version(s) listed.</value>
   </data>

@@ -67,8 +67,6 @@ namespace FuseCP.Portal {
 			public string InstallType { get; set; }
 			public string InstallTypeLabel { get; set; }
 			public bool CanUpdate { get; set; }
-			public bool ShowPackageManagedNote { get; set; }
-			public string PackageManagedNote { get; set; }
 			/// <summary>True while the background probe is still within its display grace window.</summary>
 			public bool IsChecking { get; set; }
 			/// <summary>True when the card shows a settled (resolved or unavailable) result.</summary>
@@ -625,11 +623,9 @@ namespace FuseCP.Portal {
 		private void ApplyUpdateAvailability(ServerRow row, string targetVersion) {
 			var outdated = !string.IsNullOrWhiteSpace(targetVersion) &&
 				!ServerVersionCompare.VersionsMatch(row.DetectedVersion ?? string.Empty, targetVersion);
-			row.CanUpdate = outdated && row.InstallType != InstallTypeDeb && row.InstallType != InstallTypeRpm;
-			row.ShowPackageManagedNote = outdated && (row.InstallType == InstallTypeDeb || row.InstallType == InstallTypeRpm);
-			row.PackageManagedNote = row.InstallType == InstallTypeRpm
-				? Loc("ServerUpdate.PackageManagedRpmNote", "Managed by an RPM package; update it via your package manager.")
-				: Loc("ServerUpdate.PackageManagedDebNote", "Managed by a DEB package; update it via your package manager.");
+			// Deb/RPM installs remain panel-updatable: the packages are published through GitHub
+			// releases (not an apt/yum repository), and native package apply mode handles them.
+			row.CanUpdate = outdated;
 		}
 
 		/// <summary>Re-evaluates the per-server buttons against the newly selected target without re-probing the Servers.</summary>
@@ -655,11 +651,6 @@ namespace FuseCP.Portal {
 				var updateButton = (Button)item.FindControl("btnUpdateServer");
 				if (updateButton != null)
 					updateButton.Visible = row.CanUpdate;
-				var noteLabel = (Label)item.FindControl("lblPackageManagedNote");
-				if (noteLabel != null) {
-					noteLabel.Visible = row.ShowPackageManagedNote;
-					noteLabel.Text = row.PackageManagedNote;
-				}
 			}
 		}
 
