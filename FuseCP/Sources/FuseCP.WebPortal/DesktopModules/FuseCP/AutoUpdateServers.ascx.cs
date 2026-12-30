@@ -27,6 +27,7 @@ using FCP = FuseCP.Core;
 namespace FuseCP.Portal {
 	public partial class AutoUpdateServers : FuseCPModuleBase {
 		private const string ViewStateSelectedServers = "AutoUpdateServers.SelectedServers";
+		private const string ViewStateSelectedLocals = "AutoUpdateServers.SelectedLocals";
 		private const string ViewStateServerRows = "AutoUpdateServers.ServerRows";
 		private const string ViewStateLocalHostStatuses = "AutoUpdateServers.LocalHostStatuses";
 
@@ -127,16 +128,16 @@ namespace FuseCP.Portal {
 			}
 
 			FillLocalHostCard(statuses.FirstOrDefault(s => string.Equals(s.Component, "core", StringComparison.OrdinalIgnoreCase)),
-				lblLocalCoreInfo, lblLocalCoreInstallType, lblLocalCoreStatus, btnUpdateLocalCore);
+				lblLocalCoreInfo, lblLocalCoreInstallType, lblLocalCoreStatus, btnUpdateLocalCore, chkLocalCore);
 			FillLocalHostCard(statuses.FirstOrDefault(s => string.Equals(s.Component, "portal", StringComparison.OrdinalIgnoreCase)),
-				lblLocalPortalInfo, lblLocalPortalInstallType, lblLocalPortalStatus, btnUpdateLocalPortal);
+				lblLocalPortalInfo, lblLocalPortalInstallType, lblLocalPortalStatus, btnUpdateLocalPortal, chkLocalPortal);
 
 			// Tracked so the bulk-update confirmation can offer local Core/Portal updates at the selected version.
 			ViewState[ViewStateLocalHostStatuses] = statuses.ToList();
 		}
 
 		private void FillLocalHostCard(LocalhostComponentStatus status, Label infoLabel, Label installTypeLabel,
-			Label statusLabel, Button updateButton) {
+			Label statusLabel, Button updateButton, CheckBox includeCheckbox) {
 			if (updateButton != null) {
 				updateButton.Visible = false;
 				updateButton.Enabled = true;
@@ -178,6 +179,20 @@ namespace FuseCP.Portal {
 						status.TargetVersion,
 						status.TargetIsPreRelease ? " (" + Loc("ServerUpdate.PreReleaseLabel", "pre-release") + ")" : string.Empty,
 						string.IsNullOrEmpty(packageType) ? string.Empty : " " + packageType);
+			}
+
+			if (includeCheckbox != null) {
+				bool eligible = updateButton != null && updateButton.Visible;
+				includeCheckbox.Visible = eligible;
+				var eligibilityKey = "AutoUpdateServers.LocalEligibility." + includeCheckbox.ID;
+				var previous = ViewState[eligibilityKey] as string;
+				var current = eligible ? "1" : "0";
+				if (previous == null || previous != current) {
+					// Eligibility newly appeared (or first bind): default to opted in.
+					includeCheckbox.Checked = eligible;
+					ViewState[eligibilityKey] = current;
+				}
+				// Otherwise leave the checkbox alone so viewstate preserves the user's choice.
 			}
 		}
 
@@ -544,7 +559,7 @@ namespace FuseCP.Portal {
 
 		private void UpdateConfirmationSummary() {
 			var selected = GetStoredSelectedServerIds();
-			var locals = GetEligibleLocalUpdates(ddlSelectVersion.Items.Count > 0 ? ddlSelectVersion.SelectedValue : null);
+			var locals = ResolveSelectedLocalStatuses(GetStoredSelectedLocals());
 
 			if (selected.Length == 0 && locals.Count == 0) {
 				lblConfirmSummary.Text = string.Empty;
@@ -567,15 +582,25 @@ namespace FuseCP.Portal {
 			lblConfirmSummary.Text = summary;
 		}
 
-		/// <summary>Detected localhost components whose installed version differs from the selected target.</summary>
-		private List<LocalhostComponentStatus> GetEligibleLocalUpdates(string targetVersion) {
-			if (string.IsNullOrWhiteSpace(targetVersion))
-				return new List<LocalhostComponentStatus>();
+		/// <summary>Localhost components the user opted into the bulk update via their card checkboxes.</summary>
+		private List<string> CollectCheckedLocalComponents() {
+			var selected = new List<string>();
+			if (chkLocalCore.Visible && chkLocalCore.Checked) selected.Add("core");
+			if (chkLocalPortal.Visible && chkLocalPortal.Checked) selected.Add("portal");
+			return selected;
+		}
+
+		private List<LocalhostComponentStatus> ResolveSelectedLocalStatuses(IEnumerable<string> components) {
 			var statuses = ViewState[ViewStateLocalHostStatuses] as List<LocalhostComponentStatus>;
-			if (statuses == null)
+			if (statuses == null || components == null)
 				return new List<LocalhostComponentStatus>();
+			var wanted = new HashSet<string>(components, StringComparer.OrdinalIgnoreCase);
 			return statuses.Where(s => s != null && s.Detected &&
-				!ServerVersionCompare.VersionsMatch(s.CurrentVersion ?? string.Empty, targetVersion)).ToList();
+				!string.IsNullOrWhiteSpace(s.Component) && wanted.Contains(s.Component)).ToList();
+		}
+
+		private string[] GetStoredSelectedLocals() {
+			return ViewState[ViewStateSelectedLocals] as string[] ?? new string[0];
 		}
 
 		private static string GetLocalDisplayName(LocalhostComponentStatus status) =>
@@ -631,7 +656,7 @@ namespace FuseCP.Portal {
 
 		protected void btnUpdateServers_Click(object sender, EventArgs e) {
 			var selected = CollectCheckedServerIds();
-			var locals = GetEligibleLocalUpdates(ddlSelectVersion.Items.Count > 0 ? ddlSelectVersion.SelectedValue : null);
+			var locals = CollectCheckedLocalComponents();
 			if (selected.Count == 0 && locals.Count == 0) {
 				pnlConfirm.Visible = false;
 				ShowWarningMessage("NO_SERVERS_SELECTED");
@@ -639,6 +664,7 @@ namespace FuseCP.Portal {
 			}
 
 			ViewState[ViewStateSelectedServers] = selected.ToArray();
+			ViewState[ViewStateSelectedLocals] = locals.ToArray();
 			pnlResults.Visible = false;
 			UpdateConfirmationSummary();
 			pnlConfirm.Visible = true;
@@ -646,13 +672,14 @@ namespace FuseCP.Portal {
 
 		protected void btnCancelUpdate_Click(object sender, EventArgs e) {
 			ViewState[ViewStateSelectedServers] = new int[0];
+			ViewState[ViewStateSelectedLocals] = new string[0];
 			pnlConfirm.Visible = false;
 		}
 
 		protected void btnConfirmUpdate_Click(object sender, EventArgs e) {
 			var selected = GetStoredSelectedServerIds();
 			var targetVersion = ddlSelectVersion.Items.Count > 0 ? ddlSelectVersion.SelectedValue : null;
-			var locals = GetEligibleLocalUpdates(targetVersion);
+			var locals = ResolveSelectedLocalStatuses(GetStoredSelectedLocals());
 			if (string.IsNullOrWhiteSpace(targetVersion) || (selected.Length == 0 && locals.Count == 0)) {
 				pnlConfirm.Visible = false;
 				return;
@@ -676,6 +703,7 @@ namespace FuseCP.Portal {
 			}
 
 			ViewState[ViewStateSelectedServers] = new int[0];
+			ViewState[ViewStateSelectedLocals] = new string[0];
 			pnlConfirm.Visible = false;
 			ShowBatchResults(batch);
 

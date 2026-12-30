@@ -42,6 +42,8 @@
                     </h3>
                 </div>
                 <div class="card-body py-2">
+                    <asp:CheckBox ID="chkLocalCore" runat="server" Visible="false"
+                        meta:resourcekey="chkLocalCore" Text="Include in Update Servers" CssClass="d-block mb-1 fw-semibold" />
                     <asp:Label ID="lblLocalCoreInfo" runat="server" CssClass="d-block"></asp:Label>
                     <asp:Label ID="lblLocalCoreInstallType" runat="server" Visible="false"
                         CssClass="badge bg-light border text-dark d-inline-block mt-1"></asp:Label>
@@ -61,6 +63,8 @@
                     </h3>
                 </div>
                 <div class="card-body py-2">
+                    <asp:CheckBox ID="chkLocalPortal" runat="server" Visible="false"
+                        meta:resourcekey="chkLocalPortal" Text="Include in Update Servers" CssClass="d-block mb-1 fw-semibold" />
                     <asp:Label ID="lblLocalPortalInfo" runat="server" CssClass="d-block"></asp:Label>
                     <asp:Label ID="lblLocalPortalInstallType" runat="server" Visible="false"
                         CssClass="badge bg-light border text-dark d-inline-block mt-1"></asp:Label>

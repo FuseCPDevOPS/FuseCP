@@ -68,6 +68,22 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.LinkButton btnUpdateServers;
         
         /// <summary>
+        /// chkLocalCore control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.CheckBox chkLocalCore;
+        /// <summary>
+        /// chkLocalPortal control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.CheckBox chkLocalPortal;
+        /// <summary>
         /// lblVersionRowTail control.
         /// </summary>
         /// <remarks>
