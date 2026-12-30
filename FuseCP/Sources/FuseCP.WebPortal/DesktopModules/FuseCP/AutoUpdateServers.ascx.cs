@@ -146,11 +146,14 @@ namespace FuseCP.Portal {
 				installTypeLabel.Visible = status != null && status.Detected;
 				installTypeLabel.Text = status == null ? string.Empty : GetInstallTypeLabel(status.InstallType, GetHostingPlatformHint(status.HostingMode));
 			}
-			if (infoLabel == null || statusLabel == null)
+			if (infoLabel == null || statusLabel == null) {
+				ApplyIncludeCheckbox(includeCheckbox, detected: false, hasTarget: false, desiredCheck: false);
 				return;
+			}
 			if (status == null) {
 				infoLabel.Text = Loc("ServerUpdate.LocalNotDetected", "Not detected on this machine.");
 				statusLabel.Text = string.Empty;
+				ApplyIncludeCheckbox(includeCheckbox, detected: false, hasTarget: false, desiredCheck: false);
 				return;
 			}
 
@@ -160,6 +163,9 @@ namespace FuseCP.Portal {
 
 			if (!string.IsNullOrWhiteSpace(status.UnavailableReason)) {
 				statusLabel.Text = status.UnavailableReason;
+				// Detected but not updatable here (e.g. source checkout): show the control disabled so
+				// the bulk-update scope stays visible instead of vanishing.
+				ApplyIncludeCheckbox(includeCheckbox, detected: status.Detected, hasTarget: false, desiredCheck: false);
 				return;
 			}
 
@@ -167,7 +173,8 @@ namespace FuseCP.Portal {
 				statusLabel.Text = status.UpdateMessage;
 			}
 
-			if (!string.IsNullOrWhiteSpace(status.TargetVersion)) {
+			var hasTarget = !string.IsNullOrWhiteSpace(status.TargetVersion);
+			if (hasTarget) {
 				if (updateButton != null) {
 					updateButton.Visible = true;
 					updateButton.CommandArgument = status.TargetVersion;
@@ -181,18 +188,32 @@ namespace FuseCP.Portal {
 						string.IsNullOrEmpty(packageType) ? string.Empty : " " + packageType);
 			}
 
-			if (includeCheckbox != null) {
-				bool eligible = updateButton != null && updateButton.Visible;
-				includeCheckbox.Visible = eligible;
-				var eligibilityKey = "AutoUpdateServers.LocalEligibility." + includeCheckbox.ID;
-				var previous = ViewState[eligibilityKey] as string;
-				var current = eligible ? "1" : "0";
-				if (previous == null || previous != current) {
-					// Eligibility newly appeared (or first bind): default to opted in.
-					includeCheckbox.Checked = eligible;
-					ViewState[eligibilityKey] = current;
-				}
-				// Otherwise leave the checkbox alone so viewstate preserves the user's choice.
+			// Pre-checked whenever an update target exists and the currently selected version differs
+			// from what is installed; switching versions re-evaluates via the state-flip detection below.
+			var selectedVersion = ddlSelectVersion.Items.Count > 0 ? ddlSelectVersion.SelectedValue : null;
+			var desiredCheck = hasTarget && !string.IsNullOrWhiteSpace(selectedVersion) &&
+				!ServerVersionCompare.VersionsMatch(status.CurrentVersion ?? string.Empty, selectedVersion);
+
+			ApplyIncludeCheckbox(includeCheckbox, detected: status.Detected, hasTarget: hasTarget, desiredCheck: desiredCheck);
+		}
+
+		/// <summary>
+		/// Keeps the "Include in Update Servers" checkbox visible for every detected component while
+		/// interactive only when an update target exists. The checked default follows target/version
+		/// mismatch and is rewritten solely when that state flips, so viewstate preserves the user's
+		/// manual choice across other postbacks.
+		/// </summary>
+		private void ApplyIncludeCheckbox(CheckBox includeCheckbox, bool detected, bool hasTarget, bool desiredCheck) {
+			if (includeCheckbox == null)
+				return;
+			includeCheckbox.Visible = detected;
+			includeCheckbox.Enabled = hasTarget;
+			var eligibilityKey = "AutoUpdateServers.LocalEligibility." + includeCheckbox.ID;
+			var previous = ViewState[eligibilityKey] as string;
+			var current = desiredCheck ? "1" : "0";
+			if (previous == null || previous != current) {
+				includeCheckbox.Checked = desiredCheck;
+				ViewState[eligibilityKey] = current;
 			}
 		}
 
