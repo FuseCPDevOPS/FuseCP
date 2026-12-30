@@ -201,6 +201,9 @@ try {
     }
 
     Set-Content -LiteralPath ([System.IO.Path]::Combine($WorkDir, 'applied-version.txt')) -Value $Version -Encoding UTF8
+    try {
+        Set-Content -LiteralPath ([System.IO.Path]::Combine($InstallDir, '.fusecp-agent.version')) -Value $Version -Encoding UTF8 -ErrorAction Stop
+    } catch { Write-Log 'Could not write the release version marker; version reporting will fall back to file versions.' }
     Write-Result 'applied' ('Server updated to version {0}.' -f $Version)
     Write-Log 'Update applied successfully.'
     exit 0
@@ -381,6 +384,7 @@ if [ "$active" -ne 1 ]; then
 fi
 
 echo "$VERSION" > "$WORK_DIR/applied-version.txt" 2>/dev/null || true
+echo "$VERSION" > "$INSTALL_DIR/.fusecp-agent.version" 2>/dev/null || true
 write_result "applied" "Server updated to version $VERSION."
 log "Update applied successfully."
 exit 0

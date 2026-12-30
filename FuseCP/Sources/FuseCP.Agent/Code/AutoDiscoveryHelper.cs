@@ -20,6 +20,7 @@ using FuseCP.Providers;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.OS;
 using FuseCP.Agent.Utils;
+using System.Linq;
 using System.Reflection;
 
 namespace FuseCP.Agent.Code
@@ -90,6 +91,21 @@ namespace FuseCP.Agent.Code
 
         public static string GetServerVersion()
         {
+            // The update helper stamps the exact release tag (pre-release suffixes included) after a
+            // successful apply; readers then fall back to assembly metadata, preferring the
+            // informational version because release builds stamp the full identity there.
+            var marked = ReleaseVersionMarker.Read(
+                ServerUpdateManager.GetInstallDirectory(), "agent");
+            if (!string.IsNullOrWhiteSpace(marked))
+                return marked.Trim();
+
+            var informational = Assembly.GetExecutingAssembly()
+                .GetCustomAttributes(typeof(AssemblyInformationalVersionAttribute), false)
+                .Cast<AssemblyInformationalVersionAttribute>()
+                .FirstOrDefault(a => !string.IsNullOrWhiteSpace(a.InformationalVersion))?.InformationalVersion;
+            if (!string.IsNullOrWhiteSpace(informational))
+                return informational.Trim();
+
             object[] attrs = Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(AssemblyFileVersionAttribute), true);
             return attrs.Length > 0 ? ((AssemblyFileVersionAttribute)attrs[0]).Version : typeof(AutoDiscoveryHelper).Assembly.GetName().Version.ToString(3);
 

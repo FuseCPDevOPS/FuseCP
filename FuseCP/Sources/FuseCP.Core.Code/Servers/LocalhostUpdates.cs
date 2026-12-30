@@ -169,6 +169,22 @@ namespace FuseCP.Core
 
 		internal static string GetFileVersion(string assemblyPath)
 		{
+			// Release builds stamp the exact release identity (including pre-release suffixes) into
+			// AssemblyInformationalVersion via the orchestrated build's FuseCPVersion property; the
+			// numeric FileVersion cannot carry those, so it is only a last-resort fallback.
+			try
+			{
+				var informational = System.Reflection.Assembly.LoadFrom(assemblyPath)
+					.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+					.Cast<System.Reflection.AssemblyInformationalVersionAttribute>()
+					.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a.InformationalVersion))?.InformationalVersion;
+				if (!string.IsNullOrWhiteSpace(informational))
+					return informational.Trim();
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// Fall through to the Win32 file-version resource below.
+			}
 			try
 			{
 				var version = FileVersionInfo.GetVersionInfo(assemblyPath).FileVersion;
@@ -286,7 +302,10 @@ namespace FuseCP.Core
 
 				status.Detected = true;
 				status.ResolvedInstallDirectory = GetInstallDirectory();
-				status.CurrentVersion = GetFileVersion(assemblyPath);
+				// The update helper stamps the exact release tag (pre-release suffixes included);
+				// assembly file versions cannot carry those, so they are only a fallback.
+				status.CurrentVersion = ReleaseVersionMarker.Read(status.ResolvedInstallDirectory, spec.Code)
+					?? GetFileVersion(assemblyPath);
 				status.InstallType = GetInstallType(spec, assemblyPath);
 
 				var violation = GetSourceTreeViolation(status.ResolvedInstallDirectory);
@@ -478,6 +497,7 @@ namespace FuseCP.Core
 				startInfo.ArgumentList.Add(GetHostingMode());
 				startInfo.ArgumentList.Add(Path.Join(GetInstallDirectory(), "bin", spec.AssemblyFileName));
 				startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
+				startInfo.ArgumentList.Add(spec.Code);
 
 				using var process = Process.Start(startInfo)
 					?? throw new InvalidOperationException("The update helper could not be started.");
@@ -497,7 +517,7 @@ namespace FuseCP.Core
 
 				var command = $"/bin/bash {QuoteForShell(scriptPath)} {QuoteForShell(installDirectory)} {QuoteForShell(applyTarget)} " +
 					$"{QuoteForShell(previousDirectory)} {QuoteForShell(workDirectory)} {QuoteForShell(logFile)} {QuoteForShell(resultFile)} " +
-					$"{QuoteForShell(version)} {QuoteForShell(spec.LinuxUnit)}";
+					$"{QuoteForShell(version)} {QuoteForShell(spec.LinuxUnit)} {QuoteForShell(spec.Code)}";
 
 				ProcessStartInfo startInfo;
 				if (OSInfo.IsSystemd && File.Exists("/usr/bin/systemd-run"))
@@ -520,6 +540,7 @@ namespace FuseCP.Core
 					startInfo.ArgumentList.Add(resultFile);
 					startInfo.ArgumentList.Add(version);
 					startInfo.ArgumentList.Add(spec.LinuxUnit);
+					startInfo.ArgumentList.Add(spec.Code);
 				}
 				else
 				{

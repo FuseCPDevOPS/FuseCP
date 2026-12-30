@@ -28,17 +28,37 @@ namespace FuseCP.Core
 			!string.IsNullOrEmpty(value) && (value[0] == 'v' || value[0] == 'V') ? value.Substring(1) : value ?? string.Empty;
 
 		/// <summary>
-		/// Compares a Server-reported assembly file version (e.g. "2.0.0.0") with a feed release
-		/// tag (e.g. "v2.0.0") on the first three numeric components. Returns false when either
-		/// side cannot be parsed so callers never skip on an unverified match.
+		/// Compares an installed component version with a feed release tag. When either side carries a
+		/// prerelease suffix (e.g. "2.0.0-beta.21"), exact release identity is required: the normalized
+		/// strings must be equal, because numeric-component comparison would treat every 2.0.0 prerelease
+		/// as interchangeable. Otherwise the first three numeric components are compared ("2.0.0.0"
+		/// matches "v2.0.0"). Returns false when either side cannot be parsed so callers never skip on
+		/// an unverified match.
 		/// </summary>
 		public static bool VersionsMatch(string installedVersion, string targetVersion)
 		{
-			if (!TryParseComparableVersion(installedVersion, out var installed) ||
-				!TryParseComparableVersion(targetVersion, out var target))
+			var installedText = Normalize(installedVersion);
+			var targetText = Normalize(targetVersion);
+			if (installedText == null || targetText == null)
 				return false;
-			return installed.Major == target.Major && installed.Minor == target.Minor && installed.Build == target.Build;
+
+			if (HasPreReleaseSuffix(installedText) || HasPreReleaseSuffix(targetText))
+				return string.Equals(installedText, targetText, StringComparison.OrdinalIgnoreCase);
+
+			return TryParseComparableVersion(installedText, out var installed) &&
+				TryParseComparableVersion(targetText, out var target) &&
+				installed.Major == target.Major && installed.Minor == target.Minor && installed.Build == target.Build;
 		}
+
+		private static string Normalize(string value)
+		{
+			if (string.IsNullOrWhiteSpace(value)) return null;
+			var text = StripVersionPrefix(value.Trim());
+			return text.Length == 0 ? null : text;
+		}
+
+		private static bool HasPreReleaseSuffix(string normalizedVersion) =>
+			Regex.IsMatch(normalizedVersion, @"^\d+(\.\d+){0,3}-\S");
 
 		private static bool TryParseComparableVersion(string value, out Version version)
 		{

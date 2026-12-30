@@ -32,7 +32,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Version,
     [Parameter(Mandatory = $true)][string]$HostingMode,
     [Parameter(Mandatory = $true)][string]$MainAssembly,
-    [Parameter(Mandatory = $true)][string]$ServerPid
+    [Parameter(Mandatory = $true)][string]$ServerPid,
+    [Parameter(Mandatory = $true)][string]$Component
 )
 
 $ErrorActionPreference = 'Stop'
@@ -190,6 +191,9 @@ try {
     }
 
     Set-Content -LiteralPath ([System.IO.Path]::Combine($WorkDir, 'applied-version.txt')) -Value $Version -Encoding UTF8
+    try {
+        Set-Content -LiteralPath ([System.IO.Path]::Combine($InstallDir, '.fusecp-' + $Component.ToLower() + '.version')) -Value $Version -Encoding UTF8 -ErrorAction Stop
+    } catch { Write-Log 'Could not write the release version marker; version reporting will fall back to file versions.' }
     Write-Result 'applied' ('Component updated to version {0}.' -f $Version)
     Write-Log 'Update applied successfully.'
     exit 0
@@ -224,7 +228,7 @@ catch {
 		private const string LinuxScript = """
 #!/bin/bash
 # Detached FuseCP localhost package helper. Invoked with:
-#   <script> INSTALL_DIR PACKAGE_FILE PREVIOUS_DIR WORK_DIR LOG_FILE RESULT_FILE VERSION UNIT_NAME
+#   <script> INSTALL_DIR PACKAGE_FILE PREVIOUS_DIR WORK_DIR LOG_FILE RESULT_FILE VERSION UNIT_NAME [COMPONENT]
 set -u
 
 INSTALL_DIR="$1"
@@ -235,6 +239,7 @@ LOG_FILE="$5"
 RESULT_FILE="$6"
 VERSION="$7"
 UNIT_NAME="$8"
+COMPONENT="${9:-}"
 
 log() {
     local line
@@ -301,6 +306,9 @@ if [ "$active" -ne 1 ]; then
 fi
 
 echo "$VERSION" > "$WORK_DIR/applied-version.txt" 2>/dev/null || true
+if [ -n "$COMPONENT" ]; then
+    echo "$VERSION" > "$INSTALL_DIR/.fusecp-$COMPONENT.version" 2>/dev/null || true
+fi
 write_result "applied" "Component updated to version $VERSION via the native package manager."
 log "Update applied successfully."
 exit 0

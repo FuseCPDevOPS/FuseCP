@@ -642,6 +642,17 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		public void VersionsMatchRequiresExactIdentityForPrereleases()
+		{
+			Assert.IsTrue(ServerUpdateFeed.VersionsMatch("2.0.0-beta.21", "v2.0.0-beta.21"));
+			Assert.IsTrue(ServerUpdateFeed.VersionsMatch("V2.0.0-BETA.21", "2.0.0-beta.21"));
+			Assert.IsFalse(ServerUpdateFeed.VersionsMatch("2.0.0-beta.21", "v2.0.0-beta.22"));
+			Assert.IsFalse(ServerUpdateFeed.VersionsMatch("2.0.0-beta.21", "v2.0.0"));
+			Assert.IsFalse(ServerUpdateFeed.VersionsMatch("2.0.0.0", "v2.0.0-beta.21"));
+			Assert.IsFalse(ServerUpdateFeed.VersionsMatch("2.0.0", "v2.0.1-beta.3"));
+		}
+
+		[TestMethod]
 		public void ValidateDownloadUrlRequiresHttpsWithoutUserInfo()
 		{
 			ServerUpdateFeed.ValidateDownloadUrl("https://github.test/repo/releases/download/v1/file.zip");
