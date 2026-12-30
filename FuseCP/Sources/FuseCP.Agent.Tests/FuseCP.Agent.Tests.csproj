@@ -57,6 +57,7 @@
         <Compile Include="..\FuseCP.Agent\Code\ServerUpdateTransfer.cs" Link="ServerUpdateTransfer.cs" />
         <Compile Include="..\FuseCP.Agent\Code\ServerUpdatePackageGuard.cs" Link="ServerUpdatePackageGuard.cs" />
         <Compile Include="..\FuseCP.Agent\Code\ServerUpdateHelperScripts.cs" Link="ServerUpdateHelperScripts.cs" />
+        <Compile Include="..\FuseCP.Agent\Code\ServerInstallDescriptor.cs" Link="ServerInstallDescriptor.cs" />
     </ItemGroup>
 
     <ItemGroup>

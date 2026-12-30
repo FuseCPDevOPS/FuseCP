@@ -96,6 +96,9 @@ namespace FuseCP.Agent.Code
 
 
         }
+
+        public static ServerInstallInfo GetServerInstallInfo() =>
+            ServerInstallDescriptor.Collect(GetServerVersion(), OsPackageProbe.ProbeOwnership);
         public static string OS => OSInfo.IsWindows ? "Windows" :
 			(OSInfo.IsMac ? "Mac" :
 			(OSInfo.IsLinux ? "Linux" : "Unix"));

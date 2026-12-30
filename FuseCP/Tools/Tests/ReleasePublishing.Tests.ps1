@@ -465,6 +465,12 @@ function git {
         Assert-True ($component.version -ceq 'v2.0.0-beta.1' -and $component.beta) 'Release identity was not preserved.'
         Assert-True ($component.platforms -in @('windows', 'unix')) 'Unverified platform was advertised.'
         Assert-True (!$component.Contains('updateFile') -and !$component.Contains('upgradeFilePath')) 'Differential update was advertised.'
+        # ConvertFrom-Json auto-dates ISO-8601 strings, so normalize back before matching.
+        $releasedText = $component.released
+        if ($releasedText -is [datetime]) {
+            $releasedText = $releasedText.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
+        }
+        Assert-True ($component.Contains('released') -and $releasedText -match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$') 'Every manifest component must carry an ISO-8601 UTC released timestamp.'
     }
     $embedded = @($manifest | Where-Object { $_.code -ceq 'portal-embedded' })
     $embeddedPlatforms = @($embedded.platforms | Sort-Object -Unique) -join ','

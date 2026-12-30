@@ -54,8 +54,8 @@ namespace FuseCP.Tests
 			new ServerUpdateFeed.ServerReleaseAsset { Name = name, BrowserDownloadUrl = url };
 
 		private static string ElementJson(string code = "agent", string version = "v1.2.3", string fullFile = "FuseCP-Agent.zip",
-			string updateFile = null, string hash = Hash, string platforms = "windows,unix") =>
-			$@"{{""application"":""FuseCP"",""name"":""Agent"",""code"":""{code}"",""version"":""{version}"",""platforms"":""{platforms}"",""fullFile"":""{fullFile}"",""updateFile"":""{updateFile ?? string.Empty}"",""fullSha256"":""{hash}"",""updateSha256"":""{(string.IsNullOrEmpty(updateFile) ? string.Empty : hash)}""}}";
+			string updateFile = null, string hash = Hash, string platforms = "windows,unix", string released = null) =>
+			$@"{{""application"":""FuseCP"",""name"":""Agent"",""code"":""{code}"",""version"":""{version}"",""platforms"":""{platforms}"",""fullFile"":""{fullFile}"",""updateFile"":""{updateFile ?? string.Empty}"",""fullSha256"":""{hash}"",""updateSha256"":""{(string.IsNullOrEmpty(updateFile) ? string.Empty : hash)}""{(released == null ? string.Empty : $",\"released\":\"{released}\"")}}}";
 
 		private static List<ServerUpdateVersionInfo> GitHubEntries(string version, string source = ServerUpdateFeed.GitHubSource) =>
 			new List<ServerUpdateVersionInfo>
@@ -64,7 +64,14 @@ namespace FuseCP.Tests
 			};
 
 		[TestInitialize]
-		public void ClearCache() => ServerUpdateFeed.InvalidateCache();
+		public void ClearCache()
+		{
+			ServerUpdateFeed.InvalidateCache();
+			var cacheDirectory = Path.Combine(Path.GetTempPath(), "fusecp-server-update-feed-cache-tests");
+			if (Directory.Exists(cacheDirectory))
+				Directory.Delete(cacheDirectory, recursive: true);
+			ServerUpdateFeed.FeedCacheDirectoryOverride = cacheDirectory;
+		}
 
 		#region Manifest parsing
 
@@ -196,6 +203,70 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		public void ParseCarriesPublishedDateWhenProvided()
+		{
+			var json = "[" + ElementJson() + "]";
+			var release = Manifest(assets: new[] { Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip") });
+			release.PublishedUtc = new DateTime(2026, 12, 29, 10, 30, 0, DateTimeKind.Utc);
+
+			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
+
+			Assert.HasCount(1, results);
+			Assert.AreEqual(release.PublishedUtc, results[0].ReleasedUtc);
+
+			// Sources without a publish date (e.g. the stable mirror) leave the field null.
+			var undated = Manifest(assets: new[] { Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip") });
+			Assert.IsNull(ServerUpdateFeed.ParseServerArtifacts(json, undated)[0].ReleasedUtc);
+		}
+
+		[TestMethod]
+		public void ParseFallsBackToElementReleasedDateWhenGitHubDateAbsent()
+		{
+			var json = "[" + ElementJson(released: "2026-12-29T10:30:00Z") + "]";
+			var release = Manifest(assets: new[] { Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip") });
+
+			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
+
+			Assert.HasCount(1, results);
+			Assert.AreEqual(new DateTime(2026, 12, 29, 10, 30, 0, DateTimeKind.Utc), results[0].ReleasedUtc);
+		}
+
+		[TestMethod]
+		public void ParseConvertsOffsetElementReleasedDateToUtc()
+		{
+			var json = "[" + ElementJson(released: "2026-12-29T12:00:00+02:00") + "]";
+			var release = Manifest(assets: new[] { Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip") });
+
+			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
+
+			Assert.AreEqual(new DateTime(2026, 12, 29, 10, 0, 0, DateTimeKind.Utc), results[0].ReleasedUtc);
+		}
+
+		[TestMethod]
+		public void ParsePrefersGitHubPublishedDateOverElementReleasedDate()
+		{
+			var json = "[" + ElementJson(released: "2020-01-01T00:00:00Z") + "]";
+			var release = Manifest(assets: new[] { Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip") });
+			release.PublishedUtc = new DateTime(2026, 12, 29, 10, 30, 0, DateTimeKind.Utc);
+
+			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
+
+			Assert.AreEqual(release.PublishedUtc, results[0].ReleasedUtc);
+		}
+
+		[TestMethod]
+		public void ParseIgnoresMalformedElementReleasedDate()
+		{
+			var json = "[" + ElementJson(released: "not-a-date") + "]";
+			var release = Manifest(assets: new[] { Asset("FuseCP-Agent.zip", "https://example.invalid/full.zip") });
+
+			var results = ServerUpdateFeed.ParseServerArtifacts(json, release);
+
+			Assert.HasCount(1, results);
+			Assert.IsNull(results[0].ReleasedUtc);
+		}
+
+		[TestMethod]
 		public void ParseTagsComponentsAndRejectsUnknownCodes()
 		{
 			var json = "[{\"application\":\"FuseCP\",\"code\":\"agent\",\"version\":\"v2.0.0\",\"platforms\":\"windows\",\"fullFile\":\"FuseCP-Agent-Windows-x64.7z\",\"fullSha256\":\"" + Hash + "\"}," +
@@ -310,34 +381,119 @@ namespace FuseCP.Tests
 		#region Prerelease opt-in
 
 		[TestMethod]
-		public async Task CacheDoesNotCollideAcrossPrereleaseFlags()
+		public async Task SharedSupersetCacheServesFilteredViewsPerFlag()
 		{
-			var stableEntries = GitHubEntries("v1.0.0");
 			var mixedEntries = new List<ServerUpdateVersionInfo>(GitHubEntries("v1.0.0"))
 			{
 				new ServerUpdateVersionInfo { Version = "v2.0.0-beta.1", Source = ServerUpdateFeed.GitHubSource,
 					FileName = "FuseCP-Agent.zip", DownloadUrl = "https://example.invalid/x.zip", Sha256 = Hash, IsPreRelease = true }
 			};
 
-			var stableFeed = new TestFeed("https://github.test/repo", null)
-			{
-				GitHub = () => Task.FromResult(stableEntries)
-			};
+			// One crawl populates the shared superset cache for these source URLs...
 			var prereleaseFeed = new TestFeed("https://github.test/repo", null, includePrereleases: true)
 			{
 				GitHub = () => Task.FromResult(mixedEntries)
 			};
 
-			var stableVersions = await stableFeed.GetAvailableVersionsAsync(false);
-			Assert.HasCount(1, stableVersions);
-
-			// Same URLs: the cached stable list must not be served to the prerelease-enabled feed.
 			var prereleaseVersions = await prereleaseFeed.GetAvailableVersionsAsync(false);
 			Assert.HasCount(2, prereleaseVersions);
 			Assert.AreEqual("v2.0.0-beta.1", prereleaseVersions[0].Version);
 
-			var cachedStableAgain = await stableFeed.GetAvailableVersionsAsync(false);
-			Assert.HasCount(1, cachedStableAgain);
+			// ...and a stable-only instance on the same URLs serves the filtered subset from the
+			// warm cache without triggering a second enumeration.
+			var stableFeed = new TestFeed("https://github.test/repo", null)
+			{
+				GitHub = () => throw new InvalidOperationException("the shared superset cache must be reused")
+			};
+
+			var stableVersions = await stableFeed.GetAvailableVersionsAsync(false);
+			Assert.HasCount(1, stableVersions);
+			Assert.AreEqual("v1.0.0", stableVersions[0].Version);
+			Assert.AreEqual(0, stableFeed.GitHubCalls);
+
+			var cachedMixedAgain = await prereleaseFeed.GetAvailableVersionsAsync(false);
+			Assert.HasCount(2, cachedMixedAgain);
+			Assert.AreEqual(1, prereleaseFeed.GitHubCalls);
+		}
+
+		[TestMethod]
+		public async Task PersistedSupersetSurvivesMemoryCacheLossWithoutRecrawl()
+		{
+			var seedFeed = new TestFeed("https://github.test/repo", null, includePrereleases: true)
+			{
+				GitHub = () => Task.FromResult(GitHubEntries("v1.0.0"))
+			};
+			await seedFeed.GetAvailableVersionsAsync(true);   // warm memory and disk
+
+			ServerUpdateFeed.InvalidateCache();               // simulate a worker recycle
+
+			var stableFeed = new TestFeed("https://github.test/repo", null)
+			{
+				GitHub = () => throw new InvalidOperationException("the persisted cache must be reused")
+			};
+
+			var versions = await stableFeed.GetAvailableVersionsAsync(false);
+
+			Assert.HasCount(1, versions);
+			Assert.AreEqual("v1.0.0", versions[0].Version);
+			Assert.AreEqual(0, stableFeed.GitHubCalls);
+		}
+
+		[TestMethod]
+		public async Task StalePersistedSupersetIsServedInstantlyInsteadOfBlockingOnACrawl()
+		{
+			var seedFeed = new TestFeed("https://github.test/repo", null, includePrereleases: true)
+			{
+				GitHub = () => Task.FromResult(GitHubEntries("v1.0.0"))
+			};
+			await seedFeed.GetAvailableVersionsAsync(true);
+
+			// Simulate a worker recycle plus an aged persisted entry.
+			ServerUpdateFeed.InvalidateCache();
+			var path = ServerUpdateFeed.GetDiskCacheFilePath("https://github.test/repo|");
+			var payload = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
+			payload["CachedUtc"] = DateTime.UtcNow.AddMinutes(-30).ToString("O");
+			File.WriteAllText(path, payload.ToString());
+
+			var servingFeed = new TestFeed("https://github.test/repo", null)
+			{
+				// The stale-while-revalidate background refresh may run against this failing
+				// source; its failure is logged and must never surface to the caller or evict
+				// the cached data.
+				GitHub = () => throw new HttpRequestException("feed unreachable")
+			};
+
+			var versions = await servingFeed.GetAvailableVersionsAsync(false);
+
+			Assert.HasCount(1, versions);
+			Assert.AreEqual("v1.0.0", versions[0].Version);
+		}
+
+		[TestMethod]
+		public async Task ForcedRefreshReplacesCachedSupersetAndPersistsIt()
+		{
+			var feed = new TestFeed("https://github.test/repo", null, includePrereleases: true)
+			{
+				GitHub = () => Task.FromResult(GitHubEntries("v1.0.0"))
+			};
+			await feed.GetAvailableVersionsAsync(false);
+
+			feed.GitHub = () => Task.FromResult(GitHubEntries("v2.0.0"));
+			var refreshed = await feed.GetAvailableVersionsAsync(true);
+
+			Assert.HasCount(1, refreshed);
+			Assert.AreEqual("v2.0.0", refreshed[0].Version);
+
+			ServerUpdateFeed.InvalidateCache();
+			var cachedReader = new TestFeed("https://github.test/repo", null, includePrereleases: true)
+			{
+				GitHub = () => throw new InvalidOperationException("the refreshed cache must be reused")
+			};
+			var fromCache = await cachedReader.GetAvailableVersionsAsync(false);
+
+			Assert.HasCount(1, fromCache);
+			Assert.AreEqual("v2.0.0", fromCache[0].Version);
+			Assert.AreEqual(0, cachedReader.GitHubCalls);
 		}
 
 		#endregion

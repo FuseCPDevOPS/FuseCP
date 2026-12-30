@@ -46,6 +46,12 @@ namespace FuseCP.Agent
             return AutoDiscoveryHelper.GetServerVersion();
         }
 
+        [WebMethod]
+        public ServerInstallInfo GetServerInstallInfo()
+        {
+            return AutoDiscoveryHelper.GetServerInstallInfo();
+        }
+
 
         [WebMethod]
 		public OSPlatformInfo GetOSPlatform()

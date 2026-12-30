@@ -14,6 +14,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using FuseCP.Providers.Common;
 using FuseCP.Providers.OS;
 using FuseCP.Web.Services;
 using Newtonsoft.Json;
@@ -46,7 +47,7 @@ namespace FuseCP.Core
 
 		internal static readonly ComponentSpec[] Components =
 		{
-			new ComponentSpec { Code = CoreComponent, DisplayName = "Enterprise Server (Core)", AssemblyFileName = "FuseCP.Core.dll", LinuxUnit = "fusecp-core", LinuxPackageStem = "fusecp-core_" },
+			new ComponentSpec { Code = CoreComponent, DisplayName = "Core", AssemblyFileName = "FuseCP.Core.dll", LinuxUnit = "fusecp-core", LinuxPackageStem = "fusecp-core_" },
 			new ComponentSpec { Code = PortalComponent, DisplayName = "Portal", AssemblyFileName = "FuseCP.WebPortal.dll", LinuxUnit = "fusecp-portal", LinuxPackageStem = "fusecp-portal_" }
 		};
 
@@ -182,6 +183,25 @@ namespace FuseCP.Core
 		internal static bool IsDebianFamily() =>
 			OSInfo.IsLinux && (File.Exists("/etc/debian_version") || File.Exists("/usr/bin/dpkg"));
 
+		/// <summary>
+		/// Resolves the install-system token for display: "windows" on Windows hosts, the owning
+		/// package type ("deb"/"rpm") when the component files are OS-package managed on Linux,
+		/// and empty otherwise.
+		/// </summary>
+		internal static string GetInstallType(ComponentSpec spec, string assemblyPath)
+		{
+			if (OSInfo.IsWindows)
+				return "windows";
+			if (!OSInfo.IsLinux)
+				return string.Empty;
+
+			var candidates = new List<string>();
+			if (!string.IsNullOrWhiteSpace(assemblyPath))
+				candidates.Add(assemblyPath);
+			candidates.Add("/usr/lib/systemd/system/" + spec.LinuxUnit + ".service");
+			return OsPackageProbe.GetPackageType(candidates);
+		}
+
 		#endregion
 
 		#region Artifact selection
@@ -267,6 +287,7 @@ namespace FuseCP.Core
 				status.Detected = true;
 				status.ResolvedInstallDirectory = GetInstallDirectory();
 				status.CurrentVersion = GetFileVersion(assemblyPath);
+				status.InstallType = GetInstallType(spec, assemblyPath);
 
 				var violation = GetSourceTreeViolation(status.ResolvedInstallDirectory);
 				if (violation != null)

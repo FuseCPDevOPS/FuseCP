@@ -40,6 +40,7 @@ namespace FuseCP.Core
         public const string ACCESS_IP_SETTINGS = "AccessIpsSettings";
 		public const string AUTHENTICATION_SETTINGS = "AuthenticationSettings";
 		public const string DEBUG_SETTINGS = "DebugSettings";
+		public const string AUTO_UPDATE_SETTINGS = "AutoUpdateSettings";
 
 		//Keys
 		public const string TWILIO_ACTIVE_KEY = "TwilioActive";
@@ -66,6 +67,10 @@ namespace FuseCP.Core
         // Constants for Reporting Transforms
         public const string BANDWIDTH_TRANSFORM = "BandwidthXLST";
         public const string DISKSPACE_TRANSFORM = "DiskspaceXLST";
+
+        // Constants for the Auto Update Servers module preferences
+        public const string AUTO_UPDATE_INCLUDE_PRERELEASES_KEY = "IncludePrereleases";
+        public const string AUTO_UPDATE_SELECTED_TARGET_VERSION_KEY = "SelectedTargetVersion";
 
 		// Always use EntityFramework
 		public const string ALWAYS_USE_ENTITYFRAMEWORK = "AlwaysUseEntityFramework";

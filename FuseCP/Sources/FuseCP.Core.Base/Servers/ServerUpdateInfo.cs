@@ -39,6 +39,8 @@ namespace FuseCP.Core
 		public bool IsUpdateArtifact { get; set; }
 		/// <summary>True when the release tag is a prerelease (e.g. "v2.0.0-beta.1").</summary>
 		public bool IsPreRelease { get; set; }
+		/// <summary>Publish date of the release as reported by the feed source; null when the source provides no date (e.g. the stable mirror).</summary>
+		public DateTime? ReleasedUtc { get; set; }
 		/// <summary>Release component code this artifact updates: "agent", "core", or "portal". Defaults to "agent" for backward compatibility.</summary>
 		public string Component { get; set; } = "agent";
 	}
@@ -57,6 +59,8 @@ namespace FuseCP.Core
 		public string CurrentVersion { get; set; }
 		/// <summary>"iis", "service", "systemd", or "" when unknown.</summary>
 		public string HostingMode { get; set; }
+		/// <summary>Install system token: "windows", "deb", "rpm", or empty when unknown/not detected.</summary>
+		public string InstallType { get; set; }
 		public string ResolvedInstallDirectory { get; set; }
 		/// <summary>Highest feed version newer than the installed one that this host can apply.</summary>
 		public string TargetVersion { get; set; }

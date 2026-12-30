@@ -73,6 +73,31 @@ public class StableMirrorReleasesTests
 	}
 
 	[TestMethod]
+	public async Task SurfacesOptionalReleasedDateFromManifest()
+	{
+		var dated = new Handler();
+		dated.Responses["/releases/v2.0.0/release.json"] =
+			"[" + Entry().Replace("}", ",\"released\":\"2026-12-29T10:30:00Z\"}") + "]";
+		using (var client = new HttpClient(dated))
+		{
+			var components = await new StableMirrorReleases(BaseUri, client).GetComponentsAsync("v2.0.0");
+
+			Assert.HasCount(1, components);
+			Assert.AreEqual(new DateTime(2026, 12, 29, 10, 30, 0, DateTimeKind.Utc), components[0].ReleasedUtc);
+		}
+
+		var undated = new Handler();
+		undated.Responses["/releases/v2.0.0/release.json"] = "[" + Entry() + "]";
+		using (var client = new HttpClient(undated))
+		{
+			var components = await new StableMirrorReleases(BaseUri, client).GetComponentsAsync("v2.0.0");
+
+			Assert.HasCount(1, components);
+			Assert.IsNull(components[0].ReleasedUtc);
+		}
+	}
+
+	[TestMethod]
 	[DataRow("v2.0.0-beta.1")]
 	[DataRow("../v2.0.0")]
 	[DataRow("2.0.0")]

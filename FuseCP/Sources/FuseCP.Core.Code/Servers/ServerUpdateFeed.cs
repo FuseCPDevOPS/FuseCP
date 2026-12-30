@@ -20,6 +20,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -71,14 +73,28 @@ namespace FuseCP.Core
 		}
 
 		private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
-		private const int ManifestConcurrency = 4;
+		private const int ManifestConcurrency = 8;
 		private static readonly Regex Sha256Regex = new Regex(@"\A[0-9a-fA-F]{64}\z", RegexOptions.Compiled);
 		private static readonly Regex FilenameRegex = new Regex(@"\A[A-Za-z0-9._-]+\z", RegexOptions.Compiled);
 
 		private static readonly ConcurrentDictionary<string, CacheEntry> Cache =
 			new ConcurrentDictionary<string, CacheEntry>(StringComparer.Ordinal);
 
+		/// <summary>One in-flight composition per cache key so concurrent cold requests share a single crawl.</summary>
+		private static readonly ConcurrentDictionary<string, Lazy<Task<List<ServerUpdateVersionInfo>>>> InFlightCompositions =
+			new ConcurrentDictionary<string, Lazy<Task<List<ServerUpdateVersionInfo>>>>(StringComparer.Ordinal);
+
+		/// <summary>Test seam overriding the persisted feed-cache directory; null uses the production resolution.</summary>
+		internal static string FeedCacheDirectoryOverride { get; set; }
+
 		private sealed class CacheEntry
+		{
+			public DateTime CachedUtc { get; set; }
+			public List<ServerUpdateVersionInfo> Versions { get; set; }
+		}
+
+		/// <summary>Persisted shape of a cached superset (Newtonsoft round-trips it verbatim).</summary>
+		private sealed class DiskCachePayload
 		{
 			public DateTime CachedUtc { get; set; }
 			public List<ServerUpdateVersionInfo> Versions { get; set; }
@@ -119,16 +135,193 @@ namespace FuseCP.Core
 		}
 
 		/// <summary>All parsed artifacts including the local Core and Portal components (and their Linux package variants).</summary>
+		/// <remarks>
+		/// The cache always stores the full stable+prerelease superset keyed by the configured
+		/// source URLs only, so toggling the prerelease preference reuses one warm crawl instead
+		/// of triggering another multi-minute enumeration. Supersets persist to disk under the
+		/// host state directory (see <see cref="GetFeedCacheDirectory"/>) and survive worker
+		/// recycles; any cached entry is served immediately regardless of age, entries past
+		/// <see cref="CacheTtl"/> are refreshed in the background, and concurrent cold requests
+		/// share a single in-flight composition. Per-instance <see cref="IncludePrereleases"/>
+		/// filtering is applied when results are returned.
+		/// </remarks>
 		public async Task<List<ServerUpdateVersionInfo>> GetAllComponentVersionsAsync(bool refresh)
 		{
-			string cacheKey = (GitHubUrl ?? string.Empty) + "|" + (MirrorUrl ?? string.Empty) + "|" + IncludePrereleases;
-			if (!refresh && Cache.TryGetValue(cacheKey, out var cached) &&
-				(DateTime.UtcNow - cached.CachedUtc) <= CacheTtl)
-				return new List<ServerUpdateVersionInfo>(cached.Versions);
+			string cacheKey = (GitHubUrl ?? string.Empty) + "|" + (MirrorUrl ?? string.Empty);
 
+			if (!refresh && TryGetServeableCache(cacheKey, out var servedVersions))
+				return FilterPrereleases(servedVersions);
+
+			var versions = await ComposeSingleFlightAsync(cacheKey);
+			return FilterPrereleases(versions);
+		}
+
+		/// <summary>
+		/// Serves the newest cached superset (memory first, then the disk-persisted copy) regardless of
+		/// age so page loads never block on a crawl. Entries older than <see cref="CacheTtl"/> trigger a
+		/// single-flight background refresh that replaces the cache when it completes
+		/// (stale-while-revalidate). Returns false when nothing usable is cached and the caller must
+		/// compose synchronously.
+		/// </summary>
+		private bool TryGetServeableCache(string cacheKey, out List<ServerUpdateVersionInfo> versions)
+		{
+			versions = null;
+			DateTime cachedUtc;
+			if (Cache.TryGetValue(cacheKey, out var entry))
+			{
+				cachedUtc = entry.CachedUtc;
+				versions = entry.Versions;
+			}
+			else if (TryReadDiskCache(cacheKey, out cachedUtc, out var persistedVersions))
+			{
+				// Promote the persisted superset into this process's memory cache.
+				Cache[cacheKey] = new CacheEntry { CachedUtc = cachedUtc, Versions = persistedVersions };
+				versions = persistedVersions;
+			}
+			else
+				return false;
+
+			if ((DateTime.UtcNow - cachedUtc) > CacheTtl)
+				ScheduleBackgroundRefresh(cacheKey);
+			return true;
+		}
+
+		private async Task<List<ServerUpdateVersionInfo>> ComposeSingleFlightAsync(string cacheKey)
+		{
+			var composition = InFlightCompositions.GetOrAdd(cacheKey, key => new Lazy<Task<List<ServerUpdateVersionInfo>>>(
+				() => ComposeAndPersistAsync(key), LazyThreadSafetyMode.ExecutionAndPublication));
+			try
+			{
+				return await composition.Value;
+			}
+			catch
+			{
+				// Never pin a failed composition; the next request retries the crawl.
+				InFlightCompositions.TryRemove(new KeyValuePair<string, Lazy<Task<List<ServerUpdateVersionInfo>>>>(cacheKey, composition));
+				throw;
+			}
+			finally
+			{
+				if (composition.IsValueCreated)
+					InFlightCompositions.TryRemove(new KeyValuePair<string, Lazy<Task<List<ServerUpdateVersionInfo>>>>(cacheKey, composition));
+			}
+		}
+
+		/// <summary>Kicks off a detached re-crawl for a stale entry; failures are logged, never surfaced to callers.</summary>
+		private void ScheduleBackgroundRefresh(string cacheKey)
+		{
+			try
+			{
+				var composition = InFlightCompositions.GetOrAdd(cacheKey, key => new Lazy<Task<List<ServerUpdateVersionInfo>>>(
+					() => ComposeAndPersistAsync(key), LazyThreadSafetyMode.ExecutionAndPublication));
+				_ = Task.Run(async () =>
+				{
+					try
+					{
+						await composition.Value;
+					}
+					catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+					{
+						Trace.TraceWarning($"Server update feed: background refresh failed: {ex.Message}");
+					}
+					finally
+					{
+						InFlightCompositions.TryRemove(new KeyValuePair<string, Lazy<Task<List<ServerUpdateVersionInfo>>>>(cacheKey, composition));
+					}
+				});
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				Trace.TraceWarning($"Server update feed: could not schedule background refresh: {ex.Message}");
+			}
+		}
+
+		private async Task<List<ServerUpdateVersionInfo>> ComposeAndPersistAsync(string cacheKey)
+		{
 			var versions = await ComposeVersionsAsync();
 			Cache[cacheKey] = new CacheEntry { CachedUtc = DateTime.UtcNow, Versions = versions };
-			return new List<ServerUpdateVersionInfo>(versions);
+			WriteDiskCache(cacheKey, versions);
+			return versions;
+		}
+
+		private List<ServerUpdateVersionInfo> FilterPrereleases(List<ServerUpdateVersionInfo> versions) =>
+			IncludePrereleases
+				? new List<ServerUpdateVersionInfo>(versions)
+				: versions.Where(v => !v.IsPreRelease).ToList();
+
+		/// <summary>
+		/// Host state directory for persisted feed caches, mirroring the localhost update staging
+		/// conventions: an environment override, then ProgramData on Windows, /var/lib/fusecp on
+		/// Linux, and a dot-directory beside the application base as the last resort.
+		/// </summary>
+		internal static string GetFeedCacheDirectory()
+		{
+			if (!string.IsNullOrWhiteSpace(FeedCacheDirectoryOverride))
+				return FeedCacheDirectoryOverride;
+
+			var overrideRoot = Environment.GetEnvironmentVariable("FUSECP_SERVER_UPDATE_FEED_CACHE");
+			if (!string.IsNullOrWhiteSpace(overrideRoot))
+				return Path.GetFullPath(overrideRoot.Trim());
+
+			if (System.OperatingSystem.IsWindows())
+			{
+				var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+				if (!string.IsNullOrEmpty(programData))
+					return Path.Join(programData, "FuseCP", "ServerUpdateFeedCache");
+			}
+			else if (System.OperatingSystem.IsLinux())
+				return "/var/lib/fusecp/server-update-feed-cache";
+
+			return Path.Join(AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), ".fusecp-server-update-feed-cache");
+		}
+
+		internal static string GetDiskCacheFilePath(string cacheKey)
+		{
+			var hash = SHA256.HashData(Encoding.UTF8.GetBytes(cacheKey));
+			return Path.Combine(GetFeedCacheDirectory(), Convert.ToHexString(hash, 0, 12) + ".json");
+		}
+
+		private static bool TryReadDiskCache(string cacheKey, out DateTime cachedUtc, out List<ServerUpdateVersionInfo> versions)
+		{
+			cachedUtc = default;
+			versions = null;
+			try
+			{
+				var path = GetDiskCacheFilePath(cacheKey);
+				if (!File.Exists(path))
+					return false;
+
+				var payload = JsonConvert.DeserializeObject<DiskCachePayload>(File.ReadAllText(path));
+				// Age is not rejected here: stale-while-revalidate serves old supersets instantly
+				// and refreshes them in the background (see TryGetServeableCache).
+				if (payload?.Versions == null)
+					return false;
+
+				cachedUtc = payload.CachedUtc;
+				versions = payload.Versions;
+				return true;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// A corrupt or unreadable cache file degrades to a fresh crawl, never to a failure.
+				Trace.TraceWarning($"Server update feed: ignoring unreadable persisted cache '{cacheKey}': {ex.Message}");
+				return false;
+			}
+		}
+
+		private static void WriteDiskCache(string cacheKey, List<ServerUpdateVersionInfo> versions)
+		{
+			try
+			{
+				Directory.CreateDirectory(GetFeedCacheDirectory());
+				var payload = new DiskCachePayload { CachedUtc = DateTime.UtcNow, Versions = versions };
+				File.WriteAllText(GetDiskCacheFilePath(cacheKey), JsonConvert.SerializeObject(payload, Formatting.Indented));
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// Persistence is best-effort; the in-memory cache still serves this process.
+				Trace.TraceWarning($"Server update feed: persisting the version cache failed: {ex.Message}");
+			}
 		}
 
 		private async Task<List<ServerUpdateVersionInfo>> ComposeVersionsAsync()
@@ -212,8 +405,15 @@ namespace FuseCP.Core
 
 		internal virtual async Task<List<ServerUpdateVersionInfo>> EnumerateGitHubCoreAsync()
 		{
-			using var gitHub = new GitHubReleases(GitHubUrl, () => Releases.CreateHttpHandler(null, true), IncludePrereleases);
+			// Enumeration always covers the full release set; GetAllComponentVersionsAsync applies
+			// the per-instance prerelease filter when returning cached or fresh results.
+			using var gitHub = new GitHubReleases(GitHubUrl, () => Releases.CreateHttpHandler(null, true), includePrereleases: true);
 			var releases = await gitHub.GetAllAsync();
+
+			// One pooled client serves every manifest download so TLS connections are reused
+			// across the crawl instead of rebuilt per release.
+			using var manifestClient = new HttpClient(Releases.CreateHttpHandler(null, true));
+			manifestClient.DefaultRequestHeaders.UserAgent.ParseAdd("FuseCPInstaller");
 
 			using var throttle = new SemaphoreSlim(ManifestConcurrency);
 			var tasks = releases.Select(async release =>
@@ -221,7 +421,7 @@ namespace FuseCP.Core
 				await throttle.WaitAsync();
 				try
 				{
-					return await ExtractServerArtifactsAsync(release);
+					return await ExtractServerArtifactsAsync(release, manifestClient);
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 				{
@@ -267,7 +467,10 @@ namespace FuseCP.Core
 					FileName = Path.GetFileName(file.Replace('\\', '/')),
 					DownloadUrl = downloadUri.AbsoluteUri,
 					Sha256 = sha256,
-					IsUpdateArtifact = useUpdate
+					IsUpdateArtifact = useUpdate,
+					// The mirror serves no GitHub metadata; the manifest "released" field is the
+					// only date source for fallback-fed versions.
+					ReleasedUtc = component.ReleasedUtc
 				});
 				return result;
 			}
@@ -301,6 +504,8 @@ namespace FuseCP.Core
 			public string TagName { get; set; }
 			public bool Prerelease { get; set; }
 			public bool Draft { get; set; }
+			/// <summary>Publish date of the release, or null when the source provides none.</summary>
+			public DateTime? PublishedUtc { get; set; }
 			public List<ServerReleaseAsset> Assets { get; set; } = new List<ServerReleaseAsset>();
 		}
 
@@ -310,7 +515,7 @@ namespace FuseCP.Core
 			public string BrowserDownloadUrl { get; set; }
 		}
 
-		private async Task<List<ServerUpdateVersionInfo>> ExtractServerArtifactsAsync(Octokit.Release release)
+		private async Task<List<ServerUpdateVersionInfo>> ExtractServerArtifactsAsync(Octokit.Release release, HttpClient manifestClient)
 		{
 			if (release == null || release.Draft)
 				return new List<ServerUpdateVersionInfo>();
@@ -320,25 +525,23 @@ namespace FuseCP.Core
 			if (manifestAsset == null)
 				throw new InvalidDataException($"Release {release.TagName} has no release.json asset.");
 
-			string json;
-			using (var httpClient = new HttpClient(Releases.CreateHttpHandler(null, true)))
-			{
-				httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("FuseCPInstaller");
-				json = await httpClient.GetStringAsync(manifestAsset.BrowserDownloadUrl);
-			}
+			string json = await manifestClient.GetStringAsync(manifestAsset.BrowserDownloadUrl);
 
 			var manifest = new ServerReleaseManifest
 			{
 				TagName = release.TagName,
 				Prerelease = release.Prerelease || IsPrereleaseTag(release.TagName),
 				Draft = release.Draft,
+				PublishedUtc = release.PublishedAt?.UtcDateTime,
 				Assets = release.Assets?.Select(asset => new ServerReleaseAsset
 				{
 					Name = asset.Name,
 					BrowserDownloadUrl = asset.BrowserDownloadUrl
 				}).ToList() ?? new List<ServerReleaseAsset>()
 			};
-			return ParseServerArtifacts(json, manifest, IncludePrereleases);
+			// Parse the superset: prerelease artifacts are marked via IsPreRelease and filtered
+			// per instance in GetAllComponentVersionsAsync, never dropped during enumeration.
+			return ParseServerArtifacts(json, manifest, includePrereleases: true);
 		}
 
 		internal static List<ServerUpdateVersionInfo> ParseServerArtifacts(string json, ServerReleaseManifest release) =>
@@ -387,6 +590,9 @@ namespace FuseCP.Core
 					Sha256 = sha256,
 					IsUpdateArtifact = useUpdate,
 					IsPreRelease = release.Prerelease,
+					// GitHub publish metadata stays authoritative; the manifest "released" field
+					// covers sources (or records) without it.
+					ReleasedUtc = release.PublishedUtc ?? ElementInfo.ParseReleasedUtc(element.released),
 					Component = component
 				});
 			}
@@ -397,7 +603,7 @@ namespace FuseCP.Core
 			NuGetVersion.TryParse(StripVersionPrefix(tag), out var version) && version.IsPrerelease;
 
 		private static string StripVersionPrefix(string tag) =>
-			!string.IsNullOrEmpty(tag) && (tag[0] == 'v' || tag[0] == 'V') ? tag.Substring(1) : tag ?? string.Empty;
+			ServerVersionCompare.StripVersionPrefix(tag);
 
 		private static bool SupportsAnyServerPlatform(string platforms)
 		{
@@ -426,22 +632,8 @@ namespace FuseCP.Core
 		/// tag (e.g. "v2.0.0") on the first three numeric components. Returns false when either
 		/// side cannot be parsed so the orchestrator never skips on an unverified match.
 		/// </summary>
-		public static bool VersionsMatch(string installedVersion, string targetVersion)
-		{
-			if (!TryParseComparableVersion(installedVersion, out var installed) ||
-				!TryParseComparableVersion(targetVersion, out var target))
-				return false;
-			return installed.Major == target.Major && installed.Minor == target.Minor && installed.Build == target.Build;
-		}
-
-		private static bool TryParseComparableVersion(string value, out Version version)
-		{
-			version = null;
-			if (string.IsNullOrWhiteSpace(value)) return false;
-			var text = StripVersionPrefix(value.Trim());
-			var match = Regex.Match(text, @"^[0-9]+(\.[0-9]+){0,2}");
-			return match.Success && Version.TryParse(match.Value, out version);
-		}
+		public static bool VersionsMatch(string installedVersion, string targetVersion) =>
+			ServerVersionCompare.VersionsMatch(installedVersion, targetVersion);
 
 		private static List<ServerUpdateVersionInfo> SortByDescendingVersion(List<ServerUpdateVersionInfo> versions)
 		{

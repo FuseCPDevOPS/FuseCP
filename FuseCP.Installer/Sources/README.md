@@ -813,7 +813,12 @@ installer checks the complete download before extracting it; missing or
 incorrect checksums cause the download to fail. Release publishing generates
 these fields. Manifest entries are identified by their `code` and release
 version; newly published manifests omit the unused numeric `id` field. Older
-manifests containing an `id` remain readable. Automatic installer self-update is
+manifests containing an `id` remain readable. Newly published manifests also
+stamp every component with an optional ISO-8601 UTC `released` timestamp set to
+the manifest generation time; the panel's Auto Update feed uses it to show
+release dates when GitHub release metadata is unavailable (for example, when it
+falls back to the stable mirror). Manifests without the field remain readable.
+Automatic installer self-update is
 disabled until it can retain release identity and verify its downloads; install
 a newly downloaded installer manually instead. Existing legacy component
 versions must be present in the selected source to run their setup or uninstall

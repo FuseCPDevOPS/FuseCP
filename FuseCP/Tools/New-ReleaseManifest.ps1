@@ -111,6 +111,16 @@ if (![string]::IsNullOrWhiteSpace($LinuxManifestPath)) {
     $components += $linuxComponents
 }
 
+# Stamp every component with the manifest generation time (ISO-8601 UTC) so mirror-delivered
+# releases still expose a publish date; GitHub release metadata remains authoritative when the
+# feed can reach it. Components that already carry a date (e.g. from linux-release.json) keep it.
+$releasedUtc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
+foreach ($component in $components) {
+    if ([string]::IsNullOrWhiteSpace([string]$component['released'])) {
+        $component['released'] = $releasedUtc
+    }
+}
+
 $componentPlatforms = @{}
 $componentFiles = @{}
 foreach ($component in $components) {

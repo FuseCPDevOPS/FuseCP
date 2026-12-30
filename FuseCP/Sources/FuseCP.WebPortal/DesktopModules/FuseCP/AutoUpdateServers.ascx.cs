@@ -14,26 +14,67 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Web.UI.WebControls;
 using FuseCP.Core;
+using FuseCP.Providers.Common;
+using FCP = FuseCP.Core;
 
 namespace FuseCP.Portal {
 	public partial class AutoUpdateServers : FuseCPModuleBase {
 		private const string ViewStateSelectedServers = "AutoUpdateServers.SelectedServers";
 		private const string ViewStateServerRows = "AutoUpdateServers.ServerRows";
+		private const string ViewStateLocalHostStatuses = "AutoUpdateServers.LocalHostStatuses";
+
+		private const string InstallTypeWindows = "windows";
+		private const string InstallTypeDeb = "deb";
+		private const string InstallTypeRpm = "rpm";
 
 		[Serializable]
 		private class ServerRow {
 			public int ServerId { get; set; }
 			public string ServerName { get; set; }
+			/// <summary>Display version: the probed version or the localized "unknown" placeholder.</summary>
 			public string CurrentVersion { get; set; }
+			/// <summary>Raw probed version (null when unreachable); used for target comparisons.</summary>
+			public string DetectedVersion { get; set; }
+			/// <summary>Raw package-type token: "deb", "rpm", or empty.</summary>
+			public string InstallType { get; set; }
+			public string InstallTypeLabel { get; set; }
+			public bool CanUpdate { get; set; }
+			public bool ShowPackageManagedNote { get; set; }
+			public string PackageManagedNote { get; set; }
+			/// <summary>True while the background probe is still within its display grace window.</summary>
+			public bool IsChecking { get; set; }
+			/// <summary>True when the card shows a settled (resolved or unavailable) result.</summary>
+			public bool IsProbed { get; set; }
+			/// <summary>Only agents with a verified version can be selected for bulk update.</summary>
+			public bool IsSelectable { get; set; }
 		}
+
+		private enum ServerProbeState { Checking, Resolved, Unavailable }
+
+		private sealed class ServerProbeRecord {
+			public ServerProbeState State;
+			public ServerInstallInfo Info;
+			public DateTime UpdatedUtc;
+		}
+
+		private static readonly ConcurrentDictionary<int, ServerProbeRecord> ServerProbes =
+			new ConcurrentDictionary<int, ServerProbeRecord>();
+		private static readonly object ServerProbeGate = new object();
+		private const int ServerProbeMaxAgeMinutes = 5;
+		private static readonly TimeSpan ServerProbeDisplayGrace = TimeSpan.FromSeconds(75);
 
 		protected void Page_Load(object sender, EventArgs e) {
 			try {
 				if (!IsPostBack || ViewState[ViewStateServerRows] == null) {
+					if (!IsPostBack)
+						ApplySavedPrereleasePreference();
 					BindVersions();
 					BindServers();
 				}
@@ -45,6 +86,34 @@ namespace FuseCP.Portal {
 			}
 		}
 
+		#region Remembered preferences (panel-wide SystemSettings)
+
+		private void ApplySavedPrereleasePreference() {
+			chkIncludePrereleases.Checked =
+				GetAutoUpdateSettings()[FCP.SystemSettings.AUTO_UPDATE_INCLUDE_PRERELEASES_KEY] == "1";
+		}
+
+		private FCP.SystemSettings GetAutoUpdateSettings() {
+			try {
+				return ES.Services.System.GetSystemSettings(FCP.SystemSettings.AUTO_UPDATE_SETTINGS) ?? FCP.SystemSettings.Empty;
+			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+				// Remembering preferences is best-effort; fall back to defaults when unavailable.
+				return FCP.SystemSettings.Empty;
+			}
+		}
+
+		private void SaveAutoUpdateSetting(string key, string value) {
+			try {
+				var settings = GetAutoUpdateSettings();
+				settings[key] = value;
+				ES.Services.System.SetSystemSettings(FCP.SystemSettings.AUTO_UPDATE_SETTINGS, settings);
+			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+				// Remembering preferences is best-effort; never fail the page over it.
+			}
+		}
+
+		#endregion
+
 		private void BindLocalHosts() {
 			LocalhostComponentStatus[] statuses;
 			try {
@@ -54,16 +123,23 @@ namespace FuseCP.Portal {
 			}
 
 			FillLocalHostCard(statuses.FirstOrDefault(s => string.Equals(s.Component, "core", StringComparison.OrdinalIgnoreCase)),
-				lblLocalCoreInfo, lblLocalCoreStatus, btnUpdateLocalCore);
+				lblLocalCoreInfo, lblLocalCoreInstallType, lblLocalCoreStatus, btnUpdateLocalCore);
 			FillLocalHostCard(statuses.FirstOrDefault(s => string.Equals(s.Component, "portal", StringComparison.OrdinalIgnoreCase)),
-				lblLocalPortalInfo, lblLocalPortalStatus, btnUpdateLocalPortal);
+				lblLocalPortalInfo, lblLocalPortalInstallType, lblLocalPortalStatus, btnUpdateLocalPortal);
+
+			// Tracked so the bulk-update confirmation can offer local Core/Portal updates at the selected version.
+			ViewState[ViewStateLocalHostStatuses] = statuses.ToList();
 		}
 
-		private void FillLocalHostCard(LocalhostComponentStatus status, System.Web.UI.WebControls.Label infoLabel,
-			System.Web.UI.WebControls.Label statusLabel, System.Web.UI.WebControls.Button updateButton) {
+		private void FillLocalHostCard(LocalhostComponentStatus status, Label infoLabel, Label installTypeLabel,
+			Label statusLabel, Button updateButton) {
 			if (updateButton != null) {
 				updateButton.Visible = false;
 				updateButton.Enabled = true;
+			}
+			if (installTypeLabel != null) {
+				installTypeLabel.Visible = status != null && status.Detected;
+				installTypeLabel.Text = status == null ? string.Empty : GetInstallTypeLabel(status.InstallType, GetHostingPlatformHint(status.HostingMode));
 			}
 			if (infoLabel == null || statusLabel == null)
 				return;
@@ -113,6 +189,28 @@ namespace FuseCP.Portal {
 			}
 		}
 
+		private static string GetHostingPlatformHint(string hostingMode) {
+			switch ((hostingMode ?? string.Empty).Trim().ToLowerInvariant()) {
+				case "systemd": return "linux";
+				case "iis":
+				case "service": return "windows";
+				default: return null;
+			}
+		}
+
+		private string GetInstallTypeLabel(string installType, string osPlatform) {
+			switch ((installType ?? string.Empty).Trim().ToLowerInvariant()) {
+				case InstallTypeDeb: return Loc("ServerUpdate.InstallTypeLinuxDeb", "Linux - DEB");
+				case InstallTypeRpm: return Loc("ServerUpdate.InstallTypeLinuxRpm", "Linux - RPM");
+				case InstallTypeWindows: return Loc("ServerUpdate.InstallTypeWindows", "Windows");
+			}
+			if (string.Equals(osPlatform, "linux", StringComparison.OrdinalIgnoreCase))
+				return Loc("ServerUpdate.InstallTypeLinux", "Linux");
+			if (string.Equals(osPlatform, InstallTypeWindows, StringComparison.OrdinalIgnoreCase))
+				return Loc("ServerUpdate.InstallTypeWindows", "Windows");
+			return Loc("ServerUpdate.InstallTypeUnknown", "unknown");
+		}
+
 		protected void btnUpdateLocalCore_Click(object sender, EventArgs e) {
 			UpdateLocalHostComponent("core");
 		}
@@ -148,67 +246,368 @@ namespace FuseCP.Portal {
 
 			ddlSelectVersion.Items.Clear();
 			foreach (var version in versions) {
-				string packageType = GetPackageTypeLabel(version.FileName);
 				ddlSelectVersion.Items.Add(new ListItem {
 					Value = version.Version,
-					Text = string.Format("{0} ({1}{2}{3})", version.Version, version.Source,
-						version.IsPreRelease ? ", " + Loc("ServerUpdate.PreReleaseLabel", "pre-release") : string.Empty,
-						string.IsNullOrEmpty(packageType) ? string.Empty : ", " + packageType)
+					Text = FormatVersionItemText(version)
 				});
 			}
 
-			pnlUpdateActions.Visible = ddlSelectVersion.Items.Count > 0;
+			RestoreSelectedVersion();
+
+			// No panel wrapping the version row: WebFormsForCore misplaces composite server controls
+			// nested in static card markup, so the row stays visible and empty-feed states rely on
+			// lblNoVersions plus the null/empty guards in the update handlers.
 			lblNoVersions.Visible = ddlSelectVersion.Items.Count == 0;
 		}
 
+		private string FormatVersionItemText(ServerUpdateVersionInfo version) {
+			var details = new List<string>();
+			if (version.ReleasedUtc.HasValue)
+				details.Add(version.ReleasedUtc.Value.ToString("dd MMMM yyyy", CultureInfo.InvariantCulture));
+			if (version.IsPreRelease)
+				details.Add(Loc("ServerUpdate.PreReleaseLabel", "pre-release"));
+			return details.Count == 0
+				? version.Version
+				: version.Version + " (" + string.Join(", ", details) + ")";
+		}
+
+		private void RestoreSelectedVersion() {
+			if (ddlSelectVersion.Items.Count == 0)
+				return;
+
+			var saved = GetAutoUpdateSettings()[FCP.SystemSettings.AUTO_UPDATE_SELECTED_TARGET_VERSION_KEY];
+			if (!string.IsNullOrWhiteSpace(saved)) {
+				foreach (ListItem item in ddlSelectVersion.Items) {
+					if (string.Equals(item.Value, saved, StringComparison.Ordinal)) {
+						ddlSelectVersion.ClearSelection();
+						item.Selected = true;
+						return;
+					}
+				}
+			}
+		}
+
 		protected void chkIncludePrereleases_CheckedChanged(object sender, EventArgs e) {
+			SaveAutoUpdateSetting(FCP.SystemSettings.AUTO_UPDATE_INCLUDE_PRERELEASES_KEY, chkIncludePrereleases.Checked ? "1" : "0");
 			ViewState[ViewStateSelectedServers] = new int[0];
 			pnlConfirm.Visible = false;
 			pnlResults.Visible = false;
 			BindVersions();
+			// The toggle does not change probed server data; refresh button availability against
+			// the (possibly refiltered) selection instead of re-probing every Agent.
+			RefreshServerUpdateButtons();
 			BindLocalHosts();
+			UpdateConfirmationSummary();
+		}
+
+		protected void ddlSelectVersion_SelectedIndexChanged(object sender, EventArgs e) {
+			SaveAutoUpdateSetting(FCP.SystemSettings.AUTO_UPDATE_SELECTED_TARGET_VERSION_KEY, ddlSelectVersion.SelectedValue ?? string.Empty);
+			ViewState[ViewStateSelectedServers] = new int[0];
+			pnlConfirm.Visible = false;
+			RefreshServerUpdateButtons();
+			UpdateConfirmationSummary();
+		}
+
+		protected void btnRefreshFeed_Click(object sender, EventArgs e) {
+			var button = (Button)sender;
+			button.Enabled = false;
+			try {
+				var count = ES.Services.Servers.RefreshServerUpdateFeed();
+				lblFeedStatus.Visible = true;
+				lblFeedStatus.Text = string.Format(Loc("ServerUpdate.FeedRefreshedFormat", "Feed refreshed at {0}: {1} version(s) listed."),
+					DateTime.Now.ToString("HH:mm:ss"), count);
+			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+				ProcessException(ex);
+				button.Enabled = true;
+				return;
+			}
+			button.Enabled = true;
+
+			// Force fresh feed data and a full re-probe of every server descriptor.
+			ExpireAllServerProbes();
+			BindVersions();
+			BindLocalHosts();
+			BindServers();
 			UpdateConfirmationSummary();
 		}
 
 		private void BindServers() {
 			var servers = ES.Services.Servers.GetServers() ?? new ServerInfo[0];
+			var targetVersion = ddlSelectVersion.Items.Count > 0 ? ddlSelectVersion.SelectedValue : null;
+
+			EnsureServerProbesStarted(servers.Select(s => s.ServerId));
+
 			var rows = new List<ServerRow>(servers.Length);
 			foreach (var server in servers) {
-				string currentVersion = null;
-				try {
-					currentVersion = ES.Services.Servers.GetServerVersion(server.ServerId);
-				} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
-					// Unreachable servers are listed with an unknown version.
-				}
-				rows.Add(new ServerRow {
-					ServerId = server.ServerId,
-					ServerName = server.ServerName,
-					CurrentVersion = string.IsNullOrWhiteSpace(currentVersion)
-						? Loc("ServerUpdate.UnknownVersion", "unknown")
-						: currentVersion
-				});
+				rows.Add(BuildServerRow(server, targetVersion));
 			}
 
 			ViewState[ViewStateServerRows] = rows;
 			dlServers.DataSource = rows;
 			dlServers.DataBind();
 			tblEmptyList.Visible = rows.Count == 0;
+			hidPendingProbes.Value = PendingProbeCount.ToString(CultureInfo.InvariantCulture);
+		}
+
+		private ServerRow BuildServerRow(ServerInfo server, string targetVersion) {
+			ServerProbeRecord record = null;
+			lock (ServerProbeGate) {
+				ServerProbes.TryGetValue(server.ServerId, out record);
+			}
+
+			var row = new ServerRow {
+				ServerId = server.ServerId,
+				ServerName = server.ServerName
+			};
+
+			if (record != null && record.State == ServerProbeState.Resolved) {
+				var info = record.Info;
+				var currentVersion = info.Version;
+				row.IsProbed = true;
+				row.IsSelectable = true;
+				row.DetectedVersion = string.IsNullOrWhiteSpace(currentVersion) ? null : currentVersion;
+				row.CurrentVersion = string.IsNullOrWhiteSpace(currentVersion)
+					? Loc("ServerUpdate.UnknownVersion", "unknown")
+					: currentVersion;
+				row.InstallType = (info.PackageType ?? string.Empty).Trim().ToLowerInvariant();
+				row.InstallTypeLabel = GetInstallTypeLabel(row.InstallType, info.OsPlatform);
+				ApplyUpdateAvailability(row, targetVersion);
+				return row;
+			}
+
+			bool settled = record != null && record.State == ServerProbeState.Unavailable;
+			bool stillChecking = record != null && record.State == ServerProbeState.Checking &&
+				(DateTime.UtcNow - record.UpdatedUtc) <= ServerProbeDisplayGrace;
+
+			if (stillChecking) {
+				row.IsChecking = true;
+				return row;
+			}
+
+			// Unavailable, or still probing past the display grace window: show the placeholder.
+			row.IsProbed = true;
+			row.CurrentVersion = Loc("ServerUpdate.UnknownVersion", "unknown");
+			row.InstallTypeLabel = GetInstallTypeLabel(string.Empty, null);
+			return row;
+		}
+
+		/// <summary>
+		/// Registers and dispatches detached probes for servers without a fresh result. Background
+		/// tasks inherit the request's CallContext/AsyncLocal state (HttpContext, principal), so the
+		/// Enterprise account checks inside the probe run under the same authorization as the page.
+		/// </summary>
+		private static void EnsureServerProbesStarted(IEnumerable<int> serverIds) {
+			if (serverIds == null) return;
+
+			// Warm the request-scoped proxy and auth-ticket caches on this thread so detached
+			// probes only ever read them concurrently.
+			_ = ES.Services.AuthTicket;
+			_ = ES.Services.Servers;
+
+			var toStart = new List<int>();
+			lock (ServerProbeGate) {
+				var now = DateTime.UtcNow;
+				foreach (var serverId in serverIds.Distinct()) {
+					if (ServerProbes.TryGetValue(serverId, out var record)) {
+						if (record.State == ServerProbeState.Checking)
+							continue; // a probe is already in flight
+						if ((now - record.UpdatedUtc) < TimeSpan.FromMinutes(ServerProbeMaxAgeMinutes))
+							continue; // the existing result is still fresh
+					}
+					ServerProbes[serverId] = new ServerProbeRecord { State = ServerProbeState.Checking, UpdatedUtc = now };
+					toStart.Add(serverId);
+				}
+			}
+
+			foreach (var serverId in toStart) {
+				var id = serverId;
+				_ = Task.Run(() => {
+					ServerInstallInfo info = null;
+					try {
+						info = ES.Services.Servers.GetServerInstallInfo(id);
+					} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+						// Detached probes degrade to "unavailable"; the page never observes this.
+					}
+					lock (ServerProbeGate) {
+						ServerProbes[id] = new ServerProbeRecord {
+							State = info != null && !string.IsNullOrWhiteSpace(info.Version)
+								? ServerProbeState.Resolved
+								: ServerProbeState.Unavailable,
+							Info = info,
+							UpdatedUtc = DateTime.UtcNow
+						};
+					}
+				});
+			}
+		}
+
+		private static void InvalidateServerProbes(IEnumerable<int> serverIds) {
+			if (serverIds == null) return;
+			lock (ServerProbeGate) {
+				foreach (var serverId in serverIds.Distinct())
+					ServerProbes.TryRemove(serverId, out _);
+			}
+		}
+
+		private static void ExpireAllServerProbes() {
+			lock (ServerProbeGate) {
+				ServerProbes.Clear();
+			}
+		}
+
+		private static int PendingProbeCount {
+			get {
+				lock (ServerProbeGate) {
+					var count = 0;
+					foreach (var record in ServerProbes.Values) {
+						if (record.State == ServerProbeState.Checking) count++;
+					}
+					return count;
+				}
+			}
+		}
+
+		private void ApplyUpdateAvailability(ServerRow row, string targetVersion) {
+			var outdated = !string.IsNullOrWhiteSpace(targetVersion) &&
+				!ServerVersionCompare.VersionsMatch(row.DetectedVersion ?? string.Empty, targetVersion);
+			row.CanUpdate = outdated && row.InstallType != InstallTypeDeb && row.InstallType != InstallTypeRpm;
+			row.ShowPackageManagedNote = outdated && (row.InstallType == InstallTypeDeb || row.InstallType == InstallTypeRpm);
+			row.PackageManagedNote = row.InstallType == InstallTypeRpm
+				? Loc("ServerUpdate.PackageManagedRpmNote", "Managed by an RPM package; update it via your package manager.")
+				: Loc("ServerUpdate.PackageManagedDebNote", "Managed by a DEB package; update it via your package manager.");
+		}
+
+		/// <summary>Re-evaluates the per-server buttons against the newly selected target without re-probing the Servers.</summary>
+		private void RefreshServerUpdateButtons() {
+			var rows = ViewState[ViewStateServerRows] as List<ServerRow>;
+			if (rows == null)
+				return;
+
+			var targetVersion = ddlSelectVersion.Items.Count > 0 ? ddlSelectVersion.SelectedValue : null;
+			foreach (DataListItem item in dlServers.Items) {
+				var chkServer = (CheckBox)item.FindControl("chkServer");
+				if (chkServer == null)
+					continue;
+				int serverId;
+				if (!int.TryParse(chkServer.Attributes["Value"], out serverId))
+					continue;
+				var row = rows.FirstOrDefault(r => r.ServerId == serverId);
+				if (row == null)
+					continue;
+
+				ApplyUpdateAvailability(row, targetVersion);
+
+				var updateButton = (Button)item.FindControl("btnUpdateServer");
+				if (updateButton != null)
+					updateButton.Visible = row.CanUpdate;
+				var noteLabel = (Label)item.FindControl("lblPackageManagedNote");
+				if (noteLabel != null) {
+					noteLabel.Visible = row.ShowPackageManagedNote;
+					noteLabel.Text = row.PackageManagedNote;
+				}
+			}
+		}
+
+		protected void btnUpdateSingleServer_Click(object sender, EventArgs e) {
+			var button = (Button)sender;
+			int serverId;
+			if (!int.TryParse(button.CommandArgument, out serverId))
+				return;
+
+			var targetVersion = ddlSelectVersion.SelectedValue;
+			if (string.IsNullOrWhiteSpace(targetVersion))
+				return;
+
+			button.Enabled = false;
+			ServerUpdateBatchResult batch;
+			try {
+				batch = ES.Services.Servers.UpdateServersWithPrereleases(new[] { serverId }, targetVersion, chkIncludePrereleases.Checked);
+			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+				ProcessException(ex);
+				button.Enabled = true;
+				return;
+			}
+			button.Enabled = true;
+
+			ViewState[ViewStateSelectedServers] = new int[0];
+			pnlConfirm.Visible = false;
+			ShowBatchResults(batch);
+
+			InvalidateServerProbes(new[] { serverId });
+			BindServers();
+			UpdateConfirmationSummary();
 		}
 
 		private void UpdateConfirmationSummary() {
 			var selected = GetStoredSelectedServerIds();
-			lblConfirmSummary.Text = selected.Length == 0
-				? string.Empty
-				: string.Format("{0} {1}: {2}",
+			var locals = GetEligibleLocalUpdates(ddlSelectVersion.Items.Count > 0 ? ddlSelectVersion.SelectedValue : null);
+
+			if (selected.Length == 0 && locals.Count == 0) {
+				lblConfirmSummary.Text = string.Empty;
+				return;
+			}
+
+			var summary = selected.Length > 0
+				? string.Format("{0} {1}: {2}",
 					Loc("ServerUpdate.ConfirmTarget", "Target version"),
 					ddlSelectVersion.SelectedValue,
-					string.Join(", ", selected.Select(GetServerName)));
+					string.Join(", ", selected.Select(GetServerName)))
+				: string.Format("{0} {1}",
+					Loc("ServerUpdate.ConfirmTarget", "Target version"),
+					ddlSelectVersion.SelectedValue);
+
+			if (locals.Count > 0) {
+				summary += string.Format(Loc("ServerUpdate.ConfirmIncludesLocal", ", plus local {0}"),
+					string.Join(" & ", locals.Select(GetLocalDisplayName)));
+			}
+			lblConfirmSummary.Text = summary;
+		}
+
+		/// <summary>Detected localhost components whose installed version differs from the selected target.</summary>
+		private List<LocalhostComponentStatus> GetEligibleLocalUpdates(string targetVersion) {
+			if (string.IsNullOrWhiteSpace(targetVersion))
+				return new List<LocalhostComponentStatus>();
+			var statuses = ViewState[ViewStateLocalHostStatuses] as List<LocalhostComponentStatus>;
+			if (statuses == null)
+				return new List<LocalhostComponentStatus>();
+			return statuses.Where(s => s != null && s.Detected &&
+				!ServerVersionCompare.VersionsMatch(s.CurrentVersion ?? string.Empty, targetVersion)).ToList();
+		}
+
+		private static string GetLocalDisplayName(LocalhostComponentStatus status) =>
+			string.IsNullOrWhiteSpace(status.DisplayName) ? status.Component : status.DisplayName;
+
+		/// <summary>Applies one localhost component update at the batch target and maps the outcome onto a result row.</summary>
+		private ServerUpdateServerResult RunLocalUpdateResult(LocalhostComponentStatus plan, string targetVersion) {
+			var result = new ServerUpdateServerResult {
+				ServerId = 0,
+				ServerName = GetLocalDisplayName(plan),
+				CurrentVersion = string.IsNullOrWhiteSpace(plan.CurrentVersion)
+					? Loc("ServerUpdate.UnknownVersion", "unknown")
+					: plan.CurrentVersion,
+				TargetVersion = targetVersion,
+				Mode = string.Empty
+			};
+			try {
+				var updated = ES.Services.Servers.UpdateLocalHostWithPrereleases(plan.Component, targetVersion, chkIncludePrereleases.Checked);
+				if (updated != null && !string.IsNullOrWhiteSpace(updated.UnavailableReason)) {
+					result.Status = ServerUpdateStatuses.Failed;
+					result.Message = updated.UnavailableReason;
+				} else {
+					result.Status = ServerUpdateStatuses.Success;
+					result.Message = updated?.UpdateMessage ?? string.Empty;
+				}
+			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+				result.Status = ServerUpdateStatuses.Failed;
+				result.Message = ex.Message;
+			}
+			return result;
 		}
 
 		private List<int> CollectCheckedServerIds() {
 			var selected = new List<int>();
 			foreach (DataListItem item in dlServers.Items) {
-				var chkServer = (System.Web.UI.WebControls.CheckBox)item.FindControl("chkServer");
+				var chkServer = (CheckBox)item.FindControl("chkServer");
 				if (chkServer != null && chkServer.Checked) {
 					selected.Add(int.Parse(chkServer.Attributes["Value"]));
 				}
@@ -228,7 +627,8 @@ namespace FuseCP.Portal {
 
 		protected void btnUpdateServers_Click(object sender, EventArgs e) {
 			var selected = CollectCheckedServerIds();
-			if (selected.Count == 0) {
+			var locals = GetEligibleLocalUpdates(ddlSelectVersion.Items.Count > 0 ? ddlSelectVersion.SelectedValue : null);
+			if (selected.Count == 0 && locals.Count == 0) {
 				pnlConfirm.Visible = false;
 				ShowWarningMessage("NO_SERVERS_SELECTED");
 				return;
@@ -247,22 +647,40 @@ namespace FuseCP.Portal {
 
 		protected void btnConfirmUpdate_Click(object sender, EventArgs e) {
 			var selected = GetStoredSelectedServerIds();
-			if (selected.Length == 0) {
+			var targetVersion = ddlSelectVersion.Items.Count > 0 ? ddlSelectVersion.SelectedValue : null;
+			var locals = GetEligibleLocalUpdates(targetVersion);
+			if (string.IsNullOrWhiteSpace(targetVersion) || (selected.Length == 0 && locals.Count == 0)) {
 				pnlConfirm.Visible = false;
 				return;
 			}
 
-			ServerUpdateBatchResult batch;
-			try {
-				batch = ES.Services.Servers.UpdateServersWithPrereleases(selected, ddlSelectVersion.SelectedValue, chkIncludePrereleases.Checked);
-			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
-				ProcessException(ex);
-				return;
+			ServerUpdateBatchResult batch = null;
+			if (selected.Length > 0) {
+				try {
+					batch = ES.Services.Servers.UpdateServersWithPrereleases(selected, targetVersion, chkIncludePrereleases.Checked);
+				} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+					ProcessException(ex);
+					return;
+				}
+			}
+			batch = batch ?? new ServerUpdateBatchResult { TargetVersion = targetVersion };
+
+			// Localhost Core/Portal components ride along in the same batch, applied after the Agents
+			// so a local restart can never interrupt pending remote pushes.
+			foreach (var plan in locals) {
+				batch.Results.Add(RunLocalUpdateResult(plan, targetVersion));
 			}
 
 			ViewState[ViewStateSelectedServers] = new int[0];
 			pnlConfirm.Visible = false;
+			ShowBatchResults(batch);
 
+			// Updated servers must re-probe on the next load instead of showing cached descriptors.
+			InvalidateServerProbes(selected);
+			BindLocalHosts();
+		}
+
+		private void ShowBatchResults(ServerUpdateBatchResult batch) {
 			var results = batch?.Results ?? new List<ServerUpdateServerResult>();
 			rptResults.DataSource = results;
 			rptResults.DataBind();
@@ -284,7 +702,7 @@ namespace FuseCP.Portal {
 			}
 		}
 
-		private string Loc(string key, string fallback) {
+		protected string Loc(string key, string fallback) {
 			try {
 				var value = GetSharedLocalizedString(key);
 				return string.IsNullOrWhiteSpace(value) ? fallback : value;

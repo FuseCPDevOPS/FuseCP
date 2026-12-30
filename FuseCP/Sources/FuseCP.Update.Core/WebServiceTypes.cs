@@ -15,6 +15,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -43,6 +44,8 @@ namespace FuseCP.UniversalInstaller
 		public string version { get; set; }
 		public bool beta { get; set; }
 		public bool assetOnly { get; set; }
+		/// <summary>Optional ISO-8601 publish date stamped by the release manifest generators.</summary>
+		public string released { get; set; }
 	}
 
 	public class ElementInfo
@@ -66,6 +69,21 @@ namespace FuseCP.UniversalInstaller
 			InstallerType = json.installerType;
 			Platforms = json.platforms;
 			AssetOnly = json.assetOnly;
+			ReleasedUtc = ParseReleasedUtc(json.released);
+		}
+		/// <summary>
+		/// Parses the optional manifest publish date leniently: ISO-8601 values with an offset are
+		/// converted to UTC, values without one are assumed UTC, and anything else (empty or
+		/// malformed text) resolves to null so consumers can degrade gracefully.
+		/// </summary>
+		public static DateTime? ParseReleasedUtc(string value)
+		{
+			if (string.IsNullOrWhiteSpace(value))
+				return null;
+			return DateTimeOffset.TryParse(value.Trim(), CultureInfo.InvariantCulture,
+				DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
+				? parsed.UtcDateTime
+				: null;
 		}
 		public int ReleaseFileId { get; set; }
 		public string ApplicationName { get; set; }
@@ -83,6 +101,8 @@ namespace FuseCP.UniversalInstaller
 		public string InstallerType { get; set; }
         public string Platforms { get; set; }
 		public bool AssetOnly { get; set; }
+		/// <summary>Publish date from the optional manifest "released" field; null when absent or unparsable.</summary>
+		public DateTime? ReleasedUtc { get; set; }
 	}
 
 	public class ReleaseFileInfo
@@ -98,6 +118,7 @@ namespace FuseCP.UniversalInstaller
 			InstallerPath = raw.InstallerPath;
 			InstallerType = raw.InstallerType;
 			AssetOnly = raw.AssetOnly;
+			ReleasedUtc = raw.ReleasedUtc;
 			if (string.IsNullOrEmpty(raw.Platforms)) Platforms = Platforms.Windows;
 			else {
 				Platforms = default;
@@ -119,6 +140,8 @@ namespace FuseCP.UniversalInstaller
 		public string InstallerType { get; set; }
 		public Platforms Platforms { get; set; }
 		public bool AssetOnly { get; set; }
+		/// <summary>Publish date carried from the manifest "released" field; null when the source provides none.</summary>
+		public DateTime? ReleasedUtc { get; set; }
 		public bool GitHub { get; set; }
 		public bool Mirror { get; set; }
 		public bool Offline { get; set; }
@@ -160,6 +183,7 @@ namespace FuseCP.UniversalInstaller
 			this.GitHub = info.GitHub;
 			this.Mirror = info.Mirror;
 			this.Offline = info.Offline;
+			this.ReleasedUtc = info.ReleasedUtc;
 		}
 		public ComponentUpdateInfo(ReleaseFileInfo info, string release)
 		{
@@ -181,6 +205,7 @@ namespace FuseCP.UniversalInstaller
 			this.GitHub = info.GitHub;
 			this.Mirror = info.Mirror;
 			this.Offline = info.Offline;
+			this.ReleasedUtc = info.ReleasedUtc;
 		}
 
 		public ComponentUpdateInfo(ElementInfo raw): base(raw)
@@ -218,6 +243,7 @@ namespace FuseCP.UniversalInstaller
 			this.GitHub = update.GitHub;
 			this.Mirror = update.Mirror;
 			this.Offline = update.Offline;
+			this.ReleasedUtc = update.ReleasedUtc;
 			this.ApplicationName = component.ApplicationName;
 			this.Component = component.Component;
 			this.ComponentCode = component.ComponentCode;

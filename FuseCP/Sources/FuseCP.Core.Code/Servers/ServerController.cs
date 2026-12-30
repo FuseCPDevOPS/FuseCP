@@ -23,6 +23,7 @@ using FuseCP.Providers.HostedSolution;
 using FuseCP.Providers.ResultObjects;
 using FuseCP.Providers.Web;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Data;
@@ -1371,6 +1372,19 @@ namespace FuseCP.Core
 			return ServerUpdateFeed.FromConfig(includePrereleases).GetAvailableVersions();
 		}
 
+		/// <summary>
+		/// Forces an immediate re-crawl of the configured Server update sources and persists the
+		/// result, so subsequent loads serve fresh data without waiting for the cache TTL or a
+		/// background refresh. Returns the number of artifacts in the refreshed superset.
+		/// </summary>
+		public int RefreshServerUpdateFeed()
+		{
+			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive) < 0)
+				return 0;
+
+			return ServerUpdateFeed.FromConfig().GetAllComponentVersionsAsync(true).GetAwaiter().GetResult().Count;
+		}
+
 		public List<LocalhostComponentStatus> GetLocalHostUpdateStatuses(bool includePrereleases)
 		{
 			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive) < 0)
@@ -1466,6 +1480,8 @@ namespace FuseCP.Core
 			{
 				batch.CompletedUtc = DateTime.UtcNow;
 				TaskManager.CompleteTask();
+				// Updated Servers report new versions on the next probe; drop any cached descriptor.
+				InvalidateServerInstallInfoCache(serverIds);
 			}
 
 			return batch;
@@ -2301,6 +2317,95 @@ namespace FuseCP.Core
 			ServiceProviderProxy.ServerInit(ad, serverId);
 
 			return ad.GetServerVersion();
+		}
+
+		private sealed class CachedServerInstallInfo
+		{
+			public ServerInstallInfo Info { get; init; }
+			public DateTime CachedUtc { get; init; }
+		}
+
+		/// <summary>Probed install descriptors are cached briefly so page loads do not re-hammer reachable or dead Agents on every visit.</summary>
+		private static readonly TimeSpan ServerInstallInfoCacheTtl = TimeSpan.FromMinutes(5);
+		private static readonly ConcurrentDictionary<int, CachedServerInstallInfo> ServerInstallInfoCache =
+			new ConcurrentDictionary<int, CachedServerInstallInfo>();
+
+		/// <summary>Type-name markers identifying transport-level failures (as opposed to application faults from a reachable Agent).</summary>
+		private static readonly string[] ConnectivityFailureMarkers =
+		{
+			"TimeoutException", "TaskCanceledException", "OperationCanceledException",
+			"SocketException", "HttpRequestException", "WebException"
+		};
+
+		internal static bool IsConnectivityFailure(Exception ex)
+		{
+			for (var current = ex; current != null; current = current.InnerException)
+			{
+				foreach (var marker in ConnectivityFailureMarkers)
+				{
+					if (current.GetType().Name.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0)
+						return true;
+				}
+			}
+			return false;
+		}
+
+		internal static void InvalidateServerInstallInfoCache(IEnumerable<int> serverIds)
+		{
+			if (serverIds == null) return;
+			foreach (var serverId in serverIds.Distinct())
+				ServerInstallInfoCache.TryRemove(serverId, out _);
+		}
+
+		/// <summary>
+		/// Reports the Server's install descriptor (version, OS platform, package type). Successful
+		/// and failed probes are both cached briefly per Server; entries are invalidated when a batch
+		/// update touches them. Falls back to the version-only probe when the Server does not expose
+		/// GetServerInstallInfo (older Agents), but returns an empty descriptor immediately after a
+		/// transport-level failure so unreachable hosts never pay for two timeout chains.
+		/// </summary>
+		public ServerInstallInfo GetServerInstallInfo(int serverId)
+		{
+			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive) < 0)
+				return new ServerInstallInfo();
+
+			if (ServerInstallInfoCache.TryGetValue(serverId, out var cached) &&
+				(DateTime.UtcNow - cached.CachedUtc) <= ServerInstallInfoCacheTtl &&
+				cached.Info != null)
+				return cached.Info;
+
+			var info = ProbeServerInstallInfo(serverId);
+			ServerInstallInfoCache[serverId] = new CachedServerInstallInfo { Info = info, CachedUtc = DateTime.UtcNow };
+			return info;
+		}
+
+		private ServerInstallInfo ProbeServerInstallInfo(int serverId)
+		{
+			try
+			{
+				AutoDiscovery ad = new AutoDiscovery();
+				ServiceProviderProxy.ServerInit(ad, serverId);
+				var info = ad.GetServerInstallInfo();
+				if (info != null && (!string.IsNullOrWhiteSpace(info.Version) ||
+					!string.IsNullOrWhiteSpace(info.OsPlatform) || !string.IsNullOrWhiteSpace(info.PackageType)))
+					return info;
+				return info ?? new ServerInstallInfo();
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				if (IsConnectivityFailure(ex))
+					return new ServerInstallInfo();
+				// Older Servers do not expose GetServerInstallInfo; fall through to the version-only probe.
+			}
+
+			try
+			{
+				return new ServerInstallInfo { Version = GetServerVersion(serverId) ?? string.Empty };
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				return new ServerInstallInfo();
+			}
 		}
 
 		public string GetServerFilePath(int serverId)

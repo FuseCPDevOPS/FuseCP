@@ -23,6 +23,60 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.CheckBox chkIncludePrereleases;
         
         /// <summary>
+        /// btnRefreshFeed control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnRefreshFeed;
+        
+        /// <summary>
+        /// lblFeedStatus control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblFeedStatus;
+        
+        /// <summary>
+        /// lblSelectVersion control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblSelectVersion;
+        
+        /// <summary>
+        /// ddlSelectVersion control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.DropDownList ddlSelectVersion;
+        
+        /// <summary>
+        /// btnUpdateServers control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.LinkButton btnUpdateServers;
+        
+        /// <summary>
+        /// lblVersionRowTail control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblVersionRowTail;
+        
+        /// <summary>
         /// lblLocalCoreInfo control.
         /// </summary>
         /// <remarks>
@@ -30,6 +84,15 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblLocalCoreInfo;
+        
+        /// <summary>
+        /// lblLocalCoreInstallType control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblLocalCoreInstallType;
         
         /// <summary>
         /// lblLocalCoreStatus control.
@@ -59,6 +122,15 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.Label lblLocalPortalInfo;
         
         /// <summary>
+        /// lblLocalPortalInstallType control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblLocalPortalInstallType;
+        
+        /// <summary>
         /// lblLocalPortalStatus control.
         /// </summary>
         /// <remarks>
@@ -77,42 +149,6 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.Button btnUpdateLocalPortal;
         
         /// <summary>
-        /// pnlUpdateActions control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.HtmlControls.HtmlGenericControl pnlUpdateActions;
-        
-        /// <summary>
-        /// lblSelectVersion control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.Label lblSelectVersion;
-        
-        /// <summary>
-        /// ddlSelectVersion control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.DropDownList ddlSelectVersion;
-        
-        /// <summary>
-        /// btnUpdateServers control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.Button btnUpdateServers;
-        
-        /// <summary>
         /// lblNoVersions control.
         /// </summary>
         /// <remarks>
@@ -122,6 +158,15 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.Label lblNoVersions;
         
         /// <summary>
+        /// probeHost control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.HtmlControls.HtmlGenericControl probeHost;
+        
+        /// <summary>
         /// dlServers control.
         /// </summary>
         /// <remarks>
@@ -129,6 +174,15 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.DataList dlServers;
+        
+        /// <summary>
+        /// hidPendingProbes control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HiddenField hidPendingProbes;
         
         /// <summary>
         /// tblEmptyList control.

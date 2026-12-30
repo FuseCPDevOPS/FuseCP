@@ -7054,4 +7054,46 @@
   <data name="ServerUpdate.ModePushed" xml:space="preserve">
     <value>pushed</value>
   </data>
+  <data name="ServerUpdate.CurrentVersionLabel" xml:space="preserve">
+    <value>Current version</value>
+  </data>
+  <data name="ServerUpdate.PreReleaseLabel" xml:space="preserve">
+    <value>pre-release</value>
+  </data>
+  <data name="ServerUpdate.AgentRoleLabel" xml:space="preserve">
+    <value>Agent</value>
+  </data>
+  <data name="ServerUpdate.UpdateThisServer" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="ServerUpdate.InstallTypeWindows" xml:space="preserve">
+    <value>Windows</value>
+  </data>
+  <data name="ServerUpdate.InstallTypeLinux" xml:space="preserve">
+    <value>Linux</value>
+  </data>
+  <data name="ServerUpdate.InstallTypeLinuxDeb" xml:space="preserve">
+    <value>Linux - DEB</value>
+  </data>
+  <data name="ServerUpdate.InstallTypeLinuxRpm" xml:space="preserve">
+    <value>Linux - RPM</value>
+  </data>
+  <data name="ServerUpdate.InstallTypeUnknown" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="ServerUpdate.PackageManagedDebNote" xml:space="preserve">
+    <value>Managed by a DEB package; update it via your package manager.</value>
+  </data>
+  <data name="ServerUpdate.PackageManagedRpmNote" xml:space="preserve">
+    <value>Managed by an RPM package; update it via your package manager.</value>
+  </data>
+  <data name="ServerUpdate.FeedRefreshedFormat" xml:space="preserve">
+    <value>Feed refreshed at {0}: {1} version(s) listed.</value>
+  </data>
+  <data name="ServerUpdate.CheckingVersion" xml:space="preserve">
+    <value>Checking...</value>
+  </data>
+  <data name="ServerUpdate.ConfirmIncludesLocal" xml:space="preserve">
+    <value>, plus local {0}</value>
+  </data>
 </root>

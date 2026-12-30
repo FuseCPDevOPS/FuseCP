@@ -198,6 +198,12 @@ namespace FuseCP.Core
         }
 
         [WebMethod]
+        public int RefreshServerUpdateFeed()
+        {
+            return ServerController.RefreshServerUpdateFeed();
+        }
+
+        [WebMethod]
         public ServerUpdateBatchResult UpdateServers(int[] serverIds, string targetVersion)
         {
             return ServerController.UpdateServers(serverIds, targetVersion);
@@ -431,6 +437,12 @@ namespace FuseCP.Core
         public string GetServerVersion(int serverId)
         {
             return ServerController.GetServerVersion(serverId);
+        }
+
+        [WebMethod]
+        public ServerInstallInfo GetServerInstallInfo(int serverId)
+        {
+            return ServerController.GetServerInstallInfo(serverId);
         }
 
         [WebMethod]
