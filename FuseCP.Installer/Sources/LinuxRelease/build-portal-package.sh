@@ -27,12 +27,25 @@ trap 'rm -rf "$work"' EXIT
 portal="$work/portal"
 modules="$work/portal-modules"
 
+# Stamp component identity before publishing: these projects suppress
+# SDK-generated assembly attributes (GenerateAssemblyInfo=false) and
+# FuseCP/Sources/VersionInfo.cs carries checked-in placeholders, so /p:Version
+# alone never reaches the binaries. The CI checkout is disposable; the Windows
+# orchestrated build rewrites this file the same way during release builds.
+version_info="$repository_root/FuseCP/Sources/VersionInfo.cs"
+core_version="${version%%-*}"
+sed -i -E \
+    -e "s/AssemblyFileVersion\(\"[^\"]*\"\)/AssemblyFileVersion(\"${core_version}.0\")/" \
+    -e "s/AssemblyInformationalVersion\(\"[^\"]*\"\)/AssemblyInformationalVersion(\"${version}\")/" \
+    -e "s/AssemblyVersion\(\"[^\"]*\"\)/AssemblyVersion(\"${core_version}.0\")/" \
+    "$version_info"
+
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$portal" \
-    -p:FuseCPEmbeddedPortalPublish=true -p:ErrorOnDuplicatePublishOutputFiles=false -p:Version="$version" -p:FileVersion="$version"
+    -p:FuseCPEmbeddedPortalPublish=true -p:ErrorOnDuplicatePublishOutputFiles=false
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$modules" \
-    -p:FuseCPEmbeddedPortalPublish=true -p:BuildProjectReferences=false -p:Version="$version" -p:FileVersion="$version"
+    -p:FuseCPEmbeddedPortalPublish=true -p:BuildProjectReferences=false
 cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
 mkdir -p "$portal/DesktopModules"
 cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"

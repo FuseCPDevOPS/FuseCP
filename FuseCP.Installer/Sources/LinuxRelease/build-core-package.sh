@@ -26,9 +26,22 @@ trap 'rm -rf "$work"' EXIT
 
 enterprise="$work/enterprise"
 
+# Stamp component identity before publishing: these projects suppress
+# SDK-generated assembly attributes (GenerateAssemblyInfo=false) and
+# FuseCP/Sources/VersionInfo.cs carries checked-in placeholders, so /p:Version
+# alone never reaches the binaries. The CI checkout is disposable; the Windows
+# orchestrated build rewrites this file the same way during release builds.
+version_info="$repository_root/FuseCP/Sources/VersionInfo.cs"
+core_version="${version%%-*}"
+sed -i -E \
+    -e "s/AssemblyFileVersion\(\"[^\"]*\"\)/AssemblyFileVersion(\"${core_version}.0\")/" \
+    -e "s/AssemblyInformationalVersion\(\"[^\"]*\"\)/AssemblyInformationalVersion(\"${version}\")/" \
+    -e "s/AssemblyVersion\(\"[^\"]*\"\)/AssemblyVersion(\"${core_version}.0\")/" \
+    "$version_info"
+
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Core/FuseCP.Core.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise" \
-    -p:FuseCPEnterprisePublish=true -p:Version="$version" -p:FileVersion="$version"
+    -p:FuseCPEnterprisePublish=true
 
 for file in FuseCP.Core.dll FuseCP.Core.runtimeconfig.json; do
     [ -f "$enterprise/$file" ] || { echo "Enterprise publish is missing $file." >&2; exit 1; }
