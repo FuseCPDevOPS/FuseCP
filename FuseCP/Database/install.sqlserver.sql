@@ -58025,9 +58025,7 @@ BEGIN
         AS
         SELECT
         	ItemID,
-        	ExchangeMailboxPlanID,
-        	LyncUserPlanID,
-        	SfBUserPlanID
+        ExchangeMailboxPlanID
         FROM
         	ExchangeOrganizations
         WHERE
@@ -59841,36 +59839,6 @@ BEGIN
         	(ea.PrimaryEmailAddress != eam.EmailAddress)
         	AND (ea.UserPrincipalName != eam.EmailAddress)
         	AND (eam.EmailAddress LIKE ''%@''+ @DomainName)
-        UNION
-        SELECT 
-        	''SfBUsers'' as ObjectName,
-        	ea.AccountID as ObjectID,
-        	ea.AccountType as ObjectType,
-        	ea.DisplayName as DisplayName,
-        	0 as OwnerID
-        FROM 
-        	ExchangeAccounts ea 
-        INNER JOIN 
-        	SfBUsers ou
-        ON 
-        	ea.AccountID = ou.AccountID
-        WHERE 
-        	ou.SipAddress LIKE ''%@''+ @DomainName
-        UNION
-        SELECT 
-        	''LyncUsers'' as ObjectName,
-        	ea.AccountID as ObjectID,
-        	ea.AccountType as ObjectType,
-        	ea.DisplayName as DisplayName,
-        	0 as OwnerID
-        FROM 
-        	ExchangeAccounts ea 
-        INNER JOIN 
-        	LyncUsers ou
-        ON 
-        	ea.AccountID = ou.AccountID
-        WHERE 
-        	ou.SipAddress LIKE ''%@''+ @DomainName
         ORDER BY 
         	DisplayName
         RETURN'
@@ -79189,6 +79157,112 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261230203204_FixRetiredLyncTableReferencesInSqlObjects', N'9.0.9');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261230210657_FixRetiredLyncSfBReferencesInExchangeProcedures'
+)
+BEGIN
+    SET ANSI_NULLS ON
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261230210657_FixRetiredLyncSfBReferencesInExchangeProcedures'
+)
+BEGIN
+    SET QUOTED_IDENTIFIER ON
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261230210657_FixRetiredLyncSfBReferencesInExchangeProcedures'
+)
+BEGIN
+    PRINT 'ALTER PROCEDURE [dbo].[GetExchangeOrganization]'
+    EXECUTE sp_executesql N'ALTER PROCEDURE [dbo].[GetExchangeOrganization]
+        (
+        	@ItemID int
+        )
+        AS
+        SELECT
+        	ItemID,
+        ExchangeMailboxPlanID
+        FROM
+        	ExchangeOrganizations
+        WHERE
+        	ItemID = @ItemID
+        RETURN'
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261230210657_FixRetiredLyncSfBReferencesInExchangeProcedures'
+)
+BEGIN
+    SET ANSI_NULLS ON
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261230210657_FixRetiredLyncSfBReferencesInExchangeProcedures'
+)
+BEGIN
+    SET QUOTED_IDENTIFIER ON
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261230210657_FixRetiredLyncSfBReferencesInExchangeProcedures'
+)
+BEGIN
+    PRINT 'ALTER PROCEDURE [dbo].[GetOrganizationObjectsByDomain]'
+    EXECUTE sp_executesql N'ALTER PROCEDURE [dbo].[GetOrganizationObjectsByDomain]
+        (
+                @ItemID int,
+                @DomainName nvarchar(100)
+        )
+        AS
+        SELECT
+        	''ExchangeAccounts'' as ObjectName,
+                AccountID as ObjectID,
+        	AccountType as ObjectType,
+                DisplayName as DisplayName,
+        	0 as OwnerID
+        FROM
+                ExchangeAccounts
+        WHERE
+        	UserPrincipalName LIKE ''%@''+ @DomainName AND AccountType!=2
+        UNION
+        SELECT
+        	''ExchangeAccountEmailAddresses'' as ObjectName,
+        	eam.AddressID as ObjectID,
+        	ea.AccountType as ObjectType,
+        	eam.EmailAddress as DisplayName,
+        	eam.AccountID as OwnerID
+        FROM
+        	ExchangeAccountEmailAddresses as eam
+        INNER JOIN 
+        	ExchangeAccounts ea
+        ON 
+        	ea.AccountID = eam.AccountID
+        WHERE
+        	(ea.PrimaryEmailAddress != eam.EmailAddress)
+        	AND (ea.UserPrincipalName != eam.EmailAddress)
+        	AND (eam.EmailAddress LIKE ''%@''+ @DomainName)
+        ORDER BY 
+        	DisplayName
+        RETURN'
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261230210657_FixRetiredLyncSfBReferencesInExchangeProcedures'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261230210657_FixRetiredLyncSfBReferencesInExchangeProcedures', N'9.0.9');
 END;
 
 COMMIT;
