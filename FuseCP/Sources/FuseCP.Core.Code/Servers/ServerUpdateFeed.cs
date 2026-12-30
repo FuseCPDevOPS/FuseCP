@@ -637,8 +637,11 @@ namespace FuseCP.Core
 
 		private static List<ServerUpdateVersionInfo> SortByDescendingVersion(List<ServerUpdateVersionInfo> versions)
 		{
+			// Newest published release first; entries without a stamped date sink below dated ones and
+			// fall back to descending SemVer so legacy cached payloads still order deterministically.
 			return versions
-				.OrderByDescending(v => ParseSortKey(v.Version))
+				.OrderByDescending(v => v.ReleasedUtc ?? DateTime.MinValue)
+				.ThenByDescending(v => ParseSortKey(v.Version))
 				.ThenByDescending(v => v.Source == GitHubSource ? 1 : 0)
 				.ToList();
 

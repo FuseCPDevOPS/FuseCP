@@ -184,7 +184,7 @@ namespace FuseCP.Portal {
 					string.Format("{0} {1}{2}{3}",
 						Loc("ServerUpdate.AvailableTarget", "Available:"),
 						status.TargetVersion,
-						status.TargetIsPreRelease ? " (" + Loc("ServerUpdate.PreReleaseLabel", "pre-release") + ")" : string.Empty,
+						status.TargetIsPreRelease ? " (" + GetPreReleaseKindLabel(status.TargetVersion) + ")" : string.Empty,
 						string.IsNullOrEmpty(packageType) ? string.Empty : " " + packageType);
 			}
 
@@ -305,10 +305,18 @@ namespace FuseCP.Portal {
 			if (version.ReleasedUtc.HasValue)
 				details.Add(version.ReleasedUtc.Value.ToString("dd MMMM yyyy", CultureInfo.InvariantCulture));
 			if (version.IsPreRelease)
-				details.Add(Loc("ServerUpdate.PreReleaseLabel", "pre-release"));
+				details.Add(GetPreReleaseKindLabel(version.Version));
 			return details.Count == 0
 				? version.Version
 				: version.Version + " (" + string.Join(", ", details) + ")";
+		}
+
+		/// <summary>Distinguishes prerelease channels in UI text; unknown or stable flavors keep the generic label.</summary>
+		private string GetPreReleaseKindLabel(string versionText) {
+			switch (ServerVersionCompare.GetPreReleaseChannel(versionText)) {
+				case "rc": return Loc("ServerUpdate.ReleaseCandidateLabel", "release candidate");
+				default: return Loc("ServerUpdate.PreReleaseLabel", "pre-release");
+			}
 		}
 
 		private void RestoreSelectedVersion() {

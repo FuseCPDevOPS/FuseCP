@@ -653,6 +653,19 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		public void GetPreReleaseChannelIdentifiesBetaAndRcChannels()
+		{
+			Assert.AreEqual("beta", ServerVersionCompare.GetPreReleaseChannel("v2.0.0-beta.21"));
+			Assert.AreEqual("rc", ServerVersionCompare.GetPreReleaseChannel("2.0.0-rc.1"));
+			Assert.AreEqual("rc", ServerVersionCompare.GetPreReleaseChannel("V2.0.0-RC2"));
+			Assert.AreEqual("preview", ServerVersionCompare.GetPreReleaseChannel("2.0.0-Preview.2"));
+			Assert.IsNull(ServerVersionCompare.GetPreReleaseChannel("2.0.0"));
+			Assert.IsNull(ServerVersionCompare.GetPreReleaseChannel("v2.0.0"));
+			Assert.IsNull(ServerVersionCompare.GetPreReleaseChannel(null));
+			Assert.IsNull(ServerVersionCompare.GetPreReleaseChannel("2.0.0-"));
+		}
+
+		[TestMethod]
 		public void ValidateDownloadUrlRequiresHttpsWithoutUserInfo()
 		{
 			ServerUpdateFeed.ValidateDownloadUrl("https://github.test/repo/releases/download/v1/file.zip");

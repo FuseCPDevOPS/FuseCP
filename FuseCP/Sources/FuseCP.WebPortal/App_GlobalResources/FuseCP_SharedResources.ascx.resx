@@ -7096,4 +7096,7 @@
   <data name="ServerUpdate.ConfirmIncludesLocal" xml:space="preserve">
     <value>, plus local {0}</value>
   </data>
+  <data name="ServerUpdate.ReleaseCandidateLabel" xml:space="preserve">
+    <value>release candidate</value>
+  </data>
 </root>

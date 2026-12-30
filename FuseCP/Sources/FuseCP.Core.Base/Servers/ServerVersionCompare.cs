@@ -57,6 +57,19 @@ namespace FuseCP.Core
 			return text.Length == 0 ? null : text;
 		}
 
+		/// <summary>
+		/// Identifies the prerelease channel from the leading alphabetic SemVer identifier —
+		/// "beta.21" yields "beta", "rc.1" yields "rc" — so UIs can label channels distinctly.
+		/// Returns null for stable versions or anything without a recognizable channel word.
+		/// </summary>
+		public static string GetPreReleaseChannel(string version)
+		{
+			var text = Normalize(version);
+			if (text == null) return null;
+			var match = Regex.Match(text, @"^\d+(?:\.\d+){0,3}-([A-Za-z]+)");
+			return match.Success ? match.Groups[1].Value.ToLowerInvariant() : null;
+		}
+
 		private static bool HasPreReleaseSuffix(string normalizedVersion) =>
 			Regex.IsMatch(normalizedVersion, @"^\d+(\.\d+){0,3}-\S");
 
