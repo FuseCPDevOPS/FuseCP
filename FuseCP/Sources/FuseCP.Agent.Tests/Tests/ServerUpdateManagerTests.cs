@@ -424,6 +424,58 @@ public class ServerUpdateManagerTests
 		StringAssert.Contains(linux, "is-active");
 		StringAssert.Contains(linux, "rolled-back");
 		StringAssert.Contains(linux, "applied-version.txt");
+		StringAssert.Contains(linux, "dpkg -i");
+		StringAssert.Contains(linux, "rpm -Uvh");
+		StringAssert.Contains(linux, "MODE=\"${9:-swap}\"");
+	}
+
+	[TestMethod]
+	public void ArchiveKindIsSniffedByMagicBytesNotFileName()
+	{
+		var directory = Path.Combine(Path.GetTempPath(), "fusecp-archive-kind-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			Directory.CreateDirectory(directory);
+			string WriteFixture(string name, byte[] header)
+			{
+				var path = Path.Join(directory, name);
+				File.WriteAllBytes(path, header);
+				return path;
+			}
+
+			Assert.AreEqual(ServerUpdateManager.ArchiveKind.Zip,
+				ServerUpdateManager.DetectArchiveKind(WriteFixture("payload.zip", new byte[] { 0x50, 0x4B, 0x03, 0x04, 0x14, 0, 0, 0 })),
+				"A zip named .deb must still classify as a zip.");
+			Assert.AreEqual(ServerUpdateManager.ArchiveKind.Deb,
+				ServerUpdateManager.DetectArchiveKind(WriteFixture("mislabeled.zip",
+					new byte[] { 0x21, 0x3C, 0x61, 0x72, 0x63, 0x68, 0x3E, 0x0A, (byte)'d', (byte)'e', (byte)'b', (byte)'/', 0, 0, 0, 0 })),
+				"An ar archive with a deb member must classify as deb.");
+			Assert.AreEqual(ServerUpdateManager.ArchiveKind.Rpm,
+				ServerUpdateManager.DetectArchiveKind(WriteFixture("mislabeled.zip",
+					new byte[] { 0xED, 0xAB, 0xEE, 0xDB, 5, 0, 0, 0 })));
+			Assert.AreEqual(ServerUpdateManager.ArchiveKind.Unknown,
+				ServerUpdateManager.DetectArchiveKind(WriteFixture("junk.bin", new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 })));
+			Assert.AreEqual(ServerUpdateManager.ArchiveKind.Unknown, ServerUpdateManager.DetectArchiveKind(null));
+		}
+		finally
+		{
+			try { Directory.Delete(directory, true); } catch (IOException) { }
+		}
+	}
+
+	[TestMethod]
+	public void PackageStagingDetectionUsesExtensionAndStagedContents()
+	{
+		Assert.IsTrue(ServerUpdateManager.IsPackageFileName("fusecp-agent_2.0.0_amd64.deb"));
+		Assert.IsTrue(ServerUpdateManager.IsPackageFileName("FUSECP-AGENT-2.0.0.X86_64.RPM"));
+		Assert.IsFalse(ServerUpdateManager.IsPackageFileName("FuseCP-Agent-Update.zip"));
+		Assert.IsFalse(ServerUpdateManager.IsPackageFileName(null));
+
+		var marker = new ServerUpdateManager.PendingUpdateMarker { Version = "v2.0.0" };
+		Assert.IsFalse(ServerUpdateManager.IsPackageStaged(marker), "Empty markers are swap-mode by default.");
+
+		marker.ArchivePath = "FuseCP-Server-x.rpm";
+		Assert.IsTrue(ServerUpdateManager.IsPackageStaged(marker));
 	}
 
 	#endregion

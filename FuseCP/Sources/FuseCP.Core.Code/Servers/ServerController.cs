@@ -1444,11 +1444,12 @@ namespace FuseCP.Core
 				TaskManager.WriteParameter("TargetVersion", targetVersion);
 				TaskManager.WriteParameter("ServerCount", serverIds.Distinct().Count());
 
-				ServerUpdateVersionInfo artifact;
+				List<ServerUpdateVersionInfo> artifacts;
 				try
 				{
 					// Resolve once per batch: manifest resolution is cached and asset URLs are pinned.
-					artifact = ServerUpdateFeed.FromConfig(includePrereleases).ResolveArtifact(targetVersion);
+					// Every selected Server then picks the artifact matching its own probed platform.
+					artifacts = ServerUpdateFeed.FromConfig(includePrereleases).ResolveArtifacts(targetVersion);
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 				{
@@ -1459,7 +1460,7 @@ namespace FuseCP.Core
 
 				foreach (var serverId in serverIds.Distinct())
 				{
-					var result = UpdateSingleServer(serverId, targetVersion, artifact);
+					var result = UpdateSingleServer(serverId, targetVersion, artifacts);
 					batch.Results.Add(result);
 
 					switch (result.Status)
@@ -1487,7 +1488,7 @@ namespace FuseCP.Core
 			return batch;
 		}
 
-		private ServerUpdateServerResult UpdateSingleServer(int serverId, string targetVersion, ServerUpdateVersionInfo artifact)
+		private ServerUpdateServerResult UpdateSingleServer(int serverId, string targetVersion, List<ServerUpdateVersionInfo> artifacts)
 		{
 			ServerInfo server = null;
 			try
@@ -1521,6 +1522,21 @@ namespace FuseCP.Core
 			{
 				result.Status = ServerUpdateStatuses.Skipped;
 				result.Message = $"The Server already runs version {targetVersion}.";
+				return result;
+			}
+
+			// Mixed Windows/Linux fleets must never receive each other's packages: pick the artifact
+			// for this Server's probed platform and fail the row explicitly when it cannot be known.
+			var installInfo = GetServerInstallInfo(serverId);
+			var artifact = ServerUpdateFeed.SelectArtifactForPlatform(artifacts, installInfo?.OsPlatform, installInfo?.PackageType);
+			if (artifact == null)
+			{
+				result.Status = ServerUpdateStatuses.Failed;
+				result.Message = string.Format(
+					"No compatible update artifact could be resolved for this Server (platform '{0}', package '{1}').",
+					string.IsNullOrWhiteSpace(installInfo?.OsPlatform) ? "unknown" : installInfo.OsPlatform,
+					string.IsNullOrWhiteSpace(installInfo?.PackageType) ? "none" : installInfo.PackageType);
+				TaskManager.Write(result.Message);
 				return result;
 			}
 

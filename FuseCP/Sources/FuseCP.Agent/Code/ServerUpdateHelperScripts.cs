@@ -237,8 +237,10 @@ catch {
 
 		private const string LinuxScript = """
 #!/bin/bash
-# Detached FuseCP Server swap helper. Invoked with:
-#   <script> INSTALL_DIR STAGED_DIR PREVIOUS_DIR WORK_DIR LOG_FILE RESULT_FILE VERSION UNIT_NAME
+# Detached FuseCP Server update helper. Invoked with:
+#   <script> INSTALL_DIR STAGED_DIR PREVIOUS_DIR WORK_DIR LOG_FILE RESULT_FILE VERSION UNIT_NAME [MODE]
+# MODE=package installs a staged DEB/RPM through the native manager; MODE=swap (default) copies the
+# staged tree over the installation with backup/rollback.
 set -u
 
 INSTALL_DIR="$1"
@@ -249,6 +251,7 @@ LOG_FILE="$5"
 RESULT_FILE="$6"
 VERSION="$7"
 UNIT_NAME="$8"
+MODE="${9:-swap}"
 
 SWAP_STARTED=0
 
@@ -342,45 +345,95 @@ if [ "$state" != "stopped" ]; then
     exit 1
 fi
 
-rm -rf "$PREVIOUS_DIR"
-mkdir -p "$PREVIOUS_DIR"
-if ! copy_tree "$INSTALL_DIR" "$PREVIOUS_DIR" staging; then
-    write_result "failed" "Backup of the installation directory failed; aborting without changes."
-    systemctl start "$UNIT_NAME" >/dev/null 2>&1 || true
-    exit 1
-fi
-
-SWAP_STARTED=1
-log "Applying the staged update."
-if ! copy_tree "$STAGED_DIR" "$INSTALL_DIR" full; then
-    systemctl stop "$UNIT_NAME" >/dev/null 2>&1 || true
-    rollback
-    write_result "rolled-back" "Update failed while copying files and was rolled back."
-    exit 1
-fi
-
-if ! systemctl start "$UNIT_NAME" >/dev/null 2>&1; then
-    log "systemctl start $UNIT_NAME failed."
-    rollback
-    write_result "rolled-back" "Update failed while restarting the service and was rolled back."
-    exit 1
-fi
-
-active=0
-deadline=$(( $(date +%s) + 90 ))
-while [ "$(date +%s)" -lt "$deadline" ]; do
-    if [ "$(systemctl is-active "$UNIT_NAME" 2>/dev/null || true)" = "active" ]; then
-        active=1
-        break
+if [ "$MODE" = "package" ]; then
+    pkg=""
+    for candidate in "$STAGED_DIR"/*.deb "$STAGED_DIR"/*.rpm; do
+        if [ -f "$candidate" ]; then pkg="$candidate"; break; fi
+    done
+    if [ -z "$pkg" ]; then
+        systemctl start "$UNIT_NAME" >/dev/null 2>&1 || true
+        write_result "failed" "No DEB/RPM package was found in the staged update."
+        exit 1
     fi
-    sleep 2
-done
-if [ "$active" -ne 1 ]; then
-    log "Service $UNIT_NAME did not become active after the update."
-    systemctl stop "$UNIT_NAME" >/dev/null 2>&1 || true
-    rollback
-    write_result "rolled-back" "Service did not recover after the update; rolled back to the previous installation."
-    exit 1
+    log "Installing native package $(basename "$pkg") through the OS package manager."
+    installed=0
+    case "$pkg" in
+        *.deb)
+            if dpkg -i "$pkg" >>"$LOG_FILE" 2>&1; then
+                installed=1
+            elif apt-get install -yf >>"$LOG_FILE" 2>&1; then
+                installed=1
+            fi ;;
+        *.rpm)
+            if rpm -Uvh "$pkg" >>"$LOG_FILE" 2>&1; then
+                installed=1
+            fi ;;
+    esac
+    if [ "$installed" -ne 1 ]; then
+        systemctl start "$UNIT_NAME" >/dev/null 2>&1 || true
+        write_result "failed" "Native package installation failed; see $LOG_FILE."
+        exit 1
+    fi
+
+    if ! systemctl start "$UNIT_NAME" >/dev/null 2>&1; then
+        write_result "failed" "systemctl start $UNIT_NAME failed; package was installed but the service did not restart."
+        exit 1
+    fi
+
+    active=0
+    deadline=$(( $(date +%s) + 90 ))
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+        if [ "$(systemctl is-active "$UNIT_NAME" 2>/dev/null || true)" = "active" ]; then
+            active=1
+            break
+        fi
+        sleep 2
+    done
+    if [ "$active" -ne 1 ]; then
+        write_result "failed" "Service $UNIT_NAME did not become active after the package update."
+        exit 1
+    fi
+else
+    rm -rf "$PREVIOUS_DIR"
+    mkdir -p "$PREVIOUS_DIR"
+    if ! copy_tree "$INSTALL_DIR" "$PREVIOUS_DIR" staging; then
+        write_result "failed" "Backup of the installation directory failed; aborting without changes."
+        systemctl start "$UNIT_NAME" >/dev/null 2>&1 || true
+        exit 1
+    fi
+
+    SWAP_STARTED=1
+    log "Applying the staged update."
+    if ! copy_tree "$STAGED_DIR" "$INSTALL_DIR" full; then
+        systemctl stop "$UNIT_NAME" >/dev/null 2>&1 || true
+        rollback
+        write_result "rolled-back" "Update failed while copying files and was rolled back."
+        exit 1
+    fi
+
+    if ! systemctl start "$UNIT_NAME" >/dev/null 2>&1; then
+        log "systemctl start $UNIT_NAME failed."
+        rollback
+        write_result "rolled-back" "Update failed while restarting the service and was rolled back."
+        exit 1
+    fi
+
+    active=0
+    deadline=$(( $(date +%s) + 90 ))
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+        if [ "$(systemctl is-active "$UNIT_NAME" 2>/dev/null || true)" = "active" ]; then
+            active=1
+            break
+        fi
+        sleep 2
+    done
+    if [ "$active" -ne 1 ]; then
+        log "Service $UNIT_NAME did not become active after the update."
+        systemctl stop "$UNIT_NAME" >/dev/null 2>&1 || true
+        rollback
+        write_result "rolled-back" "Service did not recover after the update; rolled back to the previous installation."
+        exit 1
+    fi
 fi
 
 echo "$VERSION" > "$WORK_DIR/applied-version.txt" 2>/dev/null || true

@@ -387,6 +387,72 @@ namespace FuseCP.Core
 		}
 
 		/// <summary>
+		/// All artifacts published for one version of this component (Windows and Linux variants
+		/// included), ordered deterministically so callers can pick per target platform instead of
+		/// collapsing to a single arbitrary entry.
+		/// </summary>
+		public List<ServerUpdateVersionInfo> ResolveArtifacts(string version)
+		{
+			if (string.IsNullOrWhiteSpace(version))
+				throw new ArgumentException("A target version is required.", nameof(version));
+
+			var matches = GetAllComponentVersionsAsync(false).GetAwaiter().GetResult()
+				.Where(v => v != null &&
+					string.Equals(v.Component ?? ComponentCode, ComponentCode, StringComparison.OrdinalIgnoreCase) &&
+					VersionEquals(v.Version, version))
+				.OrderBy(v => v.Source == GitHubSource ? 0 : 1)
+				.ThenBy(v => v.FileName, StringComparer.Ordinal)
+				.ToList();
+
+			if (matches.Count == 0)
+				throw new InvalidDataException($"Version {version} was not found in the Server update feed.");
+			return matches;
+		}
+
+		/// <summary>
+		/// Chooses the artifact matching a probed target platform: Windows hosts prefer the
+		/// differential update package, then other non-Linux artifacts; Linux hosts match the
+		/// reported package manager (".deb"/".rpm", the same tokens OsPackageProbe reports) first
+		/// and fall back to either native package or a non-package swap zip. Returns null when the
+		/// platform is unknown or nothing compatible exists so callers fail the row explicitly
+		/// instead of pushing a wrong-platform package.
+		/// </summary>
+		public static ServerUpdateVersionInfo SelectArtifactForPlatform(
+			IEnumerable<ServerUpdateVersionInfo> artifacts, string osPlatform, string packageType)
+		{
+			var list = (artifacts ?? Enumerable.Empty<ServerUpdateVersionInfo>()).Where(a => a != null).ToList();
+			if (list.Count == 0)
+				return null;
+
+			if (string.Equals(osPlatform, "windows", StringComparison.OrdinalIgnoreCase))
+				return list.FirstOrDefault(a => a.IsUpdateArtifact && !IsLinuxPackageFile(a.FileName)) ??
+					list.FirstOrDefault(a => !IsLinuxPackageFile(a.FileName));
+
+			if (string.Equals(osPlatform, "linux", StringComparison.OrdinalIgnoreCase))
+			{
+				var pkg = (packageType ?? string.Empty).Trim().ToLowerInvariant();
+				var extension = pkg == "deb" ? ".deb" : pkg == "rpm" ? ".rpm" : null;
+				if (extension != null)
+					// A host whose package manager is known must receive only its native format;
+					// falling back to a swap zip here would target an install the agent guard refuses.
+					return list.FirstOrDefault(a => EndsWithIgnoreCase(a.FileName, extension));
+
+				// Unknown manager: prefer native packages (deb first), then a non-package swap zip.
+				return list.FirstOrDefault(a => EndsWithIgnoreCase(a.FileName, ".deb")) ??
+					list.FirstOrDefault(a => EndsWithIgnoreCase(a.FileName, ".rpm")) ??
+					list.FirstOrDefault(a => a.IsUpdateArtifact && !IsLinuxPackageFile(a.FileName));
+			}
+
+			return null;
+		}
+
+		private static bool IsLinuxPackageFile(string fileName) =>
+			EndsWithIgnoreCase(fileName, ".deb") || EndsWithIgnoreCase(fileName, ".rpm");
+
+		private static bool EndsWithIgnoreCase(string value, string suffix) =>
+			!string.IsNullOrEmpty(value) && value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
+
+		/// <summary>
 		/// Downloads the artifact to <paramref name="destinationFile"/> and verifies it against
 		/// the manifest SHA-256 before the file is published at the destination (atomic temp + move).
 		/// </summary>

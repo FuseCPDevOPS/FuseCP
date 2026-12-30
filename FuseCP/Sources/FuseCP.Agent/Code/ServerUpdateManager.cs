@@ -68,6 +68,101 @@ namespace FuseCP.Agent.Code
 			public FileStream Stream;
 		}
 
+		internal enum ArchiveKind
+		{
+			Unknown,
+			Zip,
+			Deb,
+			Rpm
+		}
+
+		/// <summary>Sniffs an archive's leading magic bytes so payloads are classified by content, never by name.</summary>
+		internal static ArchiveKind DetectArchiveKind(string path)
+		{
+			try
+			{
+				if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+					return ArchiveKind.Unknown;
+				var header = new byte[16];
+				using var stream = File.OpenRead(path);
+				int read = stream.Read(header, 0, header.Length);
+				if (read < 4)
+					return ArchiveKind.Unknown;
+				if (header[0] == 0x50 && header[1] == 0x4B && header[2] == 0x03 && header[3] == 0x04)
+					return ArchiveKind.Zip;                                  // "PK\u0003\u0004"
+				// ar archive: "!<arch>\n" followed by a member named "deb/".
+				if (read >= 11 &&
+					header[0] == 0x21 && header[1] == 0x3C && header[2] == 0x61 && header[3] == 0x72 &&
+					header[4] == 0x63 && header[5] == 0x68 && header[6] == 0x3E && header[7] == 0x0A &&
+					header[8] == (byte)'d' && header[9] == (byte)'e' && header[10] == (byte)'b')
+					return ArchiveKind.Deb;
+				if (header[0] == 0xED && header[1] == 0xAB && header[2] == 0xEE && header[3] == 0xDB)
+					return ArchiveKind.Rpm;
+				return ArchiveKind.Unknown;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				return ArchiveKind.Unknown;
+			}
+		}
+
+		internal static bool IsPackageFileName(string fileName)
+		{
+			var extension = System.IO.Path.GetExtension(fileName ?? string.Empty);
+			return string.Equals(extension, ".deb", StringComparison.OrdinalIgnoreCase) ||
+				string.Equals(extension, ".rpm", StringComparison.OrdinalIgnoreCase);
+		}
+
+		private static string PackageExtensionFor(ArchiveKind kind) =>
+			kind == ArchiveKind.Deb ? ".deb" : kind == ArchiveKind.Rpm ? ".rpm" : null;
+
+		/// <summary>Stages a native package payload verbatim; the package manager replaces ownership at apply time.</summary>
+		private static void StagePackageFile(string archivePath, string stagedDirectory, ArchiveKind kind)
+		{
+			Directory.CreateDirectory(stagedDirectory);
+			File.Copy(archivePath, Path.Join(stagedDirectory, "fusecp-agent" + PackageExtensionFor(kind)), overwrite: true);
+		}
+
+		/// <summary>True when the staged payload is a native DEB/RPM package rather than an extracted swap tree.</summary>
+		internal static bool IsPackageStaged(PendingUpdateMarker marker)
+		{
+			if (marker == null)
+				return false;
+			try
+			{
+				if (!string.IsNullOrWhiteSpace(marker.StagedPath) && Directory.Exists(marker.StagedPath))
+				{
+					foreach (var file in Directory.EnumerateFiles(marker.StagedPath))
+					{
+						if (IsPackageFileName(file))
+							return true;
+					}
+				}
+				return IsPackageFileName(marker.ArchivePath);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				return false;
+			}
+		}
+
+		private static string SafeDownloadExtension(string url)
+		{
+			try
+			{
+				var absolutePath = new Uri(url.Split('#')[0]).AbsolutePath;
+				var extension = System.IO.Path.GetExtension(absolutePath);
+				if (string.Equals(extension, ".deb", StringComparison.OrdinalIgnoreCase) ||
+					string.Equals(extension, ".rpm", StringComparison.OrdinalIgnoreCase))
+					return extension.ToLowerInvariant();
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// Fall through to the generic extension below.
+			}
+			return ".zip";
+		}
+
 		internal class PendingUpdateMarker
 		{
 			public string Phase { get; set; }
@@ -223,9 +318,15 @@ namespace FuseCP.Agent.Code
 				return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.Busy, "Another Server update operation is in progress.", version);
 			try
 			{
-				var packageRefusal = ServerUpdatePackageGuard.CheckInstallDirectory(GetInstallDirectory(), PackageProbe);
-				if (packageRefusal != null)
-					return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.PackageManaged, packageRefusal, version);
+				// Early refusal only when the URL clearly signals a swap payload; native package URLs
+				// stay permitted because the package manager legitimately replaces ownership at apply time.
+				var downloadExtension = SafeDownloadExtension(url);
+				if (!IsPackageFileName("payload" + downloadExtension))
+				{
+					var packageRefusal = ServerUpdatePackageGuard.CheckInstallDirectory(GetInstallDirectory(), PackageProbe);
+					if (packageRefusal != null)
+						return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.PackageManaged, packageRefusal, version);
+				}
 
 				string stagingRoot;
 				try
@@ -239,7 +340,7 @@ namespace FuseCP.Agent.Code
 
 				CleanupStaleStaging(stagingRoot);
 
-				var archivePath = Path.Join(GetDownloadsDirectory(), "FuseCP-Server-" + Guid.NewGuid().ToString("N") + ".zip");
+				var archivePath = Path.Join(GetDownloadsDirectory(), "FuseCP-Server-" + Guid.NewGuid().ToString("N") + downloadExtension);
 				try
 				{
 					ServerUpdateTransfer.DownloadVerifiedAsync(url, archivePath, sha256).GetAwaiter().GetResult();
@@ -268,23 +369,42 @@ namespace FuseCP.Agent.Code
 				}
 
 				var stagedDirectory = GetStagedDirectory(version);
-				try
+
+				// Classify by content so a mislabeled URL can never smuggle the wrong apply mode.
+				var kind = DetectArchiveKind(archivePath);
+				if (kind == ArchiveKind.Deb || kind == ArchiveKind.Rpm)
 				{
-					var extracted = ServerUpdateTransfer.ExtractZipSafely(archivePath, stagedDirectory, ServerUpdateTransfer.IsExcludedUpdatePath);
-					if (extracted == 0)
-						return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.ValidationError,
-							"The update archive did not contain any installable files.", version);
+					StagePackageFile(archivePath, stagedDirectory, kind);
 				}
-				catch (ServerUpdateUnsafeArchiveException ex)
+				else
 				{
-					TryDeleteFile(archivePath);
-					return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.UnsafeArchive, ex.Message, version);
-				}
-				catch (ServerUpdateSizeException ex)
-				{
-					TryDeleteDirectory(stagedDirectory);
-					TryDeleteFile(archivePath);
-					return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.ValidationError, ex.Message, version);
+					// Swap payloads on package-managed installs are still refused even when the URL
+					// hinted at a package: the content wins.
+					var swapRefusal = ServerUpdatePackageGuard.CheckInstallDirectory(GetInstallDirectory(), PackageProbe);
+					if (swapRefusal != null)
+					{
+						TryDeleteDirectory(stagedDirectory);
+						TryDeleteFile(archivePath);
+						return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.PackageManaged, swapRefusal, version);
+					}
+					try
+					{
+						var extracted = ServerUpdateTransfer.ExtractZipSafely(archivePath, stagedDirectory, ServerUpdateTransfer.IsExcludedUpdatePath);
+						if (extracted == 0)
+							return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.ValidationError,
+								"The update archive did not contain any installable files.", version);
+					}
+					catch (ServerUpdateUnsafeArchiveException ex)
+					{
+						TryDeleteFile(archivePath);
+						return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.UnsafeArchive, ex.Message, version);
+					}
+					catch (ServerUpdateSizeException ex)
+					{
+						TryDeleteDirectory(stagedDirectory);
+						TryDeleteFile(archivePath);
+						return Failure<ServerUpdatePrepareResult>(ServerUpdateErrorCodes.ValidationError, ex.Message, version);
+					}
 				}
 
 				WritePendingMarker(new PendingUpdateMarker
@@ -498,22 +618,32 @@ namespace FuseCP.Agent.Code
 				var stagingRoot = ResolveStagingRoot();
 				CleanupStaleStaging(stagingRoot, keepArchive: session.ArchivePath);
 				var stagedDirectory = GetStagedDirectory(session.Version);
-				try
+
+				// Same content-based classification as the pull path: native packages stage verbatim.
+				var kind = DetectArchiveKind(session.ArchivePath);
+				if (kind == ArchiveKind.Deb || kind == ArchiveKind.Rpm)
 				{
-					var extracted = ServerUpdateTransfer.ExtractZipSafely(session.ArchivePath, stagedDirectory, ServerUpdateTransfer.IsExcludedUpdatePath);
-					if (extracted == 0)
-						throw new InvalidDataException("The update archive did not contain any installable files.");
+					StagePackageFile(session.ArchivePath, stagedDirectory, kind);
 				}
-				catch (ServerUpdateUnsafeArchiveException ex)
+				else
 				{
-					DisposePushSession();
-					return Failure<ServerUpdatePushResult>(ServerUpdateErrorCodes.UnsafeArchive, ex.Message, session.Version);
-				}
-				catch (InvalidDataException ex)
-				{
-					TryDeleteDirectory(stagedDirectory);
-					DisposePushSession();
-					return Failure<ServerUpdatePushResult>(ServerUpdateErrorCodes.ValidationError, ex.Message, session.Version);
+					try
+					{
+						var extracted = ServerUpdateTransfer.ExtractZipSafely(session.ArchivePath, stagedDirectory, ServerUpdateTransfer.IsExcludedUpdatePath);
+						if (extracted == 0)
+							throw new InvalidDataException("The update archive did not contain any installable files.");
+					}
+					catch (ServerUpdateUnsafeArchiveException ex)
+					{
+						DisposePushSession();
+						return Failure<ServerUpdatePushResult>(ServerUpdateErrorCodes.UnsafeArchive, ex.Message, session.Version);
+					}
+					catch (InvalidDataException ex)
+					{
+						TryDeleteDirectory(stagedDirectory);
+						DisposePushSession();
+						return Failure<ServerUpdatePushResult>(ServerUpdateErrorCodes.ValidationError, ex.Message, session.Version);
+					}
 				}
 
 				var version2 = session.Version;
@@ -577,9 +707,14 @@ namespace FuseCP.Agent.Code
 					return Failure<ServerUpdateApplyResult>(ServerUpdateErrorCodes.Busy,
 						$"The staged update cannot be applied in phase '{marker.Phase}'.", marker.Version);
 
-				var packageRefusal = ServerUpdatePackageGuard.CheckInstallDirectory(GetInstallDirectory(), PackageProbe);
-				if (packageRefusal != null)
-					return Failure<ServerUpdateApplyResult>(ServerUpdateErrorCodes.PackageManaged, packageRefusal, marker.Version);
+				// Native package payloads are allowed on package-managed installs (the manager replaces
+				// ownership); swap trees still refuse there to protect managed file layouts.
+				if (!IsPackageStaged(marker))
+				{
+					var packageRefusal = ServerUpdatePackageGuard.CheckInstallDirectory(GetInstallDirectory(), PackageProbe);
+					if (packageRefusal != null)
+						return Failure<ServerUpdateApplyResult>(ServerUpdateErrorCodes.PackageManaged, packageRefusal, marker.Version);
+				}
 
 				if (!Directory.Exists(marker.StagedPath))
 					return Failure<ServerUpdateApplyResult>(ServerUpdateErrorCodes.NoPendingUpdate,
@@ -696,7 +831,8 @@ namespace FuseCP.Agent.Code
 				var arguments = new List<string>
 				{
 					scriptPath, installDirectory, marker.StagedPath, previousDirectory, stagingRoot, logPath, resultPath,
-					marker.Version, LinuxServiceUnit
+					marker.Version, LinuxServiceUnit,
+					IsPackageStaged(marker) ? "package" : "swap"
 				};
 
 				if (TryStartWithSystemdRun(arguments))

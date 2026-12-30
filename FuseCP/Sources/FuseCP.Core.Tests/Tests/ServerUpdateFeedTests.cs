@@ -666,6 +666,38 @@ namespace FuseCP.Tests
 		}
 
 		[TestMethod]
+		public void SelectArtifactForPlatformMatchesProbedTargetOSAndPackageManager()
+		{
+			var artifacts = new[] {
+				new ServerUpdateVersionInfo { Version = "v2.0.0", FileName = "FuseCP-Agent-win-x64-2.0.0-Update.zip", IsUpdateArtifact = true, Source = ServerUpdateFeed.GitHubSource },
+				new ServerUpdateVersionInfo { Version = "v2.0.0", FileName = "FuseCP-Agent-win-x64-2.0.0.zip", Source = ServerUpdateFeed.GitHubSource },
+				new ServerUpdateVersionInfo { Version = "v2.0.0", FileName = "fusecp-agent_2.0.0_amd64.deb", Source = ServerUpdateFeed.GitHubSource },
+				new ServerUpdateVersionInfo { Version = "v2.0.0", FileName = "fusecp-agent-2.0.0.x86_64.rpm", Source = ServerUpdateFeed.GitHubSource } };
+
+			Assert.AreEqual("FuseCP-Agent-win-x64-2.0.0-Update.zip",
+				ServerUpdateFeed.SelectArtifactForPlatform(artifacts, "windows", null).FileName);
+			Assert.AreEqual("fusecp-agent_2.0.0_amd64.deb",
+				ServerUpdateFeed.SelectArtifactForPlatform(artifacts, "linux", "deb").FileName);
+			Assert.AreEqual("fusecp-agent-2.0.0.x86_64.rpm",
+				ServerUpdateFeed.SelectArtifactForPlatform(artifacts, "linux", "rpm").FileName);
+			Assert.AreEqual("fusecp-agent_2.0.0_amd64.deb",
+				ServerUpdateFeed.SelectArtifactForPlatform(artifacts, "linux", null).FileName,
+				"Deb is preferred when the package manager is unknown.");
+
+			var linuxOnly = artifacts.Where(a => a.FileName.EndsWith(".deb") || a.FileName.EndsWith(".rpm")).ToArray();
+			Assert.IsNull(ServerUpdateFeed.SelectArtifactForPlatform(linuxOnly, "windows", null),
+				"A Windows host must never receive Linux packages.");
+
+			var windowsOnly = artifacts.Where(a => !a.FileName.EndsWith(".deb") && !a.FileName.EndsWith(".rpm")).ToArray();
+			Assert.IsNull(ServerUpdateFeed.SelectArtifactForPlatform(windowsOnly, "linux", "deb"),
+				"A deb-managed Linux host must never receive Windows packages.");
+
+			Assert.IsNull(ServerUpdateFeed.SelectArtifactForPlatform(artifacts, "mac", null));
+			Assert.IsNull(ServerUpdateFeed.SelectArtifactForPlatform(artifacts, null, null));
+			Assert.IsNull(ServerUpdateFeed.SelectArtifactForPlatform(new ServerUpdateVersionInfo[0], "linux", "deb"));
+		}
+
+		[TestMethod]
 		public void ValidateDownloadUrlRequiresHttpsWithoutUserInfo()
 		{
 			ServerUpdateFeed.ValidateDownloadUrl("https://github.test/repo/releases/download/v1/file.zip");
