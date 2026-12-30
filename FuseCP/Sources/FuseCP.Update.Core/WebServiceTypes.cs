@@ -190,7 +190,8 @@ namespace FuseCP.UniversalInstaller
 			Version version = default;
 			var vm = Regex.Match(release, "[0-9][0-9.]+");
 			if (vm.Success) Version.TryParse(vm.Value, out version);
-			this.Beta = Regex.IsMatch(release, "beta|alpha", RegexOptions.IgnoreCase);
+			// Any SemVer prerelease suffix marks the build as non-stable (beta, alpha, rc, preview...).
+			this.Beta = Regex.IsMatch(release, @"\d(?:\.\d+){1,3}-[0-9A-Za-z]", RegexOptions.IgnoreCase);
 			this.FullFilePath = info.FullFilePath;
 			this.FullSha256 = info.FullSha256;
 			this.InstallerPath = info.InstallerPath;
