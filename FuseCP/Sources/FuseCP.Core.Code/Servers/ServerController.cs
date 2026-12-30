@@ -1716,12 +1716,56 @@ namespace FuseCP.Core
 			return WaitForUpdateCompletion(proxy, result, ServerUpdateModes.Pulled);
 		}
 
+		/// <summary>
+		/// Picks the first writable directory for staging server update packages. Under IIS the
+		/// process identity often cannot create its roaming profile (ApplicationData then points at
+		/// systemprofile and writes are denied), so fall back to the machine temp directory and
+		/// finally to a directory beneath the application base.
+		/// </summary>
+		internal static string ResolveUpdateSpoolDirectory()
+		{
+			var candidates = new List<string>();
+			try
+			{
+				var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+				if (!string.IsNullOrWhiteSpace(appData))
+					candidates.Add(Path.Join(appData, "FuseCP", "Downloads"));
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) { }
+			try
+			{
+				candidates.Add(Path.Join(Path.GetTempPath(), "FuseCP", "ServerUpdateSpool"));
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) { }
+			try
+			{
+				candidates.Add(Path.Join(AppDomain.CurrentDomain.BaseDirectory, "App_Data", "ServerUpdateSpool"));
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) { }
+
+			foreach (var candidate in candidates)
+			{
+				try
+				{
+					Directory.CreateDirectory(candidate);
+					var probe = Path.Join(candidate, ".writable-" + Guid.NewGuid().ToString("N"));
+					using (File.Open(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+					File.Delete(probe);
+					return candidate;
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+				{
+					// Try the next candidate location.
+				}
+			}
+			throw new InvalidOperationException("No writable directory is available for staging server update packages.");
+		}
+
 		private ServerUpdateServerResult PushUpdateToServer(FuseCP.Agent.Client.ServerUpdate proxy,
 			ServerUpdateServerResult result, ServerUpdateVersionInfo artifact)
 		{
 			var downloadPath = Path.Join(
-				Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-				"FuseCP", "Downloads",
+				ResolveUpdateSpoolDirectory(),
 				"FuseCP-Server-" + Guid.NewGuid().ToString("N") +
 				(string.IsNullOrEmpty(Path.GetExtension(artifact.FileName)) ? ".zip" : Path.GetExtension(artifact.FileName)));
 
