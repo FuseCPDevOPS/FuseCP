@@ -83,10 +83,10 @@
                 <div class="card border-info server-panel matchHeight">
                     <div class="card-header">
                         <h3 class="card-title m-0 d-flex align-items-center gap-2" title="<%# Encode(Eval("ServerName") as string) %>">
-                            <i class="bi bi-server" aria-hidden="true"></i>
+                            <i class="bi bi-server <%# Eval("ProbeIconCssClass") %>" aria-hidden="true"></i>
                             <asp:CheckBox ID="chkServer" runat="server" Checked='<%# Eval("IsSelectable") %>' Value='<%# Eval("ServerId") %>' />
                             <span><%# Encode(Eval("ServerName") as string) %></span>
-                            <span class="badge bg-secondary ms-auto"><%# Loc("ServerUpdate.AgentRoleLabel", "Agent") %></span>
+                            <span class="badge <%# Eval("ProbeBadgeColorClass") %> ms-auto"><%# Loc("ServerUpdate.AgentRoleLabel", "Agent") %></span>
                         </h3>
                     </div>
                     <div class="card-body py-2">

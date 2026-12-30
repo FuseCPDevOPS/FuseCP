@@ -54,6 +54,10 @@ namespace FuseCP.Portal {
 			public bool IsProbed { get; set; }
 			/// <summary>Only agents with a verified version can be selected for bulk update.</summary>
 			public bool IsSelectable { get; set; }
+			/// <summary>Highlights the card icon green once the probe returned an actual version.</summary>
+			public string ProbeIconCssClass => string.IsNullOrEmpty(DetectedVersion) ? string.Empty : "text-success";
+			/// <summary>Matches the icon highlight on the role badge: green when the probe resolved a version.</summary>
+			public string ProbeBadgeColorClass => string.IsNullOrEmpty(DetectedVersion) ? "bg-secondary" : "bg-success";
 		}
 
 		private enum ServerProbeState { Checking, Resolved, Unavailable }
