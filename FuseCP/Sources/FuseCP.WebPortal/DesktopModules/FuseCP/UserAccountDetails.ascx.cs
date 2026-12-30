@@ -32,7 +32,24 @@ namespace FuseCP.Portal
     {
         protected void Page_Load(object sender, EventArgs e)
         {
-            BindAccount();
+            try
+            {
+                BindAccount();
+            }
+            catch (AccessViolationException ex)
+            {
+                HandleLoadFailure(ex);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                HandleLoadFailure(ex);
+            }
+        }
+
+        private void HandleLoadFailure(Exception ex)
+        {
+            PortalDiagnostics.LogWarning($"Failed to load account details for UserID={PanelSecurity.SelectedUserId}.", ex);
+            ProcessException(ex);
         }
 
         private void BindAccount()
@@ -84,11 +101,15 @@ namespace FuseCP.Portal
                     : EditUrl("UserID", PanelSecurity.SelectedUserId.ToString(), "edit_details");
 
                 lnkChangePassword.NavigateUrl = EditUrl("UserID", PanelSecurity.SelectedUserId.ToString(), "change_password");
-                lnkChangePassword.Visible = !((PanelSecurity.SelectedUserId == PanelSecurity.EffectiveUserId) && PanelSecurity.LoggedUser.IsPeer);
+                UserInfo loggedUser = PanelSecurity.LoggedUser;
+                bool loggedUserIsPeer = loggedUser != null && loggedUser.IsPeer;
+                lnkChangePassword.Visible = !((PanelSecurity.SelectedUserId == PanelSecurity.EffectiveUserId) && loggedUserIsPeer);
 
                 lnkDelete.NavigateUrl = EditUrl("UserID", PanelSecurity.SelectedUserId.ToString(), "delete");
 
-                lnkDelete.Visible = ((PanelSecurity.LoggedUser.Role == UserRole.Reseller) || (PanelSecurity.LoggedUser.Role == UserRole.Administrator)) && (PanelSecurity.SelectedUserId != PanelSecurity.EffectiveUserId);
+                bool canDeleteAccount = loggedUser != null
+                    && (loggedUser.Role == UserRole.Reseller || loggedUser.Role == UserRole.Administrator);
+                lnkDelete.Visible = canDeleteAccount && (PanelSecurity.SelectedUserId != PanelSecurity.EffectiveUserId);
 
 
 

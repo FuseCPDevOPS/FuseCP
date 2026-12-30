@@ -39,6 +39,28 @@ namespace FuseCP.Portal
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            try
+            {
+                LoadSpaceMenu();
+            }
+            catch (AccessViolationException ex)
+            {
+                HandleLoadFailure(ex);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                HandleLoadFailure(ex);
+            }
+        }
+
+        private void HandleLoadFailure(Exception ex)
+        {
+            PortalDiagnostics.LogWarning($"Failed to load hosting space menu for UserID={PanelSecurity.SelectedUserId}; hiding menu.", ex);
+            Visible = false;
+        }
+
+        private void LoadSpaceMenu()
+        {
             //PanelSecurity.SelectedUser.Role == UserRole.ResellerCSR ||
             //    PanelSecurity.SelectedUser.Role == UserRole.Reseller ||
             //    PanelSecurity.SelectedUser.Role == UserRole.ResellerHelpdesk ||
@@ -58,12 +80,14 @@ namespace FuseCP.Portal
                     Visible = false;
                 }
 
-                if ((Session["currentPackage"] == null || ((int)Session["currentUser"]) != PanelSecurity.SelectedUserId) && packageTable != null && packageTable.Rows.Count > 0)
+                int sessionUserId = Session["currentUser"] is int cu ? cu : -1;
+                bool sessionUserMatches = sessionUserId == PanelSecurity.SelectedUserId;
+                if ((Session["currentPackage"] == null || !sessionUserMatches) && packageTable != null && packageTable.Rows.Count > 0)
                 {
                         Session["currentPackage"] = packageTable.Rows[0][0].ToString();
                         Session["currentUser"] = PanelSecurity.SelectedUserId;
                 }
-                currentPackage = Convert.ToInt32(Session["currentPackage"]);
+                currentPackage = Utils.ParseInt(Convert.ToString(Session["currentPackage"]), 0);
             }
             else
             { 

@@ -179,6 +179,18 @@ namespace FuseCP.WebPortal
 				}
 			}
 		}
+		protected void Application_Error(object sender, EventArgs e)
+		{
+			Exception error = Server.GetLastError();
+			if (error == null)
+				return;
+
+			if (error is System.Threading.ThreadAbortException || error.InnerException is System.Threading.ThreadAbortException)
+				return;
+
+			PortalDiagnostics.LogUnhandledException(error, "Application_Error");
+		}
+
 		protected void Application_End(object sender, EventArgs e)
 		{
 			Web.Clients.ClientBase.DisposeAllSshTunnels();

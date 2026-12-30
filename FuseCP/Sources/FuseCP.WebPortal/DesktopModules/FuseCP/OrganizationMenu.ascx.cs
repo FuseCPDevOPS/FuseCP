@@ -34,6 +34,28 @@ namespace FuseCP.Portal
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            try
+            {
+                LoadOrganizationMenu();
+            }
+            catch (AccessViolationException ex)
+            {
+                HandleLoadFailure(ex);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                HandleLoadFailure(ex);
+            }
+        }
+
+        private void HandleLoadFailure(Exception ex)
+        {
+            PortalDiagnostics.LogWarning($"Failed to load organization menu for UserID={PanelSecurity.SelectedUserId}; hiding menu.", ex);
+            orgMenu.Visible = false;
+        }
+
+        private void LoadOrganizationMenu()
+        {
 
             if (PanelSecurity.SelectedUser.Role == UserRole.Administrator)
             {
@@ -52,12 +74,14 @@ namespace FuseCP.Portal
                     return;
                 }
 
-                if ((Session["currentPackage"] == null || ((int)Session["currentUser"]) != PanelSecurity.SelectedUserId) && packageTable.Rows.Count > 0)
+                int sessionUserId = Session["currentUser"] is int cu ? cu : -1;
+                bool sessionUserMatches = sessionUserId == PanelSecurity.SelectedUserId;
+                if ((Session["currentPackage"] == null || !sessionUserMatches) && packageTable.Rows.Count > 0)
                 {
                         Session["currentPackage"] = packageTable.Rows[0][0].ToString();
                         Session["currentUser"] = PanelSecurity.SelectedUserId;
                 }
-                currentPackage = Convert.ToInt32(Session["currentPackage"]);
+                currentPackage = Utils.ParseInt(Convert.ToString(Session["currentPackage"]), 0);
             }
             else
             {

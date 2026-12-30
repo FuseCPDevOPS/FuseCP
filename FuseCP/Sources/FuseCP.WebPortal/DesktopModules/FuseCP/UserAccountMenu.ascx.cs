@@ -35,6 +35,22 @@ namespace FuseCP.Portal
     {
         protected void Page_Load(object sender, EventArgs e)
         {
+            try
+            {
+                LoadAccountMenu();
+            }
+            catch (AccessViolationException ex)
+            {
+                PortalDiagnostics.LogWarning($"Failed to load account menu for UserID={PanelSecurity.SelectedUserId}.", ex);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                PortalDiagnostics.LogWarning($"Failed to load account menu for UserID={PanelSecurity.SelectedUserId}.", ex);
+            }
+        }
+
+        private void LoadAccountMenu()
+        {
             
             MenuItem rootItem = new MenuItem(locMenuTitle.Text);
             rootItem.Selectable = false;
@@ -96,7 +112,8 @@ namespace FuseCP.Portal
                 if ((!String.IsNullOrEmpty(roles)) && display)
                 {
                     string[] arrRoles = roles.Split(',');
-                    string userRole = PanelSecurity.LoggedUser.Role.ToString();
+                    UserInfo loggedUser = PanelSecurity.LoggedUser;
+                    string userRole = (loggedUser != null ? loggedUser : PanelSecurity.SelectedUser).Role.ToString();
                     display = arrRoles.Any(role => String.Compare(userRole, role, true) == 0);
                 }
                 

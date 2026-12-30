@@ -47,16 +47,37 @@ namespace FuseCP.Portal.SkinControls
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            BindUsersPath();
-            BindUserSpace();
+            try
+            {
+                BindUsersPath();
+                BindUserSpace();
+            }
+            catch (AccessViolationException ex)
+            {
+                PortalDiagnostics.LogWarning($"User space breadcrumb load denied for UserID={PanelSecurity.SelectedUserId}; hiding breadcrumb.", ex);
+                HideBreadcrumb();
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                PortalDiagnostics.LogWarning($"Failed to load user space breadcrumb for UserID={PanelSecurity.SelectedUserId}; hiding breadcrumb.", ex);
+                HideBreadcrumb();
+            }
+        }
 
+        private void HideBreadcrumb()
+        {
+            updatePanelUsers.Visible = false;
+            pnlViewSpace.Visible = false;
+            pnlEditSpace.Visible = false;
+            spanSpace.Visible = false;
         }
 
         private void BindUsersPath()
         {
             repUsersPath.DataSource = ES.Services.Users.GetUserParents(PanelSecurity.SelectedUserId);
             repUsersPath.DataBind();
-            bool isUser = ((PanelSecurity.LoggedUser.Role == UserRole.User));
+            UserInfo loggedUser = PanelSecurity.LoggedUser;
+            bool isUser = loggedUser == null || loggedUser.Role == UserRole.User;
             updatePanelUsers.Visible = !isUser; //hide from user.
         }
 

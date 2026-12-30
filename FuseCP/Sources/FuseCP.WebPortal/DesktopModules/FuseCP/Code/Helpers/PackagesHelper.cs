@@ -74,7 +74,7 @@ namespace FuseCP.Portal
         public static bool IsQuotaEnabled(int packageId, string quotaName)
         {
             PackageContext cntx = PackagesHelper.GetCachedPackageContext(packageId);
-            return cntx.Quotas.TryGetValue(quotaName, out var quota) && !quota.QuotaExhausted;
+            return cntx != null && cntx.Quotas.TryGetValue(quotaName, out var quota) && !quota.QuotaExhausted;
         }
 
         public static PackageContext GetCachedPackageContext(int packageId)
@@ -108,40 +108,59 @@ namespace FuseCP.Portal
                 }
                 return cntx;
             }
+            catch (System.AccessViolationException ex)
+            {
+                PortalDiagnostics.LogWarning($"Package context denied or failed for PackageID={packageId}; continuing without it.", ex);
+                return null;
+            }
             catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
             {
+                PortalDiagnostics.LogWarning($"Failed to load package context for PackageID={packageId}; continuing without it.", ex);
                 return null;
             }
         }
 
         public static HostingPlanContext GetCachedHostingPlanContext(int planId)
         {
-            string key = "CachedHostingPlanContext" + planId;
-            HostingPlanContext cntx = (HostingPlanContext)HttpContext.Current.Items[key];
-            if (cntx == null)
+            try
             {
-                // load context
-                cntx = ES.Services.Packages.GetHostingPlanContext(planId);
-
-                if (cntx != null)
+                string key = "CachedHostingPlanContext" + planId;
+                HostingPlanContext cntx = (HostingPlanContext)HttpContext.Current.Items[key];
+                if (cntx == null)
                 {
-                    // fill dictionaries
-                    foreach (HostingPlanGroupInfo group in cntx.GroupsArray)
-                        cntx.Groups.Add(group.GroupName, group);
+                    // load context
+                    cntx = ES.Services.Packages.GetHostingPlanContext(planId);
 
-                    foreach (QuotaValueInfo quota in cntx.QuotasArray)
-                        cntx.Quotas.Add(quota.QuotaName, quota);
-                }
-                else
-                {
-                    // create empty context
-                    cntx = new HostingPlanContext();
-                }
+                    if (cntx != null)
+                    {
+                        // fill dictionaries
+                        foreach (HostingPlanGroupInfo group in cntx.GroupsArray)
+                            cntx.Groups.Add(group.GroupName, group);
 
-                // add it to the cach
-                HttpContext.Current.Items[key] = cntx;
+                        foreach (QuotaValueInfo quota in cntx.QuotasArray)
+                            cntx.Quotas.Add(quota.QuotaName, quota);
+                    }
+                    else
+                    {
+                        // create empty context
+                        cntx = new HostingPlanContext();
+                    }
+
+                    // add it to the cach
+                    HttpContext.Current.Items[key] = cntx;
+                }
+                return cntx;
             }
-            return cntx;
+            catch (System.AccessViolationException ex)
+            {
+                PortalDiagnostics.LogWarning($"Hosting plan context denied or failed for PlanID={planId}; using an empty context.", ex);
+                return new HostingPlanContext();
+            }
+            catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
+            {
+                PortalDiagnostics.LogWarning($"Failed to load hosting plan context for PlanID={planId}; using an empty context.", ex);
+                return new HostingPlanContext();
+            }
         }
 
         public static bool CheckGroupQuotaEnabled(int packageId, string groupName, string quotaName)

@@ -74,8 +74,15 @@ namespace FuseCP.Portal
                 gvComments.DataSource = ES.Services.Comments.GetComments(PanelSecurity.EffectiveUserId, ItemTypeId, ItemId);
                 gvComments.DataBind();
             }
+            catch (System.AccessViolationException ex)
+            {
+                PortalDiagnostics.LogWarning($"Failed to load comments for ItemId={ItemId}.", ex);
+                HostModule.ShowErrorMessage("COMMENT_GET", ex);
+                return;
+            }
             catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
             {
+                PortalDiagnostics.LogWarning($"Failed to load comments for ItemId={ItemId}.", ex);
                 HostModule.ShowErrorMessage("COMMENT_GET", ex);
                 return;
             }

@@ -423,6 +423,7 @@ namespace FuseCP.WebPortal
             catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
             {
                 System.Diagnostics.Trace.TraceWarning("Can't load skin '{0}': {1}", skinPath, ex.Message);
+                PortalDiagnostics.LogWarning($"Can't load skin '{skinPath}'.", ex);
                 ShowError(skinPlaceHolder, String.Format("Can't load {0} skin.", skinPath));
                 return;
             }
@@ -506,6 +507,7 @@ namespace FuseCP.WebPortal
             catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
             {
                 System.Diagnostics.Trace.TraceError("Could not load portal notifications: {0}", ex);
+                PortalDiagnostics.LogWarning("Could not load portal notifications.", ex);
                 AddNotification(placeholder,
                     GetGlobalLocalizedString("FuseCP_SharedResources.ascx.resx", "Notification.Unavailable"), 2);
             }
@@ -570,6 +572,7 @@ namespace FuseCP.WebPortal
             catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
             {
                 System.Diagnostics.Trace.TraceWarning("Container '{0}' could not be loaded: {1}", containerPath, ex.Message);
+                PortalDiagnostics.LogWarning($"Container '{containerPath}' could not be loaded.", ex);
                 ShowError(pane, String.Format("Container '{0}' could not be loaded.", containerPath));
                 return;
             }
@@ -628,6 +631,7 @@ namespace FuseCP.WebPortal
                     catch (System.Exception ex) when (!(ex is System.OutOfMemoryException) && !(ex is System.StackOverflowException) && !(ex is System.AccessViolationException))
                     {
                         System.Diagnostics.Trace.TraceWarning("Control '{0}' could not be loaded: {1}", controlPath, ex.Message);
+                        PortalDiagnostics.LogWarning($"Control '{controlPath}' could not be loaded.", ex);
                         ShowError(contentPane, String.Format("Control '{0}' could not be loaded.", controlPath));
                     }
                 }

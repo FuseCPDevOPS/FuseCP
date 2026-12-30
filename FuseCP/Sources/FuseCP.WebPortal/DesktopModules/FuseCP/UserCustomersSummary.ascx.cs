@@ -24,6 +24,28 @@ namespace FuseCP.Portal
     {
         protected void Page_Load(object sender, EventArgs e)
         {
+            try
+            {
+                LoadSummaryData();
+            }
+            catch (AccessViolationException ex)
+            {
+                HandleLoadFailure(ex);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                HandleLoadFailure(ex);
+            }
+        }
+
+        private void HandleLoadFailure(Exception ex)
+        {
+            PortalDiagnostics.LogWarning($"Failed to load customers summary for UserID={PanelSecurity.SelectedUserId}.", ex);
+            ProcessException(ex);
+        }
+
+        private void LoadSummaryData()
+        {
             // bind groups
             BindGroupings();
 
@@ -53,7 +75,7 @@ namespace FuseCP.Portal
 			object usersNumber = (allUsersTable != null && allUsersTable.Rows.Count > 0)
 				? allUsersTable.Rows[0]["UsersNumber"]
 				: 0;
-			lnkAllCustomers.Text = PortalAntiXSS.Encode(String.Format(GetLocalizedString("AllCustomers.Text"),
+			lnkAllCustomers.Text = PortalAntiXSS.Encode(String.Format(GetLocalizedString("AllCustomers.Text") ?? "{0}",
 				usersNumber));
 
             // by status

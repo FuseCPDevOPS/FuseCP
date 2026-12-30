@@ -40,6 +40,28 @@ namespace FuseCP.Portal
         
         protected void Page_Load(object sender, EventArgs e)
         {
+            try
+            {
+                LoadSpaceData();
+            }
+            catch (AccessViolationException ex)
+            {
+                HandleLoadFailure(ex);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+            {
+                HandleLoadFailure(ex);
+            }
+        }
+
+        private void HandleLoadFailure(Exception ex)
+        {
+            PortalDiagnostics.LogWarning($"Failed to load hosting spaces for UserID={PanelSecurity.SelectedUserId}.", ex);
+            ProcessException(ex);
+        }
+
+        private void LoadSpaceData()
+        {
             ScriptManager.RegisterNamedClientScriptResource(Page, "jquery");
             // check for user
             bool isUser = PanelSecurity.SelectedUser.Role == UserRole.User;
@@ -62,14 +84,16 @@ namespace FuseCP.Portal
                         ddlPackageSelect.DataValueField = packageTable.Columns[0].ColumnName;
                         ddlPackageSelect.DataBind();
                     }
-                    if(Session["currentPackage"] == null || ((int)Session["currentUser"]) != PanelSecurity.SelectedUserId) {
+                    int sessionUserId = Session["currentUser"] is int cu ? cu : -1;
+                    bool sessionUserMatches = sessionUserId == PanelSecurity.SelectedUserId;
+                    if(Session["currentPackage"] == null || !sessionUserMatches) {
                         if(ddlPackageSelect.Items.Count > 0) {
                             Session["currentPackage"] = ddlPackageSelect.Items[0].Value;
                             Session["currentUser"] = PanelSecurity.SelectedUserId;
                         }
                     } else {
-                        currentPackage = int.Parse(Session["currentPackage"].ToString());
-                        currentUser = int.Parse(Session["currentUser"].ToString());
+                        currentPackage = Utils.ParseInt(Session["currentPackage"].ToString(), 0);
+                        currentUser = sessionUserId;
                         ddlPackageSelect.SelectedValue = currentPackage.ToString();
                     }
                 }
@@ -88,8 +112,8 @@ namespace FuseCP.Portal
                             return;
                         }
 
-                        myPackages = new PackagesHelper().GetMyPackage(int.Parse(Session["currentPackage"].ToString()));
-                        if (myPackages.Tables.Count != 0)
+                        myPackages = new PackagesHelper().GetMyPackage(Utils.ParseInt(Session["currentPackage"].ToString(), 0));
+                        if (myPackages != null && myPackages.Tables.Count != 0)
                         {
                             PackagesList.DataSource = myPackages;
                             PackagesList.DataBind();
@@ -145,6 +169,9 @@ namespace FuseCP.Portal
 
             // init collection
             MenuItemCollection items = new MenuItemCollection();
+
+            if (xmlIcons == null)
+                return items;
 
             // get icons list
             foreach (XmlNode xmlNode in xmlIcons)
