@@ -30,7 +30,8 @@ trap 'rm -rf "$work"' EXIT
 server="$work/server"
 
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Agent/FuseCP.Agent.csproj" \
-    --configuration Release --runtime linux-x64 --self-contained true --output "$server"
+    --configuration Release --runtime linux-x64 --self-contained true --output "$server" \
+    -p:Version="$version" -p:FileVersion="$version"
 
 python3 "$source_root/LinuxServer/test-package-versions.py"
 echo "DEBUG: test-package-versions.py completed"

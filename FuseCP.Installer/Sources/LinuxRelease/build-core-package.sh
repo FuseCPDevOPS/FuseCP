@@ -28,7 +28,7 @@ enterprise="$work/enterprise"
 
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.Core/FuseCP.Core.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$enterprise" \
-    -p:FuseCPEnterprisePublish=true
+    -p:FuseCPEnterprisePublish=true -p:Version="$version" -p:FileVersion="$version"
 
 for file in FuseCP.Core.dll FuseCP.Core.runtimeconfig.json; do
     [ -f "$enterprise/$file" ] || { echo "Enterprise publish is missing $file." >&2; exit 1; }

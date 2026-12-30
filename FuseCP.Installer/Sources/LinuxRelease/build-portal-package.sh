@@ -29,10 +29,10 @@ modules="$work/portal-modules"
 
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/FuseCP.WebPortal.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$portal" \
-    -p:FuseCPEmbeddedPortalPublish=true -p:ErrorOnDuplicatePublishOutputFiles=false
+    -p:FuseCPEmbeddedPortalPublish=true -p:ErrorOnDuplicatePublishOutputFiles=false -p:Version="$version" -p:FileVersion="$version"
 dotnet publish "$repository_root/FuseCP/Sources/FuseCP.WebPortal/DesktopModules/FuseCP/FuseCP.Portal.Modules.csproj" \
     --configuration Release --runtime linux-x64 --self-contained false --output "$modules" \
-    -p:FuseCPEmbeddedPortalPublish=true -p:BuildProjectReferences=false
+    -p:FuseCPEmbeddedPortalPublish=true -p:BuildProjectReferences=false -p:Version="$version" -p:FileVersion="$version"
 cp "$modules/FuseCP.Portal.Modules.dll" "$portal/"
 mkdir -p "$portal/DesktopModules"
 cp -a "$modules/DesktopModules/." "$portal/DesktopModules/"
