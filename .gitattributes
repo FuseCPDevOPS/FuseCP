@@ -2,4 +2,5 @@
 # See https://help.github.com/articles/dealing-with-line-endings/
 *.sh text eol=lf
 *.bat text eol=crlf
+FuseCP.Installer/Sources/LinuxServer/fusecp-agent-setup text eol=lf
 FuseCP/Lib/WebFormsForCore/src/WebFormsForCore.Web.Extensions/Script/**/*.js text eol=lf
