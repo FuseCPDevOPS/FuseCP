@@ -94,6 +94,7 @@ case "$1" in
     configure)
         if [ -n "${2-}" ]; then resume=yes; else resume=no; fi
         fusecp_finish_package /run/systemd/system /run systemctl "$resume"
+        fusecp_configure_firewall || true
         fusecp_post_install_hint "$resume" ;;
     abort-upgrade)
         fusecp_finish_package /run/systemd/system /run systemctl yes
@@ -149,6 +150,7 @@ EOF
         post) cat >> "$spec" <<'EOF'
 if [ "$1" -gt 1 ]; then resume=yes; else resume=no; fi
 fusecp_finish_package /run/systemd/system /run systemctl "$resume"
+fusecp_configure_firewall || true
 fusecp_post_install_hint "$resume"
 EOF
             ;;

@@ -162,6 +162,37 @@ fusecp_post_install_hint() {
     echo "Run 'sudo fusecp-agent-setup' from an interactive root terminal to generate the one-time password and start fusecp-agent.service."
 }
 
+# Best-effort host firewall configuration for freshly installed Servers: open the
+# Agent control port through an ACTIVE firewalld or ufw so Enterprise can reach the
+# machine without manual steps (parity with the Windows installer, which opens the
+# same port during setup). Never fails packaging over firewall tooling problems;
+# override the port with FUSECP_AGENT_FIREWALL_PORT when a deployment customizes it.
+fusecp_configure_firewall() {
+    fusecp_fw_port=${FUSECP_AGENT_FIREWALL_PORT:-9003}
+    if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+        if firewall-cmd --query-port="${fusecp_fw_port}/tcp" --permanent >/dev/null 2>&1; then
+            echo "firewalld already allows TCP ${fusecp_fw_port}; left unchanged."
+            return 0
+        fi
+        if firewall-cmd --permanent --add-port="${fusecp_fw_port}/tcp" >/dev/null 2>&1 && firewall-cmd --reload >/dev/null 2>&1; then
+            echo "Opened TCP ${fusecp_fw_port} in firewalld for FuseCP Server."
+        else
+            echo "WARNING: could not open TCP ${fusecp_fw_port} in firewalld; configure the firewall manually." >&2
+        fi
+        return 0
+    fi
+    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qx 'Status: active'; then
+        if ufw status 2>/dev/null | grep -q "${fusecp_fw_port}/tcp"; then
+            echo "ufw already allows TCP ${fusecp_fw_port}; left unchanged."
+        elif ufw allow "${fusecp_fw_port}/tcp" >/dev/null 2>&1; then
+            echo "Opened TCP ${fusecp_fw_port} in ufw for FuseCP Server."
+        else
+            echo "WARNING: could not open TCP ${fusecp_fw_port} in ufw; configure the firewall manually." >&2
+        fi
+    fi
+    return 0
+}
+
 fusecp_restore_legacy_signer() {
     fusecp_systemd_dir=$1
     fusecp_run_dir=$2
