@@ -153,7 +153,8 @@ namespace FuseCP.Agent.Code
 				var absolutePath = new Uri(url.Split('#')[0]).AbsolutePath;
 				var extension = System.IO.Path.GetExtension(absolutePath);
 				if (string.Equals(extension, ".deb", StringComparison.OrdinalIgnoreCase) ||
-					string.Equals(extension, ".rpm", StringComparison.OrdinalIgnoreCase))
+					string.Equals(extension, ".rpm", StringComparison.OrdinalIgnoreCase) ||
+					string.Equals(extension, ".7z", StringComparison.OrdinalIgnoreCase))
 					return extension.ToLowerInvariant();
 			}
 			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))

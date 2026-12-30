@@ -19,6 +19,7 @@ using FuseCP.Providers.OS;
 using FuseCP.Web.Services;
 using Newtonsoft.Json;
 using NuGet.Versioning;
+using SharpCompress.Readers;
 
 namespace FuseCP.Core
 {
@@ -234,8 +235,11 @@ namespace FuseCP.Core
 			IEnumerable<ServerUpdateVersionInfo> osMatches;
 			if (OSInfo.IsWindows)
 			{
+				// Release assets moved from .zip to .7z on Windows; accept both so older and newer
+				// releases keep working while the extraction layer supports either container.
 				osMatches = query.Where(v => v.IsUpdateArtifact &&
-					v.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+					(v.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+					 v.FileName.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)) &&
 					FilenameRegex.IsMatch(v.FileName));
 			}
 			else if (OSInfo.IsLinux)
@@ -588,9 +592,15 @@ namespace FuseCP.Core
 			return segments.Length > 1 && string.Equals(segments[0], "Setup", StringComparison.OrdinalIgnoreCase);
 		}
 
-		/// <summary>Extracts a ZIP update package with traversal, absolute-path, and exclusion guards.</summary>
+		/// <summary>Extracts a ZIP or 7z update package with traversal, absolute-path, and exclusion guards.</summary>
 	 internal static void ExtractUpdateZip(string archivePath, string destinationDirectory)
 		{
+			if (LooksLikeSevenZip(archivePath))
+			{
+				ExtractUpdateSevenZip(archivePath, destinationDirectory);
+				return;
+			}
+
 			using var archive = ZipFile.OpenRead(archivePath);
 			foreach (var entry in archive.Entries)
 			{
@@ -610,6 +620,56 @@ namespace FuseCP.Core
 				if (!string.IsNullOrEmpty(directory))
 					Directory.CreateDirectory(directory);
 				entry.ExtractToFile(fullDestination, true);
+			}
+		}
+
+		private static bool LooksLikeSevenZip(string archivePath)
+		{
+			if (string.IsNullOrEmpty(archivePath))
+				return false;
+			try
+			{
+				var header = new byte[6];
+				using var stream = File.OpenRead(archivePath);
+				int read = 0;
+				while (read < header.Length)
+				{
+					int got = stream.Read(header, read, header.Length - read);
+					if (got <= 0) break;
+					read += got;
+				}
+				return read == header.Length &&
+					header[0] == 0x37 && header[1] == 0x7A && header[2] == 0xBC &&
+					header[3] == 0xAF && header[4] == 0x27 && header[5] == 0x1C;
+			}
+			catch (IOException)
+			{
+				return false;
+			}
+		}
+
+		private static void ExtractUpdateSevenZip(string archivePath, string destinationDirectory)
+		{
+			using var stream = File.Open(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+			using var archive = SharpCompress.Archives.SevenZip.SevenZipArchive.OpenArchive(stream, new SharpCompress.Readers.ReaderOptions { LeaveStreamOpen = false });
+			var reader = archive.ExtractAllEntries();
+			while (reader.MoveToNextEntry())
+			{
+				var key = (reader.Entry.Key ?? string.Empty).Replace('\\', '/').TrimStart('/');
+				if (key.Length == 0) continue;
+				var fullDestination = Path.GetFullPath(Path.Join(destinationDirectory, key));
+				var root = Path.GetFullPath(destinationDirectory);
+				if (!fullDestination.StartsWith(root.EndsWith(Path.DirectorySeparatorChar.ToString()) ? root : root + Path.DirectorySeparatorChar,
+					StringComparison.Ordinal))
+					throw new InvalidDataException($"The update archive contains an unsafe entry: {reader.Entry.Key}");
+				if (reader.Entry.IsDirectory)
+				{
+					Directory.CreateDirectory(fullDestination);
+					continue;
+				}
+				if (IsExcludedUpdatePath(key))
+					continue;
+				reader.WriteEntryToDirectory(destinationDirectory, new SharpCompress.Common.ExtractionOptions { ExtractFullPath = true, Overwrite = true });
 			}
 		}
 

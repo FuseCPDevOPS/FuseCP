@@ -104,6 +104,8 @@ namespace FuseCP.Core
 	[Serializable]
 	public class ServerUpdateBatchResult
 	{
+		/// <summary>Identifier assigned when an asynchronous batch was started; empty for legacy synchronous batches.</summary>
+		public string BatchId { get; set; }
 		public string TargetVersion { get; set; }
 		public DateTime StartedUtc { get; set; }
 		public DateTime CompletedUtc { get; set; }

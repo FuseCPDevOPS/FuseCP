@@ -140,15 +140,10 @@
                 return el ? parseInt(el.value || '0', 10) : 0;
             }
 
-            function mirrorFormState(sourceDoc) {
-                var inputs = sourceDoc.querySelectorAll('input[type="hidden"]');
-                for (var i = 0; i < inputs.length; i++) {
-                    var name = inputs[i].name || '';
-                    if (name.indexOf('__') !== 0) continue;
-                    var twin = document.querySelector('input[type="hidden"][name="' + name + '"]');
-                    if (twin) twin.value = inputs[i].value;
-                }
-            }
+            // NOTE: hidden __VIEWSTATE/__EVENTVALIDATION fields are deliberately NOT mirrored from
+            // fetched renders; adopting another render's validation blob poisons every later
+            // postback from this page (event-validation 500). Swapped card controls keep their
+            // names and are rebound server-side on the next postback, which needs no mirroring.
 
             function scheduleNext() {
                 window.setTimeout(tick, intervalMs);
@@ -169,7 +164,6 @@
                         if (!fresh || !live) return;
                         // Checkbox state is server-computed (only resolvable agents start checked),
                         // so the swapped-in markup replaces it wholesale.
-                        mirrorFormState(doc);
                         live.innerHTML = fresh.innerHTML;
                     })
                     .catch(function () { /* keep prior state; the next attempt retries */ })
@@ -183,6 +177,74 @@
         })();
     </script>
 
+    <script type="text/javascript">
+        // Polls the asynchronous Server update batch started from the confirm panel so Update
+        // Servers never blocks a single HTTP request. While pending it refreshes the status
+        // hidden field via silent fetches; once the Enterprise batch reports completion it
+        // raises a postback that renders results and applies any selected localhost components.
+        (function () {
+            var statusId = '<%= hidUpdateBatchStatus.ClientID %>';
+            var contextId = '<%= hidBatchContext.ClientID %>';
+            var pageUrl = window.location.pathname + window.location.search;
+            var maxAttempts = 90;   // ~4 minutes; larger fleets keep progressing server-side regardless
+            var intervalMs = 2500;
+            var attempts = 0;
+            var busy = false;
+
+            function readStatus() {
+                var el = document.getElementById(statusId);
+                return el ? (el.value || '') : '';
+            }
+
+            // Finishing through a full GET navigation: this module is hosted under UpdatePanel, where
+            // programmatic __doPostBack dies inside the AJAX runtime. The batch context travels in the
+            // query string so no viewstate or postback machinery is required to render results.
+            function finishBatch() {
+                var ctxEl = document.getElementById(contextId);
+                var ctx = ctxEl ? (ctxEl.value || '') : '';
+                // Strip any stale finalize params so repeat runs never stack duplicate query keys.
+                var clean = window.location.pathname + window.location.search
+                    .replace(/([?&])fusecpFinalize=[^&]*&?/g, '$1')
+                    .replace(/([?&])bc=[^&]*&?/g, '$1')
+                    .replace(/[?&]+$/, '');
+                var joiner = clean.indexOf('?') >= 0 ? '&' : '?';
+                window.location.assign(clean + joiner + 'fusecpFinalize=1&bc=' + encodeURIComponent(ctx));
+            }
+
+            function scheduleNext() { window.setTimeout(tick, intervalMs); }
+
+            function tick() {
+                var status = readStatus();
+                if (!status || attempts >= maxAttempts) return;
+                if (status === 'complete') { finishBatch(); return; }
+                if (busy) { scheduleNext(); return; }
+                attempts++;
+                busy = true;
+                fetch(pageUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'FuseCPBatchPoll' } })
+                    .then(function (response) { return response.ok ? response.text() : null; })
+                    .then(function (html) {
+                        if (!html) return;
+                        var doc = new DOMParser().parseFromString(html, 'text/html');
+                        var fresh = doc.getElementById(statusId);
+                        if (!fresh) return;
+                        var live = document.getElementById(statusId);
+                        if (live) live.value = fresh.value || '';
+                    })
+                    .catch(function () { /* transient failure; the next attempt retries */ })
+                    .then(function () {
+                        busy = false;
+                        var next = readStatus();
+                        // Act on completion immediately: this tick killed the chain, so waiting for
+                        // a future tick would leave a completed batch unnoticed forever.
+                        if (next === 'complete') { finishBatch(); return; }
+                        if (next) scheduleNext();
+                    });
+            }
+
+            window.setTimeout(tick, 2000);
+        })();
+    </script>
+
     <table id="tblEmptyList" runat="server" class="table table-borderless mb-0 w-100">
         <tr>
             <td class="Normal text-center">
@@ -191,19 +253,9 @@
         </tr>
     </table>
 
-    <asp:Panel ID="pnlConfirm" runat="server" Visible="false" CssClass="card border-warning mt-3">
-        <div class="card-header">
-            <strong meta:resourcekey="lblConfirmHeader">Confirm Server update</strong>
-        </div>
-        <div class="card-body">
-            <asp:Label ID="lblConfirmSummary" runat="server" CssClass="d-block mb-2"></asp:Label>
-            <asp:Button ID="btnConfirmUpdate" runat="server" meta:resourcekey="btnConfirmUpdate" Text="Update now"
-                CssClass="btn btn-success" OnClick="btnConfirmUpdate_Click" />
-            <asp:Button ID="btnCancelUpdate" runat="server" meta:resourcekey="btnCancelUpdate" Text="Cancel"
-                CssClass="btn btn-secondary" OnClick="btnCancelUpdate_Click" CausesValidation="false" />
-        </div>
-    </asp:Panel>
-
+    <%-- Results panel positioned before the confirm panel on purpose: WFFC's render pipeline
+         drops sibling subtrees placed after the trailing batch trio; this spot renders reliably. --%>
+    <asp:Panel ID="pnlResultsOuter" runat="server">
     <asp:Panel ID="pnlResults" runat="server" Visible="false" CssClass="card mt-3">
         <div class="card-header">
             <strong meta:resourcekey="lblResultsHeader">Update results</strong>
@@ -240,4 +292,31 @@
             </asp:Repeater>
         </div>
     </asp:Panel>
+    </asp:Panel>
+
+    <asp:Panel ID="pnlConfirm" runat="server" Visible="false" CssClass="card border-warning mt-3">
+        <div class="card-header">
+            <strong meta:resourcekey="lblConfirmHeader">Confirm Server update</strong>
+        </div>
+        <div class="card-body">
+            <asp:Label ID="lblConfirmSummary" runat="server" CssClass="d-block mb-2"></asp:Label>
+            <asp:Button ID="btnConfirmUpdate" runat="server" meta:resourcekey="btnConfirmUpdate" Text="Update now"
+                CssClass="btn btn-success" OnClick="btnConfirmUpdate_Click" />
+            <asp:Button ID="btnCancelUpdate" runat="server" meta:resourcekey="btnCancelUpdate" Text="Cancel"
+                CssClass="btn btn-secondary" OnClick="btnCancelUpdate_Click" CausesValidation="false" />
+        </div>
+    </asp:Panel>
+
+    <%-- The batch trio stays LAST in the module: every container placed after it (or wrapping it)
+         caused the WFFC render pipeline to drop all following siblings, and a bare run made
+         lblBatchProgress get absorbed into pnlConfirm. As the final markup run there is neither
+         victim nor poison. --%>
+        <asp:Label ID="lblBatchProgress" runat="server" Visible="false" CssClass="alert alert-info d-block mt-3"></asp:Label>
+        <asp:HiddenField ID="hidUpdateBatchStatus" runat="server" Value="" />
+        <%-- Carries the started-batch context so the poller can finish via a plain GET navigation
+             (this module runs under UpdatePanel; programmatic __doPostBack is not reliable here). --%>
+        <asp:HiddenField ID="hidBatchContext" runat="server" Value="" />
+        <%-- Sacrificial tail: WFFC drops the last parseable control of a user control when nothing
+             follows it. Do not remove — hidBatchContext depends on this absorbing the fate. --%>
+        <asp:Label ID="lblModuleTail" runat="server" Visible="false" Text=""></asp:Label>
 </div>

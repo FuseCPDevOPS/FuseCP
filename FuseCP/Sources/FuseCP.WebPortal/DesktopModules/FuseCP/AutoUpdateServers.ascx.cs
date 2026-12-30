@@ -30,6 +30,26 @@ namespace FuseCP.Portal {
 		private const string ViewStateSelectedLocals = "AutoUpdateServers.SelectedLocals";
 		private const string ViewStateServerRows = "AutoUpdateServers.ServerRows";
 		private const string ViewStateLocalHostStatuses = "AutoUpdateServers.LocalHostStatuses";
+		private const string ViewStatePendingBatch = "AutoUpdateServers.PendingBatch";
+		private const string SessionActiveBatch = "AutoUpdateServers.ActiveBatch";
+		private const string SessionCompletedBatch = "AutoUpdateServers.CompletedBatch";
+		private static readonly TimeSpan CompletedBatchRecallWindow = TimeSpan.FromMinutes(30);
+
+		/// <summary>
+		/// Portal-side registry of remote update batches currently being polled. Like the server probe
+		/// coordinator this assumes a single portal worker process; viewstate already carries the batch
+		/// id per user so only the snapshot memoization lives here.
+		/// </summary>
+		private sealed class PendingAgentBatch
+		{
+			public int[] ServerIds;
+			public DateTime CreatedUtc = DateTime.UtcNow;
+			public ServerUpdateBatchResult Snapshot;
+			public DateTime SnapshotUtc;
+		}
+
+		private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, PendingAgentBatch> pendingAgentBatches =
+			new System.Collections.Concurrent.ConcurrentDictionary<string, PendingAgentBatch>();
 
 		private const string InstallTypeWindows = "windows";
 		private const string InstallTypeDeb = "deb";
@@ -85,10 +105,97 @@ namespace FuseCP.Portal {
 				}
 				BindLocalHosts();
 				UpdateConfirmationSummary();
+
+				// Async batch orchestration: silent polls keep the status hidden fresh; the poller's
+				// finalize postback lands on btnFinalizeBatch_Click which renders results and applies
+				// any selected localhost components.
+				BindRemoteBatchProgress();
+				if (!IsPostBack && string.Equals(Request.QueryString["fusecpFinalize"], "1", StringComparison.Ordinal)) {
+					FinalizeFromQuery(Request.QueryString["bc"]);
+				} else if (!IsPostBack) {
+					TryRenderRememberedResults();
+				}
 			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
 				ProcessException(ex);
 				this.DisableControls = true;
 			}
+		}
+
+		/// <summary>
+		/// Finalizes a completed batch from the poller's GET navigation: pulls remote results by id,
+		/// applies any opted-in localhost components, and renders one combined table. Context arrives
+		/// in the query string because viewstate is absent on navigations and this module lives under
+		/// UpdatePanel where programmatic postbacks are unreliable.
+		/// </summary>
+		private void FinalizeFromQuery(string context) {
+			var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+			foreach (var part in (context ?? string.Empty).Split('|')) {
+				var separator = part.IndexOf(':');
+				if (separator > 0 && separator < part.Length - 1)
+					fields[part.Substring(0, separator)] = part.Substring(separator + 1);
+			}
+
+			var batchId = fields.TryGetValue("id", out var idValue) ? idValue : null;
+			var targetVersion = fields.TryGetValue("target", out var targetValue) ? targetValue : null;
+			var selectedIds = ParseCsvIntegers(fields.TryGetValue("ids", out var idsValue) ? idsValue : null);
+			var localNames = (fields.TryGetValue("loc", out var locValue) ? locValue : string.Empty)
+				.Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+			ViewState.Remove(ViewStatePendingBatch);
+			Session.Remove(SessionActiveBatch);
+			if (!string.IsNullOrEmpty(batchId))
+				pendingAgentBatches.TryRemove(batchId, out _);
+			hidUpdateBatchStatus.Value = string.Empty;
+			hidBatchContext.Value = string.Empty;
+			lblBatchProgress.Visible = false;
+
+			ServerUpdateBatchResult batch = null;
+			try {
+				if (!string.IsNullOrEmpty(batchId))
+					batch = ES.Services.Servers.GetUpdateBatchResults(batchId);
+			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+				lblBatchProgress.Visible = true;
+				lblBatchProgress.Text = Loc("ServerUpdate.BatchFetchFailed", "The update batch results could not be retrieved from the Enterprise service.");
+			}
+			batch = batch ?? new ServerUpdateBatchResult { BatchId = batchId, TargetVersion = targetVersion };
+
+			try {
+				// Localhost Core/Portal ride along after the Agents so a local restart can never
+				// interrupt pending remote pushes (the Enterprise batch has fully settled by now).
+				if (localNames.Length > 0 && !string.IsNullOrWhiteSpace(batch.TargetVersion)) {
+					IEnumerable<LocalhostComponentStatus> statuses = null;
+					try {
+						statuses = ES.Services.Servers.GetLocalHostUpdateStatusesWithPrereleases(chkIncludePrereleases.Checked);
+					} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+						statuses = null;
+					}
+					if (statuses != null) {
+						var wanted = new HashSet<string>(localNames, StringComparer.OrdinalIgnoreCase);
+						foreach (var plan in statuses.Where(s => s != null && s.Detected &&
+							!string.IsNullOrWhiteSpace(s.Component) && wanted.Contains(s.Component))) {
+							batch.Results.Add(RunLocalUpdateResult(plan, batch.TargetVersion));
+						}
+					}
+				}
+
+				ShowBatchResults(batch);
+			} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+				lblBatchProgress.Visible = true;
+				lblBatchProgress.Text = Loc("ServerUpdate.BatchRenderFailed", "The update results could not be rendered.") + ": " + ex.Message;
+			}
+
+			// Updated servers must re-probe on the next load instead of showing cached descriptors.
+			InvalidateServerProbes(selectedIds);
+			BindLocalHosts();
+		}
+
+		private static int[] ParseCsvIntegers(string value) {
+			if (string.IsNullOrWhiteSpace(value))
+				return new int[0];
+			return value.Split(',', StringSplitOptions.RemoveEmptyEntries)
+				.Select(part => int.TryParse(part, out var id) ? id : 0)
+				.Where(id => id != 0)
+				.ToArray();
 		}
 
 		#region Remembered preferences (panel-wide SystemSettings)
@@ -714,31 +821,112 @@ namespace FuseCP.Portal {
 				return;
 			}
 
-			ServerUpdateBatchResult batch = null;
+			pnlConfirm.Visible = false;
+
 			if (selected.Length > 0) {
+				// Agents run asynchronously on the Enterprise worker so large fleets never hold an HTTP
+				// request open; the status poller finishes via a context-carrying GET navigation.
 				try {
-					batch = ES.Services.Servers.UpdateServersWithPrereleases(selected, targetVersion, chkIncludePrereleases.Checked);
+					var batchId = ES.Services.Servers.StartUpdateServersBatch(selected, targetVersion, chkIncludePrereleases.Checked);
+					pendingAgentBatches[batchId] = new PendingAgentBatch { ServerIds = selected };
+					ViewState[ViewStatePendingBatch] = batchId;
+					Session[SessionActiveBatch] = batchId;
+					// Seed the polling token in this very response; without it the client poller's
+					// first tick would see the idle default and never begin fetching.
+					hidUpdateBatchStatus.Value = "pending";
+					hidBatchContext.Value = string.Join("|",
+						"id:" + batchId,
+						"ids:" + string.Join(",", selected),
+						"target:" + targetVersion,
+						"loc:" + string.Join(",", locals.Select(GetLocalDisplayName)));
+					lblBatchProgress.Visible = true;
+					lblBatchProgress.Text = string.Format(
+						Loc("ServerUpdate.BatchStartedFormat", "Updating {0} Servers to {1}; live progress is available under Serveradmin \u203a Tasks."),
+						selected.Length, targetVersion);
 				} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
 					ProcessException(ex);
-					return;
 				}
+				return;
 			}
-			batch = batch ?? new ServerUpdateBatchResult { TargetVersion = targetVersion };
 
-			// Localhost Core/Portal components ride along in the same batch, applied after the Agents
-			// so a local restart can never interrupt pending remote pushes.
+			// Locals-only batches keep the synchronous flow: each component restarts this host, so
+			// there is nothing to poll and ordering must stay inside one request.
+			var batch = new ServerUpdateBatchResult { TargetVersion = targetVersion };
 			foreach (var plan in locals) {
 				batch.Results.Add(RunLocalUpdateResult(plan, targetVersion));
 			}
-
-			ViewState[ViewStateSelectedServers] = new int[0];
 			ViewState[ViewStateSelectedLocals] = new string[0];
-			pnlConfirm.Visible = false;
 			ShowBatchResults(batch);
-
-			// Updated servers must re-probe on the next load instead of showing cached descriptors.
-			InvalidateServerProbes(selected);
 			BindLocalHosts();
+		}
+
+		/// <summary>Refreshes the polling status hidden and the progress label from the memoized remote snapshot.</summary>
+		private void BindRemoteBatchProgress() {
+			hidUpdateBatchStatus.Value = string.Empty;
+
+			// The status poller performs silent GET fetches, which carry no viewstate; the session-scoped
+			// batch id bridges them (a process-wide "latest entry" fallback would leak stale batches from
+			// other sessions/administrators into unrelated page loads).
+			var batchId = ViewState[ViewStatePendingBatch] as string;
+			if (string.IsNullOrEmpty(batchId))
+				batchId = Session?[SessionActiveBatch] as string;
+			if (!string.IsNullOrEmpty(batchId) && !pendingAgentBatches.ContainsKey(batchId)) {
+				// Registry lost it (process recycle): drop the dead reference everywhere.
+				Session?.Remove(SessionActiveBatch);
+				ViewState.Remove(ViewStatePendingBatch);
+				return;
+			}
+			if (string.IsNullOrEmpty(batchId))
+				return;
+
+			if (!pendingAgentBatches.TryGetValue(batchId, out var record)) {
+				ViewState.Remove(ViewStatePendingBatch);
+				lblBatchProgress.Visible = false;
+				return;
+			}
+
+			if (record.Snapshot == null || (DateTime.UtcNow - record.SnapshotUtc) >= TimeSpan.FromSeconds(2)) {
+				try {
+					record.Snapshot = ES.Services.Servers.GetUpdateBatchResults(batchId);
+					record.SnapshotUtc = DateTime.UtcNow;
+				} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+					// Transient Enterprise hiccup: announce "pending" so the poller keeps ticking,
+					// otherwise the empty default would silence it permanently.
+					hidUpdateBatchStatus.Value = "pending";
+					return;
+				}
+			}
+
+			var snapshot = record.Snapshot;
+			if (snapshot != null && snapshot.CompletedUtc != default(DateTime)) {
+				hidUpdateBatchStatus.Value = "complete";
+				return;
+			}
+
+			var total = record.ServerIds?.Length ?? 0;
+			var settled = snapshot?.Results?.Count ?? 0;
+			lblBatchProgress.Visible = true;
+			lblBatchProgress.Text = string.Format(
+				Loc("ServerUpdate.BatchRunningFormat", "Updating Servers... ({0} of {1} settled)"), settled, total);
+			hidUpdateBatchStatus.Value = "pending";
+		}
+
+		private sealed class CompletedBatchRecall
+		{
+			public ServerUpdateBatchResult Batch;
+			public DateTime StampUtc;
+		}
+
+		/// <summary>Re-renders a recently finalized batch on plain GETs within the recall window.</summary>
+		private void TryRenderRememberedResults() {
+			var recall = Session[SessionCompletedBatch] as CompletedBatchRecall;
+			if (recall == null || recall.Batch == null)
+				return;
+			if (DateTime.UtcNow - recall.StampUtc > CompletedBatchRecallWindow) {
+				Session.Remove(SessionCompletedBatch);
+				return;
+			}
+			ShowBatchResults(recall.Batch);
 		}
 
 		private void ShowBatchResults(ServerUpdateBatchResult batch) {
@@ -746,6 +934,16 @@ namespace FuseCP.Portal {
 			rptResults.DataSource = results;
 			rptResults.DataBind();
 			pnlResults.Visible = true;
+
+			// Remember the outcome in-session so plain refreshes re-render it instead of losing
+			// the table when the volatile process registry drops the batch.
+			if (batch != null && results.Count > 0) {
+				try {
+					Session[SessionCompletedBatch] = new CompletedBatchRecall { Batch = batch, StampUtc = DateTime.UtcNow };
+				} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
+					// Session recall is best-effort; the render above already showed the results.
+				}
+			}
 
 			var succeeded = results.Count(r => r.Status == ServerUpdateStatuses.Success);
 			var skipped = results.Count(r => r.Status == ServerUpdateStatuses.Skipped);

@@ -216,6 +216,18 @@ namespace FuseCP.Core
         }
 
         [WebMethod]
+        public string StartUpdateServersBatch(int[] serverIds, string targetVersion, bool includePrereleases)
+        {
+            return ServerController.StartUpdateServersBatch(serverIds, targetVersion, includePrereleases);
+        }
+
+        [WebMethod]
+        public ServerUpdateBatchResult GetUpdateBatchResults(string batchId)
+        {
+            return ServerController.GetUpdateBatchResults(batchId);
+        }
+
+        [WebMethod]
         public List<LocalhostComponentStatus> GetLocalHostUpdateStatuses()
         {
             return ServerController.GetLocalHostUpdateStatuses(false);

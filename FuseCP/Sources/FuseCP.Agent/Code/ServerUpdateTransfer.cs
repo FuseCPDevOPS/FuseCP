@@ -20,6 +20,9 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using SharpCompress.Archives.SevenZip;
+using SharpCompress.Common;
+using SharpCompress.Readers;
 
 namespace FuseCP.Agent.Code
 {
@@ -159,13 +162,17 @@ namespace FuseCP.Agent.Code
 		}
 
 		/// <summary>
-		/// Extracts a zip archive into <paramref name="destinationDirectory"/>, rejecting entries that
+		/// Extracts a zip or 7z archive into <paramref name="destinationDirectory"/>, rejecting entries that
 		/// escape the destination (zip-slip) or absolute/rooted paths, and skipping files matched by
 		/// <paramref name="isExcluded"/> (relative, '/'-separated path). Extraction is capped at
-		/// <see cref="MaxExtractedSize"/> total bytes.
+		/// <see cref="MaxExtractedSize"/> total bytes. Windows update artifacts ship as .7z since the
+		/// release pipeline switched formats; both containers carry identical guard semantics here.
 		/// </summary>
 		public static int ExtractZipSafely(string archivePath, string destinationDirectory, Func<string, bool> isExcluded = null)
 		{
+			if (LooksLikeSevenZip(archivePath))
+				return ExtractSevenZipSafely(archivePath, destinationDirectory, isExcluded);
+
 			var root = Path.GetFullPath(destinationDirectory);
 			Directory.CreateDirectory(root);
 			var rootPrefix = root.EndsWith(Path.DirectorySeparatorChar.ToString()) ? root : root + Path.DirectorySeparatorChar;
@@ -211,8 +218,84 @@ namespace FuseCP.Agent.Code
 			return extracted;
 		}
 
+		private static int ExtractSevenZipSafely(string archivePath, string destinationDirectory, Func<string, bool> isExcluded)
+		{
+			var root = Path.GetFullPath(destinationDirectory);
+			Directory.CreateDirectory(root);
+			var rootPrefix = root.EndsWith(Path.DirectorySeparatorChar.ToString()) ? root : root + Path.DirectorySeparatorChar;
+
+			using var stream = File.Open(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+			using var archive = SharpCompress.Archives.SevenZip.SevenZipArchive.OpenArchive(stream, new ReaderOptions { LeaveStreamOpen = false });
+			int extracted = 0;
+			long totalBytes = 0;
+			var reader = archive.ExtractAllEntries();
+			while (reader.MoveToNextEntry())
+			{
+				var fullEntryPath = reader.Entry.Key ?? string.Empty;
+				if (fullEntryPath.Length == 0) continue;
+
+				var normalized = fullEntryPath.Replace('\\', '/').TrimStart('/');
+				if (normalized.Split('/', StringSplitOptions.RemoveEmptyEntries).Any(segment => segment == ".."))
+					throw new ServerUpdateUnsafeArchiveException($"The update archive contains an unsafe entry path: {fullEntryPath}");
+				if (normalized.Length > 0 && Path.IsPathRooted(normalized))
+					throw new ServerUpdateUnsafeArchiveException($"The update archive contains an entry that escapes the destination directory: {fullEntryPath}");
+
+				var targetPath = Path.GetFullPath(Path.Join(root, normalized));
+				if (!targetPath.StartsWith(rootPrefix, PathComparison()))
+					throw new ServerUpdateUnsafeArchiveException($"The update archive contains an entry that escapes the destination directory: {fullEntryPath}");
+
+				var relativePath = MakeRelative(root, targetPath).Replace('\\', '/');
+				if (isExcluded != null && isExcluded(relativePath))
+					continue;
+
+				if (reader.Entry.IsDirectory)
+				{
+					Directory.CreateDirectory(targetPath);
+					continue;
+				}
+
+				totalBytes += reader.Entry.Size;
+				if (totalBytes > MaxExtractedSize)
+					throw new ServerUpdateSizeException($"The update archive exceeds the maximum supported extracted size of {MaxExtractedSize} bytes.");
+
+				reader.WriteEntryToDirectory(root, new ExtractionOptions { ExtractFullPath = true, Overwrite = true });
+				extracted++;
+			}
+			return extracted;
+		}
+
 		private static StringComparison PathComparison() =>
 			System.OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+		/// <summary>
+		/// True when the file's leading bytes carry the 7z signature ("37 7A BC AF 27 1C"). Content sniffing
+		/// keeps extraction correct even when a transport renamed the file (e.g. Enterprise spools pushed
+		/// archives under a generic .zip name) or an old agent names downloads without extensions.
+		/// </summary>
+		private static bool LooksLikeSevenZip(string archivePath)
+		{
+			if (string.IsNullOrEmpty(archivePath))
+				return false;
+			try
+			{
+				var header = new byte[6];
+				using var stream = File.OpenRead(archivePath);
+				int read = 0;
+				while (read < header.Length)
+				{
+					int got = stream.Read(header, read, header.Length - read);
+					if (got <= 0) break;
+					read += got;
+				}
+				return read == header.Length &&
+					header[0] == 0x37 && header[1] == 0x7A && header[2] == 0xBC &&
+					header[3] == 0xAF && header[4] == 0x27 && header[5] == 0x1C;
+			}
+			catch (IOException)
+			{
+				return false;
+			}
+		}
 
 		public static string MakeRelative(string root, string path)
 		{

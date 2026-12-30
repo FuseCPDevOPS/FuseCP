@@ -68,22 +68,6 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.LinkButton btnUpdateServers;
         
         /// <summary>
-        /// chkLocalCore control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.CheckBox chkLocalCore;
-        /// <summary>
-        /// chkLocalPortal control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.CheckBox chkLocalPortal;
-        /// <summary>
         /// lblVersionRowTail control.
         /// </summary>
         /// <remarks>
@@ -91,6 +75,15 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblVersionRowTail;
+        
+        /// <summary>
+        /// chkLocalCore control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.CheckBox chkLocalCore;
         
         /// <summary>
         /// lblLocalCoreInfo control.
@@ -127,6 +120,15 @@ namespace FuseCP.Portal {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Button btnUpdateLocalCore;
+        
+        /// <summary>
+        /// chkLocalPortal control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.CheckBox chkLocalPortal;
         
         /// <summary>
         /// lblLocalPortalInfo control.
@@ -219,6 +221,42 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.Label lblEmptyList;
         
         /// <summary>
+        /// pnlResultsOuter control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlResultsOuter;
+        
+        /// <summary>
+        /// pnlResults control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlResults;
+        
+        /// <summary>
+        /// lblResultsSummary control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblResultsSummary;
+        
+        /// <summary>
+        /// rptResults control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Repeater rptResults;
+        
+        /// <summary>
         /// pnlConfirm control.
         /// </summary>
         /// <remarks>
@@ -255,30 +293,39 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.Button btnCancelUpdate;
         
         /// <summary>
-        /// pnlResults control.
+        /// lblBatchProgress control.
         /// </summary>
         /// <remarks>
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-        protected global::System.Web.UI.WebControls.Panel pnlResults;
+        protected global::System.Web.UI.WebControls.Label lblBatchProgress;
         
         /// <summary>
-        /// lblResultsSummary control.
+        /// hidUpdateBatchStatus control.
         /// </summary>
         /// <remarks>
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-        protected global::System.Web.UI.WebControls.Label lblResultsSummary;
+        protected global::System.Web.UI.WebControls.HiddenField hidUpdateBatchStatus;
         
         /// <summary>
-        /// rptResults control.
+        /// hidBatchContext control.
         /// </summary>
         /// <remarks>
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-        protected global::System.Web.UI.WebControls.Repeater rptResults;
+        protected global::System.Web.UI.WebControls.HiddenField hidBatchContext;
+        
+        /// <summary>
+        /// lblModuleTail control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblModuleTail;
     }
 }

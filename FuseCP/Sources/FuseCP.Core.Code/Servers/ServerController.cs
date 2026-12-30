@@ -1438,11 +1438,120 @@ namespace FuseCP.Core
 			if (serverIds == null || serverIds.Length == 0)
 				throw new InvalidOperationException("At least one Server must be selected.");
 
+			ExecuteUpdateBatch(batch, serverIds.Distinct().ToArray(), targetVersion, includePrereleases);
+			return batch;
+		}
+
+		#region Asynchronous batches
+
+		private sealed class UpdateBatchSession
+		{
+			public ServerUpdateBatchResult Batch;
+			public int[] ServerIds;
+			public string TargetVersion;
+			public bool IncludePrereleases;
+			public DateTime CreatedUtc;
+		}
+
+		private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, UpdateBatchSession> updateBatches =
+			new System.Collections.Concurrent.ConcurrentDictionary<string, UpdateBatchSession>();
+		private static readonly TimeSpan UpdateBatchRetention = TimeSpan.FromHours(2);
+
+		/// <summary>
+		/// Starts the Server update batch on a background worker and returns its identifier immediately.
+		/// Per-server progress streams into the running-tasks view and an audit record per Server; callers
+		/// poll <see cref="GetUpdateBatchResults"/> until CompletedUtc is set. Kept separate from localhost
+		/// self-updates on purpose: those restart this process and must run only after remote pushes settle.
+		/// </summary>
+		public string StartUpdateServersBatch(int[] serverIds, string targetVersion, bool includePrereleases)
+		{
+			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive | DemandAccount.IsAdmin) < 0)
+				throw new InvalidOperationException("You do not have permission to start Server updates.");
+			if (string.IsNullOrWhiteSpace(targetVersion))
+				throw new InvalidOperationException("A target version is required.");
+			if (serverIds == null || serverIds.Length == 0)
+				throw new InvalidOperationException("At least one Server must be selected.");
+
+			PruneExpiredUpdateBatches();
+			var session = new UpdateBatchSession
+			{
+				Batch = new ServerUpdateBatchResult
+				{
+					BatchId = Guid.NewGuid().ToString("N"),
+					TargetVersion = targetVersion,
+					StartedUtc = DateTime.UtcNow
+				},
+				ServerIds = serverIds.Distinct().ToArray(),
+				TargetVersion = targetVersion,
+				IncludePrereleases = includePrereleases,
+				CreatedUtc = DateTime.UtcNow
+			};
+			updateBatches[session.Batch.BatchId] = session;
+
+			var worker = AsAsync<ServerController>();
+			Task.Run(() => RunAsyncUpdateBatch(worker, session));
+			return session.Batch.BatchId;
+		}
+
+		/// <summary>Returns the live or completed batch for polling; null once pruned or never started.</summary>
+		public ServerUpdateBatchResult GetUpdateBatchResults(string batchId)
+		{
+			if (SecurityContext.CheckAccount(DemandAccount.NotDemo | DemandAccount.IsActive | DemandAccount.IsAdmin) < 0)
+				throw new InvalidOperationException("You do not have permission to read Server update batches.");
+			if (string.IsNullOrWhiteSpace(batchId) || !updateBatches.TryGetValue(batchId, out var session))
+				return null;
+			return session.Batch;
+		}
+
+		private static void RunAsyncUpdateBatch(ServerController worker, UpdateBatchSession session)
+		{
+			try
+			{
+				worker.ExecuteUpdateBatch(session.Batch, session.ServerIds, session.TargetVersion, session.IncludePrereleases);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// Feed-resolution or validation failures become explicit failed rows so pollers always
+				// observe a completed batch with an explanation instead of a dangling pending id.
+				try { worker.TaskManager.WriteError(ex); } catch { /* status reporting is best effort */ }
+				foreach (var serverId in session.ServerIds)
+				{
+					session.Batch.Results.Add(new ServerUpdateServerResult
+					{
+						ServerId = serverId,
+						ServerName = "Server " + serverId,
+						TargetVersion = session.TargetVersion,
+						Status = ServerUpdateStatuses.Failed,
+						Message = ex.Message
+					});
+				}
+			}
+			finally
+			{
+				session.Batch.CompletedUtc = DateTime.UtcNow;
+			}
+		}
+
+		private static void PruneExpiredUpdateBatches()
+		{
+			foreach (var pair in updateBatches.ToArray())
+			{
+				if (DateTime.UtcNow - pair.Value.CreatedUtc > UpdateBatchRetention)
+					updateBatches.TryRemove(pair.Key, out _);
+			}
+		}
+
+		#endregion
+
+		private void ExecuteUpdateBatch(ServerUpdateBatchResult batch, int[] distinctServerIds, string targetVersion, bool includePrereleases)
+		{
 			TaskManager.StartTask("SERVER", "UPDATE_SERVERS", targetVersion);
 			try
 			{
 				TaskManager.WriteParameter("TargetVersion", targetVersion);
-				TaskManager.WriteParameter("ServerCount", serverIds.Distinct().Count());
+				TaskManager.WriteParameter("ServerCount", distinctServerIds.Length);
+				if (!string.IsNullOrEmpty(batch.BatchId))
+					TaskManager.WriteParameter("BatchId", batch.BatchId);
 
 				List<ServerUpdateVersionInfo> artifacts;
 				try
@@ -1458,8 +1567,9 @@ namespace FuseCP.Core
 						$"The target version '{targetVersion}' could not be resolved from the update feed: {ex.Message}", ex);
 				}
 
-				foreach (var serverId in serverIds.Distinct())
+				foreach (var serverId in distinctServerIds)
 				{
+					TaskManager.Write($"Updating Server #{serverId} to {targetVersion}...");
 					var result = UpdateSingleServer(serverId, targetVersion, artifacts);
 					batch.Results.Add(result);
 
@@ -1475,6 +1585,27 @@ namespace FuseCP.Core
 							TaskManager.WriteError(result.Message ?? "The update failed.");
 							break;
 					}
+
+					// One audit record per Server so administrators can trace outcomes after the fact.
+					var auditValues = new[]
+					{
+						$"Target={result.TargetVersion}",
+						$"Current={result.CurrentVersion}",
+						$"Status={result.Status}",
+						result.Message ?? string.Empty
+					};
+					try
+					{
+						if (result.Status == ServerUpdateStatuses.Failed)
+							AuditLog.AddAuditLogWarningRecord("SERVER", "UPDATE_SERVER", result.ServerName, auditValues, 0, serverId);
+						else
+							AuditLog.AddAuditLogInfoRecord("SERVER", "UPDATE_SERVER", result.ServerName, auditValues, 0, serverId);
+					}
+					catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+					{
+						// Audit persistence must never break an in-flight update loop.
+						TaskManager.WriteWarning($"Could not write the audit record for Server {result.ServerName}: {ex.Message}");
+					}
 				}
 			}
 			finally
@@ -1482,10 +1613,8 @@ namespace FuseCP.Core
 				batch.CompletedUtc = DateTime.UtcNow;
 				TaskManager.CompleteTask();
 				// Updated Servers report new versions on the next probe; drop any cached descriptor.
-				InvalidateServerInstallInfoCache(serverIds);
+				InvalidateServerInstallInfoCache(distinctServerIds);
 			}
-
-			return batch;
 		}
 
 		private ServerUpdateServerResult UpdateSingleServer(int serverId, string targetVersion, List<ServerUpdateVersionInfo> artifacts)
@@ -1593,7 +1722,8 @@ namespace FuseCP.Core
 			var downloadPath = Path.Join(
 				Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
 				"FuseCP", "Downloads",
-				"FuseCP-Server-" + Guid.NewGuid().ToString("N") + ".zip");
+				"FuseCP-Server-" + Guid.NewGuid().ToString("N") +
+				(string.IsNullOrEmpty(Path.GetExtension(artifact.FileName)) ? ".zip" : Path.GetExtension(artifact.FileName)));
 
 			try
 			{
