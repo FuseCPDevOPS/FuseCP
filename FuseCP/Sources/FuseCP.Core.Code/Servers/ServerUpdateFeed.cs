@@ -64,7 +64,8 @@ namespace FuseCP.Core
 					trimmed.EndsWith(packageSuffix, StringComparison.OrdinalIgnoreCase))
 				{
 					var baseCode = trimmed.Substring(0, trimmed.Length - packageSuffix.Length);
-					if (string.Equals(baseCode, CoreComponentCode, StringComparison.OrdinalIgnoreCase) ||
+					if (string.Equals(baseCode, ComponentCode, StringComparison.OrdinalIgnoreCase) ||
+						string.Equals(baseCode, CoreComponentCode, StringComparison.OrdinalIgnoreCase) ||
 						string.Equals(baseCode, PortalComponentCode, StringComparison.OrdinalIgnoreCase))
 						return baseCode.ToLowerInvariant();
 				}
