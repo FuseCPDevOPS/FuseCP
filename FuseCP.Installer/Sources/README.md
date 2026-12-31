@@ -407,7 +407,10 @@ allow another process to replace the database or login during installation
 or rollback. A failed database command can have an uncertain outcome; never
 delete an existing database or login merely because installation failed.
 Uninstall has separate database-removal behavior. Installer logs and configuration may contain
-sensitive information and must be protected and sanitized before sharing.
+sensitive information and must be protected and sanitized before sharing. If the installer fails
+before its regular logging starts, the full exception details plus environment information are
+written to `FuseCP.Installer.crash.log` next to the installer executable, or into the temp
+directory when that location is not writable; the graphical error dialog shows the log path.
 
 ## Linux prerequisites
 
@@ -837,6 +840,39 @@ stable tag, manifest identity, package names, and package SHA-256 checksums.
 No real stable release or mirror deployment has yet been validated end to end;
 do not deploy the mirror for installer use yet.
 
+## Inno Setup packaging
+
+`FuseCP.Installer/Setup/fusecp-installer.iss` builds
+`FuseCP-Installer-Setup-Windows-x64.exe`, an Inno Setup bootstrap that installs the same
+payload as `FuseCP-Installer-Windows-x64.zip` into `%ProgramFiles%\FuseCP\Installer`. The
+setup requires administrator privileges, targets x64 only, checks for the .NET 10 Desktop
+and ASP.NET Core shared frameworks before installing (a hard stop when the Desktop runtime
+is missing, a confirm-and-continue warning when ASP.NET Core is missing), creates a
+Start-menu shortcut, and offers to launch the installer on completion.
+
+Caveats:
+
+- The installed bootstrap writes `installer.settings.json`, `FuseCP.Installer.log`, and
+  `FuseCP.Installer.crash.log` next to its executable, and self-update replaces files in
+  place, so running it always requires elevation.
+- Uninstalling removes the bootstrap files and shortcuts only. A deployed FuseCP instance
+  is removed through the universal installer's own removal flows; the Add/Remove Programs
+  entry is named "FuseCP Installer" to make that scope explicit.
+- The package does not bundle the .NET runtimes; install them first as described in
+  "Windows prerequisites".
+- 7-Zip cannot inspect Inno Setup containers, so the release pipeline validates this asset
+  through its SHA-256 checksum, artifact attestation, and the source staging directory it
+  shares with the fully validated installer ZIP, rather than through archive listing.
+
+The orchestrated build produces the package inside the `ZipInstaller` target of
+`FuseCP/build.xml` whenever `BuildInstallerSolution=true` and `ISCC.exe` is discoverable
+(`C:\Program Files (x86)\Inno Setup 6\ISCC.exe`, `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`,
+or an explicit `/p:IsccExe=`). Version metadata comes from `/p:Version` and
+`/p:FileVersion`. When compiling the script manually, point `/DSourceDir` at the staged
+installer output (`FuseCP\Build\<Configuration>\Installer`); compiling directly against a
+raw `bin` directory can include stale extras such as `Setup2.dll` or a generated
+`installer.settings.json`.
+
 ## Publishing a release
 
 After the workflow is merged into the default branch, open **Actions → Publish
@@ -850,7 +886,8 @@ The workflow builds the selected commit, runs installer tests, creates the
 experimental embedded-Portal package from the Portal, Enterprise, and Setup
 archives, checks the packages, and generates `release.json` and `SHA256SUMS`
 with package checksums. It creates GitHub artifact attestations for every
-package, `FuseCP-Installer-Windows-x64.zip`, `release.json`, and `SHA256SUMS`, then verifies
+package, `FuseCP-Installer-Windows-x64.zip`, `FuseCP-Installer-Setup-Windows-x64.exe`,
+`release.json`, and `SHA256SUMS`, then verifies
 each against the exact publishing workflow identity and checked-out commit
 before creating the tag and release. Verify downloaded assets with
 `gh attestation verify` as described above. The experimental Windows/SQL
@@ -860,8 +897,9 @@ the tag and a draft release, uploads the assets, and publishes the draft. It
 will not overwrite an existing tag. If publishing fails after the tag is
 created, inspect the tag and any draft release before retrying.
 
-The workflow produces Windows x64 full packages and an installer archive, not
-an MSI. For prereleases, a separate Ubuntu job builds experimental Linux
+The workflow produces Windows x64 full packages, an installer archive, and an
+Inno Setup installer EXE. None of these is an MSI; GPO and SCCM deployment still
+require an MSI wrapper that the project does not currently provide. For prereleases, a separate Ubuntu job builds experimental Linux
 Enterprise, Portal, and Server component packages for publication alongside the
 platform-aware manifest, using the same shared `LinuxRelease/` scripts
 (`build-core-package.sh`, `build-portal-package.sh`, `build-agent-packages.sh`)

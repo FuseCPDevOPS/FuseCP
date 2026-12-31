@@ -110,6 +110,22 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Ensure Inno Setup compiler
+        shell: pwsh
+        run: |
+          $candidates = @(
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+            (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+          )
+          $iscc = @($candidates | Where-Object { Test-Path -LiteralPath $_ }) | Select-Object -First 1
+          if (!$iscc) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Could not install Inno Setup (exit $LASTEXITCODE)." }
+            $iscc = @($candidates | Where-Object { Test-Path -LiteralPath $_ }) | Select-Object -First 1
+            if (!$iscc) { throw 'Inno Setup compiler was not found after installation.' }
+          }
+          Write-Host "Using Inno Setup compiler: $iscc"
+
       - name: Validate release version
         id: version
         shell: pwsh
@@ -342,6 +358,7 @@ jobs:
             $manifest | ForEach-Object { "FuseCP/Deploy/Release/$($_.fullFile)" }
             $manifest | Where-Object { $_.updateFile } | ForEach-Object { "FuseCP/Deploy/Release/$($_.updateFile)" }
             'FuseCP/Deploy/Release/FuseCP-Installer-Windows-x64.zip'
+            'FuseCP/Deploy/Release/FuseCP-Installer-Setup-Windows-x64.exe'
             'FuseCP/Deploy/Release/release.json'
             'FuseCP/Deploy/Release/SHA256SUMS'
           )
@@ -366,7 +383,7 @@ jobs:
           $manifest = @(Get-Content -LiteralPath (Join-Path $assets 'release.json') -Raw | ConvertFrom-Json)
           $files = @($manifest | ForEach-Object { $_.fullFile }) +
             @($manifest | Where-Object { $_.updateFile } | ForEach-Object { $_.updateFile }) +
-            @('FuseCP-Installer-Windows-x64.zip', 'release.json', 'SHA256SUMS')
+            @('FuseCP-Installer-Windows-x64.zip', 'FuseCP-Installer-Setup-Windows-x64.exe', 'release.json', 'SHA256SUMS')
           foreach ($file in $files) {
             & gh attestation verify (Join-Path $assets $file) `
               --repo $env:GITHUB_REPOSITORY `
@@ -388,6 +405,7 @@ jobs:
           $releaseBaseUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag"
           $downloadLinks = @(
             "- [Windows installer ZIP]($releaseBaseUrl/FuseCP-Installer-Windows-x64.zip)"
+            "- [Windows installer (Inno Setup)]($releaseBaseUrl/FuseCP-Installer-Setup-Windows-x64.exe)"
           )
           foreach ($package in @(
             @{ Code = 'core-deb'; Label = 'Linux Core for Debian/Ubuntu (.deb, amd64)' },
@@ -418,6 +436,7 @@ jobs:
           $files = @($manifest | ForEach-Object { Join-Path $assets $_.fullFile })
           $files += @($manifest | Where-Object { $_.updateFile } | ForEach-Object { Join-Path $assets $_.updateFile })
           $files += Join-Path $assets 'FuseCP-Installer-Windows-x64.zip'
+          $files += Join-Path $assets 'FuseCP-Installer-Setup-Windows-x64.exe'
           $files += Join-Path $assets 'release.json'
           $files += Join-Path $assets 'SHA256SUMS'
           & gh release upload $tag @files

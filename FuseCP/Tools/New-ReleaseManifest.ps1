@@ -173,11 +173,16 @@ if (!(Test-Path -LiteralPath $installer -PathType Leaf) -or (Get-Item -LiteralPa
     throw "Required installer package is missing or empty: $installer"
 }
 
+$installerSetup = Join-Path $AssetDirectory 'FuseCP-Installer-Setup-Windows-x64.exe'
+if (!(Test-Path -LiteralPath $installerSetup -PathType Leaf) -or (Get-Item -LiteralPath $installerSetup).Length -eq 0) {
+    throw "Required installer setup package is missing or empty: $installerSetup"
+}
+
 $manifest = Join-Path $AssetDirectory 'release.json'
 ConvertTo-Json -InputObject $components -Depth 10 | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
 $files = @($components | ForEach-Object { $_.fullFile }) +
     @($components | Where-Object { $_.Contains('updateFile') } | ForEach-Object { $_.updateFile }) +
-    @('FuseCP-Installer-Windows-x64.zip', 'release.json')
+    @('FuseCP-Installer-Windows-x64.zip', 'FuseCP-Installer-Setup-Windows-x64.exe', 'release.json')
 $checksums = foreach ($file in $files) {
     $hash = (Get-FileHash -LiteralPath (Join-Path $AssetDirectory $file) -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $file"

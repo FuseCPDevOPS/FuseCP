@@ -1063,6 +1063,16 @@
 		<Delete Files="$(DeployFolder)\FuseCP-Installer.zip" Condition="'@(InstallerBuildFiles)' == '' and Exists('$(DeployFolder)\FuseCP-Installer.zip')" />
 		<Warning Condition="'@(InstallerBuildFiles)' == ''" Text="Skipping installer archive because no installer files were produced in '$(InstallerBuild)'. Enable /p:BuildInstallerSolution=true to package installer artifacts." />
 		<Exec Command="$(ZipCmd)$(ZipLevel) a &quot;$(DeployFolder)\FuseCP-Installer.zip&quot; &quot;$(InstallerBuild)\*&quot;" Condition="'@(InstallerBuildFiles)' != ''" />
+		<PropertyGroup>
+			<IsccExe Condition="'$(IsccExe)' == '' and Exists('C:\Program Files (x86)\Inno Setup 6\ISCC.exe')">C:\Program Files (x86)\Inno Setup 6\ISCC.exe</IsccExe>
+			<IsccExe Condition="'$(IsccExe)' == '' and Exists('$(LOCALAPPDATA)\Programs\Inno Setup 6\ISCC.exe')">$(LOCALAPPDATA)\Programs\Inno Setup 6\ISCC.exe</IsccExe>
+			<InnoSetupVersion Condition="'$(InnoSetupVersion)' == ''">$(Version)</InnoSetupVersion>
+			<InnoSetupVersion Condition="'$(InnoSetupVersion)' == ''">0.0.0</InnoSetupVersion>
+			<InnoSetupNumericVersion Condition="'$(InnoSetupNumericVersion)' == ''">$(FileVersion)</InnoSetupNumericVersion>
+			<InnoSetupNumericVersion Condition="'$(InnoSetupNumericVersion)' == ''">0.0.0.0</InnoSetupNumericVersion>
+		</PropertyGroup>
+		<Warning Condition="'@(InstallerBuildFiles)' != '' and !Exists('$(IsccExe)')" Text="Skipping Inno Setup package because ISCC.exe was not found. Install Inno Setup 6 or pass /p:IsccExe to produce FuseCP-Installer-Setup-Windows-x64.exe." />
+		<Exec Command="&quot;$(IsccExe)&quot; /DMyAppVersion=$(InnoSetupVersion) /DMyAppNumericVersion=$(InnoSetupNumericVersion) /DSourceDir=&quot;$(InstallerBuild)&quot; /DOutputDir=&quot;$(DeployFolder)&quot; &quot;$(RootFolder)\FuseCP.Installer\Setup\fusecp-installer.iss&quot;" Condition="'@(InstallerBuildFiles)' != '' and Exists('$(IsccExe)')" />
 
 		<!-- zip tools
 		<Zip Files="@(ImportCsvInstallFiles)" ZipFileName="$(ToolsFolder)\FuseCP-Import-CsvBulk-$(Version).zip" WorkingDirectory="$(ImportCsvInstall)" />

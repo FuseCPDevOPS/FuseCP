@@ -31,15 +31,19 @@ Download releases from the [upstream FuseCP GitHub releases page](https://github
 
 ### Windows
 
-The universal installer is distributed as `FuseCP-Installer-Windows-x64.zip`.
-This is the installer archive; the separate Portal, Core, and Agent archives are component packages, not the installer to launch.
+The universal installer is distributed as `FuseCP-Installer-Windows-x64.zip` and as
+an Inno Setup package, `FuseCP-Installer-Setup-Windows-x64.exe`, which installs the same
+bootstrap under `%ProgramFiles%\FuseCP\Installer` and requires administrator privileges.
+Either file is the installer; the separate Portal, Core, and Agent archives are component packages, not the installer to launch.
 
-1. Download the Windows x64 installer ZIP from the selected upstream release.
+1. Download the Windows x64 installer ZIP or the Inno Setup EXE from the selected upstream release.
 2. For the .NET 10 installer, install both the x64
    [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
    and **.NET Desktop Runtime 10**. The SDK is not required.
-3. Extract the entire ZIP, then run `FuseCP.Installer.exe` for the graphical
-   installer or `FuseCP.Installer.Console.exe` for command-line use.
+3. With the ZIP, extract the entire archive, then run `FuseCP.Installer.exe` for the
+   graphical installer or `FuseCP.Installer.Console.exe` for command-line use. With the
+   EXE, run the setup (it checks for the .NET runtimes first), then start *FuseCP Installer*
+   from the Start-menu shortcut.
 4. Follow the setup prompts to select and configure the required components.
 
 See the [installer documentation](FuseCP.Installer/Sources/README.md) for

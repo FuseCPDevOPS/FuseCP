@@ -39,7 +39,8 @@ $packages = @(
     'fusecp-core_2.0.0-beta.1_x86_64.rpm',
     'fusecp-portal_2.0.0-beta.1_amd64.deb',
     'fusecp-portal_2.0.0-beta.1_x86_64.rpm',
-    'FuseCP-Installer.zip'
+    'FuseCP-Installer.zip',
+    'FuseCP-Installer-Setup-Windows-x64.exe'
 )
 $publishedPackages = @(
     'FuseCP-StandaloneServerSetup-Windows-x64.7z',
@@ -95,10 +96,12 @@ try {
     Assert-True ($workflow.Contains('subject-path: ${{ steps.release_assets.outputs.attestation_subjects }}')) 'Release workflow must attest the exact published asset list.'
     Assert-True ($workflow.Contains('FuseCP/Deploy/Release/$($_.fullFile)')) 'The attested subject list must include every package named by the release manifest.'
     Assert-True ($workflow.Contains('FuseCP/Deploy/Release/FuseCP-Installer-Windows-x64.zip')) 'The attested subject list must include the installer archive.'
+    Assert-True ($workflow.Contains('FuseCP/Deploy/Release/FuseCP-Installer-Setup-Windows-x64.exe')) 'The attested subject list must include the Inno Setup installer.'
     Assert-True ($workflow.Contains('FuseCP/Deploy/Release/SHA256SUMS')) 'The attested subject list must include SHA256SUMS.'
     Assert-True ($workflow.Contains('FuseCP/Deploy/Release/release.json')) 'The attested subject list must include release.json.'
     Assert-True ($workflow.Contains('https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag')) 'Release notes must derive download links from the repository running the workflow.'
     Assert-True ($workflow.Contains('[Windows installer ZIP]($releaseBaseUrl/FuseCP-Installer-Windows-x64.zip)')) 'Release notes must prominently link to the upstream installer download.'
+    Assert-True ($workflow.Contains('[Windows installer (Inno Setup)]($releaseBaseUrl/FuseCP-Installer-Setup-Windows-x64.exe)')) 'Release notes must link to the Inno Setup installer download.'
     Assert-True ($workflow.Contains("Code = 'agent-deb'")) 'Prerelease notes must select the Debian package from the release manifest.'
     Assert-True ($workflow.Contains("Code = 'agent-rpm'")) 'Prerelease notes must select the RPM package from the release manifest.'
     foreach ($packageCode in @('core-deb', 'core-rpm', 'portal-deb', 'portal-rpm')) {
@@ -129,6 +132,7 @@ try {
     )
     Invoke-Expression $downloadBlock
     Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/FuseCP-Installer-Windows-x64.zip')) 'Installer quick link is incorrect.'
+    Assert-True ($downloadSection.Contains('https://github.com/FuseCP/FuseCP/releases/download/v2.0.0-beta.10/FuseCP-Installer-Setup-Windows-x64.exe')) 'Inno Setup quick link is incorrect.'
     foreach ($filename in @(
         'fusecp-core_2.0.0-beta.10_amd64.deb',
         'fusecp-core_2.0.0-beta.10_x86_64.rpm',
@@ -486,7 +490,7 @@ function git {
     }
     Assert-True (@($manifest | Where-Object { $_.assetOnly -and $_.code -in @('agent-deb', 'agent-rpm', 'core-deb', 'core-rpm', 'portal-deb', 'portal-rpm') }).Count -eq 6) 'Linux component package assets must be marked asset-only.'
     $checksums = @(Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS'))
-    Assert-True ($checksums.Count -eq 14) 'Checksum file does not list every published asset.'
+    Assert-True ($checksums.Count -eq 15) 'Checksum file does not list every published asset.'
     foreach ($line in $checksums) {
         $parts = $line -split '  ', 2
         $actual = (Get-FileHash -LiteralPath (Join-Path $directory $parts[1]) -Algorithm SHA256).Hash
@@ -530,6 +534,8 @@ function git {
     Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Installer-Windows-x64.zip')
     Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
     Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Agent-Windows-x64.7z')
+    Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
+    Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Installer-Setup-Windows-x64.exe')
     Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
 }
 finally {
