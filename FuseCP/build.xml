@@ -1072,7 +1072,7 @@
 			<InnoSetupNumericVersion Condition="'$(InnoSetupNumericVersion)' == ''">0.0.0.0</InnoSetupNumericVersion>
 		</PropertyGroup>
 		<Warning Condition="'@(InstallerBuildFiles)' != '' and !Exists('$(IsccExe)')" Text="Skipping Inno Setup package because ISCC.exe was not found. Install Inno Setup 6 or pass /p:IsccExe to produce FuseCP-Installer-Setup-Windows-x64.exe." />
-		<Exec Command="&quot;$(IsccExe)&quot; /DMyAppVersion=$(InnoSetupVersion) /DMyAppNumericVersion=$(InnoSetupNumericVersion) /DSourceDir=&quot;$(InstallerBuild)&quot; /DOutputDir=&quot;$(DeployFolder)&quot; &quot;$(RootFolder)\FuseCP.Installer\Setup\fusecp-installer.iss&quot;" Condition="'@(InstallerBuildFiles)' != '' and Exists('$(IsccExe)')" />
+		<Exec Command="&quot;$(IsccExe)&quot; /DMyAppVersion=$(InnoSetupVersion) /DMyAppNumericVersion=$(InnoSetupNumericVersion) /DSourceDir=&quot;$([System.IO.Path]::GetFullPath('$(InstallerBuild)'))&quot; /DOutputDir=&quot;$([System.IO.Path]::GetFullPath('$(DeployFolder)'))&quot; &quot;$(RootFolder)\FuseCP.Installer\Setup\fusecp-installer.iss&quot;" Condition="'@(InstallerBuildFiles)' != '' and Exists('$(IsccExe)')" />
 
 		<!-- zip tools
 		<Zip Files="@(ImportCsvInstallFiles)" ZipFileName="$(ToolsFolder)\FuseCP-Import-CsvBulk-$(Version).zip" WorkingDirectory="$(ImportCsvInstall)" />
