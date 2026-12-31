@@ -17,8 +17,6 @@ using System;
 using System.IO;
 using FuseCP.Providers;
 using FuseCP.Agent.Code;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace FuseCP.Agent
 {
@@ -44,34 +42,7 @@ namespace FuseCP.Agent
 			//   - is registered in Startup.Core with optional:true, reloadOnChange:true
 			//   - is NOT overwritten by builds or deployments
 			//   - requires write access only on this one file (not appsettings.json / bin)
-			string targetPath = ResolveHardenedConfigPath();
-
-			var overlay = new JObject(
-				new JProperty("Server", new JObject(
-					new JProperty("Password", hashedSharedSecret),
-					new JProperty("AllowLegacyPasswordAuthentication", allowLegacyPasswordAuthentication)
-				))
-			);
-
-			try
-			{
-				string directoryPath = Path.GetDirectoryName(targetPath);
-				if (!string.IsNullOrWhiteSpace(directoryPath))
-					Directory.CreateDirectory(directoryPath);
-
-				File.WriteAllText(targetPath, overlay.ToString(Formatting.Indented));
-			}
-			catch (UnauthorizedAccessException ex)
-			{
-				throw new InvalidOperationException(
-					$"Unable to write hardened authentication settings to '{targetPath}'. " +
-					$"Ensure the IIS application pool identity has Modify permission on that file.", ex);
-			}
-			catch (IOException ex)
-			{
-				throw new InvalidOperationException(
-					$"Unable to write hardened authentication settings to '{targetPath}'.", ex);
-			}
+			ServerAuthenticationOverlayWriter.Write(hashedSharedSecret, allowLegacyPasswordAuthentication, ResolveHardenedConfigPath());
 		}
 
 		private static string ResolveHardenedConfigPath()

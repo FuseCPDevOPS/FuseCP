@@ -35,6 +35,12 @@ namespace FuseCP.UniversalInstaller
 			[JsonExtensionData]
 			public IDictionary<string, JToken> OtherSettings { get; set; }
 		}
+		public class AgentSetting
+		{
+			public string Password { get; set; }
+			[JsonExtensionData]
+			public IDictionary<string, JToken> OtherSettings { get; set; }
+		}
 		public class EnterpriseServerSetting
 		{
 			public string WebApplicationPath { get; set; }
@@ -81,7 +87,8 @@ namespace FuseCP.UniversalInstaller
 			{
 				JsonProperty property = base.CreateProperty(member, memberSerialization);
 				if (property.PropertyName == "AllowedHosts" || property.PropertyName == "Certificate" ||
-					property.PropertyName == "Server" || property.PropertyName == "LettuceEncrypt" ||
+					property.PropertyName == "Server" || property.PropertyName == "Agent" ||
+					property.PropertyName == "LettuceEncrypt" ||
 					property.PropertyName == "EnterpriseServer" || property.PropertyName == "ServerRequestTimeout" ||
 					property.PropertyName == "EncryptionEnabled" || property.PropertyName == "Scheduler")
 				{
@@ -97,6 +104,7 @@ namespace FuseCP.UniversalInstaller
 		public string exposeWebServices { get; set; } = null;
 		public string AllowedHosts { get; set; } = null;
 		public ServerSetting Server { get; set; }
+		public AgentSetting Agent { get; set; }
 		public EnterpriseServerSetting EnterpriseServer { get; set; }
 		public SchedulerSetting Scheduler { get; set; }
 		public CertificateSetting Certificate { get; set; }

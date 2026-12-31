@@ -1639,6 +1639,8 @@ public abstract partial class Installer
 		string pwsha = ResolveServerPasswordHash(srvSettings.ServerPassword, srvSettings.ServerPasswordSHA);
 		appsettings.Server ??= new AppSettings.ServerSetting();
 		appsettings.Server.Password = pwsha;
+		appsettings.Agent ??= new AppSettings.AgentSetting();
+		appsettings.Agent.Password = pwsha;
 	}
 
 		var path = Path.GetDirectoryName(appsettingsfile);

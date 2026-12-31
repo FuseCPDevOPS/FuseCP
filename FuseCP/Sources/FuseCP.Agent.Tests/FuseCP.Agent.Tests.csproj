@@ -44,6 +44,7 @@
         <Compile Include="..\FuseCP.Agent\Code\LinuxServerServiceConfiguration.cs" Link="LinuxServerServiceConfiguration.cs" />
         <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateAddresses.cs" Link="LinuxServerCertificateAddresses.cs" />
         <Compile Include="..\FuseCP.Agent\Code\ServerAuthenticationSettingsPath.cs" Link="ServerAuthenticationSettingsPath.cs" />
+    <Compile Include="..\FuseCP.Agent\Code\ServerAuthenticationOverlayWriter.cs" Link="ServerAuthenticationOverlayWriter.cs" />
         <Compile Include="..\FuseCP.Agent\Code\ServerSelfSignedCertificate.cs" Link="ServerSelfSignedCertificate.cs" />
         <Compile Include="..\FuseCP.Agent\Code\LinuxServerFileSecurity.cs" Link="LinuxServerFileSecurity.cs" />
         <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateKeys.cs" Link="LinuxServerCertificateKeys.cs" />
