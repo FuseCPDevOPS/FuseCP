@@ -51,7 +51,7 @@ public partial class WindowsInstaller
 		if (!components.Any(component => IisApplicationLayout.FindNet10(packagePath, component) != null))
 			return;
 
-		_ = FindPowerShell7();
+		_ = FindScriptHost();
 		foreach (string scriptName in new[]
 		{
 			"Install-ServerCertificateSigner.ps1",
@@ -90,14 +90,24 @@ public partial class WindowsInstaller
 			yield return Path.Combine(root, "pwsh.exe");
 	}
 
-	private static string FindPowerShell7()
+	internal static IEnumerable<string> ScriptHostCandidates()
 	{
-		var candidates = PowerShell7Candidates().ToList();
-		string executable = candidates.FirstOrDefault(candidate => File.Exists(candidate));
+		foreach (string candidate in PowerShell7Candidates())
+			yield return candidate;
+		string windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+		if (!string.IsNullOrWhiteSpace(windowsDirectory))
+		{
+			yield return Path.Combine(windowsDirectory, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+			yield return Path.Combine(windowsDirectory, "SysWOW64", "WindowsPowerShell", "v1.0", "powershell.exe");
+		}
+	}
+
+	private static string FindScriptHost()
+	{
+		string executable = ScriptHostCandidates().FirstOrDefault(candidate => File.Exists(candidate));
 		return executable ?? throw new InvalidOperationException(
-			$"PowerShell 7 (pwsh.exe) is required to install the Windows certificate signer and activator. " +
-			$"Searched PATH and: {string.Join("; ", PowerShell7SearchRoots())}. " +
-			"Install PowerShell 7, then rerun the installer.");
+			"PowerShell 7 or Windows PowerShell is required to install the Windows certificate signer and activator. " +
+			"No pwsh.exe was found on PATH or under the standard PowerShell install locations, and no powershell.exe was found under the Windows directory.");
 	}
 
 	public static void ValidatePortalAcmeSettings(WebPortalSettings settings)
@@ -133,7 +143,7 @@ public partial class WindowsInstaller
 		if (!OperatingSystem.IsWindows())
 			throw new PlatformNotSupportedException("Portal ACME installation requires Windows IIS.");
 		ValidatePortalAcmeSettings(Settings.WebPortal);
-		_ = FindPowerShell7();
+		_ = FindScriptHost();
 		foreach (string path in new[]
 		{
 			Path.Combine(CertificateToolsPath, "Install-PortalLetsEncrypt.ps1"),
@@ -192,7 +202,7 @@ public partial class WindowsInstaller
 
 		var startInfo = new ProcessStartInfo
 		{
-			FileName = FindPowerShell7(),
+			FileName = FindScriptHost(),
 			WorkingDirectory = CertificateToolsPath,
 			UseShellExecute = true,
 			CreateNoWindow = false,
@@ -204,7 +214,7 @@ public partial class WindowsInstaller
 
 		InstallLog($"Running Windows certificate integration step: {scriptName}.");
 		using Process process = Process.Start(startInfo)
-			?? throw new InvalidOperationException($"Could not start PowerShell 7 for '{scriptName}'.");
+			?? throw new InvalidOperationException($"Could not start PowerShell for '{scriptName}'.");
 		process.WaitForExit();
 		if (process.ExitCode != 0)
 			throw new InvalidOperationException(

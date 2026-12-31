@@ -37,6 +37,24 @@ public class CertificatePowerShellDetectionTests
 	}
 
 	[TestMethod]
+	public void ScriptHostCandidatesPreferPowerShell7AndIncludeWindowsPowerShell()
+	{
+		var candidates = WindowsInstaller.ScriptHostCandidates().ToList();
+		Assert.IsTrue(candidates.Count > 0);
+		Assert.IsTrue(candidates.All(candidate =>
+			candidate.EndsWith("pwsh.exe", StringComparison.Ordinal) ||
+			candidate.EndsWith("powershell.exe", StringComparison.Ordinal)));
+		int lastPwsh = candidates.FindLastIndex(candidate => candidate.EndsWith("pwsh.exe", StringComparison.Ordinal));
+		int firstWindowsPowerShell = candidates.FindIndex(candidate => candidate.EndsWith("powershell.exe", StringComparison.Ordinal));
+		if (OperatingSystem.IsWindows() && firstWindowsPowerShell >= 0)
+		{
+			Assert.IsTrue(lastPwsh < firstWindowsPowerShell);
+			CollectionAssert.Contains(candidates, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"));
+			CollectionAssert.Contains(candidates, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SysWOW64", "WindowsPowerShell", "v1.0", "powershell.exe"));
+		}
+	}
+
+	[TestMethod]
 	public void CandidatesIncludePathEntriesAndFixedRoots()
 	{
 		var candidates = WindowsInstaller.PowerShell7Candidates().ToList();

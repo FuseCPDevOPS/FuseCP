@@ -612,17 +612,19 @@ mode switches the Server URLs to HTTP and is not recommended because traffic
 is unencrypted. Obtain the self-signed certificate fingerprint through a
 trusted channel and pin it when adding the Server in Enterprise.
 
-The Windows Universal Installer bundles PowerShell 7 integration scripts for
+The Windows Universal Installer bundles PowerShell integration scripts for
 the Enterprise certificate signer and Server IIS activator. Enterprise uses a
 separate signer Windows service, never its IIS application-pool identity; the
 installer offers an optional dedicated local account for interactive setup and
 uses the virtual service account in unattended setup. Existing CA metadata and
 certificates are checked before bootstrap, and an existing CA is not rotated.
 The installer refuses partial or mismatched CA state instead of silently
-reinitializing it. .NET 10 Windows certificate integration requires PowerShell
-7. Fresh bootstrap, upgrades, service recovery, and clean-install end-to-end
-validation remain incomplete; inspect retained services and CA state after a
-failed installation. Do not rely on this flow for production.
+reinitializing it. .NET 10 Windows certificate integration prefers PowerShell
+7 and falls back to the built-in Windows PowerShell; the bundled scripts are
+validated to run under both. Fresh bootstrap, upgrades, service recovery, and
+clean-install end-to-end validation remain incomplete; inspect retained
+services and CA state after a failed installation. Do not rely on this flow
+for production.
 
 Fresh Windows .NET 10 Portal installs offer Let's Encrypt by default, an
 installed certificate, a certificate file, or a self-signed certificate.
@@ -635,7 +637,8 @@ without exporting its private key; ensure HTTP.sys can access the key and
 clients trust the complete certificate chain.
 
 The Let's Encrypt option is **experimental and not validated end to end**.
-It requires PowerShell 7, an externally resolvable Portal hostname, a contact
+It requires PowerShell 7 or the built-in Windows PowerShell, an externally
+resolvable Portal hostname, a contact
 email address and explicit acceptance of the
 [subscriber agreement](https://letsencrypt.org/repository/). HTTP-01 requires
 public port 80 to reach the host for both issuance and renewal; the
