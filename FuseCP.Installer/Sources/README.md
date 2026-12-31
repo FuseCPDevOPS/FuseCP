@@ -682,8 +682,10 @@ discovery excludes prereleases by default.
 In the Windows installer, select **Application Settings**, check **Include
 prereleases**, and save. Then select **Components** and click **View Available
 Components** to refresh the list. Prereleases may be unstable. Alternatively,
-set `Installer.IncludePrereleases` to `true` in `installer.settings.json` next
-to the running installer executable. The runtime configuration file
+set `Installer.IncludePrereleases` to `true` in `installer.settings.json`, which
+the installer stores under `%ProgramData%\FuseCP` so settings survive upgrades.
+An older settings file sitting next to the installer executable is migrated once
+on first run. The runtime configuration file
 `FuseCP.Installer.runtimeconfig.json` is not the installer settings file.
 The Portal's Admin → Servers → Auto Update module lists Agent versions from
 the same GitHub feed but defaults to stable only; administrators can enable
@@ -852,9 +854,12 @@ Start-menu shortcut, and offers to launch the installer on completion.
 
 Caveats:
 
-- The installed bootstrap writes `installer.settings.json`, `FuseCP.Installer.log`, and
-  `FuseCP.Installer.crash.log` next to its executable, and self-update replaces files in
-  place, so running it always requires elevation.
+- The installed bootstrap writes `FuseCP.Installer.log` and
+  `FuseCP.Installer.crash.log` next to its executable, and self-update replaces
+  files in place, so running it always requires elevation. `installer.settings.json`
+  lives under `%ProgramData%\FuseCP`, so settings survive upgrades and
+  reinstallation; delete that folder manually to reset them. An older settings
+  file sitting next to the executable is migrated once on first run.
 - Uninstalling removes the bootstrap files and shortcuts only. A deployed FuseCP instance
   is removed through the universal installer's own removal flows; the Add/Remove Programs
   entry is named "FuseCP Installer" to make that scope explicit.

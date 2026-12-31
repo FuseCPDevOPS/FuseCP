@@ -95,6 +95,110 @@ public class InstallerSettingsStartupTests
 		public override bool CheckForInstallerUpdate(bool appStartup = false) => false;
 	}
 
+	private sealed class SharedDirectoryInstaller : WindowsInstaller
+	{
+		private readonly string sharedDirectory;
+		private readonly string legacyDirectory;
+		public SharedDirectoryInstaller(string sharedDirectory, string legacyDirectory)
+		{
+			this.sharedDirectory = sharedDirectory;
+			this.legacyDirectory = legacyDirectory;
+		}
+		protected override string InstallerSettingsDirectory => sharedDirectory;
+		protected override string LegacyInstallerSettingsPath => Path.Combine(legacyDirectory, "installer.settings.json");
+		public override Version Version => new Version(1, 0);
+		public override void SetAppDomainUnhandledException() { }
+		public override bool CheckSecurity() => false;
+		public override void RestartAsAdmin() { }
+	}
+
+	private sealed class DefaultDirectoryInstaller : WindowsInstaller
+	{
+		public override Version Version => new Version(1, 0);
+		public override void SetAppDomainUnhandledException() { }
+		public override bool CheckSecurity() => false;
+		public override void RestartAsAdmin() { }
+	}
+
+	[TestMethod]
+	public void LoadSettingsMigratesLegacySettingsToSharedDirectory()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-settings-migrate-{Guid.NewGuid():N}");
+		var shared = Path.Combine(root, "ProgramData");
+		var legacyDir = Path.Combine(root, "Base");
+		Directory.CreateDirectory(shared);
+		Directory.CreateDirectory(legacyDir);
+		var legacyFile = Path.Combine(legacyDir, "installer.settings.json");
+		var migratedFile = Path.Combine(shared, "installer.settings.json");
+		var previousUi = UI.Current;
+		try
+		{
+			UI.Current = new TestUI();
+			var seed = new TestInstaller(legacyDir);
+			seed.Settings.Installer.IncludePrereleases = true;
+			seed.SaveSettings();
+			var expected = File.ReadAllText(legacyFile);
+
+			var installer = new SharedDirectoryInstaller(shared, legacyDir);
+			installer.LoadSettings();
+
+			Assert.IsTrue(File.Exists(migratedFile));
+			Assert.IsFalse(File.Exists(legacyFile));
+			Assert.AreEqual(expected, File.ReadAllText(migratedFile));
+		}
+		finally
+		{
+			UI.Current = previousUi;
+			if (Directory.Exists(root)) Directory.Delete(root, true);
+		}
+	}
+
+	[TestMethod]
+	public void LoadSettingsPrefersSharedSettingsAndKeepsLegacyFile()
+	{
+		var root = Path.Combine(Path.GetTempPath(), $"fusecp-settings-prefer-{Guid.NewGuid():N}");
+		var shared = Path.Combine(root, "ProgramData");
+		var legacyDir = Path.Combine(root, "Base");
+		Directory.CreateDirectory(shared);
+		Directory.CreateDirectory(legacyDir);
+		var legacyFile = Path.Combine(legacyDir, "installer.settings.json");
+		var sharedFile = Path.Combine(shared, "installer.settings.json");
+		var previousUi = UI.Current;
+		try
+		{
+			UI.Current = new TestUI();
+			new TestInstaller(legacyDir).SaveSettings();
+			var seedShared = new TestInstaller(shared);
+			seedShared.Settings.Installer.IncludePrereleases = true;
+			seedShared.SaveSettings();
+			var legacyBefore = File.ReadAllText(legacyFile);
+			var sharedBefore = File.ReadAllText(sharedFile);
+
+			var installer = new SharedDirectoryInstaller(shared, legacyDir);
+			installer.LoadSettings();
+
+			Assert.AreEqual(sharedBefore, File.ReadAllText(sharedFile));
+			Assert.AreEqual(legacyBefore, File.ReadAllText(legacyFile));
+		}
+		finally
+		{
+			UI.Current = previousUi;
+			if (Directory.Exists(root)) Directory.Delete(root, true);
+		}
+	}
+
+	[TestMethod]
+	public void InstallerSettingsPathUsesCommonApplicationDataOnWindows()
+	{
+		if (!OperatingSystem.IsWindows())
+			Assert.Inconclusive("This test requires Windows.");
+
+		var installer = new DefaultDirectoryInstaller();
+		var expectedPrefix = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "FuseCP");
+		Assert.IsTrue(installer.InstallerSettingsPath.StartsWith(expectedPrefix, StringComparison.Ordinal));
+		Assert.AreEqual("installer.settings.json", Path.GetFileName(installer.InstallerSettingsPath));
+	}
+
 	[TestMethod]
 	[DataRow(false)]
 	[DataRow(true)]

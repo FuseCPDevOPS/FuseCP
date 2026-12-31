@@ -119,6 +119,30 @@ public abstract partial class Installer
 	public virtual bool CanInstallEnterpriseServer => true;
 	public virtual bool CanInstallPortal => true;
 	public virtual string InstallerSettingsFile => "installer.settings.json";
+
+	public virtual string InstallerSettingsPath
+	{
+		get
+		{
+			if (Path.IsPathRooted(InstallerSettingsFile)) return InstallerSettingsFile;
+			var directory = InstallerSettingsDirectory ?? AppDomain.CurrentDomain.BaseDirectory;
+			return Path.Combine(directory, InstallerSettingsFile);
+		}
+	}
+
+	protected virtual string InstallerSettingsDirectory
+	{
+		get
+		{
+			if (OperatingSystem.IsWindows())
+				return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "FuseCP");
+			return null;
+		}
+	}
+
+	protected virtual string LegacyInstallerSettingsPath =>
+		Path.Combine(AppDomain.CurrentDomain.BaseDirectory, InstallerSettingsFile);
+
 	protected virtual string LegacySettingsFile => GetEntryAssembly().Location + ".config";
 	public virtual string CertificateFolder => "Certificates";
 	public virtual string TempPath => Settings.Installer.TempPath;
@@ -440,7 +464,8 @@ public abstract partial class Installer
 
 	public void LoadSettings()
 	{
-		var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, InstallerSettingsFile);
+		var path = InstallerSettingsPath;
+		MigrateLegacySettings(path);
 		if (File.Exists(path))
 		{
 			var settings = JsonConvert.DeserializeObject<InstallerSettings>(
@@ -465,7 +490,7 @@ public abstract partial class Installer
 	}
 	public void SaveSettings()
 	{
-		var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, InstallerSettingsFile);
+		var path = InstallerSettingsPath;
 		var tempPath = TempPath;
 		var ui = UI.Current.GetType().Name;
 		var version = Version;
@@ -490,8 +515,33 @@ public abstract partial class Installer
 			Settings.EnterpriseServer.ServerAdminPassword = serverAdminPassword;
 			Settings.EnterpriseServer.UpdateServerAdminPassword = updateServerAdminPassword;
 		}
+		var directory = Path.GetDirectoryName(path);
+		if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+			Directory.CreateDirectory(directory);
 		File.WriteAllText(path, json);
 	}
+
+	private void MigrateLegacySettings(string path)
+	{
+		try
+		{
+			if (Path.IsPathRooted(InstallerSettingsFile)) return;
+			if (File.Exists(path)) return;
+			var legacy = LegacyInstallerSettingsPath;
+			if (string.Equals(Path.GetFullPath(legacy), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)) return;
+			if (!File.Exists(legacy)) return;
+			var directory = Path.GetDirectoryName(path);
+			if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+			File.Copy(legacy, path);
+			Log.WriteInfo($"Migrated installer settings from '{legacy}' to '{path}'.");
+			File.Delete(legacy);
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+		{
+			Log.WriteError("Failed to migrate installer settings", ex);
+		}
+	}
+
 	public void UpdateSettings()
 	{
 		if (HasError) return;
