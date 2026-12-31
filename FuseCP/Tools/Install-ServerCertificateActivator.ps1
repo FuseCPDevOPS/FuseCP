@@ -14,9 +14,9 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if (-not [System.OperatingSystem]::IsWindows())
+if ($env:OS -ne "Windows_NT")
 {
-	throw "The Server certificate activation helper can only be installed on Windows."
+	throw "The Server certificate activation helper can only be installed on Windows.";
 }
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()

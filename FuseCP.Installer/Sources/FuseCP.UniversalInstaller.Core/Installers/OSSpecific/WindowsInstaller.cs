@@ -698,8 +698,9 @@ Add-AppxPackage ""{tmpFile}""");
 			if (setting is WebPortalSettings && !string.IsNullOrEmpty(setting.LetsEncryptCertificateEmail))
 			{
 				RunCertificateIntegrationScript("Install-PortalLetsEncrypt.ps1",
-					"-SiteName", newSiteId, "-HostName", domain, "-Port", port,
-					"-EmailAddress", setting.LetsEncryptCertificateEmail);
+					captureOutput: true,
+					new[] { "-SiteName", newSiteId, "-HostName", domain, "-Port", port,
+						"-EmailAddress", setting.LetsEncryptCertificateEmail });
 			}
 			else if (setting.CreateSelfSignedCertificate)
 			{

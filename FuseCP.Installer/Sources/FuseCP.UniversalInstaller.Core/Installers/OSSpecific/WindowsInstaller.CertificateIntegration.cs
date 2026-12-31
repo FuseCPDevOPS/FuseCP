@@ -195,19 +195,24 @@ public partial class WindowsInstaller
 	}
 
 	protected virtual void RunCertificateIntegrationScript(string scriptName, params string[] arguments)
+		=> RunCertificateIntegrationScript(scriptName, captureOutput: false, arguments);
+
+	protected virtual void RunCertificateIntegrationScript(string scriptName, bool captureOutput, string[] arguments)
 	{
 		string scriptPath = Path.Combine(CertificateToolsPath, scriptName);
 		if (!File.Exists(scriptPath))
 			throw new FileNotFoundException($"The installer package is missing '{scriptName}'.", scriptPath);
 
+		string host = FindScriptHost();
 		var startInfo = new ProcessStartInfo
 		{
-			FileName = FindScriptHost(),
+			FileName = host,
 			WorkingDirectory = CertificateToolsPath,
-			UseShellExecute = true,
-			CreateNoWindow = false,
-			WindowStyle = ProcessWindowStyle.Normal
+			UseShellExecute = !captureOutput,
+			CreateNoWindow = captureOutput
 		};
+		if (!captureOutput)
+			startInfo.WindowStyle = ProcessWindowStyle.Normal;
 		foreach (string argument in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath }
 			.Concat(arguments))
 			startInfo.ArgumentList.Add(argument);
@@ -215,10 +220,35 @@ public partial class WindowsInstaller
 		InstallLog($"Running Windows certificate integration step: {scriptName}.");
 		using Process process = Process.Start(startInfo)
 			?? throw new InvalidOperationException($"Could not start PowerShell for '{scriptName}'.");
+		var tail = new Queue<string>();
+		void Record(string line)
+		{
+			InstallLog($"[{scriptName}] {line}");
+			tail.Enqueue(line);
+			while (tail.Count > 20)
+				tail.Dequeue();
+		}
+		if (captureOutput)
+		{
+			process.OutputDataReceived += (_, e) => { if (e.Data != null) Record(e.Data); };
+			process.ErrorDataReceived += (_, e) => { if (e.Data != null) Record(e.Data); };
+			process.BeginOutputReadLine();
+			process.BeginErrorReadLine();
+		}
 		process.WaitForExit();
+		if (captureOutput)
+			process.WaitForExit();
 		if (process.ExitCode != 0)
+		{
+			string commandLine = string.Join(" ", startInfo.ArgumentList
+				.Select(argument => argument.Contains(' ') ? $"\"{argument}\"" : argument));
+			string detail = captureOutput && tail.Count > 0
+				? $"{Environment.NewLine}Script output:{Environment.NewLine}{string.Join(Environment.NewLine, tail)}"
+				: string.Empty;
 			throw new InvalidOperationException(
-				$"Windows certificate integration script '{scriptName}' failed with exit code {process.ExitCode}.");
+				$"Windows certificate integration script '{scriptName}' failed with exit code {process.ExitCode}." +
+				$"{Environment.NewLine}Host: {host}{Environment.NewLine}Command: {commandLine}{detail}");
+		}
 	}
 
 	private string GetIisWorkerIdentity(CommonSettings settings)
@@ -317,8 +347,8 @@ public partial class WindowsInstaller
 
 		RunCertificateIntegrationScript(
 			"Initialize-ServerCertificateAuthority.ps1",
-			"-EnterpriseIdentity", enterpriseIdentity,
-			"-Confirm:$false");
+			captureOutput: true,
+			new[] { "-EnterpriseIdentity", enterpriseIdentity, "-Confirm:$false" });
 	}
 
 	private void EnsureCertificateActivator()
@@ -345,7 +375,7 @@ public partial class WindowsInstaller
 		if (ServiceController.Info(CertificateActivatorServiceName) != null)
 			arguments.Add("-UpdateExisting");
 
-		RunCertificateIntegrationScript("Install-ServerCertificateActivator.ps1", arguments.ToArray());
+		RunCertificateIntegrationScript("Install-ServerCertificateActivator.ps1", captureOutput: true, arguments.ToArray());
 	}
 
 	private void StopCertificateServiceForUpdate(string serviceName)
