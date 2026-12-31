@@ -67,19 +67,37 @@ public partial class WindowsInstaller
 		}
 	}
 
+	internal static IReadOnlyList<string> PowerShell7SearchRoots()
+	{
+		var roots = new List<string>();
+		void AddRoot(string baseDirectory)
+		{
+			if (!string.IsNullOrWhiteSpace(baseDirectory))
+				roots.Add(Path.Combine(baseDirectory, "PowerShell", "7"));
+		}
+		AddRoot(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+		AddRoot(Environment.GetEnvironmentVariable("ProgramW6432"));
+		AddRoot(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs"));
+		return roots;
+	}
+
+	internal static IEnumerable<string> PowerShell7Candidates()
+	{
+		string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+		foreach (string directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+			yield return Path.Combine(directory.Trim('"'), "pwsh.exe");
+		foreach (string root in PowerShell7SearchRoots())
+			yield return Path.Combine(root, "pwsh.exe");
+	}
+
 	private static string FindPowerShell7()
 	{
-		var candidates = new List<string>();
-		string path = Environment.GetEnvironmentVariable("PATH") ?? "";
-		candidates.AddRange(path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-			.Select(directory => Path.Combine(directory.Trim('"'), "pwsh.exe")));
-		string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-		if (!string.IsNullOrWhiteSpace(programFiles))
-			candidates.Add(Path.Combine(programFiles, "PowerShell", "7", "pwsh.exe"));
-
+		var candidates = PowerShell7Candidates().ToList();
 		string executable = candidates.FirstOrDefault(candidate => File.Exists(candidate));
 		return executable ?? throw new InvalidOperationException(
-			"PowerShell 7 (pwsh.exe) is required to install the Windows certificate signer and activator. Install PowerShell 7, then rerun the installer.");
+			$"PowerShell 7 (pwsh.exe) is required to install the Windows certificate signer and activator. " +
+			$"Searched PATH and: {string.Join("; ", PowerShell7SearchRoots())}. " +
+			"Install PowerShell 7, then rerun the installer.");
 	}
 
 	public static void ValidatePortalAcmeSettings(WebPortalSettings settings)
