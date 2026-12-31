@@ -85,14 +85,16 @@ namespace FuseCP.UniversalInstaller
 		public new List<ComponentInfo> GetAvailableComponents()
 		{
 			var result = FromResultCollection<ComponentInfo>(base.GetAvailableComponents());
-			foreach (var component in result) component.VersionName = component.Version.ToString(3);
+			foreach (var component in result)
+				if (string.IsNullOrEmpty(component.VersionName)) component.VersionName = component.Version?.ToString(3);
 			Filter(result);
 			return result;
 		}
 		public new async Task<List<ComponentInfo>> GetAvailableComponentsAsync()
 		{
 			var result = FromResultCollection<ComponentInfo>(await base.GetAvailableComponentsAsync());
-			foreach (var component in result) component.VersionName = component.Version.ToString(3);
+			foreach (var component in result)
+				if (string.IsNullOrEmpty(component.VersionName)) component.VersionName = component.Version?.ToString(3);
 			Filter(result);
 			return result;
 		}

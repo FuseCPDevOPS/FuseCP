@@ -220,6 +220,14 @@ namespace FuseCP.UniversalInstaller
 		public string VersionName { get; set; }
 		public Version Version { get; set; }
 		public bool Beta { get; set; }
+		public string DisplayVersion
+		{
+			get
+			{
+				if (!string.IsNullOrEmpty(VersionName)) return VersionName;
+				return Version != null ? Version.ToString() : string.Empty;
+			}
+		}
 	}
 	public class ComponentInfo : ComponentUpdateInfo
 	{

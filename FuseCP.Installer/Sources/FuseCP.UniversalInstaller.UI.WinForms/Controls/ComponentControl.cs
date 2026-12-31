@@ -57,7 +57,7 @@ namespace FuseCP.UniversalInstaller.Controls
 				{
 					txtApplication.Text = element.ApplicationName;
 					txtComponent.Text = element.ComponentName;
-					txtVersion.Text = element.Version.ToString();
+					txtVersion.Text = element.DisplayVersion;
 					lblDescription.Text = element.ComponentDescription;
 
 					string installer = element.FullFilePath;// element.Installer;

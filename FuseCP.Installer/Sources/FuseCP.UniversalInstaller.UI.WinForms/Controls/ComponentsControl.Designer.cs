@@ -124,7 +124,7 @@ namespace FuseCP.UniversalInstaller.Controls
 			// colVersion
 			// 
 			this.colVersion.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.AllCells;
-			this.colVersion.DataPropertyName = "Version";
+			this.colVersion.DataPropertyName = "DisplayVersion";
 			this.colVersion.HeaderText = "Version";
 			this.colVersion.Name = "colVersion";
 			this.colVersion.ReadOnly = true;
