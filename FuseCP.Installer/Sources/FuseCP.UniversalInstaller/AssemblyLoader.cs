@@ -209,7 +209,7 @@ public class AssemblyLoader
 					"FuseCP.UniversalInstaller.Core.dll");
 #else
 			var core = loader.ResolveAssembly(null, new AssemblyName("FuseCP.UniversalInstaller.Core"));
-			if (core == null)
+			if (core == null && isSetup)
 				throw new FileNotFoundException(
 					$"Cannot resolve FuseCP.UniversalInstaller.Core from '{loader.AssembliesPath}'. Extract the complete installer archive and retry.",
 					"FuseCP.UniversalInstaller.Core.dll");
