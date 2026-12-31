@@ -233,9 +233,9 @@ namespace FuseCP.UniversalInstaller
 		public virtual void ReadArguments(Hashtable args) { }
 		public virtual void PrintInstallerVersion()
 		{
-			var version = Installer.Current.Version;
-			Console.WriteLine($"FuseCP Installer {version.ToString(3)}");
-			Log.WriteLine($"FuseCP Installer {version.ToString(3)}");
+			var version = Installer.Current.DisplayVersion;
+			Console.WriteLine($"FuseCP Installer {version}");
+			Log.WriteLine($"FuseCP Installer {version}");
 			if (Releases.LocalPackageTest)
 			{
 				Console.WriteLine(Releases.LocalPackageTestWarning);

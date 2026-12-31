@@ -256,6 +256,24 @@ public abstract partial class Installer
 		}
 	}
 
+	public virtual string DisplayVersion
+	{
+		get
+		{
+			if (!IsSetup)
+			{
+				var informational = GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+				if (!string.IsNullOrWhiteSpace(informational))
+				{
+					var plusIndex = informational.IndexOf('+');
+					if (plusIndex >= 0) informational = informational.Substring(0, plusIndex);
+					return informational.Trim();
+				}
+			}
+			return Version?.ToString() ?? string.Empty;
+		}
+	}
+
 	public void ImportLegacySettings()
 	{
 		var configFile = LegacySettingsFile;

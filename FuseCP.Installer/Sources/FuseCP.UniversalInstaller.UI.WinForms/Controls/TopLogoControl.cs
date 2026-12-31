@@ -30,7 +30,7 @@ namespace FuseCP.UniversalInstaller
 		{
 			// This call is required by the Windows Form Designer.
 			InitializeComponent();
-			lblVersion.Text = "v" + typeof(Installer).Assembly.GetName().Version.ToString(3);
+			lblVersion.Text = "v" + Installer.Current.DisplayVersion;
 		}
 
 		internal void ShowProgress()
