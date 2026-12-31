@@ -202,11 +202,18 @@ public class AssemblyLoader
 			var loadContext = getContext?.Invoke(null, new[] { mainAssembly });
 			loader.AssemblyLoadContext = loadContext;
 
+#if Costura
+			if (!File.Exists(Path.Combine(loader.AssembliesPath, "FuseCP.UniversalInstaller.Core.dll")))
+				throw new FileNotFoundException(
+					$"Cannot resolve FuseCP.UniversalInstaller.Core from '{loader.AssembliesPath}'. Extract the complete installer archive and retry.",
+					"FuseCP.UniversalInstaller.Core.dll");
+#else
 			var core = loader.ResolveAssembly(null, new AssemblyName("FuseCP.UniversalInstaller.Core"));
 			if (core == null)
 				throw new FileNotFoundException(
 					$"Cannot resolve FuseCP.UniversalInstaller.Core from '{loader.AssembliesPath}'. Extract the complete installer archive and retry.",
 					"FuseCP.UniversalInstaller.Core.dll");
+#endif
 			var runtime = loader.ResolveAssembly(null, new AssemblyName($"FuseCP.UniversalInstaller.Runtime.{(IsCore ? "NetCore" : "NetFX")}"));
 
 			if (runtime != null)
@@ -322,9 +329,37 @@ public class AssemblyLoader
 
 		return null;
 	}
+#if Costura
+	static Assembly FindLoadedCompatible(AssemblyName name)
+	{
+		foreach (var candidate in AppDomain.CurrentDomain.GetAssemblies())
+		{
+			try
+			{
+				if (candidate.IsDynamic) continue;
+				var candidateName = candidate.GetName();
+				if (!string.Equals(candidateName.Name, name.Name, StringComparison.OrdinalIgnoreCase)) continue;
+				if (name.Version != null && (candidateName.Version == null || !candidateName.Version.Equals(name.Version))) continue;
+				var requestToken = name.GetPublicKeyToken();
+				var candidateToken = candidateName.GetPublicKeyToken();
+				if ((requestToken == null) != (candidateToken == null)) continue;
+				if (requestToken != null && !requestToken.SequenceEqual(candidateToken)) continue;
+				return candidate;
+			}
+			catch
+			{
+			}
+		}
+		return null;
+	}
+#endif
 	public Assembly ResolveAssembly(object loadContext, AssemblyName name)
 	{
 		Assembly assembly;
+#if Costura
+		var loaded = FindLoadedCompatible(name);
+		if (loaded != null) return loaded;
+#endif
 		if (loadContext == null) loadContext = AssemblyLoadContext;
 #if NETCOREAPP
 		var file = ResolveAssemblyName(name, loadContext == System.Runtime.Loader.AssemblyLoadContext.Default);

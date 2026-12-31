@@ -37,7 +37,7 @@ namespace FuseCP.UniversalInstaller {
 		public override void ShowWarning(string msg) => throw new NotImplementedException();
 		public override void ShowError(Exception ex) => throw new NotImplementedException();
 		public override void DownloadInstallerUpdate() => throw new NotImplementedException();
-		public override bool CheckForInstallerUpdate(bool appStartup = false) => throw new NotImplementedException();
+		public override bool CheckForInstallerUpdate(bool appStartup = false) => false;
 		public override bool DownloadSetup(RemoteFile file, bool setupOnly = false) => throw new NotImplementedException();
 	}
 }

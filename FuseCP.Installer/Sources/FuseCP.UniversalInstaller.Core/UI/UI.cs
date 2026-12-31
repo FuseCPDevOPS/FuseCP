@@ -16,6 +16,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Collections;
+using System.Text;
 using FuseCP.Providers.OS;
 
 namespace FuseCP.UniversalInstaller
@@ -83,7 +84,7 @@ namespace FuseCP.UniversalInstaller
 				{
 					var type = Installer.Current.GetType($"FuseCP.UniversalInstaller.WinFormsUI, FuseCP.UniversalInstaller.UI.WinForms.{
 						(OSInfo.IsNetFX ? "NetFX" : "NetCore")}");
-					if (type != null) winFormsUI = Activator.CreateInstance(type) as UI;
+					if (type != null) winFormsUI = CreateUI(type, nameof(WinFormsUI));
 					else winFormsUI = NotAvailableUI;
 				}
 				return winFormsUI;
@@ -96,7 +97,7 @@ namespace FuseCP.UniversalInstaller
 				if (consoleUI == null)
 				{
 					var type = Installer.Current.GetType("FuseCP.UniversalInstaller.ConsoleUI, FuseCP.UniversalInstaller.UI.Console");
-					if (type != null) consoleUI = Activator.CreateInstance(type) as UI;
+					if (type != null) consoleUI = CreateUI(type, nameof(ConsoleUI));
 					else consoleUI = NotAvailableUI;
 				}
 				return consoleUI;
@@ -113,11 +114,56 @@ namespace FuseCP.UniversalInstaller
 				if (avaloniaUI == null)
 				{
 					var type = Installer.Current.GetType("FuseCP.UniversalInstaller.AvaloniaUI, FuseCP.UniversalInstaller.UI.Avalonia");
-					if (type != null) avaloniaUI = Activator.CreateInstance(type) as UI;
+					if (type != null) avaloniaUI = CreateUI(type, nameof(AvaloniaUI));
 					else avaloniaUI = NotAvailableUI;
 				}
 				return avaloniaUI;
 			}
+		}
+
+		static UI CreateUI(Type type, string name)
+		{
+			var instance = Activator.CreateInstance(type) as UI;
+			if (instance != null)
+				return instance;
+			DumpUiResolutionDiagnostics(type, name);
+			return NotAvailableUI;
+		}
+
+		static void DumpUiResolutionDiagnostics(Type type, string name)
+		{
+			try
+			{
+				var message = new StringBuilder();
+				message.AppendLine($"FuseCP Installer: resolved '{name}' type '{type?.FullName}' is not compatible with the running UI base class.");
+				AppendAssemblyDetails(message, "Running UI base assembly", typeof(UI).Assembly);
+				if (type != null)
+					AppendAssemblyDetails(message, "Resolved type assembly", type.Assembly);
+				foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+				{
+					if (assembly == null || assembly.IsDynamic)
+						continue;
+					var simpleName = assembly.GetName().Name;
+					if (simpleName != null && simpleName.StartsWith("FuseCP.UniversalInstaller", StringComparison.Ordinal))
+						AppendAssemblyDetails(message, "Loaded assembly", simpleName + ": " + assembly.FullName, assembly);
+				}
+				Console.Error.WriteLine(message.ToString());
+			}
+			catch
+			{
+			}
+		}
+
+		static void AppendAssemblyDetails(StringBuilder message, string label, Assembly assembly)
+		{
+			AppendAssemblyDetails(message, label, assembly.FullName, assembly);
+		}
+
+		static void AppendAssemblyDetails(StringBuilder message, string label, string displayName, Assembly assembly)
+		{
+			var context = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(assembly);
+			message.AppendLine($"{label}: {displayName}");
+			message.AppendLine($"  location='{assembly.Location}' context='{context?.Name ?? "<none>"}' isDefault={context == System.Runtime.Loader.AssemblyLoadContext.Default}");
 		}
 		public bool IsConsole => this == ConsoleUI;
 		public bool IsWinForms => this == WinFormsUI;
