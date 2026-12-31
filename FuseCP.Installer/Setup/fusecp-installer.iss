@@ -30,6 +30,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayName=FuseCP Installer
 UninstallDisplayIcon={app}\FuseCP.Installer.exe
+SetupIconFile=..\Sources\FuseCP.UniversalInstaller.UI.WinForms\Resources\FuseCP.ico
 OutputDir={#OutputDir}
 OutputBaseFilename=FuseCP-Installer-Setup-Windows-x64
 Compression=lzma2
