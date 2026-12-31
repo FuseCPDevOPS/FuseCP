@@ -26,6 +26,7 @@
         </PackageReference>
         <PackageReference Include="System.ServiceModel.Primitives" />
         <PackageReference Include="System.Management.Automation" />
+        <PackageReference Include="SharpCompress" Version="0.48.0" />
     </ItemGroup>
 
     <ItemGroup>
