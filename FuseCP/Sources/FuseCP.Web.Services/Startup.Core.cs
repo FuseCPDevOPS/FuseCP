@@ -172,14 +172,47 @@ namespace FuseCP.Web.Services
 			return null;
 		}
 
+		static string[] EnumerateServerConfigurationDirectories(WebApplicationBuilder builder)
+		{
+			var directories = new List<string>
+			{
+				AppContext.BaseDirectory,
+				Directory.GetCurrentDirectory(),
+				builder.Environment.ContentRootPath
+			};
+			try
+			{
+				var baseDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+				var parent = Directory.GetParent(baseDir);
+				if (parent != null) directories.Add(parent.FullName);
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+			}
+			return directories
+				.Where(d => !string.IsNullOrWhiteSpace(d))
+				.Select(Path.GetFullPath)
+				.Distinct(StringComparer.OrdinalIgnoreCase)
+				.ToArray();
+		}
+
 		public static void Init(string[] args)
 		{
 			var builder = WebApplication.CreateBuilder(args);
 
+			var configDirectories = EnumerateServerConfigurationDirectories(builder);
+			foreach (string directory in configDirectories)
+				builder.Configuration.AddJsonFile(Path.Combine(directory, "appsettings.json"), optional: true, reloadOnChange: true);
+
 			// Optional overlay for runtime-hardened security settings (e.g. Server.Password).
 			// Loaded after appsettings.json so its values take precedence.
 			// This file is written by HardenServerAuthentication and is never overwritten by builds.
-			builder.Configuration.AddJsonFile("appsettings.hardened.json", optional: true, reloadOnChange: true);
+			string overlayDirectory = configDirectories.Reverse()
+				.FirstOrDefault(d => File.Exists(Path.Combine(d, "appsettings.hardened.json")));
+			if (overlayDirectory != null)
+				builder.Configuration.AddJsonFile(Path.Combine(overlayDirectory, "appsettings.hardened.json"), optional: true, reloadOnChange: true);
+			else
+				builder.Configuration.AddJsonFile("appsettings.hardened.json", optional: true, reloadOnChange: true);
 
 			Configuration.Read(builder.Configuration, args);
 
