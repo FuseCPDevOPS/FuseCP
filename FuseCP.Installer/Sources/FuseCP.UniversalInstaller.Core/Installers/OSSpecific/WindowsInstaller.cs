@@ -323,7 +323,7 @@ Add-AppxPackage ""{tmpFile}""");
     public override void InstallServerPrerequisites()
     {
 		RequireCertificateIntegrationPrerequisites(Settings.Server);
-		InstallComponentPrerequisites(Settings.Server, false);
+		InstallComponentPrerequisites(Settings.Server, true);
     }
 
     public override void InstallStandaloneServerPrerequisites()

@@ -101,7 +101,7 @@ public class WindowsInstallerPrerequisitesTests
 	}
 
 	[TestMethod]
-	[DataRow("Server", 0)]
+	[DataRow("Server", 1)]
 	[DataRow("EnterpriseServer", 1)]
 	[DataRow("WebPortal", 1)]
 	public void LegacyPackagesKeepExistingPrerequisitePath(string component, int coreChecks)
