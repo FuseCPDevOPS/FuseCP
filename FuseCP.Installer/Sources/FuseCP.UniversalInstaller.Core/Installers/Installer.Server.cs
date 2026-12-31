@@ -63,9 +63,14 @@ public abstract partial class Installer
 		}
 	}
 
+	public virtual void StopCertificateServicesForFileReplacement()
+	{
+	}
+
 	public virtual void InstallServer()
 	{
 		InstallServerPrerequisites();
+		StopCertificateServicesForFileReplacement();
 		CopyServer(true, StandardInstallFilter);
 		CreateServerUser();
 		ConfigureServer();
@@ -77,6 +82,7 @@ public abstract partial class Installer
 	public virtual void UpdateServer()
 	{
 		InstallServerPrerequisites();
+		StopCertificateServicesForFileReplacement();
 		CopyServer(true, StandardUpdateFilter);
 		UpdateServerConfig();
 		ConfigureServer();

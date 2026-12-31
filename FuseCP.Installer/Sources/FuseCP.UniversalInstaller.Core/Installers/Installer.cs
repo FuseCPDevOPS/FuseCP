@@ -1135,13 +1135,37 @@ public abstract partial class Installer
 	}
 	private void DeleteRootDirectory(string destination)
 	{
-		if (destination != Settings.Standalone.InstallPath) Directory.Delete(destination, true);
+		if (destination != Settings.Standalone.InstallPath)
+			DeleteDirectoryWithRetry(destination);
 		else
 		{
-			if (Directory.Exists(Settings.EnterpriseServer.InstallPath)) Directory.Delete(Settings.EnterpriseServer.InstallPath, true);
-			if (Directory.Exists(Settings.Server.InstallPath)) Directory.Delete(Settings.Server.InstallPath, true);
-			if (Directory.Exists(Settings.WebPortal.InstallPath)) Directory.Delete(Settings.WebPortal.InstallPath, true);
-			if (Directory.Exists(Settings.WebDavPortal.InstallPath)) Directory.Delete(Settings.WebDavPortal.InstallPath, true);
+			DeleteDirectoryWithRetry(Settings.EnterpriseServer.InstallPath);
+			DeleteDirectoryWithRetry(Settings.Server.InstallPath);
+			DeleteDirectoryWithRetry(Settings.WebPortal.InstallPath);
+			DeleteDirectoryWithRetry(Settings.WebDavPortal.InstallPath);
+		}
+	}
+
+	internal void DeleteDirectoryWithRetry(string directory, int attempts = 12, int delayMilliseconds = 500)
+	{
+		if (!Directory.Exists(directory)) return;
+		for (var attempt = 0; ; attempt++)
+		{
+			try
+			{
+				Directory.Delete(directory, true);
+				return;
+			}
+			catch (Exception ex) when (OperatingSystem.IsWindows() &&
+				(ex is UnauthorizedAccessException || ex is IOException io && (io.HResult & 0xFFFF) is 32 or 33 or 145))
+			{
+				if (attempt >= attempts)
+					throw new IOException(
+						$"Could not remove '{directory}'. A running service or application may be holding files in this folder " +
+						"(for example a certificate service loading FuseCP.Agent.dll). Stop it and rerun the installer.", ex);
+				if (attempt == 0) Log.WriteInfo($"Waiting for files in '{directory}' to be released.");
+				System.Threading.Thread.Sleep(delayMilliseconds);
+			}
 		}
 	}
 

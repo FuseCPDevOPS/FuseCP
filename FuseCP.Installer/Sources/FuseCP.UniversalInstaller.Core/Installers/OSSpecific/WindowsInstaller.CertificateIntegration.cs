@@ -380,6 +380,11 @@ public partial class WindowsInstaller
 		RunCertificateIntegrationScript("Install-ServerCertificateActivator.ps1", captureOutput: true, arguments.ToArray());
 	}
 
+	public override void StopCertificateServicesForFileReplacement()
+	{
+		StopCertificateServiceForUpdate(CertificateActivatorServiceName);
+	}
+
 	private void StopCertificateServiceForUpdate(string serviceName)
 	{
 		if (!OperatingSystem.IsWindows()) return;
