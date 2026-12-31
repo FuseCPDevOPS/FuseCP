@@ -49,16 +49,6 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $toolsDir)
 #   0192iw0192IW shared development seed password
 $manifest = @(
     [pscustomobject]@{
-        Path    = 'FuseCP/Sources/FuseCP.Agent/Web.config'
-        Pattern = '<password\s+value="(?<v>[^"]*)"'
-        Allowed = @('cRDtpNCeBiql5KOQsKVyrA0sAiA=')
-    },
-    [pscustomobject]@{
-        Path    = 'FuseCP/Sources/FuseCP.Agent/Web.Net6.config'
-        Pattern = '<password\s+value="(?<v>[^"]*)"'
-        Allowed = @('aWs7wiWmcyph0oYjIRyMBP2yQZQ=')
-    },
-    [pscustomobject]@{
         Path    = 'FuseCP/Sources/FuseCP.Agent/appsettings.json'
         Pattern = '"Password"\s*:\s*"(?<v>[^"]*)"'
         Allowed = @('cRDtpNCeBiql5KOQsKVyrA0sAiA=', '0192iw0192IW')

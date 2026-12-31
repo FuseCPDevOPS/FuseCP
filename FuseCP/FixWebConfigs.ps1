@@ -45,11 +45,6 @@ $devEnterprise.configuration.connectionStrings.add.connectionString = $SolidEnte
 $SolidEnterprise.configuration.appSettings.add | ForEach { if ( $_.key -eq "FuseCP.CryptoKey" ) {$hold = $_.value } }
 $devEnterprise.configuration.appSettings.add | ForEach { if ( $_.key -eq "FuseCP.CryptoKey" ) { $_.value = $hold } }
 
-# Agent WebConfig - server password (source may use the pre-rename FuseCP.server section)
-$solidAgentSection = $SolidServer.configuration.'FuseCP.agent'
-if (-not $solidAgentSection) { $solidAgentSection = $SolidServer.configuration.'FuseCP.server' }
-$devServer.configuration.'FuseCP.agent'.security.password.value = $solidAgentSection.security.password.value
-
 # backup existing files w/ timestamp just in case of overwrite, so they can be restored if something really goes wrong
 $t = get-date -format "yyyyMMddhhmss"
 Rename-Item "$devroot\FuseCP\Sources\FuseCP.WebPortal\Web.config"        "$devroot\FuseCP\Sources\FuseCP.WebPortal\Web.config-Git-$t"

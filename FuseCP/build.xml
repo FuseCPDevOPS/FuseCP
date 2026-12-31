@@ -589,7 +589,6 @@
 		<RemoveDir Directories="$(ServerInstall)"/>
 		<MakeDir Directories="$(ServerInstall)"/>
 		<Copy SourceFiles="@(ServerDeployFiles)" DestinationFolder="$(ServerInstall)\%(RecursiveDir)" />
-		<XmlUpdate XmlFileName="$(ServerInstall)\web.config" Xpath="//configuration/FuseCP.agent/security/password/@value" Value="${installer.server.password}" />
 	</Target>
 
 	<Target Name="CreateEnterpriseServerInstall" DependsOnTargets="CreateServerInstall">
