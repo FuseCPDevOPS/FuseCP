@@ -31,8 +31,6 @@ namespace FuseCP.Portal.SkinControls
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            versionHolder.Visible = Page.User.Identity.IsAuthenticated;
-
             if (!IsPostBack)
             {
                 var show = DbHelper.ShowUseEntityFrameworkCheckbox;
