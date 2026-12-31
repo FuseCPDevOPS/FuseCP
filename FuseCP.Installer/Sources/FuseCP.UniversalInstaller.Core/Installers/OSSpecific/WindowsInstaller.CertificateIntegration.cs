@@ -209,7 +209,9 @@ public partial class WindowsInstaller
 			FileName = host,
 			WorkingDirectory = CertificateToolsPath,
 			UseShellExecute = !captureOutput,
-			CreateNoWindow = captureOutput
+			CreateNoWindow = captureOutput,
+			RedirectStandardOutput = captureOutput,
+			RedirectStandardError = captureOutput
 		};
 		if (!captureOutput)
 			startInfo.WindowStyle = ProcessWindowStyle.Normal;
