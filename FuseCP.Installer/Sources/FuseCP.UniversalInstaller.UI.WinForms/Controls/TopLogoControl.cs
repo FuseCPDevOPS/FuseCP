@@ -13,6 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+using System;
+using System.Drawing;
 using System.Windows.Forms;
 using System.Reflection;
 
@@ -30,6 +32,12 @@ namespace FuseCP.UniversalInstaller
 		{
 			// This call is required by the Windows Form Designer.
 			InitializeComponent();
+			if (imgLogo.Image != null)
+			{
+				imgLogo.Width = Math.Max(1, (int)Math.Round(imgLogo.Height * (double)imgLogo.Image.Width / imgLogo.Image.Height));
+				imgLogo.Location = new Point(0, 0);
+			}
+			lblVersion.AutoSize = true;
 			lblVersion.Text = "v" + Installer.Current.DisplayVersion;
 		}
 
