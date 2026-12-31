@@ -118,10 +118,12 @@ namespace FuseCP.Agent.Code
         public static string OS => OSInfo.IsWindows ? "Windows" :
 			(OSInfo.IsMac ? "Mac" :
 			(OSInfo.IsLinux ? "Linux" : "Unix"));
-		public static bool IsServerPasswordSHA256 => Cryptor.IsSHA256(Settings.Password);
+		public static bool IsServerPasswordSHA256 => !string.IsNullOrEmpty(Settings.Password) && Cryptor.IsSHA256(Settings.Password);
 
         public static ServerAuthenticationInfo GetServerAuthenticationInfo()
         {
+            if (string.IsNullOrEmpty(Settings.Password))
+                Log.WriteWarning("Server shared secret is empty; Enterprise cannot authenticate against this Agent until a server password is configured.");
             return new ServerAuthenticationInfo
             {
                 Version = 2,
