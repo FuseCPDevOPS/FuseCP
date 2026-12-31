@@ -1430,6 +1430,13 @@ public abstract partial class Installer
 		if (IsNet10WindowsHost(settings)) InstallNet10Runtime();
 	}
 
+	internal static string ResolveServerPasswordHash(string serverPassword, string serverPasswordSha)
+	{
+		if (!string.IsNullOrEmpty(serverPassword))
+			return CryptoUtils.IsSHA256(serverPassword) ? serverPassword : CryptoUtils.ComputeSHAServerPassword(serverPassword);
+		return serverPasswordSha;
+	}
+
 	public virtual void ConfigureAppsettings(CommonSettings settings)
 	{
 		AppSettings appsettings = null;
@@ -1626,21 +1633,13 @@ public abstract partial class Installer
 			appsettings.Scheduler ??= new AppSettings.SchedulerSetting();
 			appsettings.Scheduler.Enabled = true;
 		}
-		else if (settings is ServerSettings srvSettings &&
-			(!string.IsNullOrEmpty(srvSettings.ServerPassword) || !string.IsNullOrEmpty(srvSettings.ServerPasswordSHA)))
-		{
-			string pwsha;
-			if (!string.IsNullOrEmpty(srvSettings.ServerPassword))
-			{
-				pwsha = CryptoUtils.ComputeSHAServerPassword(srvSettings.ServerPassword);
-			}
-			else
-			{
-				pwsha = srvSettings.ServerPasswordSHA;
-			}
-			appsettings.Server ??= new AppSettings.ServerSetting();
-			appsettings.Server.Password = pwsha;
-		}
+	else if (settings is ServerSettings srvSettings &&
+		(!string.IsNullOrEmpty(srvSettings.ServerPassword) || !string.IsNullOrEmpty(srvSettings.ServerPasswordSHA)))
+	{
+		string pwsha = ResolveServerPasswordHash(srvSettings.ServerPassword, srvSettings.ServerPasswordSHA);
+		appsettings.Server ??= new AppSettings.ServerSetting();
+		appsettings.Server.Password = pwsha;
+	}
 
 		var path = Path.GetDirectoryName(appsettingsfile);
 		if (!Directory.Exists(path)) Directory.CreateDirectory(path);

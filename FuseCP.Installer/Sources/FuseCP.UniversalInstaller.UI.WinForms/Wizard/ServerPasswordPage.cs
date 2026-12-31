@@ -96,14 +96,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 					return;
 				}
 				//
-				if (Installer.Current.Settings.Installer.Action == SetupActions.Setup)
-				{
-					Settings.ServerPassword = Utils.ComputeSHAServerPassword(txtPassword.Text);
-				}
-				else
-				{
-					Settings.ServerPassword = txtPassword.Text;
-				}
+				Settings.ServerPassword = txtPassword.Text;
+				Settings.ServerPasswordSHA = "";
 				Settings.UpdateServerPassword = true;
 				Settings.ServerPasswordDisplay = txtPassword.Text;
 			}

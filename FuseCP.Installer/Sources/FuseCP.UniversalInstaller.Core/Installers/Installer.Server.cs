@@ -323,7 +323,7 @@ public abstract partial class Installer
 		var server = configuration.Element("FuseCP.agent");
 		var security = server?.Element("security");
 		var password = security?.Element("password");
-		var pwsha = string.IsNullOrEmpty(settings.ServerPassword) ? settings.ServerPasswordSHA : CryptoUtils.ComputeSHAServerPassword(settings.ServerPassword);
+		var pwsha = ResolveServerPasswordHash(settings.ServerPassword, settings.ServerPasswordSHA);
 		password.Attribute("value").SetValue(pwsha);
 
 		// Swagger Version
