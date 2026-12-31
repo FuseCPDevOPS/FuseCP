@@ -95,7 +95,6 @@ jobs:
       PublishReleaseAssetsOnly: "true"
       MsBuildSwitches: "/v:n /m:1"
       GitHubAction: "true"
-      UseDebugWebService: "false"
 
     steps:
       - name: Checkout selected commit

@@ -129,8 +129,6 @@
 		<Message Text="PublishReleaseAssetsOnly: $(PublishReleaseAssetsOnly)" Importance="High" />
 		<Message Text="MsBuildSwitches: $(MsBuildSwitches)" Importance="High" />
 		<Warning Condition="'$(BuildLegacyPackaging)' == 'true'" Text="BuildLegacyPackaging=true is deprecated and will be removed after migration completion. Prefer net10-only deploy artifacts." />
-		<Message Text="UseDebugWebService: $(UseDebugWebService)" Importance="High" Condition="$(UseDebugWebService) != ''" />
-		<Message Text="UseDebugWebService: true" Importance="High" Condition="$(UseDebugWebService) == ''" />
 	</Target>
 
 	<Target Name="RestorePackages" DependsOnTargets="ShowParameters">

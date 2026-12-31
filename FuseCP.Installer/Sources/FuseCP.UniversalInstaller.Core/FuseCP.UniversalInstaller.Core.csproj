@@ -11,8 +11,6 @@
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <StartupObject>FuseCP.UniversalInstaller.Core.Program</StartupObject>
     <DebugType>embedded</DebugType>
-    <UseDebugWebService Condition="$(UseDebugWebService) == ''">true</UseDebugWebService>
-    <DefineConstants Condition="$(UseDebugWebService) == 'true'">$(DefineConstants);UseDebugWebService</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
     <Optimize>false</Optimize>

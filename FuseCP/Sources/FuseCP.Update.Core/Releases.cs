@@ -145,7 +145,9 @@ public class Releases
 
 	private static bool BelongsToSelectedSource(RemoteFile file, ReleaseSource selected)
 	{
-		if (selected == ReleaseSource.GitHub && !file.Release.GitHub)
+		// The default GitHub selection routes through GitHubThenMirrorReleases, so packages
+		// resolved from the automatic mirror fallback stay downloadable under it.
+		if (selected == ReleaseSource.GitHub && !file.Release.GitHub && !file.Release.Mirror)
 			return false;
 		if (selected == ReleaseSource.StableMirror && !file.Release.Mirror)
 			return false;

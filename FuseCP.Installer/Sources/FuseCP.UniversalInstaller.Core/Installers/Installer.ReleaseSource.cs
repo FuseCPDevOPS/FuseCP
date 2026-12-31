@@ -83,7 +83,8 @@ namespace FuseCP.UniversalInstaller
 			? LocalTestReleases.Create(Path.Combine(Path.GetDirectoryName(Current.GetEntryAssembly().Location), "TestRelease"))
 			: source switch
 			{
-				ReleaseSource.GitHub => Current.GitHub,
+				ReleaseSource.GitHub => new GitHubThenMirrorReleases(Current.GitHub, () => new StableMirrorReleases(new Uri(ReleaseCore.StableMirrorUrl),
+					new HttpClient(ReleaseCore.CreateHttpHandler(Current.Settings.Installer.Proxy, false)), ownsClient: true)),
 				ReleaseSource.StableMirror => new StableMirrorReleases(new Uri(ReleaseCore.StableMirrorUrl),
 					new HttpClient(ReleaseCore.CreateHttpHandler(Current.Settings.Installer.Proxy, false)), ownsClient: true),
 				ReleaseSource.OfflineBundle => new OfflineBundleReleases(OfflineBundleDirectory ?? Path.GetDirectoryName(Current.GetEntryAssembly().Location)),

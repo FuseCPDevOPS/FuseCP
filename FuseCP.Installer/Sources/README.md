@@ -675,10 +675,13 @@ protected CA backup and recovery, and clean-install validation remain
 incomplete; do not rely on this flow for production. See the
 [implementation progress](../../SERVER_CA_IMPLEMENTATION_PROGRESS.md).
 
-Release discovery uses exactly one source. The default is upstream GitHub
-releases at `https://github.com/FuseCP/FuseCP`. Set `Installer.GitHubUrl` in
-`installer.settings.json` only when using a different repository. GitHub
-discovery excludes prereleases by default.
+Release discovery uses one configured source. The default `GitHub` source
+checks upstream GitHub releases at `https://github.com/FuseCP/FuseCP` and
+automatically falls back to the FuseCP stable mirror at
+`https://download.fusecp.com/releases/` (resolved through its `latest.json`
+index) whenever GitHub fails or yields no results. Set `Installer.GitHubUrl`
+in `installer.settings.json` only when using a different GitHub repository.
+GitHub discovery excludes prereleases by default.
 In the Windows installer, select **Application Settings**, check **Include
 prereleases**, and save. Then select **Components** and click **View Available
 Components** to refresh the list. Prereleases may be unstable. Alternatively,
@@ -692,12 +695,16 @@ the same GitHub feed but defaults to stable only; administrators can enable
 **Show pre-release versions** on that page to include prerelease tags. Prerelease
 artifacts still require a valid SHA-256 manifest entry and HTTPS download.
 
-To explicitly select the stable mirror instead, set
-`Installer.ReleaseSource` to `StableMirror` in `installer.settings.json`
-(`GitHub` selects GitHub). The mirror never offers prereleases, even when
-`IncludePrereleases` is true, and may be older than GitHub. There is no
-automatic fallback between online sources or to the legacy installer service.
-The Windows source selection UI is not implemented yet.
+Set `Installer.ReleaseSource` to `StableMirror` in `installer.settings.json`
+to bypass GitHub entirely (`GitHub`, the default, checks GitHub first and
+falls back to the mirror automatically). Packages resolved through the
+fallback carry the mirror origin, stay downloadable under the default
+selection, and are verified with their manifest checksums as usual. Downloads
+never switch source mid-transfer, and there is no fallback from the offline
+bundle or to the legacy installer service. The mirror never offers
+prereleases, even when `IncludePrereleases` is true, and may be older than
+GitHub. The Windows source selection UI is not implemented yet; edit
+`installer.settings.json` to change the source.
 
 ### Securing Portal → FuseCP Core connections when Core is reached by IP
 
@@ -832,15 +839,16 @@ authenticate a compromised release source. GitHub artifact attestations
 provide that provenance for assets from the published release; verify each
 asset as shown above before relying on its manifest or checksums.
 
-The planned stable mirror uses `https://download.fusecp.com/releases/`. Its
+The stable mirror uses `https://download.fusecp.com/releases/`. Its
 `latest.json` index contains a stable tag, for example
 `{"version":"v2.0.0"}`. The corresponding immutable `v2.0.0/` directory
 contains the release's `release.json` and named packages. Publish the complete
 version directory before atomically replacing `latest.json`; never republish a
 version directory with different contents. The mirror client validates the
 stable tag, manifest identity, package names, and package SHA-256 checksums.
-No real stable release or mirror deployment has yet been validated end to end;
-do not deploy the mirror for installer use yet.
+It is the default discovery source for installer component updates; a feed
+built from beta artifacts should be verified like any other release before
+relying on its contents.
 
 ## Inno Setup packaging
 

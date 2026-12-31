@@ -116,8 +116,7 @@
         "ComponentSettingsXml": null,
         "Component": null,
         "TempPath": "C:\\GitHub\\FuseCP\\FuseCP.Installer\\Sources\\FuseCP.UniversalInstaller\\bin\\Debug\\net10.0\\Tmp",
-        //"WebServiceUrl": "http://172.17.176.1/fusecp-installer-service/Services/InstallerService-Beta.asmx",
-        "WebServiceUrl": "http://fusecp.mooo.com/Services/InstallerService-Beta.asmx",
+        "WebServiceUrl": "",
         "CheckForUpdate": false,
         "Proxy": null,
         "UI": "WinFormsUI"
