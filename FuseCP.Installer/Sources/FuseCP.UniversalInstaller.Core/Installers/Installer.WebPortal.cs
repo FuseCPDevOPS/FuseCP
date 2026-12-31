@@ -280,7 +280,7 @@ public abstract partial class Installer
 		// Add system.webServers
 		var systemWebServer = XElement.Parse(@"<system.webServer>
         <validation validateIntegratedModeConfiguration=""false""/>
-        <modules runAllManagedModulesForAllRequests=""true""/>
+        <!-- runAllManagedModulesForAllRequests removed: system.webServer/modules is Deny-locked on hardened IIS baselines and the setting is inert for ANCM-hosted apps -->
         <handlers>
             <add name=""ReportViewerWebControlHandler"" preCondition=""integratedMode"" verb=""*"" path=""Reserved.ReportViewerWebControl.axd"" type=""Microsoft.Reporting.WebForms.HttpHandler, Microsoft.ReportViewer.WebForms, Version=8.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a""/>
             <add name=""ChartImg"" path=""ChartImg.axd"" verb=""GET,HEAD,POST"" type=""System.Web.UI.DataVisualization.Charting.ChartHttpHandler, System.Web.DataVisualization, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"" resourceType=""Unspecified"" preCondition=""integratedMode""/>

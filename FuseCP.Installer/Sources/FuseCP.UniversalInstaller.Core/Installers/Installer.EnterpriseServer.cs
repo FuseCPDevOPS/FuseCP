@@ -173,7 +173,7 @@ public abstract partial class Installer
 
 		// Add system.webServers
 		var systemWebServer = XElement.Parse(@"<system.webServer>
-		<modules runAllManagedModulesForAllRequests=""true"" />
+		<!-- runAllManagedModulesForAllRequests removed: system.webServer/modules is Deny-locked on hardened IIS baselines and the setting is inert for ANCM-hosted apps -->
         <!-- hide the bin_dotnet folder -->
         <security>
             <requestFiltering>
