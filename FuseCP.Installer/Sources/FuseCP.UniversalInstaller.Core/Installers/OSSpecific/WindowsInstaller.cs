@@ -722,6 +722,7 @@ Add-AppxPackage ""{tmpFile}""");
 					{
 						InstallLog($"Server certificate SHA-256 fingerprint: {imported.GetCertHashString(HashAlgorithmName.SHA256)}");
 						SaveServerCertificateFingerprint(host, imported);
+						Settings.Server.CertificateFingerprintDisplay = imported.GetCertHashString(HashAlgorithmName.SHA256);
 					}
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
@@ -769,6 +770,8 @@ Add-AppxPackage ""{tmpFile}""");
 				store.Open(OpenFlags.MaxAllowed);
 				var cert = store.Certificates.Find((X509FindType)Enum.Parse(typeof(X509FindType), setting.CertificateFindType),
 					setting.CertificateFindValue, true)[0];
+				if (setting is ServerSettings)
+					Settings.Server.CertificateFingerprintDisplay = cert.GetCertHashString(HashAlgorithmName.SHA256);
 				var certData = cert.Export(X509ContentType.Pfx);
 				store.Close();
 				var convertedCert = X509CertificateLoader.LoadPkcs12(

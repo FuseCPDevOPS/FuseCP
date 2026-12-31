@@ -97,6 +97,21 @@ namespace FuseCP.UniversalInstaller
 			else return ComputeSHA1(plainText) == hash;
 		}
 
+		internal const string ServerPasswordAlphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+		/// <summary>
+		/// Generates a transcription-friendly password (24 characters from a 54-character
+		/// unambiguous alphabet, ~138 bits of entropy) for one-time reveal in setup flows.
+		/// </summary>
+		public static string GenerateServerPassword(int length = 24)
+		{
+			if (length < 1) throw new ArgumentOutOfRangeException(nameof(length));
+			var password = new StringBuilder(length);
+			for (int i = 0; i < length; i++)
+				password.Append(ServerPasswordAlphabet[RandomNumberGenerator.GetInt32(ServerPasswordAlphabet.Length)]);
+			return password.ToString();
+		}
+
 		public static string CreateCryptoKey(int len)
 		{
 			byte[] bytes = new byte[len];

@@ -49,6 +49,11 @@ namespace FuseCP.UniversalInstaller.WinForms
 				Settings.UpdateServerPassword = true;
 				chkChangePassword.Visible = false;
 			}
+			if (string.IsNullOrEmpty(Settings.ServerPassword) && string.IsNullOrEmpty(Settings.ServerPasswordSHA))
+			{
+				txtPassword.Text = txtConfirmPassword.Text = Utils.GenerateServerPassword();
+				this.Description = "A strong server password was generated for you. Record it now; it is shown once on the final page.";
+			}
 			if (!string.IsNullOrEmpty(Settings.ServerPassword))
 			{
 				txtPassword.Text = Settings.ServerPassword;
@@ -100,6 +105,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 					Settings.ServerPassword = txtPassword.Text;
 				}
 				Settings.UpdateServerPassword = true;
+				Settings.ServerPasswordDisplay = txtPassword.Text;
 			}
 			catch
 			{

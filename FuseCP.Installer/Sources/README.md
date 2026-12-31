@@ -610,7 +610,9 @@ generated self-signed certificate. The certificate wizard also offers an
 existing/manual certificate and a **No certificate** option; no-certificate
 mode switches the Server URLs to HTTP and is not recommended because traffic
 is unencrypted. Obtain the self-signed certificate fingerprint through a
-trusted channel and pin it when adding the Server in Enterprise.
+trusted channel and pin it when adding the Server in Enterprise. The wizard
+completion page shows the Server password and the certificate SHA-256
+fingerprint once; record both before closing the wizard.
 
 The Windows Universal Installer bundles PowerShell integration scripts for
 the Enterprise certificate signer and Server IIS activator. Enterprise uses a

@@ -43,6 +43,24 @@ namespace FuseCP.UniversalInstaller.WinForms
 			} else
 			{
 				this.Text = "Setup complete";
+				var server = Installer.Current.Settings.Server;
+				var recordValues = new List<string>();
+				if (!string.IsNullOrEmpty(server.ServerPasswordDisplay) || !string.IsNullOrEmpty(server.CertificateFingerprintDisplay))
+				{
+					recordValues.Add("");
+					recordValues.Add("Record these values now. They are shown only once:");
+					if (!string.IsNullOrEmpty(server.ServerPasswordDisplay))
+					{
+						recordValues.Add($"- Server password: {server.ServerPasswordDisplay}");
+						recordValues.Add("  Enter this password in Enterprise when adding this Server. It is required once;");
+						recordValues.Add("  Enterprise then authenticates automatically and the password is never needed again.");
+					}
+					if (!string.IsNullOrEmpty(server.CertificateFingerprintDisplay))
+					{
+						recordValues.Add($"- Server certificate SHA-256 fingerprint: {server.CertificateFingerprintDisplay}");
+						recordValues.Add("  Verify the fingerprint through a trusted channel when configuring Enterprise.");
+					}
+				}
 				this.txtLog.Text = string.Join(Environment.NewLine,
 					new[] { "The Installer has:" }
 					.Concat(Installer.Current.InstallLogs.SelectMany(log =>
@@ -57,7 +75,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 								first = false;
 								return line;
 							});
-					})));
+					}))
+					.Concat(recordValues));
 				//ParentForm.DialogResult = DialogResult.OK;
 			}
 			this.Description = "Click Finish to exit the wizard.";

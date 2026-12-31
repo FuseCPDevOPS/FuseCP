@@ -104,6 +104,10 @@ namespace FuseCP.UniversalInstaller
 		public string ServerPassword { get; set; }
 		public string ServerPasswordSHA { get; set; }
 		public bool UpdateServerPassword { get; set; }
+		[JsonIgnore]
+		public string ServerPasswordDisplay { get; set; }
+		[JsonIgnore]
+		public string CertificateFingerprintDisplay { get; set; }
 		public string FirewallRemoteAddress { get; set; }
 		public string FirewallRuleName { get; set; }
 		public bool FirewallIncludePublicProfile { get; set; }

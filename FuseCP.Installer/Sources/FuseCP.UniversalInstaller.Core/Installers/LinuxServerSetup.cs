@@ -46,10 +46,6 @@ public static class LinuxServerSetup
 	private const string ServerExecutable = "/usr/lib/fusecp/agent/FuseCP.Agent";
 	private const string ServerServiceUnit = "fusecp-agent.service";
 	private const int MinimumPasswordLength = 16;
-	private const int GeneratedPasswordLength = 24;
-	// Unambiguous alphabet (no 0/O, 1/l/I) so the one-time printed password
-	// is easy to transcribe into the Enterprise configuration.
-	private const string PasswordAlphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 	public static void RunInteractive()
 	{
@@ -328,15 +324,7 @@ public static class LinuxServerSetup
 		return port;
 	}
 
-	private static string GenerateServerPassword()
-	{
-		// 24 characters from a 54-character alphabet (~138 bits of entropy),
-		// comfortably above the minimum length Provision enforces.
-		var password = new StringBuilder(GeneratedPasswordLength);
-		for (int i = 0; i < GeneratedPasswordLength; i++)
-			password.Append(PasswordAlphabet[RandomNumberGenerator.GetInt32(PasswordAlphabet.Length)]);
-		return password.ToString();
-	}
+	private static string GenerateServerPassword() => Utils.GenerateServerPassword();
 
 	private static string ReadSecret(string prompt)
 	{
