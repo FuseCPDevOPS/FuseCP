@@ -18,6 +18,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using FuseCP.Providers.OS;
 
@@ -164,19 +166,72 @@ public class Program
 		{
 			Console.Error.WriteLine($"FuseCP Installer could not start: {ex}");
 			Environment.ExitCode = 1;
+			var crashLogPath = WriteCrashLog(ex, args);
+			if (crashLogPath != null)
+				Console.Error.WriteLine($"FuseCP Installer startup details saved to: {crashLogPath}");
 #if WINDOWS
+			var processFileName = Path.GetFileName(Environment.ProcessPath ?? string.Empty);
 			if (OperatingSystem.IsWindowsVersionAtLeast(6, 1) &&
-				!string.Equals(Path.GetFileName(Environment.ProcessPath), "FuseCP.Installer.Console.exe", StringComparison.OrdinalIgnoreCase) &&
+				!string.Equals(processFileName, "FuseCP.Installer.Console.exe", StringComparison.OrdinalIgnoreCase) &&
 				!args.Any(arg => arg.StartsWith("-emergency=", StringComparison.OrdinalIgnoreCase) ||
 				arg.StartsWith("-unattended=", StringComparison.OrdinalIgnoreCase) ||
 				arg.Equals("-ui=console", StringComparison.OrdinalIgnoreCase)))
 			{
 				System.Windows.Forms.MessageBox.Show(
-					$"FuseCP Installer could not start.\n\n{ex.Message}",
+					$"FuseCP Installer could not start.\n\n{ex.GetType().Name}: {ex.Message}" +
+					(crashLogPath != null ? $"\n\nDetails saved to:\n{crashLogPath}" : string.Empty),
 					"FuseCP Installer", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
 			}
 #endif
 		}
+	}
+
+	private static string WriteCrashLog(Exception ex, string[] args)
+	{
+		try
+		{
+			var details = new StringBuilder();
+			details.AppendLine($"Timestamp: {DateTime.Now:O}");
+			details.AppendLine($"OS: {RuntimeInformation.OSDescription}");
+			details.AppendLine($"Runtime: {RuntimeInformation.FrameworkDescription}");
+			details.AppendLine($"Process: {Environment.ProcessPath}");
+			details.AppendLine($"Arguments: {string.Join(" ", args.Select(RedactSecretArgument))}");
+			details.AppendLine($"Base directory: {AppContext.BaseDirectory}");
+			details.AppendLine();
+			details.AppendLine(ex.ToString());
+			foreach (var path in new[]
+			{
+				Path.Combine(AppContext.BaseDirectory, "FuseCP.Installer.crash.log"),
+				Path.Combine(Path.GetTempPath(), "FuseCP.Installer.crash.log")
+			})
+			{
+				try
+				{
+					File.AppendAllText(path, details.ToString());
+					return path;
+				}
+				catch (Exception logEx) when (logEx is IOException || logEx is UnauthorizedAccessException)
+				{
+				}
+			}
+		}
+		catch
+		{
+		}
+		return null;
+	}
+
+	private static string RedactSecretArgument(string arg)
+	{
+		var separator = arg.IndexOf('=');
+		if (separator < 0)
+			return arg;
+		var key = arg.Substring(0, separator);
+		var lowerKey = key.ToLowerInvariant();
+		if (lowerKey.Contains("password") || lowerKey.Contains("secret") || lowerKey.Contains("token") ||
+			lowerKey.Contains("apikey") || lowerKey.Contains("connection") || lowerKey.Contains("credential"))
+			return key + "=***";
+		return arg;
 	}
 
 	private static bool TryRunEmergencyMode(string[] args)

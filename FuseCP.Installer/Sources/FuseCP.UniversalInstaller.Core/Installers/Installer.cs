@@ -393,7 +393,7 @@ public abstract partial class Installer
 									var pwd = (csb["Password"] ?? csb["Pwd"]) as string;
 									int port = 1433;
 									var server = csb["Server"] as string;
-									if (server.Contains(','))
+									if (server != null && server.Contains(','))
 									{
 										var tokens = server.Split(',');
 										int.TryParse(tokens.LastOrDefault() ?? "", out port);
@@ -1732,13 +1732,14 @@ public abstract partial class Installer
 	{
 		if (OSInfo.IsCore)
 		{
-			var ctxType = Type.GetType("System.Runtime.Loader.AssemblyLoadContext, System.Runtime.Loader");
-			var ctx = ctxType.GetMethod("GetLoadContext").Invoke(null, new object[] { Assembly.GetExecutingAssembly() });
-			if (ctx.GetType().Name == "SetupAssemblyLoadContext")
+			var ctx = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(Assembly.GetExecutingAssembly());
+			if (ctx != null && ctx.GetType().Name == "SetupAssemblyLoadContext")
 			{
-				var defaultCtx = ctxType.GetProperty("Default").GetValue(null);
+				var defaultCtx = System.Runtime.Loader.AssemblyLoadContext.Default;
 				var loadCustom = ctx.GetType().GetMethod("Load", BindingFlags.Instance | BindingFlags.NonPublic);
 				var loadDefault = defaultCtx.GetType().GetMethod("Load", BindingFlags.Instance | BindingFlags.NonPublic);
+				if (loadCustom == null || loadDefault == null)
+					throw new InvalidOperationException($"Cannot resolve '{name}' because assembly loading from the setup load context is unavailable.");
 				return Type.GetType(name, asmName =>
 					(loadCustom.Invoke(ctx, new object[] { asmName }) ??
 						loadDefault.Invoke(defaultCtx, new object[] { asmName })) as Assembly,

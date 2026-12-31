@@ -203,6 +203,10 @@ public class AssemblyLoader
 			loader.AssemblyLoadContext = loadContext;
 
 			var core = loader.ResolveAssembly(null, new AssemblyName("FuseCP.UniversalInstaller.Core"));
+			if (core == null)
+				throw new FileNotFoundException(
+					$"Cannot resolve FuseCP.UniversalInstaller.Core from '{loader.AssembliesPath}'. Extract the complete installer archive and retry.",
+					"FuseCP.UniversalInstaller.Core.dll");
 			var runtime = loader.ResolveAssembly(null, new AssemblyName($"FuseCP.UniversalInstaller.Runtime.{(IsCore ? "NetCore" : "NetFX")}"));
 
 			if (runtime != null)
