@@ -970,6 +970,20 @@
 		<Copy SourceFiles="@(EnterpriseServerInstallFiles)" DestinationFolder="$(StandaloneInstall)\Enterprise Server\%(RecursiveDir)" />
 		<Copy SourceFiles="@(ServerInstallFiles)" DestinationFolder="$(StandaloneInstall)\Server\%(RecursiveDir)" />
 
+		<!-- Static web asset manifests embed build-machine absolute paths and crash
+		     StaticWebAssetsLoader on deployed machines; never ship them in any package. -->
+		<ItemGroup>
+			<StaticWebAssetsInPackages Include="$(PortalInstall)\**\*.staticwebassets*.json" />
+			<StaticWebAssetsInPackages Include="$(WebDavPortalInstall)\**\*.staticwebassets*.json" />
+			<StaticWebAssetsInPackages Include="$(EnterpriseServerInstall)\**\*.staticwebassets*.json" />
+			<StaticWebAssetsInPackages Include="$(ServerInstall)\**\*.staticwebassets*.json" />
+			<StaticWebAssetsInPackages Include="$(StandaloneInstall)\**\*.staticwebassets*.json" />
+			<StaticWebAssetsInPackages Include="$(PortalUpdate)\**\*.staticwebassets*.json" />
+			<StaticWebAssetsInPackages Include="$(EnterpriseServerUpdate)\**\*.staticwebassets*.json" />
+			<StaticWebAssetsInPackages Include="$(ServerUpdate)\**\*.staticwebassets*.json" />
+		</ItemGroup>
+		<Delete Files="@(StaticWebAssetsInPackages)" />
+
 
 		<!-- zip full distributives
 		<ItemGroup>

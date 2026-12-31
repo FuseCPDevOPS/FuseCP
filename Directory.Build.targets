@@ -1,4 +1,10 @@
 <Project>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Release payloads are deployed, not served from a build tree; static web asset manifests
+         embed build-machine absolute paths and crash StaticWebAssetsLoader on target machines
+         when the app starts with ASPNETCORE_ENVIRONMENT=Development. Debug builds keep them. -->
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
   <ItemGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true'">
     <!-- Apply after project PackageReferences are declared so version metadata is present. -->
     <PackageReference Update="System.Management" Version="10.0.16" />
