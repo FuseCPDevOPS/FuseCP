@@ -295,6 +295,8 @@ public abstract partial class Installer
 
 			if (string.IsNullOrEmpty(settings.CryptoKey)) settings.CryptoKey = Utils.GetRandomString(20);
 
+			PrepareGeneratedServerAdminPassword(settings);
+
 			var cryptor = new Cryptor(settings.CryptoKey);
 			SetFreshDatabaseAdminPassword(connstr, db, cryptor.Encrypt(settings.ServerAdminPassword));
 
@@ -318,6 +320,14 @@ public abstract partial class Installer
 
 	protected virtual void SetFreshDatabaseAdminPassword(string connectionString, string database, string password) =>
 		DatabaseUtils.SetServerAdminPassword(connectionString, database, password);
+
+	internal static void PrepareGeneratedServerAdminPassword(EnterpriseServerSettings settings)
+	{
+		if (settings == null) throw new ArgumentNullException(nameof(settings));
+		if (string.IsNullOrEmpty(settings.ServerAdminPassword))
+			settings.ServerAdminPassword = Utils.GenerateServerPassword();
+		settings.ServerAdminPasswordDisplay = settings.ServerAdminPassword;
+	}
 
 	protected virtual void DeleteCreatedDatabase(string connectionString, string database) =>
 		DatabaseUtils.DeleteDatabase(connectionString, database);

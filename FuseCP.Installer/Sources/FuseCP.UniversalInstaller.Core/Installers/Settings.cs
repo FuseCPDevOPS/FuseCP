@@ -133,6 +133,8 @@ namespace FuseCP.UniversalInstaller
 		public string DbInstallConnectionString { get; set; }
 		public string ServerAdminPassword { get; set; }
 		public bool UpdateServerAdminPassword { get; set; }
+		[JsonIgnore]
+		public string ServerAdminPasswordDisplay { get; set; }
 		public bool DatabaseWindowsAuthentication { get; set; } = false;
 		public string CryptoKey { get; set; }
 		public override string ComponentCode => Global.EntServer.ComponentCode;

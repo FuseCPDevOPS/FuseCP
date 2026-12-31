@@ -44,8 +44,10 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				this.Text = "Setup complete";
 				var server = Installer.Current.Settings.Server;
+				var entServer = Installer.Current.Settings.EnterpriseServer;
 				var recordValues = new List<string>();
-				if (!string.IsNullOrEmpty(server.ServerPasswordDisplay) || !string.IsNullOrEmpty(server.CertificateFingerprintDisplay))
+				if (!string.IsNullOrEmpty(server.ServerPasswordDisplay) || !string.IsNullOrEmpty(server.CertificateFingerprintDisplay) ||
+					!string.IsNullOrEmpty(entServer.ServerAdminPasswordDisplay))
 				{
 					recordValues.Add("");
 					recordValues.Add("Record these values now. They are shown only once:");
@@ -59,6 +61,11 @@ namespace FuseCP.UniversalInstaller.WinForms
 					{
 						recordValues.Add($"- Server certificate SHA-256 fingerprint: {server.CertificateFingerprintDisplay}");
 						recordValues.Add("  Verify the fingerprint through a trusted channel when configuring Enterprise.");
+					}
+					if (!string.IsNullOrEmpty(entServer.ServerAdminPasswordDisplay))
+					{
+						recordValues.Add($"- Enterprise administrator password: {entServer.ServerAdminPasswordDisplay}");
+						recordValues.Add("  Sign in to Enterprise with the built-in administrator account using this password.");
 					}
 				}
 				this.txtLog.Text = string.Join(Environment.NewLine,

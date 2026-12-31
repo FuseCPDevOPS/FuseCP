@@ -53,8 +53,7 @@ namespace FuseCP.Setup
 			if (!linuxSystemd)
 				wizard = wizard.UserAccount(Settings.WebPortal);
 			return wizard
-				.Database()
-				.ServerAdminPassword();
+				.Database();
 		}
 
 		public Result Install(object args) => InstallOrSetup(args, "Install Portal with embedded Enterprise",

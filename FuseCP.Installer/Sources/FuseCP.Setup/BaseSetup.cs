@@ -167,12 +167,7 @@ public class BaseSetup
 						wizard = wizard.ServerPassword();
 					}
 
-					if (IsEnterpriseServer)
-					{
-						if (!setup) wizard = wizard.Database();
-						wizard = wizard
-							.ServerAdminPassword();
-					}
+					if (IsEnterpriseServer && !setup) wizard = wizard.Database();
 					if (IsWebPortal)
 					{
 						wizard = wizard.EnterpriseServerUrl();
@@ -196,8 +191,6 @@ public class BaseSetup
 						.InsecureHttpWarning(Settings.WebPortal)
 						.Certificate(Settings.WebPortal);
 					if (!setup) wizard = wizard.UserAccount(Settings.WebPortal);
-					wizard = wizard
-						.ServerAdminPassword();
 					if (!setup) wizard = wizard.Database();
 					wizard = wizard.Web(Settings.Server)
 						.Certificate(Settings.Server)
