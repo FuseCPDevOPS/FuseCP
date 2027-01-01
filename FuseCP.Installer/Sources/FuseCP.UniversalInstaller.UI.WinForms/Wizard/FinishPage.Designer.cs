@@ -44,6 +44,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 		private void InitializeComponent()
 		{
 			this.txtLog = new System.Windows.Forms.RichTextBox();
+			this.btnCopyJoinToken = new System.Windows.Forms.Button();
+			this.btnCopyPassword = new System.Windows.Forms.Button();
 			this.SuspendLayout();
 			// 
 			// txtLog
@@ -61,13 +63,37 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.txtLog.Text = "";
 			this.txtLog.LinkClicked += new System.Windows.Forms.LinkClickedEventHandler(this.OnLinkClicked);
 			// 
+			// btnCopyJoinToken
+			// 
+			this.btnCopyJoinToken.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.btnCopyJoinToken.Location = new System.Drawing.Point(140, 206);
+			this.btnCopyJoinToken.Name = "btnCopyJoinToken";
+			this.btnCopyJoinToken.Size = new System.Drawing.Size(150, 25);
+			this.btnCopyJoinToken.TabIndex = 5;
+			this.btnCopyJoinToken.Text = "Copy join token";
+			this.btnCopyJoinToken.UseVisualStyleBackColor = true;
+			this.btnCopyJoinToken.Click += new System.EventHandler(this.OnCopyJoinTokenClicked);
+			// 
+			// btnCopyPassword
+			// 
+			this.btnCopyPassword.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.btnCopyPassword.Location = new System.Drawing.Point(300, 206);
+			this.btnCopyPassword.Name = "btnCopyPassword";
+			this.btnCopyPassword.Size = new System.Drawing.Size(150, 25);
+			this.btnCopyPassword.TabIndex = 6;
+			this.btnCopyPassword.Text = "Copy password";
+			this.btnCopyPassword.UseVisualStyleBackColor = true;
+			this.btnCopyPassword.Click += new System.EventHandler(this.OnCopyPasswordClicked);
+			// 
 			// FinishPage
 			// 
 			this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+			this.Controls.Add(this.btnCopyPassword);
+			this.Controls.Add(this.btnCopyJoinToken);
 			this.Controls.Add(this.txtLog);
 			this.Name = "FinishPage";
-			this.Size = new System.Drawing.Size(457, 228);
+			this.Size = new System.Drawing.Size(457, 240);
 			this.ResumeLayout(false);
 
 		}
@@ -75,5 +101,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		#endregion
 
 		private System.Windows.Forms.RichTextBox txtLog;
+		private System.Windows.Forms.Button btnCopyJoinToken;
+		private System.Windows.Forms.Button btnCopyPassword;
 	}
 }

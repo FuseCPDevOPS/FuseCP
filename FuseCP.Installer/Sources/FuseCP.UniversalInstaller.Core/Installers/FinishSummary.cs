@@ -16,6 +16,7 @@
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace FuseCP.UniversalInstaller;
@@ -37,6 +38,16 @@ public static class FinishSummary
 		if (settings == null)
 			return lines;
 		var serverPassword = settings.Server?.ServerPasswordDisplay;
+		var retainedPassword = false;
+		if (string.IsNullOrEmpty(serverPassword))
+		{
+			// Nothing was generated during this run (an existing credential was kept, or settings were
+			// reloaded mid-flow dropping the display-only marker). Disclose the effective plaintext so
+			// operators registering the Server in the panel are not locked out; the elevated operator can
+			// already read it from disk, and the label keeps its origin unambiguous.
+			serverPassword = settings.Server?.ServerPassword;
+			retainedPassword = !string.IsNullOrEmpty(serverPassword);
+		}
 		var adminPassword = settings.Core?.ServerAdminPasswordDisplay;
 		var joinToken = BuildServerJoinToken(settings);
 		if (string.IsNullOrEmpty(serverPassword) && string.IsNullOrEmpty(adminPassword) && joinToken == null)
@@ -44,7 +55,9 @@ public static class FinishSummary
 		lines.Add("");
 		lines.Add("Record these values now. They are shown only once:");
 		if (!string.IsNullOrEmpty(serverPassword))
-			lines.Add($"- Server password: {serverPassword}");
+			lines.Add(retainedPassword
+				? $"- Server password (retained from existing configuration): {serverPassword}"
+				: $"- Server password: {serverPassword}");
 		if (!string.IsNullOrEmpty(adminPassword))
 			lines.Add($"- Core administrator (serveradmin) password: {adminPassword}");
 		if (joinToken != null)
@@ -64,17 +77,37 @@ public static class FinishSummary
 		if (server == null || string.IsNullOrWhiteSpace(server.Urls))
 			return null;
 		string firstUrl = server.Urls.Split(',', ';')[0].Trim();
-		return BuildServerJoinToken(System.Environment.MachineName, firstUrl, server.CertificateFingerprintDisplay);
+		return BuildServerJoinToken(System.Environment.MachineName, firstUrl, server.CertificateFingerprintDisplay, DetectOperatingSystemText());
 	}
 
 	/// <summary>
-	/// Builds a server join token: fcp-join:v1:&lt;base64url(UTF-8 JSON {"name","url","thumbprint"})&gt;.
-	/// Returns null when the name or URL is unusable. The fingerprint is included only for https URLs
-	/// and only when it is a well-formed SHA-256 hash, mirroring the portal's join-token validation
-	/// rules (FuseCP.Web.Clients.ServerJoinToken); both implementations are pinned by shared golden
-	/// test vectors.
+	/// Best-effort human-readable operating-system description for the join token hint, using the
+	/// same RuntimeInformation.OSDescription convention the installer already logs as "OS:". Returns
+	/// null when undetectable or outside the portal's 100-character limit so the field stays omitted.
 	/// </summary>
-	public static string BuildServerJoinToken(string name, string url, string certificateFingerprint)
+	public static string DetectOperatingSystemText()
+	{
+		try
+		{
+			string description = System.Runtime.InteropServices.RuntimeInformation.OSDescription?.Trim();
+			if (string.IsNullOrWhiteSpace(description) || description.Length > 100)
+				return null;
+			return description;
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// Builds a server join token: fcp-join:v1:&lt;base64url(UTF-8 JSON {"name","url","thumbprint","os"})&gt;
+	/// with thumbprint and os optional. Returns null when the name or URL is unusable. The fingerprint
+	/// is included only for https URLs and only when it is a well-formed SHA-256 hash, mirroring the
+	/// portal's join-token validation rules (FuseCP.Web.Clients.ServerJoinToken); both implementations
+	/// are pinned by shared golden test vectors.
+	/// </summary>
+	public static string BuildServerJoinToken(string name, string url, string certificateFingerprint, string operatingSystem = null)
 	{
 		if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
 			return null;
@@ -95,7 +128,13 @@ public static class FinishSummary
 				thumbprint = candidate.ToUpperInvariant();
 		}
 
-		var payload = new JoinTokenPayload { name = name, url = url, thumbprint = thumbprint };
+		var payload = new JoinTokenPayload
+		{
+			name = name,
+			url = url,
+			thumbprint = thumbprint,
+			os = string.IsNullOrWhiteSpace(operatingSystem) ? null : operatingSystem.Trim()
+		};
 		byte[] bytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(payload));
 		return ServerJoinTokenPrefix + System.Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 	}
@@ -107,5 +146,8 @@ public static class FinishSummary
 		public string name { get; set; }
 		public string url { get; set; }
 		public string thumbprint { get; set; }
+		// Omitted when absent so tokens without OS detection keep their historical encoding.
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public string os { get; set; }
 	}
 }

@@ -55,6 +55,7 @@
             <div class="col-sm-10">
                 <asp:DropDownList ID="ddlSystemProvider" runat="server" CssClass="form-select" />
                 <asp:RequiredFieldValidator ID="valSystemProvider" runat="server" ControlToValidate="ddlSystemProvider" ValidationGroup="Server" ErrorMessage="*" />
+                <asp:Label ID="lblDetectedOs" runat="server" Visible="false" CssClass="form-text text-muted"></asp:Label>
             </div>
             <div class="col-sm-10 offset-md-2">
                 <asp:CheckBox runat="server" ID="cbEnrollCertificate" Checked="false" meta:resourcekey="cbEnrollCertificate" />

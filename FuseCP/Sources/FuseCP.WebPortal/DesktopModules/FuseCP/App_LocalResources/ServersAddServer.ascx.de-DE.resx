@@ -156,4 +156,7 @@
   <data name="locJoinTokenApplied.Text" xml:space="preserve">
     <value>Code übernommen. Prüfen Sie die vorgefüllten Werte, geben Sie dann das Serverpasswort ein und wählen Sie den Systemprovider aus.</value>
   </data>
+  <data name="locDetectedOsPrefix.Text" xml:space="preserve">
+    <value>Erkanntes System: </value>
+  </data>
 </root>

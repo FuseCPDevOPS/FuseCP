@@ -63,15 +63,46 @@ namespace FuseCP.Portal
                 txtName.Text = tokenData.Name;
                 txtUrl.Text = tokenData.Url;
                 txtCertificateFingerprint.Text = tokenData.CertificateFingerprint ?? string.Empty;
+                ApplyDetectedOperatingSystem(tokenData.Os);
                 pnlJoinTokenApplied.Visible = true;
             }
             else
             {
                 // The diagnostic never echoes token contents; log it for operators, show a generic error.
                 System.Diagnostics.Trace.TraceWarning("Server join token rejected: {0}", decodeError);
+                lblDetectedOs.Visible = false;
                 pnlJoinTokenApplied.Visible = false;
                 ShowErrorMessage("SERVER_INVALID_JOIN_TOKEN");
             }
+        }
+
+        /// <summary>
+        /// Shows the token-carried detected OS as a selection hint and preselects the bound system
+        /// provider only when exactly one dropdown entry matches the detected name case-insensitively;
+        /// anything ambiguous or unknown leaves the manual choice untouched.
+        /// </summary>
+        private void ApplyDetectedOperatingSystem(string operatingSystem)
+        {
+            if (string.IsNullOrEmpty(operatingSystem))
+            {
+                lblDetectedOs.Visible = false;
+                return;
+            }
+
+            lblDetectedOs.Text = GetLocalizedString("locDetectedOsPrefix.Text") + operatingSystem;
+            lblDetectedOs.Visible = true;
+
+            var matches = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < ddlSystemProvider.Items.Count; i++)
+            {
+                ListItem item = ddlSystemProvider.Items[i];
+                if (string.IsNullOrEmpty(item.Value))
+                    continue;
+                if (string.Equals(item.Text != null ? item.Text.Trim() : null, operatingSystem, StringComparison.OrdinalIgnoreCase))
+                    matches.Add(i);
+            }
+            if (matches.Count == 1)
+                ddlSystemProvider.SelectedIndex = matches[0];
         }
 
         protected void btnAdd_Click(object sender, EventArgs e)

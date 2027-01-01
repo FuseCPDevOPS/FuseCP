@@ -35,6 +35,9 @@ namespace FuseCP.Tests
 			"fcp-join:v1:eyJuYW1lIjoiU1JWMDEiLCJ1cmwiOiJodHRwczovL3NydjAxLmV4YW1wbGUuY29tOjkwMDMiLCJ0aHVtYnByaW50IjoiMDY0M0NBNEZBODQ4OUQ1MzdCNjg3QkEwNERCOTUyNEQ4Nzg3RURCNDE2RjQ4NkQ5NTFEREU3NURBRDA0NDYxRiJ9";
 		private const string GoldenTokenWithoutFingerprint =
 			"fcp-join:v1:eyJuYW1lIjoiV0VCMDIiLCJ1cmwiOiJodHRwOi8vd2ViMDIuY29udG9zby50ZXN0OjkwMDMiLCJ0aHVtYnByaW50IjpudWxsfQ";
+		private const string GoldenOperatingSystem = "Windows Server 2025";
+		private const string GoldenTokenWithOs =
+			"fcp-join:v1:eyJuYW1lIjoiU1JWMDEiLCJ1cmwiOiJodHRwczovL3NydjAxLmV4YW1wbGUuY29tOjkwMDMiLCJ0aHVtYnByaW50IjoiMDY0M0NBNEZBODQ4OUQ1MzdCNjg3QkEwNERCOTUyNEQ4Nzg3RURCNDE2RjQ4NkQ5NTFEREU3NURBRDA0NDYxRiIsIm9zIjoiV2luZG93cyBTZXJ2ZXIgMjAyNSJ9";
 
 		private static string Payload(string json) =>
 			ServerJoinToken.Prefix + Convert.ToBase64String(Encoding.UTF8.GetBytes(json))
@@ -61,12 +64,43 @@ namespace FuseCP.Tests
 			Assert.IsNull(data.CertificateFingerprint);
 		}
 
-		[TestMethod]
-		public void EncodeReproducesGoldenVectors()
-		{
-			Assert.AreEqual(GoldenTokenWithFingerprint, ServerJoinToken.Encode("SRV01", GoldenUrlWithFingerprint, GoldenFingerprint));
-			Assert.AreEqual(GoldenTokenWithoutFingerprint, ServerJoinToken.Encode("WEB02", GoldenUrlWithoutFingerprint, null));
-		}
+	[TestMethod]
+	public void EncodeReproducesGoldenVectors()
+	{
+		Assert.AreEqual(GoldenTokenWithFingerprint, ServerJoinToken.Encode("SRV01", GoldenUrlWithFingerprint, GoldenFingerprint));
+		Assert.AreEqual(GoldenTokenWithoutFingerprint, ServerJoinToken.Encode("WEB02", GoldenUrlWithoutFingerprint, null));
+	}
+
+	[TestMethod]
+	public void OperatingSystemFieldRoundTripsAndMatchesGoldenVector()
+	{
+		string token = ServerJoinToken.Encode("SRV01", GoldenUrlWithFingerprint, GoldenFingerprint, GoldenOperatingSystem);
+		Assert.AreEqual(GoldenTokenWithOs, token);
+		Assert.IsTrue(TryDecode(token, out var data, out _));
+		Assert.AreEqual(GoldenOperatingSystem, data.Os);
+		Assert.AreEqual("SRV01", data.Name);
+	}
+
+	[TestMethod]
+	public void TokensWithoutOperatingSystemKeepHistoricalEncoding()
+	{
+		Assert.AreEqual(GoldenTokenWithFingerprint,
+			ServerJoinToken.Encode("SRV01", GoldenUrlWithFingerprint, GoldenFingerprint, null));
+		Assert.AreEqual(GoldenTokenWithoutFingerprint,
+			ServerJoinToken.Encode("WEB02", GoldenUrlWithoutFingerprint, null, "   "));
+	}
+
+	[TestMethod]
+	public void InvalidOperatingSystemTextIsRejectedOrTreatedAsAbsent()
+	{
+		Assert.IsFalse(TryDecode(Payload("{\"name\":\"A\",\"url\":\"http://a.test:9003\",\"os\":\"" + new string('o', 101) + "\"}"), out _, out _));
+		Assert.IsFalse(TryDecode(Payload("{\"name\":\"A\",\"url\":\"http://a.test:9003\",\"os\":\"a\\u0001b\"}"), out _, out _));
+		Assert.IsFalse(TryDecode(Payload("{\"name\":\"A\",\"url\":\"http://a.test:9003\",\"os\":123}"), out _, out _));
+		Assert.IsTrue(TryDecode(Payload("{\"name\":\"A\",\"url\":\"http://a.test:9003\",\"os\":\"\"}"), out var empty, out _));
+		Assert.IsNull(empty.Os);
+		Assert.IsTrue(TryDecode(Payload("{\"name\":\"A\",\"url\":\"http://a.test:9003\",\"os\":null}"), out var nullOs, out _));
+		Assert.IsNull(nullOs.Os);
+	}
 
 		[TestMethod]
 		public void EncodeRoundTripsUnicodeNames()

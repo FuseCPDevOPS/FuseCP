@@ -239,6 +239,15 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.RequiredFieldValidator valSystemProvider;
         
         /// <summary>
+        /// lblDetectedOs control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblDetectedOs;
+        
+        /// <summary>
         /// cbEnrollCertificate control.
         /// </summary>
         /// <remarks>

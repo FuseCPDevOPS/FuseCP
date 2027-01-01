@@ -156,4 +156,7 @@
   <data name="locJoinTokenApplied.Text" xml:space="preserve">
     <value>تم تطبيق الرمز. راجع القيم المعبأة، ثم أدخل كلمة مرور الخادم وحدّد مزوّد النظام.</value>
   </data>
+  <data name="locDetectedOsPrefix.Text" xml:space="preserve">
+    <value>النظام المكتشف: </value>
+  </data>
 </root>

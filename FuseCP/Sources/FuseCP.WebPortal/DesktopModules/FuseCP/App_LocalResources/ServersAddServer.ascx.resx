@@ -180,4 +180,7 @@
   <data name="locJoinTokenApplied.Text" xml:space="preserve">
     <value>Token applied. Review the prefilled values, then enter the server password and select the system provider.</value>
   </data>
+  <data name="locDetectedOsPrefix.Text" xml:space="preserve">
+    <value>Detected system: </value>
+  </data>
 </root>

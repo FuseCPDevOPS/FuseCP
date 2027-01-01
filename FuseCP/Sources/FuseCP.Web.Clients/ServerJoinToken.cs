@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace FuseCP.Web.Clients
 {
@@ -34,12 +35,16 @@ namespace FuseCP.Web.Clients
 
 		/// <summary>Normalized SHA-256 certificate fingerprint, or null when the token carries none.</summary>
 		public string CertificateFingerprint { get; set; }
+
+		/// <summary>Detected operating-system display text (e.g. "Windows Server 2025"), or null.</summary>
+		public string Os { get; set; }
 	}
 
 	/// <summary>
 	/// Encodes and decodes the "server join token" that operators paste into the portal's Add Server
-	/// form to prefill the server name, URL, and certificate fingerprint:
-	/// <c>fcp-join:v1:&lt;base64url(UTF-8 JSON {"name","url","thumbprint"})&gt;</c>.
+	/// form to prefill the server name, URL, certificate fingerprint, and detected operating system:
+	/// <c>fcp-join:v1:&lt;base64url(UTF-8 JSON {"name","url","thumbprint","os"})&gt;</c>, where
+	/// <c>thumbprint</c> and <c>os</c> are optional.
 	/// The token carries no secrets and is never an authentication factor: registering a server still
 	/// requires an administrator session, the server connection password, and the regular server
 	/// availability checks. Decoding is deliberately strict so malformed or hostile input fails
@@ -54,6 +59,7 @@ namespace FuseCP.Web.Clients
 		private const int MaxPayloadBytes = 4096;
 		private const int MaxNameLength = 100;
 		private const int MaxUrlLength = 500;
+		private const int MaxOperatingSystemLength = 100;
 
 		private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
@@ -62,13 +68,16 @@ namespace FuseCP.Web.Clients
 			public string name { get; set; }
 			public string url { get; set; }
 			public string thumbprint { get; set; }
+			// Omitted when absent so tokens without OS detection keep their historical encoding.
+			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+			public string os { get; set; }
 		}
 
 		/// <summary>
 		/// Builds a server join token. Throws <see cref="ArgumentException"/> when the values would
 		/// not pass <see cref="TryDecode"/>, so callers never emit an unusable token.
 		/// </summary>
-		public static string Encode(string name, string url, string certificateFingerprint)
+		public static string Encode(string name, string url, string certificateFingerprint, string operatingSystem = null)
 		{
 			string validatedName = ValidateName(name);
 			Uri uri = ValidateUrl(url);
@@ -77,7 +86,13 @@ namespace FuseCP.Web.Clients
 				!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
 				throw new ArgumentException("A server certificate fingerprint can only be encoded with an https:// server URL.");
 
-			var payload = new TokenPayload { name = validatedName, url = url.Trim(), thumbprint = fingerprint };
+			var payload = new TokenPayload
+			{
+				name = validatedName,
+				url = url.Trim(),
+				thumbprint = fingerprint,
+				os = NormalizeOperatingSystem(operatingSystem)
+			};
 			byte[] bytes = StrictUtf8.GetBytes(JsonSerializer.Serialize(payload));
 			return Prefix + ToBase64Url(bytes);
 		}
@@ -187,6 +202,7 @@ namespace FuseCP.Web.Clients
 				string name = null;
 				string url = null;
 				string thumbprint = null;
+				string operatingSystem = null;
 				bool sawThumbprint = false;
 				var seen = new HashSet<string>(StringComparer.Ordinal);
 				foreach (JsonProperty property in document.RootElement.EnumerateObject())
@@ -196,6 +212,7 @@ namespace FuseCP.Web.Clients
 						case "name":
 						case "url":
 						case "thumbprint":
+						case "os":
 							if (!seen.Add(property.Name))
 							{
 								error = "The server join token contains duplicate '" + property.Name + "' entries.";
@@ -208,16 +225,24 @@ namespace FuseCP.Web.Clients
 									name = value;
 								else if (property.Name == "url")
 									url = value;
+								else if (property.Name == "os")
+									operatingSystem = value;
 								else
 								{
 									sawThumbprint = true;
 									thumbprint = value;
 								}
 							}
-							else if (property.Value.ValueKind == JsonValueKind.Null && property.Name == "thumbprint")
+							else if (property.Value.ValueKind == JsonValueKind.Null &&
+								(property.Name == "thumbprint" || property.Name == "os"))
 							{
-								sawThumbprint = true;
-								thumbprint = null;
+								if (property.Name == "os")
+									operatingSystem = null;
+								else
+								{
+									sawThumbprint = true;
+									thumbprint = null;
+								}
 							}
 							else
 							{
@@ -243,11 +268,14 @@ namespace FuseCP.Web.Clients
 						!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
 						throw new ArgumentException("A server certificate fingerprint can only be used with an https:// server URL.");
 
+					string operatingSystemText = NormalizeOperatingSystem(operatingSystem);
+
 					data = new ServerJoinTokenData
 					{
 						Name = validatedName,
 						Url = url.Trim(),
-						CertificateFingerprint = fingerprint
+						CertificateFingerprint = fingerprint,
+						Os = operatingSystemText
 					};
 					return true;
 				}
@@ -302,6 +330,26 @@ namespace FuseCP.Web.Clients
 			{
 				if (character < 0x20 || character == 0x7F)
 					throw new ArgumentException("The server name in the server join token contains invalid characters.");
+			}
+			return trimmed;
+		}
+
+		/// <summary>
+		/// Normalizes the optional detected-OS display text: absent/blank becomes null, surrounding
+		/// whitespace is removed, and control characters or excessive length are rejected so the hint
+		/// shown in the portal can never carry injected markup-like content into labels or selectors.
+		/// </summary>
+		private static string NormalizeOperatingSystem(string operatingSystem)
+		{
+			if (string.IsNullOrWhiteSpace(operatingSystem))
+				return null;
+			string trimmed = operatingSystem.Trim();
+			if (trimmed.Length > MaxOperatingSystemLength)
+				throw new ArgumentException("The operating system text in the server join token must not exceed " + MaxOperatingSystemLength + " characters.");
+			foreach (char character in trimmed)
+			{
+				if (character < 0x20 || character == 0x7F)
+					throw new ArgumentException("The operating system text in the server join token contains invalid characters.");
 			}
 			return trimmed;
 		}

@@ -28,6 +28,8 @@ public class FinishSummaryTests
 		"fcp-join:v1:eyJuYW1lIjoiU1JWMDEiLCJ1cmwiOiJodHRwczovL3NydjAxLmV4YW1wbGUuY29tOjkwMDMiLCJ0aHVtYnByaW50IjoiMDY0M0NBNEZBODQ4OUQ1MzdCNjg3QkEwNERCOTUyNEQ4Nzg3RURCNDE2RjQ4NkQ5NTFEREU3NURBRDA0NDYxRiJ9";
 	private const string GoldenTokenWithoutFingerprint =
 		"fcp-join:v1:eyJuYW1lIjoiV0VCMDIiLCJ1cmwiOiJodHRwOi8vd2ViMDIuY29udG9zby50ZXN0OjkwMDMiLCJ0aHVtYnByaW50IjpudWxsfQ";
+	private const string GoldenTokenWithOs =
+		"fcp-join:v1:eyJuYW1lIjoiU1JWMDEiLCJ1cmwiOiJodHRwczovL3NydjAxLmV4YW1wbGUuY29tOjkwMDMiLCJ0aHVtYnByaW50IjoiMDY0M0NBNEZBODQ4OUQ1MzdCNjg3QkEwNERCOTUyNEQ4Nzg3RURCNDE2RjQ4NkQ5NTFEREU3NURBRDA0NDYxRiIsIm9zIjoiV2luZG93cyBTZXJ2ZXIgMjAyNSJ9";
 
 	[TestMethod]
 	public void RecordValuesIncludePasswordsAndJoinTokenForServerInstallations()
@@ -73,7 +75,7 @@ public class FinishSummaryTests
 		Assert.AreEqual(3, lines.Count);
 		Assert.AreEqual("", lines[0]);
 		Assert.AreEqual("Record these values now. They are shown only once:", lines[1]);
-		Assert.AreEqual($"- Server join token: {FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv01.example.com:9003", GoldenFingerprint)}", lines[2]);
+		Assert.AreEqual($"- Server join token: {FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv01.example.com:9003", GoldenFingerprint, FinishSummary.DetectOperatingSystemText())}", lines[2]);
 	}
 
 	[TestMethod]
@@ -88,6 +90,26 @@ public class FinishSummaryTests
 	{
 		Assert.AreEqual(GoldenTokenWithoutFingerprint,
 			FinishSummary.BuildServerJoinToken("WEB02", "http://web02.contoso.test:9003", null));
+	}
+
+	[TestMethod]
+	public void BuildJoinTokenMatchesPortalGoldenVectorWithOs()
+	{
+		Assert.AreEqual(GoldenTokenWithOs,
+			FinishSummary.BuildServerJoinToken("SRV01", "https://srv01.example.com:9003", GoldenFingerprint, "Windows Server 2025"));
+	}
+
+	[TestMethod]
+	public void SettingsLevelTokenCarriesDetectedOperatingSystem()
+	{
+		var settings = new InstallerSettings
+		{
+			Server = new ServerSettings { Urls = "https://srv01.example.com:9003" }
+		};
+		Assert.AreEqual(
+			FinishSummary.BuildServerJoinToken(
+				Environment.MachineName, "https://srv01.example.com:9003", null, FinishSummary.DetectOperatingSystemText()),
+			FinishSummary.BuildServerJoinToken(settings));
 	}
 
 	[TestMethod]
@@ -130,7 +152,7 @@ public class FinishSummaryTests
 				CertificateFingerprintDisplay = GoldenFingerprint
 			}
 		};
-		string expected = FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv01.example.com:9003", GoldenFingerprint);
+		string expected = FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv01.example.com:9003", GoldenFingerprint, FinishSummary.DetectOperatingSystemText());
 		Assert.AreEqual(expected, FinishSummary.BuildServerJoinToken(settings));
 	}
 
@@ -141,7 +163,7 @@ public class FinishSummaryTests
 		{
 			Server = new ServerSettings { Urls = "https://srv-a.test:9003;https://srv-b.test:9004" }
 		};
-		string expected = FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv-a.test:9003", null);
+		string expected = FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv-a.test:9003", null, FinishSummary.DetectOperatingSystemText());
 		Assert.AreEqual(expected, FinishSummary.BuildServerJoinToken(settings));
 	}
 
@@ -164,7 +186,7 @@ public class FinishSummaryTests
 		var lines = FinishSummary.BuildRecordValues(settings);
 		Assert.IsTrue(lines.Contains("- Server password: test-server-password"));
 		string expectedToken = FinishSummary.BuildServerJoinToken(
-			Environment.MachineName, "https://172.20.0.69:9003", installedFingerprint);
+			Environment.MachineName, "https://172.20.0.69:9003", installedFingerprint, FinishSummary.DetectOperatingSystemText());
 		Assert.IsTrue(lines.Contains($"- Server join token: {expectedToken}"),
 			"The record block must include the join token with the certificate fingerprint pinned.");
 	}
@@ -183,5 +205,26 @@ public class FinishSummaryTests
 		var lines = FinishSummary.BuildRecordValues(settings);
 		Assert.IsTrue(lines.Contains("- Server password: test-server-password"));
 		Assert.IsFalse(lines.Any(line => line.StartsWith("- Server join token:", StringComparison.Ordinal)));
+	}
+
+	[TestMethod]
+	public void RecordValuesDiscloseRetainedPasswordWhenNothingWasGenerated()
+	{
+		// Beta.35 field report: an install over leftover settings keeps the existing credential and
+		// generates nothing, so the display-only marker is empty; operators still need the password
+		// to register the Server in the panel, so the retained plaintext is disclosed with its label.
+		var settings = new InstallerSettings
+		{
+			Server = new ServerSettings
+			{
+				Urls = "https://srv01.example.com:9003",
+				ServerPassword = "persisted-from-settings",
+				ServerPasswordSHA = "stored-hash"
+			}
+		};
+		var lines = FinishSummary.BuildRecordValues(settings);
+		Assert.IsTrue(lines.Contains("- Server password (retained from existing configuration): persisted-from-settings"));
+		Assert.IsFalse(lines.Any(line => line.StartsWith("- Server password:", StringComparison.Ordinal)),
+			"The generated-password label must not be reused for a retained credential.");
 	}
 }
