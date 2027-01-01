@@ -18,7 +18,7 @@ namespace FuseCP.Tests
 		[TestMethod]
 		public void RoundTripsPrereleaseTagsAndFallsBackWhenAbsent()
 		{
-			var directory = Path.Combine(Path.GetTempPath(), "fusecp-marker-" + Guid.NewGuid().ToString("N"));
+			var directory = Path.Join(Path.GetTempPath(), "fusecp-marker-" + Guid.NewGuid().ToString("N"));
 			try
 			{
 				Assert.IsNull(ReleaseVersionMarker.Read(directory, "core"), "A missing marker must read as null so callers fall back.");
@@ -34,7 +34,7 @@ namespace FuseCP.Tests
 			}
 			finally
 			{
-				try { Directory.Delete(directory, true); } catch (IOException) { }
+				try { Directory.Delete(directory, true); } catch (IOException) { /* Best-effort cleanup; a locked temp directory must not fail the test. */ }
 			}
 		}
 	}

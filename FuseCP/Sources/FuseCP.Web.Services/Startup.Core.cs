@@ -188,6 +188,7 @@ namespace FuseCP.Web.Services
 			}
 			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 			{
+				// The parent directory is only an extra candidate; probing it is best effort.
 			}
 			return directories
 				.Where(d => !string.IsNullOrWhiteSpace(d))
@@ -202,15 +203,15 @@ namespace FuseCP.Web.Services
 
 			var configDirectories = EnumerateServerConfigurationDirectories(builder);
 			foreach (string directory in configDirectories)
-				builder.Configuration.AddJsonFile(Path.Combine(directory, "appsettings.json"), optional: true, reloadOnChange: true);
+				builder.Configuration.AddJsonFile(Path.Join(directory, "appsettings.json"), optional: true, reloadOnChange: true);
 
 			// Optional overlay for runtime-hardened security settings (e.g. Server.Password).
 			// Loaded after appsettings.json so its values take precedence.
 			// This file is written by HardenServerAuthentication and is never overwritten by builds.
 			string overlayDirectory = configDirectories.Reverse()
-				.FirstOrDefault(d => File.Exists(Path.Combine(d, "appsettings.hardened.json")));
+				.FirstOrDefault(d => File.Exists(Path.Join(d, "appsettings.hardened.json")));
 			if (overlayDirectory != null)
-				builder.Configuration.AddJsonFile(Path.Combine(overlayDirectory, "appsettings.hardened.json"), optional: true, reloadOnChange: true);
+				builder.Configuration.AddJsonFile(Path.Join(overlayDirectory, "appsettings.hardened.json"), optional: true, reloadOnChange: true);
 			else
 				builder.Configuration.AddJsonFile("appsettings.hardened.json", optional: true, reloadOnChange: true);
 

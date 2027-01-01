@@ -16,6 +16,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace FuseCP.Providers.Common
@@ -66,18 +67,21 @@ namespace FuseCP.Providers.Common
 			if (candidatePaths == null)
 				return string.Empty;
 
-			foreach (var path in candidatePaths)
-			{
-				var ownership = ProbeOwnership(path);
-				if (ownership == null || string.IsNullOrWhiteSpace(ownership.Owner))
-					continue;
+			return candidatePaths
+				.Select(path => ResolvePackageTypeForProbe(path))
+				.FirstOrDefault(packageType => !string.IsNullOrEmpty(packageType)) ?? string.Empty;
+		}
 
-				if (string.Equals(ownership.Manager, RpmManager, StringComparison.Ordinal))
-					return RpmPackageType;
-				if (string.Equals(ownership.Manager, DpkgManager, StringComparison.Ordinal))
-					return DebPackageType;
-			}
-			return string.Empty;
+		private static string ResolvePackageTypeForProbe(string path)
+		{
+			var ownership = ProbeOwnership(path);
+			if (ownership == null || string.IsNullOrWhiteSpace(ownership.Owner))
+				return null;
+			if (string.Equals(ownership.Manager, RpmManager, StringComparison.Ordinal))
+				return RpmPackageType;
+			if (string.Equals(ownership.Manager, DpkgManager, StringComparison.Ordinal))
+				return DebPackageType;
+			return null;
 		}
 
 		private static string QuoteIfNeeded(string value) =>

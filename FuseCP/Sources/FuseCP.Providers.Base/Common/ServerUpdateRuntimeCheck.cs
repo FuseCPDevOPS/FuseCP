@@ -132,8 +132,6 @@ namespace FuseCP.Providers.Common
 						notes.Add(Path.GetFileName(configFile) + ": unreadable");
 						continue;
 					}
-					included = false;
-					configTfm = null;
 					if (!TryParseRuntimeConfig(text, out parsed, out included, out configTfm, out var parseError))
 					{
 						notes.Add(Path.GetFileName(configFile) + ": " + (parseError ?? "unparsable"));
@@ -150,12 +148,10 @@ namespace FuseCP.Providers.Common
 				sawIncludedFrameworks |= included;
 				if (!string.IsNullOrEmpty(configTfm))
 					tfm ??= configTfm;
-				foreach (var requirement in parsed)
-				{
-					if (!requirements.TryGetValue(requirement.Name, out var existing) ||
-						requirement.MinimumVersion > existing.MinimumVersion)
-						requirements[requirement.Name] = requirement;
-				}
+				foreach (var requirement in parsed.Where(r =>
+					!requirements.TryGetValue(r.Name, out var existing) ||
+					r.MinimumVersion > existing.MinimumVersion))
+					requirements[requirement.Name] = requirement;
 			}
 
 			if (parsedCount == 0)
@@ -208,13 +204,14 @@ namespace FuseCP.Providers.Common
 				foreach (var frameworkDirectory in SafeEnumerateDirectories(sharedDirectory))
 				{
 					List<Version> versions = null;
-					foreach (var versionDirectory in SafeEnumerateDirectories(frameworkDirectory))
+					foreach (var version in SafeEnumerateDirectories(frameworkDirectory)
+						.Select(directory => Path.GetFileName(directory))
+						.Select(name => TryParseFrameworkVersion(name, out var parsedVersion) ? parsedVersion : null)
+						.Where(parsedVersion => parsedVersion != null)
+						.Distinct())
 					{
-						if (!TryParseFrameworkVersion(Path.GetFileName(versionDirectory), out var version))
-							continue;
 						versions ??= new List<Version>();
-						if (!versions.Contains(version))
-							versions.Add(version);
+						versions.Add(version);
 					}
 					if (versions == null) continue;
 
@@ -224,9 +221,8 @@ namespace FuseCP.Providers.Common
 						existing = new List<Version>();
 						installed[key] = existing;
 					}
-					foreach (var version in versions)
-						if (!existing.Contains(version))
-							existing.Add(version);
+					foreach (var version in versions.Where(v => !existing.Contains(v)))
+						existing.Add(version);
 				}
 			}
 			return installed;
@@ -385,13 +381,11 @@ namespace FuseCP.Providers.Common
 			}
 
 			Version minimum = null;
-			if (entry.TryGetProperty("version", out var versionElement) && versionElement.ValueKind == JsonValueKind.String)
+			if (entry.TryGetProperty("version", out var versionElement) && versionElement.ValueKind == JsonValueKind.String &&
+				!TryParseFrameworkVersion(versionElement.GetString(), out minimum))
 			{
-				if (!TryParseFrameworkVersion(versionElement.GetString(), out minimum))
-				{
-					error ??= "framework '" + name + "' declares an unparsable version";
-					return;
-				}
+				error ??= "framework '" + name + "' declares an unparsable version";
+				return;
 			}
 			minimum ??= new Version(0, 0);
 
@@ -437,11 +431,7 @@ namespace FuseCP.Providers.Common
 					continue;
 				}
 
-				foreach (var file in files)
-				{
-					if (file.EndsWith(".runtimeconfig.json", StringComparison.OrdinalIgnoreCase))
-						results.Add(file);
-				}
+				results.AddRange(files.Where(file => file.EndsWith(".runtimeconfig.json", StringComparison.OrdinalIgnoreCase)));
 
 				if (depth >= MaxConfigurationSearchDepth)
 					continue;
@@ -467,9 +457,9 @@ namespace FuseCP.Providers.Common
 		private static IEnumerable<string> GetDotnetRoots(IEnumerable<string> additionalRoots)
 		{
 			var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-			foreach (var candidate in EnumerateRootCandidates(additionalRoots))
+			foreach (var candidate in EnumerateRootCandidates(additionalRoots)
+				.Where(candidate => !string.IsNullOrWhiteSpace(candidate)))
 			{
-				if (string.IsNullOrWhiteSpace(candidate)) continue;
 				string fullPath;
 				try
 				{

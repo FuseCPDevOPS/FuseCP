@@ -54,23 +54,22 @@ namespace FuseCP.Core
 			if (string.IsNullOrWhiteSpace(code))
 				return null;
 			var trimmed = code.Trim();
-			if (string.Equals(trimmed, ComponentCode, StringComparison.OrdinalIgnoreCase) ||
-				string.Equals(trimmed, CoreComponentCode, StringComparison.OrdinalIgnoreCase) ||
-				string.Equals(trimmed, PortalComponentCode, StringComparison.OrdinalIgnoreCase))
+			if (IsSupportedComponentCode(trimmed))
 				return trimmed.ToLowerInvariant();
-			foreach (var packageSuffix in new[] { "-deb", "-rpm" })
-			{
-				if (trimmed.Length > packageSuffix.Length &&
-					trimmed.EndsWith(packageSuffix, StringComparison.OrdinalIgnoreCase))
-				{
-					var baseCode = trimmed.Substring(0, trimmed.Length - packageSuffix.Length);
-					if (string.Equals(baseCode, ComponentCode, StringComparison.OrdinalIgnoreCase) ||
-						string.Equals(baseCode, CoreComponentCode, StringComparison.OrdinalIgnoreCase) ||
-						string.Equals(baseCode, PortalComponentCode, StringComparison.OrdinalIgnoreCase))
-						return baseCode.ToLowerInvariant();
-				}
-			}
-			return null;
+			var stripped = new[] { "-deb", "-rpm" }
+				.Select(packageSuffix => trimmed.Length > packageSuffix.Length &&
+					trimmed.EndsWith(packageSuffix, StringComparison.OrdinalIgnoreCase)
+					? trimmed.Substring(0, trimmed.Length - packageSuffix.Length)
+					: null)
+				.FirstOrDefault(candidate => candidate != null && IsSupportedComponentCode(candidate));
+			return stripped == null ? null : stripped.ToLowerInvariant();
+		}
+
+		private static bool IsSupportedComponentCode(string code)
+		{
+			return string.Equals(code, ComponentCode, StringComparison.OrdinalIgnoreCase) ||
+				string.Equals(code, CoreComponentCode, StringComparison.OrdinalIgnoreCase) ||
+				string.Equals(code, PortalComponentCode, StringComparison.OrdinalIgnoreCase);
 		}
 
 		private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
@@ -279,7 +278,7 @@ namespace FuseCP.Core
 		internal static string GetDiskCacheFilePath(string cacheKey)
 		{
 			var hash = SHA256.HashData(Encoding.UTF8.GetBytes(cacheKey));
-			return Path.Combine(GetFeedCacheDirectory(), Convert.ToHexString(hash, 0, 12) + ".json");
+			return Path.Join(GetFeedCacheDirectory(), Convert.ToHexString(hash, 0, 12) + ".json");
 		}
 
 		private static bool TryReadDiskCache(string cacheKey, out DateTime cachedUtc, out List<ServerUpdateVersionInfo> versions)

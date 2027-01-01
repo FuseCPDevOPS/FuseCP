@@ -1513,7 +1513,7 @@ namespace FuseCP.Core
 			{
 				// Feed-resolution or validation failures become explicit failed rows so pollers always
 				// observe a completed batch with an explanation instead of a dangling pending id.
-				try { worker.TaskManager.WriteError(ex); } catch { /* status reporting is best effort */ }
+				try { worker.TaskManager.WriteError(ex); } catch (Exception reportEx) when (!(reportEx is OutOfMemoryException) && !(reportEx is StackOverflowException) && !(reportEx is AccessViolationException)) { /* status reporting is best effort */ }
 				foreach (var serverId in session.ServerIds)
 				{
 					session.Batch.Results.Add(new ServerUpdateServerResult
@@ -1534,10 +1534,10 @@ namespace FuseCP.Core
 
 		private static void PruneExpiredUpdateBatches()
 		{
-			foreach (var pair in updateBatches.ToArray())
+			foreach (var pair in updateBatches.ToArray()
+				.Where(pair => DateTime.UtcNow - pair.Value.CreatedUtc > UpdateBatchRetention))
 			{
-				if (DateTime.UtcNow - pair.Value.CreatedUtc > UpdateBatchRetention)
-					updateBatches.TryRemove(pair.Key, out _);
+				updateBatches.TryRemove(pair.Key, out _);
 			}
 		}
 
@@ -1731,17 +1731,26 @@ namespace FuseCP.Core
 				if (!string.IsNullOrWhiteSpace(appData))
 					candidates.Add(Path.Join(appData, "FuseCP", "Downloads"));
 			}
-			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) { }
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// ApplicationData is often denied under IIS identities; fall through to the next candidate.
+			}
 			try
 			{
 				candidates.Add(Path.Join(Path.GetTempPath(), "FuseCP", "ServerUpdateSpool"));
 			}
-			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) { }
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// Temp-directory probe failed; fall through to the next candidate.
+			}
 			try
 			{
 				candidates.Add(Path.Join(AppDomain.CurrentDomain.BaseDirectory, "App_Data", "ServerUpdateSpool"));
 			}
-			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) { }
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
+			{
+				// Base-directory probe failed; no further candidates remain below.
+			}
 
 			foreach (var candidate in candidates)
 			{

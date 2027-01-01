@@ -67,7 +67,7 @@ namespace FuseCP.Tests
 		public void ClearCache()
 		{
 			ServerUpdateFeed.InvalidateCache();
-			var cacheDirectory = Path.Combine(Path.GetTempPath(), "fusecp-server-update-feed-cache-tests");
+			var cacheDirectory = Path.Join(Path.GetTempPath(), "fusecp-server-update-feed-cache-tests");
 			if (Directory.Exists(cacheDirectory))
 				Directory.Delete(cacheDirectory, recursive: true);
 			ServerUpdateFeed.FeedCacheDirectoryOverride = cacheDirectory;
@@ -348,7 +348,7 @@ namespace FuseCP.Tests
 			Assert.IsNotNull(repoRoot, "Could not locate the repository root for the guard test.");
 
 			Assert.IsNotNull(LocalhostUpdates.GetSourceTreeViolation(repoRoot));
-			Assert.IsNotNull(LocalhostUpdates.GetSourceTreeViolation(Path.Combine(repoRoot, "FuseCP", "Sources", "FuseCP.WebPortal")));
+			Assert.IsNotNull(LocalhostUpdates.GetSourceTreeViolation(Path.Join(repoRoot, "FuseCP", "Sources", "FuseCP.WebPortal")));
 		}
 
 		private static string FindRepositoryRoot()
@@ -356,7 +356,7 @@ namespace FuseCP.Tests
 			var directory = new DirectoryInfo(AppContext.BaseDirectory);
 			while (directory != null)
 			{
-				if (Directory.Exists(Path.Combine(directory.FullName, ".git")))
+				if (Directory.Exists(Path.Join(directory.FullName, ".git")))
 					return directory.FullName;
 				directory = directory.Parent;
 			}

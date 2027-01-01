@@ -84,7 +84,7 @@ internal static class ServerJoinTokenFormat
 				return null;
 			return description;
 		}
-		catch
+		catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 		{
 			return null;
 		}

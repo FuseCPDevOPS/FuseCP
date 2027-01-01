@@ -142,7 +142,7 @@ namespace FuseCP.Tests
 			string path = Path.Join(Path.GetTempPath(), $"FuseCP-ProbeLive-{Guid.NewGuid():N}.sqlite");
 			string connectionString = $"DbType=Sqlite;Data Source={path};Pooling=False";
 			IPrincipal previousPrincipal = Thread.CurrentPrincipal;
-			var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+			using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
 			listener.Start();
 			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
 			using var certificate = CreateTestCertificate();

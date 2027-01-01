@@ -290,10 +290,10 @@ namespace FuseCP.Web.Clients
 
 		private static bool IsBase64UrlChar(char character)
 		{
-			return (character >= 'A' && character <= 'Z') ||
-				(character >= 'a' && character <= 'z') ||
-				(character >= '0' && character <= '9') ||
-				character == '-' || character == '_';
+			bool isLetter = (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
+			bool isDigit = character >= '0' && character <= '9';
+			bool isBase64UrlSymbol = character == '-' || character == '_';
+			return isLetter || isDigit || isBase64UrlSymbol;
 		}
 
 		private static byte[] FromBase64Url(string payload)
