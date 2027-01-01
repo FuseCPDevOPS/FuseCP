@@ -66,9 +66,26 @@ namespace FuseCP.UniversalInstaller.WinForms
 					.Concat(recordValues));
 				//ParentForm.DialogResult = DialogResult.OK;
 			}
+
 			this.Description = "Click Finish to exit the wizard.";
 			this.AllowMoveBack = false;
 			this.AllowCancel = false;
+			LayoutRecordActions();
+		}
+
+		/// <summary>
+		/// Sizes the log box to its content so no dead whitespace remains inside it (long content
+		/// still scrolls within the capped height) and parks both copy buttons directly beneath the
+		/// box instead of at a fixed offset that leaves a visible band above them.
+		/// </summary>
+		private void LayoutRecordActions()
+		{
+			int preferredHeight = txtLog.GetPreferredSize(new Size(txtLog.ClientSize.Width, 0)).Height + 6;
+			int maximumHeight = Math.Max(80, ClientSize.Height - txtLog.Top - 37);
+			txtLog.Height = Math.Min(Math.Max(preferredHeight, 80), maximumHeight);
+			btnCopyPassword.Top = btnCopyJoinToken.Top = txtLog.Bottom + 6;
+			btnCopyPassword.Left = ClientSize.Width - 156;
+			btnCopyJoinToken.Left = ClientSize.Width - 316;
 		}
 
 		protected internal override void OnAfterDisplay(EventArgs e)
