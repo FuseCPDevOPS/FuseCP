@@ -432,10 +432,28 @@ namespace FuseCP.Core
 			{
 				var stagedDirectory = Path.Join(workDirectory, "tree");
 				ExtractUpdateZip(archivePath, stagedDirectory);
+
+				// Verify the payload's declared shared-framework requirements before the helper
+				// swaps files: a swapped-in build that the host runtime cannot start would leave
+				// the component down until manual repair.
+				var runtimeRefusal = ServerUpdateRuntimeCheck.EvaluateStagedSwapTree(stagedDirectory);
+				if (runtimeRefusal != null)
+					throw new InvalidOperationException(runtimeRefusal);
+
 				applyTarget = stagedDirectory;
 			}
 			else
+			{
+				// Core and Portal packages are framework-dependent; their metadata declares the
+				// exact runtime dependencies and dpkg/rpm enforce them at install time. Refuse
+				// early when the host has no ASP.NET Core shared framework at all so the failure
+				// carries an actionable message instead of a raw package-manager error.
+				var runtimeRefusal = ServerUpdateRuntimeCheck.RequireAspNetCoreRuntimeOnHost();
+				if (runtimeRefusal != null)
+					throw new InvalidOperationException(runtimeRefusal);
+
 				applyTarget = archivePath;
+			}
 
 			var logFile = Path.Join(workDirectory, "helper.log");
 			var resultFile = Path.Join(stagingRoot, "result-" + spec.Code + ".json");

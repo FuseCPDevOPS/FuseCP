@@ -13,6 +13,8 @@
       "FuseCP/Sources/**/*.csproj": "allow",
       "FuseCP/Sources/**/*.sln": "allow",
       "FuseCP/Tools/**/*.ps1": "allow",
+      "FuseCP.Installer/Sources/LinuxRelease/**/*.sh": "allow",
+      "FuseCP.Installer/Sources/LinuxServer/**/*.sh": "allow",
       "**/*.md": "allow",
       "**/main.css": "ask",
       "**/install.*.sql": "ask",

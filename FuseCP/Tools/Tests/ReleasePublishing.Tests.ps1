@@ -57,6 +57,7 @@ try {
     $installerWeavers = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\FuseCP.UniversalInstaller\FodyWeavers.xml') -Raw
     $linuxBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-release-assets.sh') -Raw
     $linuxPortalPackageBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-portal-package.sh') -Raw
+    $linuxCorePackageBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-core-package.sh') -Raw
     $webPortalProject = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.WebPortal\FuseCP.WebPortal.csproj') -Raw
     $linuxServerBuilder = Get-Content -LiteralPath (Join-Path $repository 'FuseCP.Installer\Sources\LinuxRelease\build-agent-packages.sh') -Raw
     Assert-True ($installerWeavers -match '<PortableCostura[^>]*LoadAtModuleInit="true"') 'Installer embedded dependencies must be resolvable before Main is JIT-compiled.'
@@ -67,6 +68,9 @@ try {
     Assert-True ($webPortalProject.Contains('<Content Remove="obj\**\*.*"')) 'Portal publish content must exclude obj so stale build outputs cannot leak into publish output.'
     Assert-True ($linuxServerBuilder.Contains('test-live-certificate.sh')) 'Linux Agent package build must exercise the live-certificate guard.'
     Assert-True ($linuxServerBuilder.Contains('build-packages.sh')) 'Linux Agent package build must produce the Debian and RPM packages.'
+    Assert-True ($linuxServerBuilder.Contains('--self-contained true')) 'Linux Agent packages must remain self-contained: they bundle their .NET runtime and therefore declare no system runtime dependencies in the package metadata.'
+    Assert-True ($linuxPortalPackageBuilder.Contains('runtime_depends=') -and $linuxPortalPackageBuilder.Contains('aspnetcore-runtime-')) 'Linux Portal packages are framework-dependent and must declare .NET runtime dependencies derived from the published target framework.'
+    Assert-True ($linuxCorePackageBuilder.Contains('runtime_depends=') -and $linuxCorePackageBuilder.Contains('aspnetcore-runtime-')) 'Linux Core packages are framework-dependent and must declare .NET runtime dependencies derived from the published target framework.'
     Assert-True ($linuxBuilder.Contains('build-agent-packages.sh') -and
         $linuxBuilder.Contains('build-core-package.sh') -and
         $linuxBuilder.Contains('build-portal-package.sh')) 'Linux release builder must produce the Agent, Core, and Portal packages.'

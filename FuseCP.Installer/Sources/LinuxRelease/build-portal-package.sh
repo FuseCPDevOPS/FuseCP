@@ -106,6 +106,25 @@ if tfm != "net10.0":
     raise SystemExit(f"{sys.argv[1]} does not target net10.0.")
 PY
 
+# Declare the .NET shared framework packages this framework-dependent payload needs.
+# The version comes from the published runtimeconfig.json so the declared dependencies
+# can never drift from the target framework; the hint lines in provision-portal.sh mirror
+# these package names. dpkg/rpm then pull (or refuse) the runtimes at install time.
+runtime_tfm=$(python3 - "$portal/FuseCP.WebPortal.runtimeconfig.json" <<'PY'
+import json
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as runtime_config:
+    tfm = json.load(runtime_config).get("runtimeOptions", {}).get("tfm", "")
+match = re.match(r"net(\d+)\.(\d+)", tfm)
+if not match:
+    raise SystemExit(f"{sys.argv[1]} does not declare a netX.Y target framework: {tfm}")
+print(match.group(1) + "." + match.group(2))
+PY
+)
+runtime_depends="dotnet-runtime-${runtime_tfm}.0, aspnetcore-runtime-${runtime_tfm}.0"
+
 deb_file="$output/fusecp-portal_${version}_amd64.deb"
 rpm_file="$output/fusecp-portal_${version}_x86_64.rpm"
 if [ "${#version}" -gt 200 ]; then
@@ -169,7 +188,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Simon Egli <simon.jakob.egli@gmail.com>
 Homepage: https://www.fusecp.com
-Depends: libc6, libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd
+Depends: libc6, libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, systemd, ${runtime_depends}
 Description: FuseCP Portal
  Web-based control panel for FuseCP hosting control panel.
 EOF
@@ -295,7 +314,7 @@ License: GPL-3.0-or-later
 URL: https://www.fusecp.com
 BuildArch: x86_64
 AutoReqProv: no
-Requires: glibc, libgcc, libstdc++, libicu, systemd
+Requires: glibc, libgcc, libstdc++, libicu, systemd, ${runtime_depends}
 %global __os_install_post %{nil}
 
 %description

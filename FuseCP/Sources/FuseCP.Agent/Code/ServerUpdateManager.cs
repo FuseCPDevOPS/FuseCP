@@ -721,6 +721,18 @@ namespace FuseCP.Agent.Code
 					return Failure<ServerUpdateApplyResult>(ServerUpdateErrorCodes.NoPendingUpdate,
 						"The staged update directory is missing; stage the update again.", marker.Version);
 
+				// Swap payloads must be runnable on this host before the irreversible file swap:
+				// verify the payload's declared shared-framework requirements (parsed from its own
+				// runtimeconfig.json files) against the runtimes installed here. Native packages
+				// need no gate: Linux Agent payloads ship self-contained, and package managers
+				// resolve Core/Portal runtime dependencies at install time.
+				if (!IsPackageStaged(marker))
+				{
+					var runtimeRefusal = ServerUpdateRuntimeCheck.EvaluateStagedSwapTree(marker.StagedPath);
+					if (runtimeRefusal != null)
+						return Failure<ServerUpdateApplyResult>(ServerUpdateErrorCodes.RuntimePrerequisite, runtimeRefusal, marker.Version);
+				}
+
 				var stagingRoot = ResolveStagingRoot();
 				marker.Phase = PhaseApplying;
 				WritePendingMarker(marker);

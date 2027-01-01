@@ -42,6 +42,8 @@ namespace FuseCP.Providers.Common
 		public const string Busy = "BUSY";
 		/// <summary>The hosting mode could not be resolved or is not supported for self-update.</summary>
 		public const string UnsupportedHosting = "UNSUPPORTED_HOSTING";
+		/// <summary>The staged update requires a .NET shared framework that is not installed on this host.</summary>
+		public const string RuntimePrerequisite = "RUNTIME_PREREQUISITE";
 		/// <summary>Applying the staged update failed before the helper was launched.</summary>
 		public const string ApplyFailed = "APPLY_FAILED";
 	}

@@ -479,4 +479,60 @@ public class ServerUpdateManagerTests
 	}
 
 	#endregion
+
+	#region Runtime prerequisite gate
+
+	[TestMethod]
+	public void ApplyRefusesStagedSwapTreeWhenTheRequiredFrameworkIsMissing()
+	{
+		// Demanding a major version no host can have keeps the assertion deterministic
+		// regardless of which .NET runtimes are installed on the test machine.
+		var runtimeConfig = @"{ ""runtimeOptions"": { ""tfm"": ""net99.0"", ""frameworks"": [
+			{ ""name"": ""Microsoft.NETCore.App"", ""version"": ""99.0.0"" },
+			{ ""name"": ""Microsoft.AspNetCore.App"", ""version"": ""99.0.0"" } ] } }";
+		var (bytes, sha256) = BuildArchive(
+			("bin/FuseCP.Agent.dll", new byte[] { 1, 2, 3 }),
+			("bin/FuseCP.Agent.runtimeconfig.json", System.Text.Encoding.UTF8.GetBytes(runtimeConfig)));
+
+		Assert.IsTrue(ServerUpdateManager.BeginPushedUpdate("v99.0.0", sha256, bytes.Length).IsSuccess);
+		UploadAll(bytes, ServerUpdateTransfer.ChunkSize);
+		var complete = ServerUpdateManager.CompletePushedUpdate(sha256);
+		Assert.IsTrue(complete.IsSuccess, complete.Message);
+
+		var apply = ServerUpdateManager.ApplyServerUpdate();
+
+		Assert.IsFalse(apply.IsSuccess);
+		Assert.AreEqual(ServerUpdateErrorCodes.RuntimePrerequisite, apply.ErrorCode);
+		StringAssert.Contains(apply.Message, "Microsoft.AspNetCore.App");
+		StringAssert.Contains(apply.Message, "99.0.0");
+
+		// The refusal precedes the helper launch; the staged update stays available for retry
+		// after the administrator installs the required runtime.
+		var status = ServerUpdateManager.GetUpdateStatus();
+		Assert.AreEqual(ServerUpdateManager.PhaseStaged, status.Phase);
+		Assert.AreEqual("v99.0.0", status.Version);
+	}
+
+	[TestMethod]
+	public void SelfContainedPayloadsBypassTheRuntimeGateEvaluation()
+	{
+		// Linux Agent packages ship self-contained; their runtime configurations declare
+		// includedFrameworks and must never refuse even on hosts without any shared framework.
+		var directory = Path.Join(Path.GetTempPath(), "fusecp-selfcontained-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			Directory.CreateDirectory(directory);
+			File.WriteAllText(Path.Join(directory, "FuseCP.Agent.runtimeconfig.json"),
+				@"{ ""runtimeOptions"": { ""tfm"": ""net10.0"", ""includedFrameworks"": [ { ""name"": ""Microsoft.NETCore.App"", ""version"": ""10.0.11"" } ] } }");
+
+			Assert.IsNull(FuseCP.Providers.Common.ServerUpdateRuntimeCheck.EvaluateStagedSwapTree(directory,
+				new System.Collections.Generic.Dictionary<string, List<Version>>()));
+		}
+		finally
+		{
+			try { Directory.Delete(directory, true); } catch (IOException) { }
+		}
+	}
+
+	#endregion
 }
