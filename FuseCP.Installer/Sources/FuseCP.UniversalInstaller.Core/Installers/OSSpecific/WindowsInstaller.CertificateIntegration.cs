@@ -446,29 +446,59 @@ public partial class WindowsInstaller
 	private void RemoveCertificateService(string serviceName)
 	{
 		if (!OperatingSystem.IsWindows()) return;
-		if (ServiceController.Info(serviceName) == null) return;
+		if (ServiceController.Info(serviceName) == null)
+		{
+			InstallLog($"The '{serviceName}' Windows service is not registered; nothing to remove.");
+			return;
+		}
 
+		InstallLog($"Stopping the '{serviceName}' Windows service.");
 		try
 		{
 			ServiceController[serviceName].Stop();
-			var deadline = DateTime.UtcNow.AddSeconds(30);
-			OSService service;
-			do
-			{
-				service = ServiceController.Info(serviceName);
-				if (service == null || service.Status == OSServiceStatus.Stopped) break;
-				Thread.Sleep(500);
-			} while (DateTime.UtcNow < deadline);
-			if (service != null && service.Status != OSServiceStatus.Stopped)
-				InstallLog($"WARNING: '{serviceName}' did not stop within 30 seconds; marking it for deletion instead.");
 		}
 		catch (Exception ex)
 		{
-			InstallLog($"WARNING: could not stop '{serviceName}' before removal ({ex.Message}); marking it for deletion instead.");
+			// Managed stop can fail on odd service states; sc.exe stop is the documented fallback.
+			InstallLog($"WARNING: managed stop of '{serviceName}' failed ({ex.Message}); falling back to sc.exe.");
+			try
+			{
+				RunScExe($"stop \"{serviceName}\"");
+			}
+			catch (Exception scEx)
+			{
+				InstallLog($"WARNING: sc.exe stop of '{serviceName}' also failed ({scEx.Message}).");
+			}
 		}
+
+		// Always wait for the stop to settle, even when the initial stop call failed: a service that
+		// stops two seconds late still releases its loaded assemblies in time for folder removal.
+		var deadline = DateTime.UtcNow.AddSeconds(30);
+		OSService service;
+		do
+		{
+			service = ServiceController.Info(serviceName);
+			if (service == null || service.Status == OSServiceStatus.Stopped) break;
+			Thread.Sleep(500);
+		} while (DateTime.UtcNow < deadline);
+		if (service != null && service.Status != OSServiceStatus.Stopped)
+			InstallLog($"WARNING: '{serviceName}' did not stop within 30 seconds; marking it for deletion instead.");
 
 		ServiceController[serviceName].Remove();
 		InstallLog($"Removed the '{serviceName}' Windows service.");
+	}
+
+	private static void RunScExe(string arguments)
+	{
+		using var process = Process.Start(new ProcessStartInfo(
+			Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "sc.exe"), arguments)
+		{
+			UseShellExecute = false,
+			CreateNoWindow = true,
+		});
+		process.WaitForExit();
+		if (process.ExitCode != 0)
+			throw new InvalidOperationException($"sc.exe exited with code {process.ExitCode}.");
 	}
 
 	public override void RemoveServer()

@@ -1195,12 +1195,14 @@ Add-AppxPackage ""{tmpFile}""");
 		{
 			case Global.Server.ComponentCode:
 				return
-@"- Remove FuseCP Server website
+@"- Stop and remove the FuseCP.AgentCertificateActivator Windows service (if registered, including its pre-rename registration).
+- Remove FuseCP Server website
 - Delete FuseCP Server folder.
 - Remove firewall rule.";
 			case Global.Core.ComponentCode:
 				return
-@"- Remove FuseCP Core website.
+@"- Stop and remove the FuseCP.CertificateSigner Windows service (if registered).
+- Remove FuseCP Core website.
 - Delete FuseCP Core folder.
 - Remove FuseCP Database.
 - Remove firewall rule.";
@@ -1216,7 +1218,8 @@ Add-AppxPackage ""{tmpFile}""");
 - Remove firewall rule.";
 			case Global.StandaloneServer.ComponentCode:
 				return
-@"- Remove FuseCP WebPortal website.
+@"- Stop and remove the FuseCP.AgentCertificateActivator and FuseCP.CertificateSigner Windows services (if registered).
+- Remove FuseCP WebPortal website.
 - Delete FuseCP WebPortal, Core & Server folder.
 - Remove firewall rule.";
 			default: throw new NotSupportedException();

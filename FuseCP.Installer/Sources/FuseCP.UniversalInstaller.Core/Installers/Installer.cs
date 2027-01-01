@@ -1172,6 +1172,9 @@ public abstract partial class Installer
 	public void RemoveComponentFolder(string directory)
 	{
 		if (!Directory.Exists(directory)) return;
+		// Uninstall waits up to ~60s: pool teardown releases worker processes asynchronously and a
+		// still-mapped DLL surfaces as access-denied rather than sharing-violation, so treat both as transient.
+		const int attempts = 120;
 		for (var attempt = 0; ; attempt++)
 		{
 			try
@@ -1182,11 +1185,59 @@ public abstract partial class Installer
 			catch (Exception ex) when (IsWindows && IsUninstallAction &&
 				(ex is UnauthorizedAccessException || ex is IOException && (ex.HResult & 0xFFFF) is 32 or 33 or 145))
 			{
-				if (attempt >= 40)
-					throw new IOException($"Could not remove '{directory}'. Check file permissions and whether another process is using the files.", ex);
-				if (attempt == 0) Log.WriteInfo($"Waiting for files in '{directory}' to be released.");
-				System.Threading.Thread.Sleep(250);
+				if (attempt >= attempts)
+					throw new IOException(
+						$"Could not remove '{directory}'. Check file permissions and whether another process is using the files." +
+						DescribeHoldingProcesses(directory), ex);
+				if (attempt == 0)
+					Log.WriteInfo($"Waiting for files in '{directory}' to be released.{DescribeHoldingProcesses(directory)}");
+				System.Threading.Thread.Sleep(500);
 			}
+		}
+	}
+
+	/// <summary>
+	/// Best-effort diagnostic listing processes whose loaded modules live under the given directory.
+	/// Holders are reported, never terminated, so unrelated hosts stay untouched; failures here only
+	/// weaken the message and must never mask the original deletion error.
+	/// </summary>
+	private static string DescribeHoldingProcesses(string directory)
+	{
+		if (!OperatingSystem.IsWindows())
+			return string.Empty;
+		try
+		{
+			string prefix = directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+			var holders = new List<string>();
+			foreach (Process process in Process.GetProcesses())
+			{
+				using (process)
+				{
+					try
+					{
+						foreach (ProcessModule module in process.Modules)
+						{
+							string fileName = module.FileName ?? string.Empty;
+							if (fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+							{
+								holders.Add($"{process.ProcessName}({process.Id}) via {Path.GetFileName(module.FileName)}");
+								break;
+							}
+						}
+					}
+					catch
+					{
+						// Processes we cannot inspect are simply skipped.
+					}
+				}
+			}
+			return holders.Count == 0
+				? string.Empty
+				: " Detected holders: " + string.Join(", ", holders.Distinct()) + ".";
+		}
+		catch
+		{
+			return string.Empty;
 		}
 	}
 
