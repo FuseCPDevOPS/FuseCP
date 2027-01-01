@@ -124,6 +124,21 @@ public static class LinuxServerSetup
 			if (options.CertificateMode == LinuxServerCertificateMode.SelfSigned)
 				Console.WriteLine($"Transfer {ConfigurationDirectory}/server.crt through a trusted channel and configure Core to trust it.");
 		}
+		// Parity with the Windows/console installer finish summary: offer the paste-ready join token
+		// carrying name, URL, certificate pin and detected OS - never the Server password.
+		string joinToken = FinishSummary.BuildServerJoinToken(
+			System.Environment.MachineName,
+			new UriBuilder(options.CertificateMode == LinuxServerCertificateMode.Http ? "http" : "https",
+				options.Host, options.Port).Uri.AbsoluteUri,
+			fingerprint,
+			FinishSummary.DetectOperatingSystemText());
+		if (!string.IsNullOrEmpty(joinToken))
+		{
+			Console.WriteLine();
+			Console.WriteLine("Server join token (paste into Core when adding this Server; carries the name,");
+			Console.WriteLine("URL and certificate pin, never the password):");
+			Console.WriteLine($"    {joinToken}");
+		}
 		Console.WriteLine();
 		if (!Directory.Exists("/run/systemd/system"))
 		{

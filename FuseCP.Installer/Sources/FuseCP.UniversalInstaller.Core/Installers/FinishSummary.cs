@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -77,7 +78,40 @@ public static class FinishSummary
 		if (server == null || string.IsNullOrWhiteSpace(server.Urls))
 			return null;
 		string firstUrl = server.Urls.Split(',', ';')[0].Trim();
-		return BuildServerJoinToken(System.Environment.MachineName, firstUrl, server.CertificateFingerprintDisplay, DetectOperatingSystemText());
+		// Windows populates CertificateFingerprintDisplay during cert import/create; Linux hosts
+		// provision their certificate outside those flows, so resolve it from the configured file
+		// instead - tokens carry the same pin on both platforms whenever a static cert exists.
+		string fingerprint = string.IsNullOrWhiteSpace(server.CertificateFingerprintDisplay)
+			? TryResolveServerCertificateFingerprint(server)
+			: server.CertificateFingerprintDisplay;
+		return BuildServerJoinToken(System.Environment.MachineName, firstUrl, fingerprint, DetectOperatingSystemText());
+	}
+
+	/// <summary>
+	/// Hashes the statically configured Server certificate (PFX file plus its password) into the
+	/// normalized SHA-256 fingerprint used by join tokens. Returns null when no file is configured,
+	/// the file is unreadable, or loading fails - certificates acquired at runtime (Let's Encrypt)
+	/// intentionally have no install-time pin. Never throws.
+	/// </summary>
+	public static string TryResolveServerCertificateFingerprint(ServerSettings server)
+	{
+		if (server == null || string.IsNullOrWhiteSpace(server.CertificateFile))
+			return null;
+		try
+		{
+			string path = server.CertificateFile;
+			if (!Path.IsPathRooted(path) && !string.IsNullOrEmpty(server.InstallPath))
+				path = Path.Combine(server.InstallPath, path);
+			if (!File.Exists(path))
+				return null;
+			using var certificate = System.Security.Cryptography.X509Certificates.X509CertificateLoader
+				.LoadPkcs12(File.ReadAllBytes(path), server.CertificatePassword);
+			return certificate.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
+		}
+		catch
+		{
+			return null;
+		}
 	}
 
 	/// <summary>

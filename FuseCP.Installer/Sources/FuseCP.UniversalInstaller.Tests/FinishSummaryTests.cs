@@ -14,7 +14,10 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
+using System.IO;
 using System.Linq;
+using System.Security.Cryptography.X509Certificates;
+using FuseCP.Agent;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace FuseCP.UniversalInstaller.Tests;
@@ -109,6 +112,62 @@ public class FinishSummaryTests
 		Assert.AreEqual(
 			FinishSummary.BuildServerJoinToken(
 				Environment.MachineName, "https://srv01.example.com:9003", null, FinishSummary.DetectOperatingSystemText()),
+			FinishSummary.BuildServerJoinToken(settings));
+	}
+
+	[TestMethod]
+	public void TokenResolvesFingerprintFromConfiguredCertificateFile()
+	{
+		// Linux parity: hosts provision their certificate outside the Windows import/create flows,
+		// so the settings-level token must resolve the pin from the configured PFX file.
+		string directory = Path.Combine(Path.GetTempPath(), $"fusecp-cert-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(directory);
+		try
+		{
+			const string password = "pfx-pass";
+			string pfxPath = Path.Combine(directory, "server.pfx");
+			using (var certificate = ServerSelfSignedCertificate.Create("fusecp-test"))
+				File.WriteAllBytes(pfxPath, certificate.Export(X509ContentType.Pkcs12, password));
+			string fingerprint;
+			using (var reloaded = X509CertificateLoader.LoadPkcs12(File.ReadAllBytes(pfxPath), password))
+				fingerprint = reloaded.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
+
+			var settings = new InstallerSettings
+			{
+				Server = new ServerSettings
+				{
+					Urls = "https://srv.test:9003",
+					CertificateFile = pfxPath,
+					CertificatePassword = password
+				}
+			};
+			Assert.AreEqual(fingerprint, FinishSummary.TryResolveServerCertificateFingerprint(settings.Server));
+			Assert.AreEqual(
+				FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv.test:9003", fingerprint, FinishSummary.DetectOperatingSystemText()),
+				FinishSummary.BuildServerJoinToken(settings));
+		}
+		finally
+		{
+			if (Directory.Exists(directory))
+				Directory.Delete(directory, true);
+		}
+	}
+
+	[TestMethod]
+	public void TokenOmitsPinWhenNoReadableCertificateFile()
+	{
+		var settings = new InstallerSettings
+		{
+			Server = new ServerSettings
+			{
+				Urls = "https://srv.test:9003",
+				CertificateFile = Path.Combine(Path.GetTempPath(), "fusecp-missing-" + Guid.NewGuid().ToString("N") + ".pfx"),
+				CertificatePassword = "x"
+			}
+		};
+		Assert.IsNull(FinishSummary.TryResolveServerCertificateFingerprint(settings.Server));
+		Assert.AreEqual(
+			FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv.test:9003", null, FinishSummary.DetectOperatingSystemText()),
 			FinishSummary.BuildServerJoinToken(settings));
 	}
 

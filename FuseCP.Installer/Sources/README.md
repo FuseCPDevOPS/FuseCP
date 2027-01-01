@@ -808,6 +808,12 @@ auto-preselecting a bound system provider only on an exact, unambiguous name mat
   `FuseCP.Web.Clients.ServerJoinToken`; both implementations are pinned to the
   same wire format by shared golden test vectors
   (`FinishSummaryTests`, `ServerJoinTokenTests`).
+- Linux parity: the interactive Linux server setup (`fusecp-installer -linux-server-setup`
+  or the Agent binary's `--linux-server-setup`) prints the same token beside the
+  one-time password, and where the certificate was provisioned outside the Windows
+  import/create flows the pin is resolved from the configured PFX file
+  (`FinishSummary.TryResolveServerCertificateFingerprint`); runtime-acquired
+  certificates (Let's Encrypt) intentionally ship without an install-time pin.
 - The token carries **no secrets**: it never includes the Server connection
   password, which must still be entered manually in the portal. Pasting a
   token only prefills the form; adding the server still runs the regular
