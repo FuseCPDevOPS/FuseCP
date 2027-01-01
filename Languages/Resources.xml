@@ -19306,6 +19306,11 @@
     <DefaultValue>Token applied. Review the prefilled values, then enter the server password and select the system provider.</DefaultValue>
   </Resource>
   <Resource>
+    <File>DesktopModules\FuseCP\App_LocalResources\ServersAddServer.ascx.resx</File>
+    <Key>locDetectedOsPrefix.Text</Key>
+    <DefaultValue>Detected system: </DefaultValue>
+  </Resource>
+  <Resource>
     <File>DesktopModules\FuseCP\App_LocalResources\ServersAddService.ascx.resx</File>
     <Key>btnAdd.Text</Key>
     <DefaultValue>Add Service</DefaultValue>
