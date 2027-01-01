@@ -53,6 +53,7 @@
         <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateActivator.cs" Link="LinuxServerCertificateActivator.cs" />
         <Compile Include="..\FuseCP.Agent\Code\LinuxServerCertificateActivatorService.cs" Link="LinuxServerCertificateActivatorService.cs" />
         <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\LinuxServerSetup.cs" Link="LinuxServerSetup.cs" />
+        <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\ServerJoinTokenFormat.cs" Link="ServerJoinTokenFormat.cs" />
         <Compile Include="..\FuseCP.Agent\Code\ServerUpdateManager.cs" Link="ServerUpdateManager.cs" />
         <Compile Include="..\FuseCP.Agent\Code\ServerUpdateTransfer.cs" Link="ServerUpdateTransfer.cs" />
         <Compile Include="..\FuseCP.Agent\Code\ServerUpdatePackageGuard.cs" Link="ServerUpdatePackageGuard.cs" />
