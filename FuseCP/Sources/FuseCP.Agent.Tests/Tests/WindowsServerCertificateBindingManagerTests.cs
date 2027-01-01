@@ -61,6 +61,31 @@ public class WindowsServerCertificateBindingManagerTests
 		VerifySpecificIpBindingDoesNotMatchDnsName();
 	}
 
+	[TestMethod]
+	public void RecognizesEveryRenamedServerSiteIdentity()
+	{
+		if (!System.OperatingSystem.IsWindows())
+		{
+			Assert.Inconclusive("IIS configuration is available only on Windows.");
+			return;
+		}
+
+		foreach (string siteName in new[] { "FuseCP-Agent", "FuseCP Server", "FuseCP-Server", "FuseCPServer" })
+		{
+			string root = CreateTemporaryConfiguration(addAmbiguousBinding: false, out string config, siteName);
+			try
+			{
+				var manager = new WindowsServerCertificateBindingManager(config);
+				WindowsServerCertificateBindingSnapshot binding = manager.GetBinding(new Uri("https://server.example.test:9003"));
+				Assert.AreEqual(siteName, binding.SiteName);
+			}
+			finally
+			{
+				Directory.Delete(root, recursive: true);
+			}
+		}
+	}
+
 	[SupportedOSPlatform("windows")]
 	private static void VerifySpecificIpBindingDoesNotMatchDnsName()
 	{
@@ -155,7 +180,7 @@ public class WindowsServerCertificateBindingManagerTests
 	}
 
 	[SupportedOSPlatform("windows")]
-	private static string CreateTemporaryConfiguration(bool addAmbiguousBinding, out string config)
+	private static string CreateTemporaryConfiguration(bool addAmbiguousBinding, out string config, string primarySiteName = "FuseCP Server")
 	{
 		string root = Path.Combine(Path.GetTempPath(), $"fusecp-iis-certificate-{Guid.NewGuid():N}");
 		Directory.CreateDirectory(root);
@@ -175,14 +200,15 @@ public class WindowsServerCertificateBindingManagerTests
 			    </sectionGroup>
 			  </configSections>
 			  <system.applicationHost><sites>
-			    <site name="FuseCP Server" id="1"><bindings>
+			    <site name="{SITE_NAME}" id="1"><bindings>
 			    <binding protocol="https" bindingInformation="192.0.2.42:9003:server.example.test" sslFlags="1" />
 			    </bindings></site>
 			    {SECOND_SITE}
 			  </sites></system.applicationHost>
 			</configuration>
 			"""
-			.Replace("{SECOND_SITE}", secondSite, StringComparison.Ordinal));
+			.Replace("{SECOND_SITE}", secondSite, StringComparison.Ordinal)
+		.Replace("{SITE_NAME}", primarySiteName, StringComparison.Ordinal));
 		return root;
 	}
 

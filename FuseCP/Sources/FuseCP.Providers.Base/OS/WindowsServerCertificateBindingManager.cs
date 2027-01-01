@@ -24,7 +24,7 @@ namespace FuseCP.Providers.OS
 	[SupportedOSPlatform("windows")]
 	public sealed class WindowsServerCertificateBindingManager
 	{
-		private static readonly string[] ServerSiteNames = { "FuseCP Server", "FuseCP-Server", "FuseCPServer" };
+		private static readonly string[] ServerSiteNames = { "FuseCP-Agent", "FuseCP Server", "FuseCP-Server", "FuseCPServer" };
 		private readonly string _applicationHostConfigPath;
 
 		public WindowsServerCertificateBindingManager()
