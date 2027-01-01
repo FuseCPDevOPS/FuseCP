@@ -271,7 +271,9 @@
 			<ServerBuildExclude Include="$(ServerSrc)\**\*.vb" />
 			<ServerBuildExclude Include="$(ServerSrc)\**\*.vbproj" />
 			<ServerBuildExclude Include="$(ServerSrc)\**\*.asmx" />
-			<ServerBuildExclude Include="$(ServerSrc)\bin\Microsoft.Web.Administration.*"/>
+			<!-- Microsoft.Web.Administration must ship with the Agent on .NET 10: there is no GAC
+			     copy of it, so excluding it broke IIS administration paths such as
+			     GetServerCertificateActivationStatus with an unresolvable assembly load. -->
 			<ServerBuildExclude Include="$(ServerSrc)\bin\Microsoft.Web.Management.*"/>
 			<ServerBuildExclude Include="$(ServerSrc)\bin\Microsoft.Exchange.*"/>
 			<ServerBuildExclude Include="$(ServerSrc)\bin\Microsoft.SqlServer.BatchParser.dll"/>
