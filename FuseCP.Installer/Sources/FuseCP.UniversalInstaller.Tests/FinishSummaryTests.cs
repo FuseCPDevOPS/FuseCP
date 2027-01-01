@@ -133,4 +133,55 @@ public class FinishSummaryTests
 		string expected = FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv01.example.com:9003", GoldenFingerprint);
 		Assert.AreEqual(expected, FinishSummary.BuildServerJoinToken(settings));
 	}
+
+	[TestMethod]
+	public void BuildJoinTokenPinsFirstBindingForMultiUrlSettings()
+	{
+		var settings = new InstallerSettings
+		{
+			Server = new ServerSettings { Urls = "https://srv-a.test:9003;https://srv-b.test:9004" }
+		};
+		string expected = FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv-a.test:9003", null);
+		Assert.AreEqual(expected, FinishSummary.BuildServerJoinToken(settings));
+	}
+
+	[TestMethod]
+	public void RecordValuesIncludeTokenForInstalledServerShapeWithWriteBackUrls()
+	{
+		// Regression for the beta.33 field report: a Windows server install whose effective URL was
+		// derived from WebSiteIp/port and written back to Settings.Server.Urls by InstallServerWebsite
+		// must render both the one-time password and the join token carrying the certificate pin.
+		const string installedFingerprint = "D575FCDEF69B0FF32337BFE41288584AFC92E3B28928842FC9861437D9E06CF5";
+		var settings = new InstallerSettings
+		{
+			Server = new ServerSettings
+			{
+				Urls = "https://172.20.0.69:9003",
+				CertificateFingerprintDisplay = installedFingerprint,
+				ServerPasswordDisplay = "test-server-password"
+			}
+		};
+		var lines = FinishSummary.BuildRecordValues(settings);
+		Assert.IsTrue(lines.Contains("- Server password: test-server-password"));
+		string expectedToken = FinishSummary.BuildServerJoinToken(
+			Environment.MachineName, "https://172.20.0.69:9003", installedFingerprint);
+		Assert.IsTrue(lines.Contains($"- Server join token: {expectedToken}"),
+			"The record block must include the join token with the certificate fingerprint pinned.");
+	}
+
+	[TestMethod]
+	public void RecordValuesOmitTokenWhenServerHasNoUsableUrl()
+	{
+		var settings = new InstallerSettings
+		{
+			Server = new ServerSettings
+			{
+				Urls = "",
+				ServerPasswordDisplay = "test-server-password"
+			}
+		};
+		var lines = FinishSummary.BuildRecordValues(settings);
+		Assert.IsTrue(lines.Contains("- Server password: test-server-password"));
+		Assert.IsFalse(lines.Any(line => line.StartsWith("- Server join token:", StringComparison.Ordinal)));
+	}
 }

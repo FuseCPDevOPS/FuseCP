@@ -56,13 +56,15 @@ public static class FinishSummary
 	/// Builds the join token for a completed Server installation from the installer settings, or
 	/// returns null when no token can be built (no Server component or no usable URL). The machine
 	/// name seeds the display name; administrators can correct every value in the portal form.
+	/// When several bindings are configured, the first one is pinned into the token.
 	/// </summary>
 	public static string BuildServerJoinToken(InstallerSettings settings)
 	{
 		var server = settings?.Server;
 		if (server == null || string.IsNullOrWhiteSpace(server.Urls))
 			return null;
-		return BuildServerJoinToken(System.Environment.MachineName, server.Urls, server.CertificateFingerprintDisplay);
+		string firstUrl = server.Urls.Split(',', ';')[0].Trim();
+		return BuildServerJoinToken(System.Environment.MachineName, firstUrl, server.CertificateFingerprintDisplay);
 	}
 
 	/// <summary>

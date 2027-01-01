@@ -43,46 +43,10 @@ namespace FuseCP.UniversalInstaller.WinForms
 		/// </summary>
 		private void InitializeComponent()
 		{
-			this.lblConfirmPassword = new System.Windows.Forms.Label();
-			this.txtConfirmPassword = new System.Windows.Forms.TextBox();
-			this.lblPassword = new System.Windows.Forms.Label();
-			this.txtPassword = new System.Windows.Forms.TextBox();
 			this.lblIntro = new System.Windows.Forms.Label();
 			this.chkChangePassword = new System.Windows.Forms.CheckBox();
 			this.label1 = new System.Windows.Forms.Label();
 			this.SuspendLayout();
-			// 
-			// lblConfirmPassword
-			// 
-			this.lblConfirmPassword.Location = new System.Drawing.Point(50, 155);
-			this.lblConfirmPassword.Name = "lblConfirmPassword";
-			this.lblConfirmPassword.Size = new System.Drawing.Size(106, 23);
-			this.lblConfirmPassword.TabIndex = 4;
-			this.lblConfirmPassword.Text = "Confirm password:";
-			// 
-			// txtConfirmPassword
-			// 
-			this.txtConfirmPassword.Location = new System.Drawing.Point(162, 155);
-			this.txtConfirmPassword.Name = "txtConfirmPassword";
-			this.txtConfirmPassword.PasswordChar = '*';
-			this.txtConfirmPassword.Size = new System.Drawing.Size(170, 20);
-			this.txtConfirmPassword.TabIndex = 5;
-			// 
-			// lblPassword
-			// 
-			this.lblPassword.Location = new System.Drawing.Point(50, 123);
-			this.lblPassword.Name = "lblPassword";
-			this.lblPassword.Size = new System.Drawing.Size(106, 23);
-			this.lblPassword.TabIndex = 2;
-			this.lblPassword.Text = "Password:";
-			// 
-			// txtPassword
-			// 
-			this.txtPassword.Location = new System.Drawing.Point(162, 123);
-			this.txtPassword.Name = "txtPassword";
-			this.txtPassword.PasswordChar = '*';
-			this.txtPassword.Size = new System.Drawing.Size(170, 20);
-			this.txtPassword.TabIndex = 3;
 			// 
 			// lblIntro
 			// 
@@ -93,20 +57,20 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.lblIntro.Name = "lblIntro";
 			this.lblIntro.Size = new System.Drawing.Size(457, 58);
 			this.lblIntro.TabIndex = 0;
-			this.lblIntro.Text = "Please, specify a password which will be used to access this Server from the Ente" +
-    "rprise Server component. Click Next to continue.";
+			this.lblIntro.Text = "A strong server password was generated for this Server automatically. Check below" +
+    " to generate a replacement now; it is shown once on the final page, and the Con" +
+    "trol Panel connection must be updated afterwards.";
 			// 
 			// chkChangePassword
 			// 
-			this.chkChangePassword.Checked = true;
-			this.chkChangePassword.CheckState = System.Windows.Forms.CheckState.Checked;
+			this.chkChangePassword.Checked = false;
+			this.chkChangePassword.CheckState = System.Windows.Forms.CheckState.Unchecked;
 			this.chkChangePassword.Location = new System.Drawing.Point(53, 83);
 			this.chkChangePassword.Name = "chkChangePassword";
 			this.chkChangePassword.Size = new System.Drawing.Size(279, 25);
 			this.chkChangePassword.TabIndex = 1;
 			this.chkChangePassword.Text = "Reset Server Password";
 			this.chkChangePassword.UseVisualStyleBackColor = true;
-			this.chkChangePassword.CheckedChanged += new System.EventHandler(this.OnChangePasswordChecked);
 			// 
 			// label1
 			// 
@@ -124,13 +88,9 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
 			this.Controls.Add(this.label1);
 			this.Controls.Add(this.chkChangePassword);
-			this.Controls.Add(this.lblConfirmPassword);
-			this.Controls.Add(this.txtConfirmPassword);
-			this.Controls.Add(this.lblPassword);
-			this.Controls.Add(this.txtPassword);
 			this.Controls.Add(this.lblIntro);
 			this.Name = "ServerPasswordPage";
-			this.Size = new System.Drawing.Size(457, 228);
+			this.Size = new System.Drawing.Size(457, 140);
 			this.ResumeLayout(false);
 			this.PerformLayout();
 
@@ -138,10 +98,6 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 		#endregion
 
-		private System.Windows.Forms.Label lblConfirmPassword;
-		private System.Windows.Forms.TextBox txtConfirmPassword;
-		private System.Windows.Forms.Label lblPassword;
-		private System.Windows.Forms.TextBox txtPassword;
 		private System.Windows.Forms.Label lblIntro;
 		private System.Windows.Forms.CheckBox chkChangePassword;
 		private System.Windows.Forms.Label label1;

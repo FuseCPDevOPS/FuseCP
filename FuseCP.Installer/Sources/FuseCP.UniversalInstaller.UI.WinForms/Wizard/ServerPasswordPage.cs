@@ -14,14 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
-using System.IO;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Drawing;
-using System.Data;
-using System.Text;
-using System.Threading;
-using System.Windows.Forms;
 
 namespace FuseCP.UniversalInstaller.WinForms
 {
@@ -35,32 +28,12 @@ namespace FuseCP.UniversalInstaller.WinForms
 		protected override void InitializePageInternal()
 		{
 			base.InitializePageInternal();
-			this.Text = "Set Server Password";
-			this.Description = "Specify a new password for this server.";
-			
-			chkChangePassword.Checked = true;
+			this.Text = "Server Password";
+			this.Description = "The installer generates a strong server password automatically and shows it once on the final page.";
 
-			if (Installer.Current.Settings.Installer.Action == SetupActions.Setup)
-			{
-				chkChangePassword.Visible = true;
-			}
-			else
-			{
-				Settings.UpdateServerPassword = true;
-				chkChangePassword.Visible = false;
-			}
-			if (string.IsNullOrEmpty(Settings.ServerPassword) && string.IsNullOrEmpty(Settings.ServerPasswordSHA))
-			{
-				txtPassword.Text = txtConfirmPassword.Text = Utils.GenerateServerPassword();
-				this.Description = "A strong server password was generated for you. Record it now; it is shown once on the final page.";
-			}
-			if (!string.IsNullOrEmpty(Settings.ServerPassword))
-			{
-				txtPassword.Text = Settings.ServerPassword;
-				txtConfirmPassword.Text = Settings.ServerPassword;
-			}
+			// Manual entry is intentionally unsupported; the only action here is an optional reset.
+			chkChangePassword.Checked = false;
 		}
-
 
 		protected internal override void OnBeforeDisplay(EventArgs e)
 		{
@@ -80,59 +53,19 @@ namespace FuseCP.UniversalInstaller.WinForms
 		}
 		protected internal override void OnBeforeMoveNext(CancelEventArgs e)
 		{
-			try
+			if (chkChangePassword.Checked)
 			{
-				if (!chkChangePassword.Checked)
-				{
-					//if we don't want to change password during setup 
-					Settings.UpdateServerPassword = false;
-					e.Cancel = false;
-					return;
-				}
-
-				if (!CheckFields())
-				{
-					e.Cancel = true;
-					return;
-				}
-				//
-				Settings.ServerPassword = txtPassword.Text;
+				// Machine-generated replacement password; shown once on the finish summary.
+				Settings.ServerPassword = Utils.GenerateServerPassword();
 				Settings.ServerPasswordSHA = "";
 				Settings.UpdateServerPassword = true;
-				Settings.ServerPasswordDisplay = txtPassword.Text;
+				Settings.ServerPasswordDisplay = Settings.ServerPassword;
 			}
-			catch
+			else
 			{
-				this.AllowMoveNext = false;
-				ShowError("Unable to set server password.");
-				return;
+				Settings.UpdateServerPassword = false;
 			}
 			base.OnBeforeMoveNext(e);
-		}
-
-		private bool CheckFields()
-		{
-			string password = txtPassword.Text;
-
-			if (password.Trim().Length == 0)
-			{
-				ShowWarning("Please enter password");
-				return false;
-			}
-
-			if (password != txtConfirmPassword.Text)
-			{
-				ShowWarning("The password was not correctly confirmed. Please ensure that the password and confirmation match exactly.");
-				return false;
-			}
-			return true;
-		}
-
-		private void OnChangePasswordChecked(object sender, EventArgs e)
-		{
-			bool enabled = chkChangePassword.Checked;
-			txtPassword.Enabled = enabled;
-			txtConfirmPassword.Enabled = enabled;
 		}
 	}
 }

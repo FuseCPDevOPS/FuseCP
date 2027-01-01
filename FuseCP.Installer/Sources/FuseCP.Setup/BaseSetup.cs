@@ -164,7 +164,10 @@ public class BaseSetup
 					{
 						if (OS.OSInfo.IsWindows && (!setup || string.IsNullOrEmpty(Settings.Server.FirewallRuleName)))
 							wizard = wizard.ServerFirewall();
-						wizard = wizard.ServerPassword();
+						// Only offer the password page when an existing credential can be replaced;
+						// fresh installs get an automatically generated password (Installer.ConfigureServer).
+						if (!string.IsNullOrEmpty(Settings.Server.ServerPassword) || !string.IsNullOrEmpty(Settings.Server.ServerPasswordSHA))
+							wizard = wizard.ServerPassword();
 					}
 
 					if (IsEnterpriseServer && !setup) wizard = wizard.Database();
@@ -196,8 +199,9 @@ public class BaseSetup
 						.Certificate(Settings.Server)
 						.InsecureHttpWarning(Settings.Server);
 					if (!setup) wizard = wizard.UserAccount(Settings.Server);
-					wizard = wizard
-						.ServerPassword();
+					// See the component-path gate above: no manual password entry on fresh installs.
+					if (!string.IsNullOrEmpty(Settings.Server.ServerPassword) || !string.IsNullOrEmpty(Settings.Server.ServerPasswordSHA))
+						wizard = wizard.ServerPassword();
 					if (OS.OSInfo.IsWindows)
 					{
 						wizard = wizard

@@ -118,6 +118,11 @@ public abstract partial class Installer
 			dll,
 			"FuseCP.Agent service, the server management service for the FuseCP control panel.",
 			UnixServerServiceId);
+		// Persist the effective binding URL so downstream consumers (finish-summary join token,
+		// installer.settings.json round-trip) see the real address even when Urls was derived
+		// from WebSiteIp/WebSitePort/WebSiteDomain during setup. Idempotent: GetUrls returns
+		// Urls unchanged when it is already set.
+		Settings.Server.Urls = GetUrls(Settings.Server);
 	}
 	public virtual void RemoveServerWebsite()
 	{
@@ -341,6 +346,15 @@ public abstract partial class Installer
 	public virtual void ConfigureServerNetCore() => ConfigureAppsettings(Settings.Server);
 	public virtual void ConfigureServer(bool standalone = false)
 	{
+		if (string.IsNullOrEmpty(Settings.Server.ServerPassword) && string.IsNullOrEmpty(Settings.Server.ServerPasswordSHA))
+		{
+			// No credential recorded yet (fresh install, or a legacy configuration without a stored
+			// hash): generate one so the agent is never left without a password. It is shown once via
+			// the finish summary; manual entry is intentionally unsupported by all installer UIs.
+			Settings.Server.ServerPassword = Utils.GenerateServerPassword();
+			Settings.Server.ServerPasswordDisplay = Settings.Server.ServerPassword;
+			Settings.Server.UpdateServerPassword = true;
+		}
 		if (!IsNet10WindowsHost(Settings.Server))
 			ConfigureServerNetFX();
 		ConfigureServerNetCore();
