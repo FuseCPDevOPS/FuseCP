@@ -78,8 +78,10 @@ namespace FuseCP.Portal
 
         /// <summary>
         /// Shows the token-carried detected OS as a selection hint and preselects the bound system
-        /// provider only when exactly one dropdown entry matches the detected name case-insensitively;
-        /// anything ambiguous or unknown leaves the manual choice untouched.
+        /// provider when exactly one dropdown entry matches the detected name case-insensitively.
+        /// Distribution strings (e.g. "Ubuntu 24.04 LTS") never equal seeded provider display names,
+        /// so non-Windows detections additionally fall back to a uniquely-named Unix/Linux provider -
+        /// anything ambiguous leaves the manual choice untouched.
         /// </summary>
         private void ApplyDetectedOperatingSystem(string operatingSystem)
         {
@@ -100,6 +102,21 @@ namespace FuseCP.Portal
                     continue;
                 if (string.Equals(item.Text != null ? item.Text.Trim() : null, operatingSystem, StringComparison.OrdinalIgnoreCase))
                     matches.Add(i);
+            }
+            if (matches.Count == 0 && !operatingSystem.Contains("Windows", StringComparison.OrdinalIgnoreCase))
+            {
+                // Deb/rpm-installed agents run under the single seeded Unix system provider; route
+                // any non-Windows detection there instead of leaving the required dropdown unset.
+                for (int i = 0; i < ddlSystemProvider.Items.Count; i++)
+                {
+                    ListItem item = ddlSystemProvider.Items[i];
+                    string text = item.Text != null ? item.Text.Trim() : null;
+                    if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(item.Value))
+                        continue;
+                    if (text.StartsWith("Unix", StringComparison.OrdinalIgnoreCase) ||
+                        text.StartsWith("Linux", StringComparison.OrdinalIgnoreCase))
+                        matches.Add(i);
+                }
             }
             if (matches.Count == 1)
                 ddlSystemProvider.SelectedIndex = matches[0];
