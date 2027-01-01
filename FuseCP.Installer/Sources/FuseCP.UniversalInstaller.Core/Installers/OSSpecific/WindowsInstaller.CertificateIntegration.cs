@@ -30,6 +30,9 @@ public partial class WindowsInstaller
 {
 	private const string CertificateSignerServiceName = "FuseCP.CertificateSigner";
 	private const string CertificateActivatorServiceName = "FuseCP.AgentCertificateActivator";
+	// Pre-rename registration removed by Install-ServerCertificateActivator.ps1 on install; also
+	// cleared here so uninstalling a host that never ran a post-rename install leaves no orphan.
+	private const string LegacyCertificateActivatorServiceName = "FuseCP.ServerCertificateActivator";
 	private const string CertificateAuthorityDirectoryName = "ServerCertificateAuthority";
 	private const string CertificateAuthorityThumbprintFileName = "authority-thumbprint.txt";
 	private const string CertificateAuthorityPublicFileName = "authority.cer";
@@ -432,6 +435,63 @@ public partial class WindowsInstaller
 		}
 
 		throw new TimeoutException($"Certificate service '{serviceName}' did not stop within 30 seconds.");
+	}
+
+	/// <summary>
+	/// Stops and unregisters a certificate integration service during uninstall. Stopping is
+	/// best-effort (a service that refuses to stop is marked for deletion by sc.exe and cleaned
+	/// up on the next restart); the registration removal itself must succeed so no automatic-start
+	/// service is left pointing at binaries that Remove* folder steps are about to delete.
+	/// </summary>
+	private void RemoveCertificateService(string serviceName)
+	{
+		if (!OperatingSystem.IsWindows()) return;
+		if (ServiceController.Info(serviceName) == null) return;
+
+		try
+		{
+			ServiceController[serviceName].Stop();
+			var deadline = DateTime.UtcNow.AddSeconds(30);
+			OSService service;
+			do
+			{
+				service = ServiceController.Info(serviceName);
+				if (service == null || service.Status == OSServiceStatus.Stopped) break;
+				Thread.Sleep(500);
+			} while (DateTime.UtcNow < deadline);
+			if (service != null && service.Status != OSServiceStatus.Stopped)
+				InstallLog($"WARNING: '{serviceName}' did not stop within 30 seconds; marking it for deletion instead.");
+		}
+		catch (Exception ex)
+		{
+			InstallLog($"WARNING: could not stop '{serviceName}' before removal ({ex.Message}); marking it for deletion instead.");
+		}
+
+		ServiceController[serviceName].Remove();
+		InstallLog($"Removed the '{serviceName}' Windows service.");
+	}
+
+	public override void RemoveServer()
+	{
+		// Unregister the certificate activator before files are deleted; leaving an
+		// automatic-start service pointed at removed binaries would fail on every boot.
+		RemoveCertificateService(CertificateActivatorServiceName);
+		RemoveCertificateService(LegacyCertificateActivatorServiceName);
+		base.RemoveServer();
+	}
+
+	public override void RemoveEnterpriseServer()
+	{
+		RemoveCertificateService(CertificateSignerServiceName);
+		base.RemoveEnterpriseServer();
+	}
+
+	public override void RemoveStandaloneServer()
+	{
+		RemoveCertificateService(CertificateActivatorServiceName);
+		RemoveCertificateService(LegacyCertificateActivatorServiceName);
+		RemoveCertificateService(CertificateSignerServiceName);
+		base.RemoveStandaloneServer();
 	}
 
 	private void StopCertificateServicesForUpdate(params CommonSettings[] components)
