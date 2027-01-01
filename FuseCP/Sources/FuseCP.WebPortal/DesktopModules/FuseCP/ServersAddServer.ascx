@@ -10,6 +10,25 @@
 </asp:Panel>
 <asp:Panel ID="ServersAddServerPanel" runat="server" DefaultButton="btnAdd">
     <div class="card-body form-horizontal">
+        <asp:Panel ID="pnlJoinTokenApplied" runat="server" Visible="false" CssClass="alert alert-success">
+            <asp:Localize ID="locJoinTokenApplied" runat="server" meta:resourcekey="locJoinTokenApplied" />
+        </asp:Panel>
+        <div class="row mb-3">
+            <asp:Label ID="lblJoinToken" runat="server" AssociatedControlID="txtJoinToken" CssClass="form-label col-sm-2 fw-bold" meta:resourcekey="lblJoinToken"></asp:Label>
+            <div class="col-sm-6">
+                <asp:TextBox ID="txtJoinToken" runat="server" CssClass="form-control" MaxLength="4096" autocomplete="off"></asp:TextBox>
+            </div>
+            <div class="col-sm-2">
+                <asp:LinkButton id="btnApplyToken" runat="server" CausesValidation="False" CssClass="btn btn-outline-primary" OnClick="btnApplyToken_Click">
+                    <i class="bi bi-clipboard-check me-1"></i><asp:Localize runat="server" meta:resourcekey="btnApplyTokenText"/>
+                </asp:LinkButton>
+            </div>
+            <div class="col-sm-10 offset-md-2">
+                <div class="form-text">
+                    <asp:Localize ID="locJoinTokenHelp" runat="server" meta:resourcekey="locJoinTokenHelp" />
+                </div>
+            </div>
+        </div>
         <div class="row mb-3">
             <asp:Label ID="lblServerName" runat="server" CssClass="form-label col-sm-2 fw-bold" meta:resourcekey="lblServerName" ></asp:Label>
             <div class="col-sm-10">

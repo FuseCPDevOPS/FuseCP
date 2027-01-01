@@ -4495,6 +4495,9 @@
   <data name="Error.SERVER_INVALID_URL" xml:space="preserve">
     <value>Specified Server URL is invalid.</value>
   </data>
+  <data name="Error.SERVER_INVALID_JOIN_TOKEN" xml:space="preserve">
+    <value>The pasted server join token could not be read. Make sure the complete token was copied, starting with the fcp-join:v1: prefix.</value>
+  </data>
   <data name="ResourceGroup.VPS" xml:space="preserve">
     <value>Virtual Private Servers</value>
   </data>

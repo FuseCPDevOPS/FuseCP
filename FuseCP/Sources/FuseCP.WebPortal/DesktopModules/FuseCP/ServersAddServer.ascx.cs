@@ -28,6 +28,7 @@ using System.Web.UI.HtmlControls;
 using FuseCP.Core;
 using FuseCP.Providers.Common;
 using FuseCP.Providers.OS;
+using FuseCP.Web.Clients;
 
 namespace FuseCP.Portal
 {
@@ -51,6 +52,26 @@ namespace FuseCP.Portal
             ddlSystemProvider.DataValueField = "ProviderId";
             ddlSystemProvider.DataBind();
             ddlSystemProvider.Items.Insert(0, new ListItem(GetLocalizedString("SelectSystemProvider.Text"), ""));
+        }
+
+        protected void btnApplyToken_Click(object sender, EventArgs e)
+        {
+            // Decode the pasted server join token and prefill the form; adding the server still
+            // requires the connection password, provider selection, and the normal Add Server flow.
+            if (ServerJoinToken.TryDecode(txtJoinToken.Text, out ServerJoinTokenData tokenData, out string decodeError))
+            {
+                txtName.Text = tokenData.Name;
+                txtUrl.Text = tokenData.Url;
+                txtCertificateFingerprint.Text = tokenData.CertificateFingerprint ?? string.Empty;
+                pnlJoinTokenApplied.Visible = true;
+            }
+            else
+            {
+                // The diagnostic never echoes token contents; log it for operators, show a generic error.
+                System.Diagnostics.Trace.TraceWarning("Server join token rejected: {0}", decodeError);
+                pnlJoinTokenApplied.Visible = false;
+                ShowErrorMessage("SERVER_INVALID_JOIN_TOKEN");
+            }
         }
 
         protected void btnAdd_Click(object sender, EventArgs e)

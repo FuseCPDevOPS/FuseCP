@@ -22,8 +22,15 @@ namespace FuseCP.UniversalInstaller.Tests;
 [TestClass]
 public class FinishSummaryTests
 {
+	private const string GoldenFingerprint = "0643CA4FA8489D537B687BA04DB9524D8787EDB416F486D951DDE75DAD04461F";
+	// Shared with FuseCP.Tests ServerJoinTokenTests so both implementations stay pinned to one format.
+	private const string GoldenTokenWithFingerprint =
+		"fcp-join:v1:eyJuYW1lIjoiU1JWMDEiLCJ1cmwiOiJodHRwczovL3NydjAxLmV4YW1wbGUuY29tOjkwMDMiLCJ0aHVtYnByaW50IjoiMDY0M0NBNEZBODQ4OUQ1MzdCNjg3QkEwNERCOTUyNEQ4Nzg3RURCNDE2RjQ4NkQ5NTFEREU3NURBRDA0NDYxRiJ9";
+	private const string GoldenTokenWithoutFingerprint =
+		"fcp-join:v1:eyJuYW1lIjoiV0VCMDIiLCJ1cmwiOiJodHRwOi8vd2ViMDIuY29udG9zby50ZXN0OjkwMDMiLCJ0aHVtYnByaW50IjpudWxsfQ";
+
 	[TestMethod]
-	public void RecordValuesListOneTimePasswordsOnlyWithCoreNaming()
+	public void RecordValuesIncludePasswordsAndJoinTokenForServerInstallations()
 	{
 		var settings = new InstallerSettings
 		{
@@ -34,20 +41,96 @@ public class FinishSummaryTests
 		Assert.IsTrue(lines.Contains("Record these values now. They are shown only once:"));
 		Assert.IsTrue(lines.Contains("- Server password: test-server-password"));
 		Assert.IsTrue(lines.Contains("- Core administrator (serveradmin) password: test-admin-password"));
-		Assert.IsFalse(lines.Any(line => line.Contains("fingerprint", StringComparison.OrdinalIgnoreCase)),
-			"The fingerprint is persisted elsewhere and must not be duplicated in the record block.");
+		Assert.IsTrue(lines.Any(line => line.StartsWith("- Server join token: fcp-join:v1:", StringComparison.Ordinal)),
+			"The record block must offer a ready-to-paste join token for the installed Server.");
 		Assert.IsFalse(lines.Any(line => line.Contains("Enterprise", StringComparison.Ordinal)),
 			"The renamed component must be referenced as Core, never Enterprise.");
 	}
 
 	[TestMethod]
-	public void RecordValuesEmptyWhenNoOneTimeSecretsExist()
+	public void RecordValuesEmptyWhenNothingToRecordExists()
 	{
 		var settings = new InstallerSettings
 		{
-			Server = new ServerSettings { CertificateFingerprintDisplay = "0643CA4FA8489D537B687BA04DB9524D8787EDB416F486D951DDE75DAD04461F" },
 			EnterpriseServer = new EnterpriseServerSettings()
 		};
 		Assert.AreEqual(0, FinishSummary.BuildRecordValues(settings).Count);
+		Assert.AreEqual(0, FinishSummary.BuildRecordValues(null).Count);
+	}
+
+	[TestMethod]
+	public void RecordValuesRenderTokenOnlyBlockWhenNoPasswordsExist()
+	{
+		var settings = new InstallerSettings
+		{
+			Server = new ServerSettings
+			{
+				Urls = "https://srv01.example.com:9003",
+				CertificateFingerprintDisplay = GoldenFingerprint
+			}
+		};
+		var lines = FinishSummary.BuildRecordValues(settings);
+		Assert.AreEqual(3, lines.Count);
+		Assert.AreEqual("", lines[0]);
+		Assert.AreEqual("Record these values now. They are shown only once:", lines[1]);
+		Assert.AreEqual($"- Server join token: {FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv01.example.com:9003", GoldenFingerprint)}", lines[2]);
+	}
+
+	[TestMethod]
+	public void BuildJoinTokenMatchesPortalGoldenVectorWithFingerprint()
+	{
+		Assert.AreEqual(GoldenTokenWithFingerprint,
+			FinishSummary.BuildServerJoinToken("SRV01", "https://srv01.example.com:9003", GoldenFingerprint));
+	}
+
+	[TestMethod]
+	public void BuildJoinTokenMatchesPortalGoldenVectorWithoutFingerprint()
+	{
+		Assert.AreEqual(GoldenTokenWithoutFingerprint,
+			FinishSummary.BuildServerJoinToken("WEB02", "http://web02.contoso.test:9003", null));
+	}
+
+	[TestMethod]
+	public void BuildJoinTokenOmitsFingerprintForHttpUrls()
+	{
+		Assert.AreEqual(GoldenTokenWithoutFingerprint,
+			FinishSummary.BuildServerJoinToken("WEB02", "http://web02.contoso.test:9003", GoldenFingerprint),
+			"A fingerprint must never be paired with an http URL; the portal would reject such a token.");
+	}
+
+	[TestMethod]
+	public void BuildJoinTokenOmitsMalformedFingerprint()
+	{
+		string withoutFingerprint = FinishSummary.BuildServerJoinToken("SRV01", "https://srv01.example.com:9003", null);
+		Assert.IsNotNull(withoutFingerprint);
+		Assert.AreEqual(withoutFingerprint, FinishSummary.BuildServerJoinToken("SRV01", "https://srv01.example.com:9003", "not-a-hash"));
+		Assert.AreEqual(withoutFingerprint, FinishSummary.BuildServerJoinToken("SRV01", "https://srv01.example.com:9003", new string('A', 63)));
+	}
+
+	[TestMethod]
+	public void BuildJoinTokenReturnsNullForUnusableInputs()
+	{
+		Assert.IsNull(FinishSummary.BuildServerJoinToken((string)null, "https://a.test:9003", null));
+		Assert.IsNull(FinishSummary.BuildServerJoinToken("  ", "https://a.test:9003", null));
+		Assert.IsNull(FinishSummary.BuildServerJoinToken("SRV01", (string)null, null));
+		Assert.IsNull(FinishSummary.BuildServerJoinToken("SRV01", "not a url", null));
+		Assert.IsNull(FinishSummary.BuildServerJoinToken("SRV01", "ftp://a.test:9003", null));
+		Assert.IsNull(FinishSummary.BuildServerJoinToken((InstallerSettings)null));
+		Assert.IsNull(FinishSummary.BuildServerJoinToken(new InstallerSettings()));
+	}
+
+	[TestMethod]
+	public void BuildJoinTokenFromSettingsUsesMachineNameAndConfiguredUrl()
+	{
+		var settings = new InstallerSettings
+		{
+			Server = new ServerSettings
+			{
+				Urls = "https://srv01.example.com:9003",
+				CertificateFingerprintDisplay = GoldenFingerprint
+			}
+		};
+		string expected = FinishSummary.BuildServerJoinToken(Environment.MachineName, "https://srv01.example.com:9003", GoldenFingerprint);
+		Assert.AreEqual(expected, FinishSummary.BuildServerJoinToken(settings));
 	}
 }

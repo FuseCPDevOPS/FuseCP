@@ -144,4 +144,16 @@
   <data name="lblServerUrl.Text" xml:space="preserve">
     <value>Server-URL:</value>
   </data>
+  <data name="lblJoinToken.Text" xml:space="preserve">
+    <value>Server-Pairing-Code:</value>
+  </data>
+  <data name="btnApplyTokenText.Text" xml:space="preserve">
+    <value>Code übernehmen</value>
+  </data>
+  <data name="locJoinTokenHelp.Text" xml:space="preserve">
+    <value>Fügen Sie einen vom Installer generierten Server-Pairing-Code ein, um Servername, URL und Zertifikat-Fingerabdruck automatisch auszfüllen. Der Code enthält niemals das Serverpasswort. Prüfen Sie die vorgefüllten Werte, geben Sie anschließend das Serverpasswort ein und wählen Sie den Systemprovider aus, bevor Sie den Server hinzufügen.</value>
+  </data>
+  <data name="locJoinTokenApplied.Text" xml:space="preserve">
+    <value>Code übernommen. Prüfen Sie die vorgefüllten Werte, geben Sie dann das Serverpasswort ein und wählen Sie den Systemprovider aus.</value>
+  </data>
 </root>

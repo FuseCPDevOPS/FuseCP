@@ -59,6 +59,60 @@ namespace FuseCP.Portal {
         protected global::System.Web.UI.WebControls.Panel ServersAddServerPanel;
         
         /// <summary>
+        /// pnlJoinTokenApplied control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlJoinTokenApplied;
+        
+        /// <summary>
+        /// locJoinTokenApplied control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Localize locJoinTokenApplied;
+        
+        /// <summary>
+        /// lblJoinToken control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblJoinToken;
+        
+        /// <summary>
+        /// txtJoinToken control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.TextBox txtJoinToken;
+        
+        /// <summary>
+        /// btnApplyToken control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.LinkButton btnApplyToken;
+        
+        /// <summary>
+        /// locJoinTokenHelp control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Localize locJoinTokenHelp;
+        
+        /// <summary>
         /// lblServerName control.
         /// </summary>
         /// <remarks>

@@ -14,6 +14,9 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System.Collections.Generic;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace FuseCP.UniversalInstaller;
 
@@ -21,7 +24,10 @@ namespace FuseCP.UniversalInstaller;
 /// Builds the one-time record-values section of the installer finish summary so every UI renders
 /// identical content. Values listed here are not recoverable after the wizard closes; secrets that
 /// are persisted elsewhere (for example the Server certificate fingerprint, which is written to
-/// ProgramData and the setup log) are intentionally not duplicated in this block.
+/// ProgramData and the setup log) are otherwise not duplicated in this block. The server join token
+/// is the exception: it deliberately carries the public SHA-256 certificate fingerprint because its
+/// purpose is to move the full trusted-connection pin into the portal in one paste. The token never
+/// carries secrets such as the Server connection password.
 /// </summary>
 public static class FinishSummary
 {
@@ -32,7 +38,8 @@ public static class FinishSummary
 			return lines;
 		var serverPassword = settings.Server?.ServerPasswordDisplay;
 		var adminPassword = settings.EnterpriseServer?.ServerAdminPasswordDisplay;
-		if (string.IsNullOrEmpty(serverPassword) && string.IsNullOrEmpty(adminPassword))
+		var joinToken = BuildServerJoinToken(settings);
+		if (string.IsNullOrEmpty(serverPassword) && string.IsNullOrEmpty(adminPassword) && joinToken == null)
 			return lines;
 		lines.Add("");
 		lines.Add("Record these values now. They are shown only once:");
@@ -40,6 +47,63 @@ public static class FinishSummary
 			lines.Add($"- Server password: {serverPassword}");
 		if (!string.IsNullOrEmpty(adminPassword))
 			lines.Add($"- Core administrator (serveradmin) password: {adminPassword}");
+		if (joinToken != null)
+			lines.Add($"- Server join token: {joinToken}");
 		return lines;
+	}
+
+	/// <summary>
+	/// Builds the join token for a completed Server installation from the installer settings, or
+	/// returns null when no token can be built (no Server component or no usable URL). The machine
+	/// name seeds the display name; administrators can correct every value in the portal form.
+	/// </summary>
+	public static string BuildServerJoinToken(InstallerSettings settings)
+	{
+		var server = settings?.Server;
+		if (server == null || string.IsNullOrWhiteSpace(server.Urls))
+			return null;
+		return BuildServerJoinToken(System.Environment.MachineName, server.Urls, server.CertificateFingerprintDisplay);
+	}
+
+	/// <summary>
+	/// Builds a server join token: fcp-join:v1:&lt;base64url(UTF-8 JSON {"name","url","thumbprint"})&gt;.
+	/// Returns null when the name or URL is unusable. The fingerprint is included only for https URLs
+	/// and only when it is a well-formed SHA-256 hash, mirroring the portal's join-token validation
+	/// rules (FuseCP.Web.Clients.ServerJoinToken); both implementations are pinned by shared golden
+	/// test vectors.
+	/// </summary>
+	public static string BuildServerJoinToken(string name, string url, string certificateFingerprint)
+	{
+		if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
+			return null;
+		name = name.Trim();
+		url = url.Trim();
+		if (!System.Uri.TryCreate(url, System.UriKind.Absolute, out var uri))
+			return null;
+		if (!string.Equals(uri.Scheme, System.Uri.UriSchemeHttp, System.StringComparison.OrdinalIgnoreCase) &&
+			!string.Equals(uri.Scheme, System.Uri.UriSchemeHttps, System.StringComparison.OrdinalIgnoreCase))
+			return null;
+
+		string thumbprint = null;
+		if (string.Equals(uri.Scheme, System.Uri.UriSchemeHttps, System.StringComparison.OrdinalIgnoreCase) &&
+			!string.IsNullOrWhiteSpace(certificateFingerprint))
+		{
+			string candidate = certificateFingerprint.Trim();
+			if (Regex.IsMatch(candidate, "^[0-9A-Fa-f]{64}$"))
+				thumbprint = candidate.ToUpperInvariant();
+		}
+
+		var payload = new JoinTokenPayload { name = name, url = url, thumbprint = thumbprint };
+		byte[] bytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(payload));
+		return ServerJoinTokenPrefix + System.Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+	}
+
+	private const string ServerJoinTokenPrefix = "fcp-join:v1:";
+
+	private sealed class JoinTokenPayload
+	{
+		public string name { get; set; }
+		public string url { get; set; }
+		public string thumbprint { get; set; }
 	}
 }
