@@ -91,20 +91,44 @@ if ($UpdateExisting)
 	{
 		throw "The existing '$ServiceName' must run as LocalSystem."
 	}
-	& (Join-Path $env:SystemRoot 'System32\sc.exe') config $ServiceName binPath= $binaryPath start= auto | Out-Null
+	if ($existingService.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Stopped)
+	{
+		Stop-Service -Name $ServiceName
+		$stopDeadline = [DateTime]::UtcNow.AddSeconds(30)
+		do
+		{
+			$existingService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+			if (-not $existingService -or $existingService.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Stopped) { break }
+			Start-Sleep -Milliseconds 500
+		}
+		while ([DateTime]::UtcNow -lt $stopDeadline)
+	}
+	# Recreate rather than reconfigure via 'sc.exe config': the registration holds no persistent
+	# state, and sc.exe's option parsing rejects updated binPath values intermittently (exit 1639).
+	& (Join-Path $env:SystemRoot 'System32\sc.exe') delete $ServiceName | Out-Null
 	if ($LASTEXITCODE -ne 0)
 	{
-		throw "Could not update the '$ServiceName' service configuration (sc.exe exit $LASTEXITCODE)."
+		throw "Could not remove the '$ServiceName' service for recreation (sc.exe exit $LASTEXITCODE). Remove it manually and re-run."
+	}
+	$removeDeadline = [DateTime]::UtcNow.AddSeconds(30)
+	do
+	{
+		$existingService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+		if (-not $existingService) { break }
+		Start-Sleep -Milliseconds 500
+	}
+	while ([DateTime]::UtcNow -lt $removeDeadline)
+	if ($existingService)
+	{
+		throw "The '$ServiceName' service could not be removed for recreation; it is still registered."
 	}
 }
-else
-{
-	New-Service -Name $ServiceName `
-		-DisplayName "FuseCP Agent Certificate Activator" `
-		-Description "Restricted IIS certificate binding helper for the FuseCP Agent." `
-		-BinaryPathName $binaryPath `
-		-StartupType Automatic | Out-Null
-}
+
+New-Service -Name $ServiceName `
+	-DisplayName "FuseCP Agent Certificate Activator" `
+	-Description "Restricted IIS certificate binding helper for the FuseCP Agent." `
+	-BinaryPathName $binaryPath `
+	-StartupType Automatic | Out-Null
 
 if ((Get-Service -Name $ServiceName).Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running)
 {
