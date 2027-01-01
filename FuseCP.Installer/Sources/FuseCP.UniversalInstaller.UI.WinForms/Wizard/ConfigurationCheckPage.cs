@@ -715,7 +715,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 		private CheckStatuses CheckFCPEnterpriseServer(out string details)
 		{
-			var settings = Installer.Current.Settings.EnterpriseServer;
+			var settings = Installer.Current.Settings.Core;
 
 			string ip, port, domain, username;
 			details = "";

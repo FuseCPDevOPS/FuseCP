@@ -45,12 +45,12 @@ public class EnterpriseDatabaseRollbackTests
 	private static TestInstaller NewInstaller(Action<Action, Action> create)
 	{
 		var installer = new TestInstaller { Create = create };
-		installer.Settings.EnterpriseServer.DbInstallConnectionString = "DbType=SqlServer;Password=test-connection-secret";
-		installer.Settings.EnterpriseServer.DatabaseName = "disposable";
-		installer.Settings.EnterpriseServer.DatabaseUser = "disposable_user";
-		installer.Settings.EnterpriseServer.DatabasePassword = "test-login-secret";
-		installer.Settings.EnterpriseServer.ServerAdminPassword = "test-admin-secret";
-		installer.Settings.EnterpriseServer.CryptoKey = "test-cryptographic-key";
+		installer.Settings.Core.DbInstallConnectionString = "DbType=SqlServer;Password=test-connection-secret";
+		installer.Settings.Core.DatabaseName = "disposable";
+		installer.Settings.Core.DatabaseUser = "disposable_user";
+		installer.Settings.Core.DatabasePassword = "test-login-secret";
+		installer.Settings.Core.ServerAdminPassword = "test-admin-secret";
+		installer.Settings.Core.CryptoKey = "test-cryptographic-key";
 		return installer;
 	}
 

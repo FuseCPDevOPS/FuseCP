@@ -30,9 +30,9 @@ namespace FuseCP.Setup
 {
 	public class Core : BaseSetup
 	{
-		public override CommonSettings CommonSettings => Settings.EnterpriseServer;
+		public override CommonSettings CommonSettings => Settings.Core;
 		public override ComponentInfo Component => Settings.Installer.InstalledComponents
-			.FirstOrDefault(component => component.ComponentCode == Global.EntServer.ComponentCode ||
-				component.ComponentCode == Global.EntServer.LegacyComponentCode);
+			.FirstOrDefault(component => component.ComponentCode == Global.Core.ComponentCode ||
+				component.ComponentCode == Global.Core.LegacyComponentCode);
 	}
 }

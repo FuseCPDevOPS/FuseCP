@@ -59,16 +59,16 @@ public class InstallerSettingsStartupTests
 		{
 			UI.Current = new TestUI();
 			var installer = new TestInstaller(root);
-			installer.Settings.EnterpriseServer.ServerAdminPassword = serverAdminPassword;
-			installer.Settings.EnterpriseServer.UpdateServerAdminPassword = true;
+			installer.Settings.Core.ServerAdminPassword = serverAdminPassword;
+			installer.Settings.Core.UpdateServerAdminPassword = true;
 
 			installer.SaveSettings();
 
 			var persisted = JsonConvert.DeserializeObject<InstallerSettings>(File.ReadAllText(settingsFile));
-			Assert.IsNull(persisted.EnterpriseServer.ServerAdminPassword);
-			Assert.IsFalse(persisted.EnterpriseServer.UpdateServerAdminPassword);
-			Assert.AreEqual(serverAdminPassword, installer.Settings.EnterpriseServer.ServerAdminPassword);
-			Assert.IsTrue(installer.Settings.EnterpriseServer.UpdateServerAdminPassword);
+			Assert.IsNull(persisted.Core.ServerAdminPassword);
+			Assert.IsFalse(persisted.Core.UpdateServerAdminPassword);
+			Assert.AreEqual(serverAdminPassword, installer.Settings.Core.ServerAdminPassword);
+			Assert.IsTrue(installer.Settings.Core.UpdateServerAdminPassword);
 		}
 		finally
 		{

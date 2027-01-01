@@ -30,9 +30,9 @@ using FuseCP.Providers.OS;
 
 namespace FuseCP.UniversalInstaller.WinForms
 {
-	public partial class EnterpriseServerUrlPage : BannerWizardPage
+	public partial class CoreServerUrlPage : BannerWizardPage
 	{
-		public EnterpriseServerUrlPage()
+		public CoreServerUrlPage()
 		{
 			InitializeComponent();
 		}
@@ -44,7 +44,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 				var installerPath = Settings.InstallPath;
 				// Probe the renamed Core folder plus legacy pre-rename folders so
 				// embedded mode is offered for upgrades from beta installations.
-				var webClientsPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.EnterpriseServerFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
+				var webClientsPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.CoreFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
 				var webClientsLegacyPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.LegacyEnterpriseServerFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
 				var webClientsAltPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.LegacyEnterpriseServerAltFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
 				return File.Exists(webClientsPath) || File.Exists(webClientsLegacyPath) || File.Exists(webClientsAltPath);
@@ -60,10 +60,10 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				LoadUrl();
 			}
-			txtURL.Text = Settings.EnterpriseServerUrl;
-			txtPath.Text = Settings.EnterpriseServerPath;
-			chkBoxEmbed.Checked = Settings.EmbedEnterpriseServer;
-			chkExpose.Checked = Settings.ExposeEnterpriseServerWebServices;
+			txtURL.Text = Settings.CoreUrl;
+			txtPath.Text = Settings.CorePath;
+			chkBoxEmbed.Checked = Settings.EmbedCore;
+			chkExpose.Checked = Settings.ExposeCoreWebServices;
 
 			chkBoxEmbed_CheckedChanged(this, EventArgs.Empty);
 
@@ -84,7 +84,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		{
 			/*try
 			{
-				Settings.EnterpriseServerUrl = string.Empty;
+				Settings.CoreUrl = string.Empty;
 
 				string installFolder = Settings.InstallFolder;
 				string path = Path.Combine(installFolder, @"App_Data\SiteSettings.config");
@@ -105,11 +105,11 @@ namespace FuseCP.UniversalInstaller.WinForms
 					return;
 				}
 
-				Settings.EnterpriseServerUrl = urlNode.InnerText;
-				Settings.EmbedEnterpriseServer = urlNode.InnerText.StartsWith("assembly://");
-				if (Settings.EmbedEnterpriseServer && string.IsNullOrEmpty(Settings.EnterpriseServerPath))
+				Settings.CoreUrl = urlNode.InnerText;
+				Settings.EmbedCore = urlNode.InnerText.StartsWith("assembly://");
+				if (Settings.EmbedCore && string.IsNullOrEmpty(Settings.CorePath))
 				{
-					Settings.EnterpriseServerPath = $"..\\{Global.EntServer.ComponentName}";
+					Settings.CorePath = $"..\\{Global.Core.ComponentName}";
 				}
 			}
 			catch(Exception ex)
@@ -117,19 +117,19 @@ namespace FuseCP.UniversalInstaller.WinForms
 				Log.WriteError("Site settings error", ex);
 			}*/
 			
-			var path = DefaultEntServerPath;
-			Settings.EmbedEnterpriseServer = path != null;
-			Settings.EnterpriseServerPath = path;
-			if (Settings.EmbedEnterpriseServer)
+			var path = DefaultCorePath;
+			Settings.EmbedCore = path != null;
+			Settings.CorePath = path;
+			if (Settings.EmbedCore)
 			{
-				Settings.EnterpriseServerUrl = "assembly://FuseCP.Core";
+				Settings.CoreUrl = "assembly://FuseCP.Core";
 			}
 			else
 			{
-				if (string.IsNullOrEmpty(Settings.EnterpriseServerUrl))
+				if (string.IsNullOrEmpty(Settings.CoreUrl))
 				{
 
-					Settings.EnterpriseServerUrl = "http://localhost:9002";
+					Settings.CoreUrl = "http://localhost:9002";
 				}
 			}
 		}
@@ -143,10 +143,10 @@ namespace FuseCP.UniversalInstaller.WinForms
 					e.Cancel = true;
 					return;
 				}
-				Settings.EnterpriseServerUrl = txtURL.Text;
-				Settings.EnterpriseServerPath = txtPath.Text;
-				Settings.EmbedEnterpriseServer = chkBoxEmbed.Checked;
-				Settings.ExposeEnterpriseServerWebServices = chkExpose.Checked;
+				Settings.CoreUrl = txtURL.Text;
+				Settings.CorePath = txtPath.Text;
+				Settings.EmbedCore = chkBoxEmbed.Checked;
+				Settings.ExposeCoreWebServices = chkExpose.Checked;
 			}
 			catch
 			{
@@ -202,12 +202,12 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 			return true;
 		}
-		private string DefaultEntServerPath
+		private string DefaultCorePath
 		{
 			get
 			{
-				var folder1 = Path.Combine("..", Installer.Current.EnterpriseServerFolder);
-				var folder2 = Path.Combine("..", Installer.Current.PathWithSpaces(Installer.Current.EnterpriseServerFolder));
+				var folder1 = Path.Combine("..", Installer.Current.CoreFolder);
+				var folder2 = Path.Combine("..", Installer.Current.PathWithSpaces(Installer.Current.CoreFolder));
 				if (Directory.Exists(folder1))
 				{
 					return folder1;
@@ -280,16 +280,16 @@ namespace FuseCP.UniversalInstaller.WinForms
 		string oldUrl = null;
 		private void chkBoxEmbed_CheckedChanged(object sender, EventArgs e)
 		{
-			lblEnterpriseServerPath.Enabled = chkExpose.Enabled = txtPath.Enabled = chkBoxEmbed.Checked;
+			lblCorePath.Enabled = chkExpose.Enabled = txtPath.Enabled = chkBoxEmbed.Checked;
 			lblURL.Enabled = txtURL.Enabled = !chkBoxEmbed.Checked;
 			
 			if (chkBoxEmbed.Checked) {
 				oldUrl = txtURL.Text;
 				if (oldUrl.StartsWith("assembly://")) oldUrl = null;
 				txtURL.Text = "assembly://FuseCP.Core";
-				if (string.IsNullOrEmpty(txtPath.Text) && DefaultEntServerPath != null)
+				if (string.IsNullOrEmpty(txtPath.Text) && DefaultCorePath != null)
 				{
-					txtPath.Text = DefaultEntServerPath;
+					txtPath.Text = DefaultCorePath;
 				}
 			}
 			else
@@ -301,7 +301,7 @@ namespace FuseCP.UniversalInstaller.WinForms
         private void chooseFolderButton_Click(object sender, EventArgs e)
         {
 			folderBrowserDialog.RootFolder = Environment.SpecialFolder.MyComputer;
-			folderBrowserDialog.SelectedPath = AbsolutePath(string.IsNullOrEmpty(txtPath.Text) ? DefaultEntServerPath : txtPath.Text);
+			folderBrowserDialog.SelectedPath = AbsolutePath(string.IsNullOrEmpty(txtPath.Text) ? DefaultCorePath : txtPath.Text);
 			folderBrowserDialog.ShowDialog();
 
 			txtPath.Text = RelativePath(folderBrowserDialog.SelectedPath);

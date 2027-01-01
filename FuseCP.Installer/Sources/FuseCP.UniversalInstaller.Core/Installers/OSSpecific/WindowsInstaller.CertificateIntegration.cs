@@ -283,17 +283,17 @@ public partial class WindowsInstaller
 		if (!OperatingSystem.IsWindows()) return;
 
 		string enterprisePath = embeddedEnterprise
-			? Path.GetFullPath(Path.Combine(Settings.WebPortal.InstallPath, Settings.WebPortal.EnterpriseServerPath))
-			: Settings.EnterpriseServer.InstallPath;
+			? Path.GetFullPath(Path.Combine(Settings.WebPortal.InstallPath, Settings.WebPortal.CorePath))
+			: Settings.Core.InstallPath;
 		IisApplicationLayout layout = IisApplicationLayout.FindNet10(
-			enterprisePath, Settings.EnterpriseServer);
+			enterprisePath, Settings.Core);
 		if (layout == null)
 		{
 			InstallLog("Skipped the Windows certificate signer because this Core installation does not use .NET 10.");
 			return;
 		}
 
-		CommonSettings enterpriseRuntime = embeddedEnterprise ? Settings.WebPortal : Settings.EnterpriseServer;
+		CommonSettings enterpriseRuntime = embeddedEnterprise ? Settings.WebPortal : Settings.Core;
 		string enterpriseIdentity = GetIisWorkerIdentity(enterpriseRuntime);
 		bool updateExisting = ServiceController.Info(CertificateSignerServiceName) != null;
 		var signerArguments = new List<string>
@@ -480,10 +480,13 @@ public partial class WindowsInstaller
 		base.RemoveServer();
 	}
 
-	public override void RemoveEnterpriseServer()
+	public override void RemoveCore()
 	{
 		RemoveCertificateService(CertificateSignerServiceName);
-		base.RemoveEnterpriseServer();
+		// Parity with the standalone flow: clear a legacy scheduler service left by pre-in-process
+		// installations (no-op, logged, when absent).
+		RemoveSchedulerService();
+		base.RemoveCore();
 	}
 
 	public override void RemoveStandaloneServer()
@@ -496,7 +499,7 @@ public partial class WindowsInstaller
 
 	private void StopCertificateServicesForUpdate(params CommonSettings[] components)
 	{
-		if (components.Any(component => component is EnterpriseServerSettings &&
+		if (components.Any(component => component is CoreSettings &&
 			IisApplicationLayout.FindNet10(ComponentTempPath, component) != null))
 			StopCertificateServiceForUpdate(CertificateSignerServiceName);
 		if (components.Any(component => component is ServerSettings &&
@@ -504,10 +507,10 @@ public partial class WindowsInstaller
 			StopCertificateServiceForUpdate(CertificateActivatorServiceName);
 	}
 
-	public override void UpdateEnterpriseServer()
+	public override void UpdateCore()
 	{
-		StopCertificateServicesForUpdate(Settings.EnterpriseServer);
-		base.UpdateEnterpriseServer();
+		StopCertificateServicesForUpdate(Settings.Core);
+		base.UpdateCore();
 	}
 
 	public override void UpdateServer()
@@ -519,23 +522,23 @@ public partial class WindowsInstaller
 	public override void UpdateStandaloneServer()
 	{
 		PrepareStandaloneWebDavUpdate();
-		StopCertificateServicesForUpdate(Settings.EnterpriseServer, Settings.Server);
+		StopCertificateServicesForUpdate(Settings.Core, Settings.Server);
 		base.UpdateStandaloneServer();
 	}
 
-	public override void InstallEnterpriseServerWebsite()
+	public override void InstallCoreWebsite()
 	{
 		StopCertificateServiceForUpdate(CertificateSignerServiceName);
-		base.InstallEnterpriseServerWebsite();
+		base.InstallCoreWebsite();
 		EnsureCertificateSigner(embeddedEnterprise: false);
 	}
 
 	public override void InstallWebPortalWebsite()
 	{
-		if (Settings.WebPortal.EmbedEnterpriseServer)
+		if (Settings.WebPortal.EmbedCore)
 			StopCertificateServiceForUpdate(CertificateSignerServiceName);
 		base.InstallWebPortalWebsite();
-		if (Settings.WebPortal.EmbedEnterpriseServer)
+		if (Settings.WebPortal.EmbedCore)
 			EnsureCertificateSigner(embeddedEnterprise: true);
 	}
 

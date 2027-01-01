@@ -34,7 +34,7 @@ namespace FuseCP.UniversalInstaller
 		public abstract class Parameters
 		{
 			public const string ComponentId = "ComponentId";
-			public const string EnterpriseServerUrl = "EnterpriseServerUrl";
+			public const string CoreUrl = "CoreUrl";
 			public const string ShellMode = "ShellMode";
 			public const string ShellVersion = "ShellVersion";
 			public const string IISVersion = "IISVersion";
@@ -195,7 +195,7 @@ namespace FuseCP.UniversalInstaller
 
 			public abstract class CLI
 			{
-				public const string EnterpriseServerUrl = "esurl";
+				public const string CoreUrl = "esurl";
 			}
 		}
 
@@ -205,7 +205,7 @@ namespace FuseCP.UniversalInstaller
 			public const string ComponentCode = "portal-embedded";
 		}
 
-		public abstract class EntServer
+		public abstract class Core
 		{
 			public const string ComponentName = "Core";
 			public const string ComponentDescription = "Core is the heart of FuseCP system. It includes all business logic of the application. Core should have access to Agent and be accessible from Portal applications.";

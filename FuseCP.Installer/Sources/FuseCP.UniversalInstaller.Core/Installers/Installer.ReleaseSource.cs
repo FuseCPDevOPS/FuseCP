@@ -55,7 +55,7 @@ namespace FuseCP.UniversalInstaller
 					installedComponents.Contains("enterprise server") &&
 					installedComponents.Contains("portal")) ||
 					(installedComponents.Contains(Global.Server.ComponentCode) &&
-						installedComponents.Contains(Global.EntServer.ComponentCode) &&
+						installedComponents.Contains(Global.Core.ComponentCode) &&
 						installedComponents.Contains("portal")))
 					ret = true;
 			}
@@ -68,8 +68,8 @@ namespace FuseCP.UniversalInstaller
 		static bool AreEquivalentComponentCodes(string a, string b)
 		{
 			if (a == null || b == null || a == b) return false;
-			return (a == Global.EntServer.LegacyComponentCode && b == Global.EntServer.ComponentCode) ||
-				   (a == Global.EntServer.ComponentCode && b == Global.EntServer.LegacyComponentCode) ||
+			return (a == Global.Core.LegacyComponentCode && b == Global.Core.ComponentCode) ||
+				   (a == Global.Core.ComponentCode && b == Global.Core.LegacyComponentCode) ||
 				   (a == Global.Server.LegacyComponentCode && b == Global.Server.ComponentCode) ||
 				   (a == Global.Server.ComponentCode && b == Global.Server.LegacyComponentCode);
 		}

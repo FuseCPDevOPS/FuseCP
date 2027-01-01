@@ -87,7 +87,7 @@ public abstract partial class Installer
 		if ((!IsWindows && !linuxSystemd) || !IsInstallAction)
 			throw new NotSupportedException("Fresh embedded Portal installation requires Windows or systemd Linux.");
 		var portal = Settings.WebPortal;
-		var enterprise = Settings.EnterpriseServer;
+		var enterprise = Settings.Core;
 		if (IsWindows && enterprise.DatabaseType != global::FuseCP.Core.Data.DbType.SqlServer)
 			throw new NotSupportedException("The fresh embedded Portal test supports SQL Server only.");
 		if (linuxSystemd && (!Enum.IsDefined(enterprise.DatabaseType) ||
@@ -115,9 +115,9 @@ public abstract partial class Installer
 		if (IsWindows) CheckFreshSchedulerService();
 		CheckFreshEmbeddedPortalIisResources();
 		portal.RunOnNetCore = true;
-		portal.EmbedEnterpriseServer = true;
-		portal.ExposeEnterpriseServerWebServices = false;
-		portal.EnterpriseServerPath = Path.GetRelativePath(portalPath, enterprisePath);
+		portal.EmbedCore = true;
+		portal.ExposeCoreWebServices = false;
+		portal.CorePath = Path.GetRelativePath(portalPath, enterprisePath);
 		enterprise.InstallPath = enterprisePath;
 		enterprise.RunOnNetCore = true;
 		if (linuxSystemd)
@@ -216,7 +216,7 @@ public abstract partial class Installer
 	}
 	public virtual void UpdateWebPortalConfig()
 	{
-		var configFile = Path.Combine(Settings.EnterpriseServer.InstallPath, "Web.config");
+		var configFile = Path.Combine(Settings.Core.InstallPath, "Web.config");
 		var config = XElement.Load(configFile);
 		var sections = config.Element("configSections");
 
@@ -449,7 +449,7 @@ public abstract partial class Installer
 		{
 			var conf = XElement.Load(confFile);
 			var enterpriseServer = conf.Element("EnterpriseServer");
-			Settings.WebPortal.EnterpriseServerUrl = enterpriseServer?.Value ?? "http://localhost:9002";
+			Settings.WebPortal.CoreUrl = enterpriseServer?.Value ?? "http://localhost:9002";
 		}
 	}
 	public virtual void ConfigureWebPortal()
@@ -458,7 +458,7 @@ public abstract partial class Installer
 		var confFile = GetWebPortalSiteSettingsPath(settings);
 		var conf = XElement.Load(confFile);
 		var enterpriseServer = conf.Element("EnterpriseServer");
-		enterpriseServer.Value = settings.EmbedEnterpriseServer ? "assembly://FuseCP.Core" : settings.EnterpriseServerUrl;
+		enterpriseServer.Value = settings.EmbedCore ? "assembly://FuseCP.Core" : settings.CoreUrl;
 		conf.Save(confFile);
 
 		if (IsLinux && IsSystemd)
@@ -479,12 +479,12 @@ public abstract partial class Installer
 
 		ConfigureAppsettings(Settings.WebPortal);
 
-		if (settings.EmbedEnterpriseServer && !net10WindowsHost)
+		if (settings.EmbedCore && !net10WindowsHost)
 		{
-			if (settings.EnterpriseServerPath.EndsWith("\\") ||
-				settings.EnterpriseServerPath.EndsWith("/"))
+			if (settings.CorePath.EndsWith("\\") ||
+				settings.CorePath.EndsWith("/"))
 			{
-				settings.EnterpriseServerPath = settings.EnterpriseServerPath.Substring(0, settings.EnterpriseServerPath.Length - 1);
+				settings.CorePath = settings.CorePath.Substring(0, settings.CorePath.Length - 1);
 			}
 
 			ConfigureEnterpriseServerNetFX(true);
@@ -500,7 +500,7 @@ public abstract partial class Installer
 				appSettings.Add(paths);
 			}
 
-			paths.Attribute("value").SetValue($@"{settings.EnterpriseServerPath}\bin;{settings.EnterpriseServerPath}\bin\Code;{settings.EnterpriseServerPath}\bin\netstandard");
+			paths.Attribute("value").SetValue($@"{settings.CorePath}\bin;{settings.CorePath}\bin\Code;{settings.CorePath}\bin\netstandard");
 
 			var exposews = appSettings.Elements("add").FirstOrDefault(e => e.Attribute("key")?.Value == "ExposeWebServices");
 			if (exposews == null)
@@ -508,7 +508,7 @@ public abstract partial class Installer
 				exposews = new XElement("add", new XAttribute("key", "ExposeWebServices"));
 				appSettings.Add(exposews);
 			}
-			exposews.Attribute("value").SetValue(settings.ExposeEnterpriseServerWebServices ? "EnterpriseServer" : "false");
+			exposews.Attribute("value").SetValue(settings.ExposeCoreWebServices ? "EnterpriseServer" : "false");
 		}
 
 		conf.Save(confFile);

@@ -201,7 +201,7 @@ Install Component to:
 						if (offerWebDav) ((StandaloneSettings)settings).IncludeWebDavPortal = form["IncludeWebDavPortal"].Checked;
 						settings.InstallPath = form["InstallPath"].Text;
 						Installer.Current.Settings.Server.InstallPath = Path.Combine(settings.InstallPath, Installer.Current.Settings.Server.InstallFolder);
-						Installer.Current.Settings.EnterpriseServer.InstallPath = Path.Combine(settings.InstallPath, Installer.Current.Settings.EnterpriseServer.InstallFolder);
+						Installer.Current.Settings.Core.InstallPath = Path.Combine(settings.InstallPath, Installer.Current.Settings.Core.InstallFolder);
 						Installer.Current.Settings.WebDavPortal.InstallPath = Path.Combine(settings.InstallPath, Installer.Current.Settings.WebDavPortal.InstallFolder);
 						Installer.Current.Settings.WebPortal.InstallPath = Path.Combine(settings.InstallPath, Installer.Current.Settings.WebPortal.InstallFolder);
 					}
@@ -483,10 +483,10 @@ Urls: [?Urls                                                                    
 			});
 			return this;
 		}
-		public override UI.SetupWizard EnterpriseServerUrl()
+		public override UI.SetupWizard CoreServerUrl()
 		{
 			var settings = Settings.WebPortal;
-			settings.EnterpriseServerPath = settings.EnterpriseServerPath.Replace('\\', Path.DirectorySeparatorChar)
+			settings.CorePath = settings.CorePath.Replace('\\', Path.DirectorySeparatorChar)
 				.Replace('/', Path.DirectorySeparatorChar);
 			AddInteractivePage(() =>
 			{
@@ -501,11 +501,11 @@ Core Settings:
 
 [x] Embed Core into WebPortal
 
-Core URL: [?EnterpriseServerUrl                                          ]
+Core URL: [?CoreUrl                                          ]
 
 [x] Expose Core Webservices
 
-Path to Core: [?EnterpriseServerPath                                      ]
+Path to Core: [?CorePath                                      ]
 
 " + message + @"
 
@@ -514,8 +514,8 @@ Path to Core: [?EnterpriseServerPath                                      ]
 						.Load(settings)
 						.Apply(f =>
 						{
-							f[0].Checked = settings.EmbedEnterpriseServer;
-							f[2].Checked = settings.ExposeEnterpriseServerWebServices;
+							f[0].Checked = settings.EmbedCore;
+							f[2].Checked = settings.ExposeCoreWebServices;
 						})
 						.ShowDialog();
 					if (form["Back"].Clicked)
@@ -526,9 +526,9 @@ Path to Core: [?EnterpriseServerPath                                      ]
 					else
 					{
 						form.Save(settings);
-						settings.EmbedEnterpriseServer = form[0].Checked;
-						settings.ExposeEnterpriseServerWebServices = form[0].Checked;
-						if (Directory.Exists(Path.GetFullPath(Path.Combine(settings.InstallPath, settings.EnterpriseServerPath))))
+						settings.EmbedCore = form[0].Checked;
+						settings.ExposeCoreWebServices = form[0].Checked;
+						if (Directory.Exists(Path.GetFullPath(Path.Combine(settings.InstallPath, settings.CorePath))))
 						{
 							exit = true;
 							Next();
@@ -543,7 +543,7 @@ Path to Core: [?EnterpriseServerPath                                      ]
 			});
 			return this;
 		}
-		public override UI.SetupWizard EmbedEnterpriseServer()
+		public override UI.SetupWizard EmbedCore()
 		{
 			var settings = Settings.WebPortal;
 
@@ -561,8 +561,8 @@ Core Settings:
 ")
 					.Apply(f =>
 					{
-						f[0].Checked = settings.EmbedEnterpriseServer;
-						f[2].Checked = settings.ExposeEnterpriseServerWebServices;
+						f[0].Checked = settings.EmbedCore;
+						f[2].Checked = settings.ExposeCoreWebServices;
 					})
 					.ShowDialog();
 				if (form["Back"].Clicked)
@@ -571,8 +571,8 @@ Core Settings:
 				}
 				else
 				{
-					settings.EmbedEnterpriseServer = form[0].Checked;
-					settings.ExposeEnterpriseServerWebServices = form[0].Checked;
+					settings.EmbedCore = form[0].Checked;
+					settings.ExposeCoreWebServices = form[0].Checked;
 					Next();
 				}
 			});
@@ -609,13 +609,13 @@ when adding the server in FuseCP Portal.
 		}
 
         public const bool SqlServerOnly = !DbContext.SupportsEF;
-        public bool MariaDbSupport => DbContext.UsePomelo && Installer.Current.Settings.EnterpriseServer.RunOnNetCore;
+        public bool MariaDbSupport => DbContext.UsePomelo && Installer.Current.Settings.Core.RunOnNetCore;
         public bool MySqlSupport => (DbContext.UsePomelo || DbContext.UseMySql) &&
 			OSInfo.IsCore; // NetFX does not support MySQL Connector in different AppDomain
 
 		public override UI.SetupWizard Database()
 		{
-			var settings = Settings.EnterpriseServer;
+			var settings = Settings.Core;
 			AddInteractivePage(() =>
 			{
 				var dbType = settings.DatabaseType;
@@ -763,7 +763,7 @@ Database: [?DatabaseName                               ]
 			return this;
 		}
 
-		public bool CheckDbConnection(EnterpriseServerSettings settings, ref string warning)
+		public bool CheckDbConnection(CoreSettings settings, ref string warning)
 		{
 			int port = 0;
 			if (string.IsNullOrWhiteSpace(settings.DatabaseName) || !DatabaseUtils.IsValidDatabaseName(settings.DatabaseName))
@@ -925,12 +925,12 @@ Repeat Password: [!RepeatPassword                             ]
 Passwords must match!
 ")}
 [  Next  ]  [  Back  ]")
-					.Load(Settings.EnterpriseServer)
+					.Load(Settings.Core)
 					.ShowDialog();
 					passwordMatch = form["ServerAdminPassword"].Text == form["RepeatPassword"].Text;
 					if (form["Next"].Clicked && passwordMatch)
 					{
-						form.Save(Settings.EnterpriseServer);
+						form.Save(Settings.Core);
 						Next();
 					}
 					else if (form["Back"].Clicked)
@@ -1724,7 +1724,7 @@ Do you want to proceed?
 
 		return Settings.Server;
 	}
-	public EnterpriseServerSettings GetEnterpriseServerSettings()
+	public CoreSettings GetEnterpriseServerSettings()
 	{
 		var form = new ConsoleForm(@"
 Enterprise Server Settings
@@ -1737,12 +1737,12 @@ Database Password: [!DatabasePassword                                           
 
 [    Ok    ]
 ")
-			.Load(Settings.EnterpriseServer)
+			.Load(Settings.Core)
 			.ShowDialog()
-			.Save(Settings.EnterpriseServer);
+			.Save(Settings.Core);
 
-		GetCommonSettings(Settings.EnterpriseServer);
-		return Settings.EnterpriseServer;
+		GetCommonSettings(Settings.Core);
+		return Settings.Core;
 	}
 	bool IsLocalHttp(string url)
 	{
@@ -1760,7 +1760,7 @@ Database Password: [!DatabasePassword                                           
 	}
 	public WebPortalSettings GetWebPortalSettings()
 	{
-		var esurls = Settings.EnterpriseServer.Urls;
+		var esurls = Settings.Core.Urls;
 		if (!string.IsNullOrEmpty(esurls))
 		{
 			var urls = esurls!.Split(';', ',').Select(url => url.Trim());
@@ -1768,7 +1768,7 @@ Database Password: [!DatabasePassword                                           
 			if (esurl == null) esurl = urls.FirstOrDefault(url => IsLocalHttps(url));
 			if (esurl != null)
 			{
-				Settings.WebPortal.EnterpriseServerUrl = esurl;
+				Settings.WebPortal.CoreUrl = esurl;
 			}
 		}
 
@@ -1776,7 +1776,7 @@ Database Password: [!DatabasePassword                                           
 Web Portal Settings
 ===================
 
-Enterprise Server Url: [?EnterpriseServerUrl http://localhost:9002                                        ]
+Enterprise Server Url: [?CoreUrl http://localhost:9002                                        ]
 
 [    Ok    ]
 ")

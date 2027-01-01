@@ -41,7 +41,7 @@ namespace FuseCP.Setup
 				Settings.WebPortal.RunOnNetCore = true;
 				Settings.WebPortal.Username = LinuxPortalSystemdService.NormalizePortalUser(Settings.WebPortal.Username);
 			}
-			Settings.EnterpriseServer.RunOnNetCore = true;
+			Settings.Core.RunOnNetCore = true;
 			var wizard = UI.Current.Wizard
 				.Introduction(ComponentSettings)
 				.CheckPrerequisites()

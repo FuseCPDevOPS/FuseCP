@@ -32,7 +32,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			InitializeComponent();
 		}
 
-		public EnterpriseServerSettings Settings => Installer.Current.Settings.EnterpriseServer;
+		public CoreSettings Settings => Installer.Current.Settings.Core;
 
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public string NoteText

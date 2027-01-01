@@ -27,7 +27,7 @@ public class EnterpriseAdminPasswordTests
 	[TestMethod]
 	public void PrepareGeneratesPasswordAndCapturesDisplayWhenEmpty()
 	{
-		var settings = new EnterpriseServerSettings();
+		var settings = new CoreSettings();
 		Assert.IsNull(settings.ServerAdminPassword);
 
 		Installer.PrepareGeneratedServerAdminPassword(settings);
@@ -44,7 +44,7 @@ public class EnterpriseAdminPasswordTests
 	[TestMethod]
 	public void PreparePreservesExistingPasswordAndRefreshesDisplay()
 	{
-		var settings = new EnterpriseServerSettings { ServerAdminPassword = "Existing#Admin-Value" };
+		var settings = new CoreSettings { ServerAdminPassword = "Existing#Admin-Value" };
 
 		Installer.PrepareGeneratedServerAdminPassword(settings);
 
@@ -55,7 +55,7 @@ public class EnterpriseAdminPasswordTests
 	[TestMethod]
 	public void DisplayValueIsMarkedJsonIgnoreSoItNeverPersists()
 	{
-		Assert.IsNotNull(typeof(EnterpriseServerSettings).GetProperty("ServerAdminPasswordDisplay")
+		Assert.IsNotNull(typeof(CoreSettings).GetProperty("ServerAdminPasswordDisplay")
 			?.GetCustomAttribute<JsonIgnoreAttribute>());
 	}
 }

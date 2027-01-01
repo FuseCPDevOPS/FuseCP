@@ -28,7 +28,7 @@ namespace FuseCP.UniversalInstaller
 			public override UI.SetupWizard CheckPrerequisites() => this;
 			public override UI.SetupWizard ConfirmUninstall(ComponentSettings settings) => this;
 			public override UI.SetupWizard Database() => this;
-			public override UI.SetupWizard EmbedEnterpriseServer() => this;
+			public override UI.SetupWizard EmbedCore() => this;
 			public override UI.SetupWizard Progress() => this;
 			public override UI.SetupWizard Download() => this;
 			public override UI.SetupWizard Finish() => this;

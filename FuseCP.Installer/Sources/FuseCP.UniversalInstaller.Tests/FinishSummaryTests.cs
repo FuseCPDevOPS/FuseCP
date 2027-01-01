@@ -35,7 +35,7 @@ public class FinishSummaryTests
 		var settings = new InstallerSettings
 		{
 			Server = new ServerSettings { ServerPasswordDisplay = "test-server-password" },
-			EnterpriseServer = new EnterpriseServerSettings { ServerAdminPasswordDisplay = "test-admin-password" }
+			Core = new CoreSettings { ServerAdminPasswordDisplay = "test-admin-password" }
 		};
 		var lines = FinishSummary.BuildRecordValues(settings);
 		Assert.IsTrue(lines.Contains("Record these values now. They are shown only once:"));
@@ -52,7 +52,7 @@ public class FinishSummaryTests
 	{
 		var settings = new InstallerSettings
 		{
-			EnterpriseServer = new EnterpriseServerSettings()
+			Core = new CoreSettings()
 		};
 		Assert.AreEqual(0, FinishSummary.BuildRecordValues(settings).Count);
 		Assert.AreEqual(0, FinishSummary.BuildRecordValues(null).Count);

@@ -215,7 +215,7 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 		string root = Path.Combine(Path.GetTempPath(), $"fusecp-enterprise-signer-{Guid.NewGuid():N}");
 		string unitDirectory = Path.Combine(root, "etc", "systemd", "system");
 		string commandPath = Path.Combine(root, "usr", "local", "sbin", "fusecp-certificate-signer-setup");
-		string assembly = Path.Combine(root, "Enterprise Install", "FuseCP.EnterpriseServer.dll");
+		string assembly = Path.Combine(root, "Enterprise Install", "FuseCP.Core.dll");
 		string dotnet = Path.Combine(root, "runtime", "dotnet");
 		try
 		{
@@ -277,7 +277,7 @@ public class LinuxEnterpriseCertificateSignerServiceTests
 
 				Assert.Throws<InvalidOperationException>(() =>
 					LinuxEnterpriseCertificateSignerService.Install(
-						Path.Combine(root, "FuseCP.EnterpriseServer.dll"), "/usr/bin/dotnet", unitDirectory, commandPath));
+						Path.Combine(root, "FuseCP.Core.dll"), "/usr/bin/dotnet", unitDirectory, commandPath));
 				Assert.Throws<InvalidOperationException>(() =>
 					LinuxEnterpriseCertificateSignerService.ValidateRemoval(unitDirectory, commandPath));
 				Assert.AreEqual(content, File.ReadAllText(commandPath));

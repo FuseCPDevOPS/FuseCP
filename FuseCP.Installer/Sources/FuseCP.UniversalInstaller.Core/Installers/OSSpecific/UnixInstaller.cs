@@ -36,7 +36,7 @@ public abstract class UnixInstaller : Installer
 	public override string InstallWebRootPath { get => base.InstallWebRootPath ?? $"/var/www/{FuseCP.ToLower()}"; set => base.InstallWebRootPath = value; }
 	public override string WebsiteLogsPath => $"/var/log/{FuseCP.ToLower()}";
 	public override string UnixServerServiceId => "fusecp-agent";
-	public override string UnixEnterpriseServerServiceId => "fusecp-core";
+	public override string UnixCoreServiceId => "fusecp-core";
 	public override string UnixPortalServiceId => "fusecp-portal";
 	public override string FuseCPGroup => FuseCP.ToLower();
 	public override string FuseCPUnixGroup => FuseCPGroup;
@@ -472,7 +472,7 @@ public abstract class UnixInstaller : Installer
 			return;
 		}
 
-		var settings = Settings.EnterpriseServer;
+		var settings = Settings.Core;
 		settings.Username = LinuxEnterpriseCertificateSignerService.NormalizeEnterpriseUser(settings.Username);
 
 		bool createdUser = false;
@@ -523,14 +523,14 @@ public abstract class UnixInstaller : Installer
 		return createdUser;
 	}
 	public override void RemoveUser(string username) => Shell.Standard.Exec($"userdel {username}");
-	public override void RemoveEnterpriseServerUser()
+	public override void RemoveCoreUser()
 	{
 		if (IsLinuxSystemd)
 		{
-			InstallLog($"Preserved the Core service account {Settings.EnterpriseServer.Username}.");
+			InstallLog($"Preserved the Core service account {Settings.Core.Username}.");
 			return;
 		}
-		base.RemoveEnterpriseServerUser();
+		base.RemoveCoreUser();
 	}
 	public override void RemoveWebPortalUser()
 	{
@@ -576,15 +576,15 @@ public abstract class UnixInstaller : Installer
 		//InstallLog($"Removed {UnixServerServiceId} service & website.");
 	}
 
-	public override void RemoveEnterpriseServerWebsite()
+	public override void RemoveCoreWebsite()
 	{
 		if (IsLinuxSystemd)
 		{
 			if (IsSetupAction)
 			{
-				if (ServiceUnitExists(UnixEnterpriseServerServiceId))
-					RemoveService(UnixEnterpriseServerServiceId);
-				RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
+				if (ServiceUnitExists(UnixCoreServiceId))
+					RemoveService(UnixCoreServiceId);
+				RemoveWebsite(UnixCoreServiceId, Settings.Core);
 				Shell.Exec("systemctl daemon-reload");
 				return;
 			}
@@ -599,19 +599,19 @@ public abstract class UnixInstaller : Installer
 					LinuxEnterpriseCertificateSignerService.DisableRecoveryService();
 				LinuxEnterpriseCertificateSignerService.Remove();
 				LinuxEnterpriseCertificateSignerService.RemoveRecovery();
-				if (ServiceUnitExists(UnixEnterpriseServerServiceId))
-					RemoveService(UnixEnterpriseServerServiceId);
-				RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
+				if (ServiceUnitExists(UnixCoreServiceId))
+					RemoveService(UnixCoreServiceId);
+				RemoveWebsite(UnixCoreServiceId, Settings.Core);
 				LinuxEnterpriseCertificateSignerService.ReloadSystemd();
 			}
 			return;
 		}
-		RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
+		RemoveWebsite(UnixCoreServiceId, Settings.Core);
 
-		//InstallLog($"Removed {UnixEnterpriseServerServiceId} service & website.");
+		//InstallLog($"Removed {UnixCoreServiceId} service & website.");
 	}
 
-	public override void UpdateEnterpriseServer()
+	public override void UpdateCore()
 	{
 		if (IsLinuxSystemd)
 		{
@@ -619,31 +619,31 @@ public abstract class UnixInstaller : Installer
 			RunLinuxSignerRuntimeUpgrade(() =>
 			{
 				CreateEnterpriseServerUser();
-				base.UpdateEnterpriseServer();
+				base.UpdateCore();
 			});
 			return;
 		}
-		base.UpdateEnterpriseServer();
+		base.UpdateCore();
 	}
 
-	public override void InstallEnterpriseServer()
+	public override void InstallCore()
 	{
 		if (IsLinuxSystemd)
 		{
 			ValidateLinuxSignerInstallation();
 			EnsureFreshLinuxSignerRuntime();
 		}
-		base.InstallEnterpriseServer();
+		base.InstallCore();
 	}
-	public override void SetupEnterpriseServer()
+	public override void SetupCore()
 	{
 		if (IsLinuxSystemd)
 		{
 			ValidateLinuxSignerInstallation();
-			RunLinuxSignerRuntimeUpgrade(() => base.SetupEnterpriseServer());
+			RunLinuxSignerRuntimeUpgrade(() => base.SetupCore());
 			return;
 		}
-		base.SetupEnterpriseServer();
+		base.SetupCore();
 	}
 
 	public override void RemoveWebPortalWebsite()
@@ -658,7 +658,7 @@ public abstract class UnixInstaller : Installer
 					RemoveWebsite(UnixPortalServiceId, Settings.WebPortal);
 				return;
 			}
-			if (Settings.WebPortal.EmbedEnterpriseServer)
+			if (Settings.WebPortal.EmbedCore)
 			{
 				if (!OperatingSystem.IsLinux())
 					throw new PlatformNotSupportedException("The isolated signer runtime requires Linux.");
@@ -712,7 +712,7 @@ public abstract class UnixInstaller : Installer
 	}
 	public override void InstallWebPortal()
 	{
-		if (IsLinuxSystemd && Settings.WebPortal.EmbedEnterpriseServer)
+		if (IsLinuxSystemd && Settings.WebPortal.EmbedCore)
 		{
 			ValidateLinuxSignerInstallation();
 			EnsureFreshLinuxSignerRuntime();
@@ -721,7 +721,7 @@ public abstract class UnixInstaller : Installer
 	}
 	public override void UpdateWebPortal()
 	{
-		if (IsLinuxSystemd && Settings.WebPortal.EmbedEnterpriseServer)
+		if (IsLinuxSystemd && Settings.WebPortal.EmbedCore)
 		{
 			ValidateLinuxSignerInstallation();
 			RunLinuxSignerRuntimeUpgrade(() => base.UpdateWebPortal());
@@ -731,7 +731,7 @@ public abstract class UnixInstaller : Installer
 	}
 	public override void SetupWebPortal()
 	{
-		if (IsLinuxSystemd && Settings.WebPortal.EmbedEnterpriseServer)
+		if (IsLinuxSystemd && Settings.WebPortal.EmbedCore)
 		{
 			ValidateLinuxSignerInstallation();
 			RunLinuxSignerRuntimeUpgrade(() => base.SetupWebPortal());
@@ -757,7 +757,7 @@ public abstract class UnixInstaller : Installer
 		CreateWebPortalUser();
 		SetWebPortalFilePermissions();
 		SetWebPortalFileOwner();
-		if (Settings.WebPortal.EmbedEnterpriseServer)
+		if (Settings.WebPortal.EmbedCore)
 			InstallLinuxEmbeddedEnterpriseSignerAssets();
 
 		var service = CreatePortalService();
@@ -789,7 +789,7 @@ public abstract class UnixInstaller : Installer
 			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found.");
 		return LinuxPortalSystemdService.CreateServiceDescription(
 			assembly, dotnet, Settings.WebPortal.Username, FuseCPUnixGroup,
-			Settings.WebPortal.EmbedEnterpriseServer);
+			Settings.WebPortal.EmbedCore);
 	}
 	public override void OpenFirewall(int port)
 	{
@@ -837,19 +837,19 @@ public abstract class UnixInstaller : Installer
 	{
 		InstallNet10Runtime();
 	}
-	public override void InstallEnterpriseServerPrerequisites()
+	public override void InstallCorePrerequisites()
 	{
 		if (IsLinuxSystemd)
 			InstallNet10Runtime();
 		else
-			base.InstallEnterpriseServerPrerequisites();
+			base.InstallCorePrerequisites();
 	}
 
-	public override void InstallEnterpriseServerWebsite()
+	public override void InstallCoreWebsite()
 	{
 		if (!IsLinuxSystemd)
 		{
-			base.InstallEnterpriseServerWebsite();
+			base.InstallCoreWebsite();
 			return;
 		}
 
@@ -859,11 +859,11 @@ public abstract class UnixInstaller : Installer
 		var service = CreateEnterpriseServerService();
 		InstallLinuxSignerAssets(Shell.Find("dotnet")
 			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found."));
-		RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
+		RemoveWebsite(UnixCoreServiceId, Settings.Core);
 		InstallService(service);
 		if (OperatingSystem.IsLinux())
 			LinuxCertificateSignerSetup.OfferProvisioningDuringInstall(
-				UnixEnterpriseServerServiceId + ".service");
+				UnixCoreServiceId + ".service");
 	}
 
 	public override void DisableEnterpriseServerWebsite()
@@ -874,11 +874,11 @@ public abstract class UnixInstaller : Installer
 			return;
 		}
 
-		_enterpriseWasRunningForUpdate = IsServiceRunning(UnixEnterpriseServerServiceId);
+		_enterpriseWasRunningForUpdate = IsServiceRunning(UnixCoreServiceId);
 		_signerWasRunningForUpdate = IsSignerServiceInstalled() &&
 			IsServiceRunning(LinuxEnterpriseCertificateSignerService.ServiceId);
 		if (_enterpriseWasRunningForUpdate)
-			ServiceController[UnixEnterpriseServerServiceId].Stop();
+			ServiceController[UnixCoreServiceId].Stop();
 		if (_signerWasRunningForUpdate)
 			ServiceController[LinuxEnterpriseCertificateSignerService.ServiceId].Stop();
 	}
@@ -898,13 +898,13 @@ public abstract class UnixInstaller : Installer
 		string dotnet = Shell.Find("dotnet")
 			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found.");
 		InstallLinuxSignerAssets(dotnet);
-		RemoveWebsite(UnixEnterpriseServerServiceId, Settings.EnterpriseServer);
+		RemoveWebsite(UnixCoreServiceId, Settings.Core);
 
-		if (ServiceUnitExists(UnixEnterpriseServerServiceId))
+		if (ServiceUnitExists(UnixCoreServiceId))
 		{
 			ServiceController.Install(service);
 			if (_enterpriseWasRunningForUpdate)
-				ServiceController[UnixEnterpriseServerServiceId].Start();
+				ServiceController[UnixCoreServiceId].Start();
 		}
 		else
 		{
@@ -916,19 +916,19 @@ public abstract class UnixInstaller : Installer
 		_signerWasRunningForUpdate = false;
 		if (OperatingSystem.IsLinux())
 			LinuxCertificateSignerSetup.OfferProvisioningDuringInstall(
-				UnixEnterpriseServerServiceId + ".service");
+				UnixCoreServiceId + ".service");
 	}
 
 	private SystemdServiceDescription CreateEnterpriseServerService()
 	{
 		string assembly = Path.GetFullPath(Path.Combine(
-			Settings.EnterpriseServer.InstallPath, "bin_dotnet", "FuseCP.Core.dll"));
+			Settings.Core.InstallPath, "bin_dotnet", "FuseCP.Core.dll"));
 		if (!File.Exists(assembly) && !Debugger.IsAttached)
 			throw new FileNotFoundException($"The Core service assembly {assembly} was not found.");
 		string dotnet = Shell.Find("dotnet")
 			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found.");
 		return LinuxEnterpriseCertificateSignerService.CreateEnterpriseServiceDescription(
-			UnixEnterpriseServerServiceId, assembly, dotnet, Settings.EnterpriseServer.Username, FuseCPUnixGroup);
+			UnixCoreServiceId, assembly, dotnet, Settings.Core.Username, FuseCPUnixGroup);
 	}
 
 	private bool IsServiceRunning(string serviceId) =>
@@ -1003,7 +1003,7 @@ public abstract class UnixInstaller : Installer
 @"- Remove FuseCP Server website
 - Delete FuseCP Server folder.
 - Remove firewall rule.";
-			case Global.EntServer.ComponentCode:
+			case Global.Core.ComponentCode:
 				return
 @"- Remove FuseCP Core website.
 - Delete FuseCP Core folder.

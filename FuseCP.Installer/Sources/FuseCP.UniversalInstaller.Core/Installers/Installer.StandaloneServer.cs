@@ -98,7 +98,7 @@ namespace FuseCP.UniversalInstaller
 		public virtual void CreateStandaloneUsers()
 		{
 			CreateServerUser();
-			if (!Settings.WebPortal.EmbedEnterpriseServer) CreateEnterpriseServerUser();
+			if (!Settings.WebPortal.EmbedCore) CreateEnterpriseServerUser();
 			CreateWebPortalUser();
 			if (IncludeStandaloneWebDav) CreateWebDavPortalUser();
 		}
@@ -106,7 +106,7 @@ namespace FuseCP.UniversalInstaller
 		public virtual void RemoveStandaloneUsers()
 		{
 			RemoveServerUser();
-			if (!Settings.WebPortal.EmbedEnterpriseServer) RemoveEnterpriseServerUser();
+			if (!Settings.WebPortal.EmbedCore) RemoveCoreUser();
 			RemoveWebPortalUser();
 			if (IncludeStandaloneWebDav) RemoveWebDavPortalUser();
 		}
@@ -150,7 +150,7 @@ namespace FuseCP.UniversalInstaller
 		}
 		public virtual void UpdateStandaloneServerConfig() {
 			UpdateServerConfig();
-			UpdateEnterpriseServerConfig();
+			UpdateCoreConfig();
 			UpdateWebPortalConfig();
 			if (IncludeStandaloneWebDav) UpdateWebDavPortalConfig();
 		}
@@ -193,7 +193,7 @@ namespace FuseCP.UniversalInstaller
 		}
 		public virtual void RemoveStandaloneServerFolder()
 		{
-			RemoveEnterpriseServerFolder();
+			RemoveCoreFolder();
 			RemoveServerFolder();
 			RemoveWebPortalFolder();
 			if (!OSInfo.IsWindows || IncludeStandaloneWebDav) RemoveWebDavPortalFolder();
@@ -219,8 +219,8 @@ namespace FuseCP.UniversalInstaller
 			return Regex.Replace(path, "(?<=[a-z])([A-Z])", " $1");
 		}
 		public virtual void ConfigureStandaloneServer() {
-			Settings.WebPortal.EmbedEnterpriseServer = true;
-			Settings.WebPortal.EnterpriseServerPath = Path.Combine("..", EnterpriseServerFolder);
+			Settings.WebPortal.EmbedCore = true;
+			Settings.WebPortal.CorePath = Path.Combine("..", CoreFolder);
 			ConfigureServer();
 			ConfigureEnterpriseServer();
 			ConfigureWebPortal();

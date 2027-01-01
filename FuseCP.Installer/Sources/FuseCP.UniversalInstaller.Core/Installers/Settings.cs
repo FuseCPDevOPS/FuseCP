@@ -26,7 +26,10 @@ namespace FuseCP.UniversalInstaller
 	public class InstallerSettings
 	{
 		public ServerSettings Server { get; set; }
-		public EnterpriseServerSettings EnterpriseServer { get; set; }
+		// Wire key pinned: installer.settings.json files written before the Enterprise→Core
+		// identifier rename carry the legacy key and must keep loading/saving seamlessly.
+		[JsonProperty("EnterpriseServer")]
+		public CoreSettings Core { get; set; }
 		public WebPortalSettings WebPortal { get; set; }
 		public StandaloneSettings Standalone { get; set; }
 		public WebDavPortalSettings WebDavPortal { get; set; } 
@@ -116,9 +119,9 @@ namespace FuseCP.UniversalInstaller
 		public override string InstallFolder => Installer.Current.ServerFolder;
 }
 
-	public class EnterpriseServerSettings: CommonSettings
+	public class CoreSettings: CommonSettings
 	{
-		public EnterpriseServerSettings()
+		public CoreSettings()
 		{
 			Urls = "http://localhost:9002";
 			WebSitePort = 9002;
@@ -137,9 +140,9 @@ namespace FuseCP.UniversalInstaller
 		public string ServerAdminPasswordDisplay { get; set; }
 		public bool DatabaseWindowsAuthentication { get; set; } = false;
 		public string CryptoKey { get; set; }
-		public override string ComponentCode => Global.EntServer.ComponentCode;
-		public override string ComponentName => Global.EntServer.ComponentName;
-		public override string InstallFolder => Installer.Current.EnterpriseServerFolder;
+		public override string ComponentCode => Global.Core.ComponentCode;
+		public override string ComponentName => Global.Core.ComponentName;
+		public override string InstallFolder => Installer.Current.CoreFolder;
 	}
 
 	public class WebPortalSettings: CommonSettings
@@ -149,10 +152,16 @@ namespace FuseCP.UniversalInstaller
 			Urls = "http://localhost:9001";
 			WebSitePort = 9001;
 		}
-		public string EnterpriseServerUrl { get; set; } = "assembly://FuseCP.Core";
-		public string EnterpriseServerPath { get; set; } = Path.Combine("..", "EnterpriseServer");
-		public bool EmbedEnterpriseServer { get; set; } = true;
-		public bool ExposeEnterpriseServerWebServices { get; set; } = true;
+		// Wire keys pinned for settings files written before the Enterprise→Core rename.
+		[JsonProperty("EnterpriseServerUrl")]
+		public string CoreUrl { get; set; } = "assembly://FuseCP.Core";
+		// Default folder name stays legacy-shaped: existing embedded-Core installs use ..\EnterpriseServer.
+		[JsonProperty("EnterpriseServerPath")]
+		public string CorePath { get; set; } = Path.Combine("..", "EnterpriseServer");
+		[JsonProperty("EmbedEnterpriseServer")]
+		public bool EmbedCore { get; set; } = true;
+		[JsonProperty("ExposeEnterpriseServerWebServices")]
+		public bool ExposeCoreWebServices { get; set; } = true;
 		public override string ComponentCode => Global.WebPortal.ComponentCode;
 		public override string ComponentName => Global.WebPortal.ComponentName;
 		public override string InstallFolder => Installer.Current.WebPortalFolder;

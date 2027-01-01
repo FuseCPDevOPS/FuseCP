@@ -28,17 +28,17 @@ namespace FuseCP.Setup
     {
         public override Version MinimalInstallerVersion => new Version("2.0.0");
         public override string VersionsToUpgrade => "1.5.0,1.4.9,1.4.8,1.4.7,1.4.6,1.4.5";
-		public override CommonSettings CommonSettings => Settings.EnterpriseServer;
+		public override CommonSettings CommonSettings => Settings.Core;
 		public Result Install(object args) => base.InstallOrSetup(args, "Install Core",
-            Installer.Current.InstallEnterpriseServer, false);
+            Installer.Current.InstallCore, false);
 
         public Result Update(object args) => base.Update(args, "Update Core",
-            Installer.Current.UpdateEnterpriseServer);
+            Installer.Current.UpdateCore);
 
         public Result Setup(object args) => base.InstallOrSetup(args, "Setup Core",
-			Installer.Current.SetupEnterpriseServer, true);
+			Installer.Current.SetupCore, true);
 
         public Result Uninstall(object args) => base.Uninstall(args, "Uninstall Core",
-            Installer.Current.RemoveEnterpriseServer);
+            Installer.Current.RemoveCore);
     }
 }

@@ -38,10 +38,10 @@ namespace FuseCP.UniversalInstaller.WinForms
 		}
 		
 		public bool SqlServerOnly => !Data.DbContext.SupportsEF;
-        public bool MariaDbSupport => Data.DbContext.UsePomelo && Installer.Current.Settings.EnterpriseServer.RunOnNetCore;
+        public bool MariaDbSupport => Data.DbContext.UsePomelo && Installer.Current.Settings.Core.RunOnNetCore;
         public bool MySqlSupport => (Data.DbContext.UsePomelo || Data.DbContext.UseMySql) &&
 			OSInfo.IsCore; // NetFX does not support MySQL Connector in different AppDomain
-        public EnterpriseServerSettings Settings => Installer.Current.Settings.EnterpriseServer;
+        public CoreSettings Settings => Installer.Current.Settings.Core;
 		public WebPortalSettings WebPortalSettings => Installer.Current.Settings.WebPortal;
 
 		protected override void InitializePageInternal()
@@ -405,7 +405,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 						port, txtMySqlUser.Text.Trim(), txtMySqlPassword.Text.Trim());
 				case Data.DbType.Sqlite:
 				case Data.DbType.SqliteFX:
-					return Data.DatabaseUtils.BuildSqliteMasterConnectionString(txtSqliteDatabase.Text.Trim(), Settings.InstallPath, WebPortalSettings.EnterpriseServerPath, WebPortalSettings.EmbedEnterpriseServer);
+					return Data.DatabaseUtils.BuildSqliteMasterConnectionString(txtSqliteDatabase.Text.Trim(), Settings.InstallPath, WebPortalSettings.CorePath, WebPortalSettings.EmbedCore);
 				default: return "";
 			}
 		}

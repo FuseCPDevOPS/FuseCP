@@ -50,7 +50,7 @@ public class WindowsInstallerPrerequisitesTests
 	private CommonSettings SettingsFor(string component) => component switch
 	{
 		"Server" => installer.Settings.Server,
-		"EnterpriseServer" => installer.Settings.EnterpriseServer,
+		"EnterpriseServer" => installer.Settings.Core,
 		"WebPortal" => installer.Settings.WebPortal,
 		_ => throw new ArgumentOutOfRangeException(nameof(component))
 	};
@@ -60,7 +60,7 @@ public class WindowsInstallerPrerequisitesTests
 		switch (component)
 		{
 			case "Server": installer.InstallServerPrerequisites(); break;
-			case "EnterpriseServer": installer.InstallEnterpriseServerPrerequisites(); break;
+			case "EnterpriseServer": installer.InstallCorePrerequisites(); break;
 			case "WebPortal": installer.InstallWebPortalPrerequisites(); break;
 			default: throw new ArgumentOutOfRangeException(nameof(component));
 		}

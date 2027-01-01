@@ -46,7 +46,7 @@ public abstract partial class Installer
 	public const bool RunAsAdmin = true;
 	public virtual string FuseCP => "FuseCP";
 	public virtual string ServerFolder => "Agent";
-	public virtual string EnterpriseServerFolder => "Core";
+	public virtual string CoreFolder => "Core";
 	// Legacy (pre-rename) install subfolders under C:\FuseCP, recognised during upgrade detection.
 	public virtual string LegacyServerFolder => "Server";
 	public virtual string LegacyEnterpriseServerFolder => "EnterpriseServer";
@@ -64,7 +64,7 @@ public abstract partial class Installer
 			if (string.IsNullOrWhiteSpace(hostname)) throw new ArgumentException("A hostname is required.", nameof(hostname));
 			return prefix + hostname.Substring(0, Math.Min(hostname.Length, 20 - prefix.Length));
 		}
-		if (settings is EnterpriseServerSettings) return "FCPCore";
+		if (settings is CoreSettings) return "FCPCore";
 		if (settings is WebPortalSettings) return "FCPPortal";
 		return settings.ComponentName.Replace(" ", string.Empty).Replace("FuseCP", "FCP");
 	}
@@ -236,7 +236,7 @@ public abstract partial class Installer
 	public InstallerSettings Settings { get; set; } = new InstallerSettings()
 	{
 		Server = new ServerSettings(),
-		EnterpriseServer = new EnterpriseServerSettings(),
+			Core = new CoreSettings(),
 		WebPortal = new WebPortalSettings(),
 		Installer = new InstallerSpecificSettings(),
 		WebDavPortal = new WebDavPortalSettings(),
@@ -351,7 +351,7 @@ public abstract partial class Installer
 				var settingsFromCode = new Dictionary<string, ComponentSettings>()
 				{
 					{ Global.Server.ComponentCode, Settings.Server },
-					{ Global.EntServer.ComponentCode, Settings.EnterpriseServer },
+					{ Global.Core.ComponentCode, Settings.Core },
 					{ Global.WebPortal.ComponentCode, Settings.WebPortal },
 					{ Global.EmbeddedWebPortal.ComponentCode, Settings.WebPortal },
 					{ Global.WebDavPortal.ComponentCode, Settings.WebDavPortal },
@@ -361,7 +361,7 @@ public abstract partial class Installer
 					// the same settings objects so upgrades keep resolving. Remove
 					// after one release cycle.
 					{ Global.Server.LegacyComponentCode, Settings.Server },
-					{ Global.EntServer.LegacyComponentCode, Settings.EnterpriseServer }
+					{ Global.Core.LegacyComponentCode, Settings.Core }
 				};
 
 				var settings = component.Element("settings")?.Elements("add");
@@ -418,17 +418,17 @@ public abstract partial class Installer
 									commonSettings.Password = value;
 									break;
 								case "Database":
-									Settings.EnterpriseServer.DatabaseName = value;
+									Settings.Core.DatabaseName = value;
 									break;
 								case "DatabaseUser":
-									Settings.EnterpriseServer.DatabaseUser = value;
+									Settings.Core.DatabaseUser = value;
 									break;
 								case "DatabaseServer":
-									Settings.EnterpriseServer.DatabaseServer = value;
+									Settings.Core.DatabaseServer = value;
 									break;
 								case "InstallConnectionString":
-									Settings.EnterpriseServer.DbInstallConnectionString = value;
-									Settings.EnterpriseServer.DatabaseType = global::FuseCP.Core.Data.DbType.SqlServer;
+									Settings.Core.DbInstallConnectionString = value;
+									Settings.Core.DatabaseType = global::FuseCP.Core.Data.DbType.SqlServer;
 									break;
 								case "ConnectionString":
 									var csb = new ConnectionStringBuilder(value);
@@ -440,14 +440,14 @@ public abstract partial class Installer
 										var tokens = server.Split(',');
 										int.TryParse(tokens.LastOrDefault() ?? "", out port);
 									}
-									Settings.EnterpriseServer.DatabaseWindowsAuthentication =
+									Settings.Core.DatabaseWindowsAuthentication =
 										(csb["Integrated Security"] as bool?) == true;
-									Settings.EnterpriseServer.DatabasePort = port;
-									Settings.EnterpriseServer.DatabasePassword = pwd;
-									Settings.EnterpriseServer.DatabaseType = global::FuseCP.Core.Data.DbType.SqlServer;
+									Settings.Core.DatabasePort = port;
+									Settings.Core.DatabasePassword = pwd;
+									Settings.Core.DatabaseType = global::FuseCP.Core.Data.DbType.SqlServer;
 									break;
 								case "CryptoKey":
-									Settings.EnterpriseServer.CryptoKey = value;
+									Settings.Core.CryptoKey = value;
 									break;
 								default: break;
 							}
@@ -494,16 +494,16 @@ public abstract partial class Installer
 		var tempPath = TempPath;
 		var ui = UI.Current.GetType().Name;
 		var version = Version;
-		var serverAdminPassword = Settings.EnterpriseServer.ServerAdminPassword;
-		var updateServerAdminPassword = Settings.EnterpriseServer.UpdateServerAdminPassword;
+		var serverAdminPassword = Settings.Core.ServerAdminPassword;
+		var updateServerAdminPassword = Settings.Core.UpdateServerAdminPassword;
 		string json;
 		try
 		{
 			Settings.Installer.TempPath = null;
 			Settings.Installer.Version = null;
 			Settings.Installer.UI = null;
-			Settings.EnterpriseServer.ServerAdminPassword = null;
-			Settings.EnterpriseServer.UpdateServerAdminPassword = false;
+			Settings.Core.ServerAdminPassword = null;
+			Settings.Core.UpdateServerAdminPassword = false;
 			json = JsonConvert.SerializeObject(Settings, Formatting.Indented,
 				new VersionConverter(), new StringEnumConverter());
 		}
@@ -512,8 +512,8 @@ public abstract partial class Installer
 			Settings.Installer.TempPath = tempPath;
 			Settings.Installer.UI = ui;
 			Settings.Installer.Version = version;
-			Settings.EnterpriseServer.ServerAdminPassword = serverAdminPassword;
-			Settings.EnterpriseServer.UpdateServerAdminPassword = updateServerAdminPassword;
+			Settings.Core.ServerAdminPassword = serverAdminPassword;
+			Settings.Core.UpdateServerAdminPassword = updateServerAdminPassword;
 		}
 		var directory = Path.GetDirectoryName(path);
 		if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
@@ -1139,7 +1139,7 @@ public abstract partial class Installer
 			DeleteDirectoryWithRetry(destination);
 		else
 		{
-			DeleteDirectoryWithRetry(Settings.EnterpriseServer.InstallPath);
+			DeleteDirectoryWithRetry(Settings.Core.InstallPath);
 			DeleteDirectoryWithRetry(Settings.Server.InstallPath);
 			DeleteDirectoryWithRetry(Settings.WebPortal.InstallPath);
 			DeleteDirectoryWithRetry(Settings.WebDavPortal.InstallPath);
@@ -1379,7 +1379,7 @@ public abstract partial class Installer
 		.WithRollback(() => Directory.Delete(destinationPath, true));
 	}
 
-	private string GetEnterpriseUpdateCryptoKey(EnterpriseServerSettings settings)
+	private string GetEnterpriseUpdateCryptoKey(CoreSettings settings)
 	{
 		var oldRoot = settings.InstallPath;
 		if (updateBackupDestination != null)
@@ -1407,7 +1407,7 @@ public abstract partial class Installer
 			{
 				var oldSettings = JsonConvert.DeserializeObject<AppSettings>(File.ReadAllText(file),
 					new VersionConverter(), new StringEnumConverter());
-				CheckKey(oldSettings?.EnterpriseServer?.CryptoKey);
+				CheckKey(oldSettings?.Core?.CryptoKey);
 			}
 		}
 
@@ -1444,13 +1444,13 @@ public abstract partial class Installer
 		WebPortalSettings webSettings = null;
 		bool embedEnterpriseServer = false;
 		if (settings is ServerSettings) folder = ServerFolder;
-		else if (settings is EnterpriseServerSettings) folder = EnterpriseServerFolder;
+		else if (settings is CoreSettings) folder = CoreFolder;
 		else if (settings is WebDavPortalSettings) folder = WebDavPortalFolder;
 		else if (settings is WebPortalSettings)
 		{
 			folder = WebPortalFolder;
 			webSettings = (WebPortalSettings)settings;
-			embedEnterpriseServer = webSettings.EmbedEnterpriseServer;
+			embedEnterpriseServer = webSettings.EmbedCore;
 		}
 		else throw new NotSupportedException();
 
@@ -1547,14 +1547,14 @@ public abstract partial class Installer
 
 		if (settings is WebPortalSettings wsettings)
 		{
-			if (webSettings.EmbedEnterpriseServer)
+			if (webSettings.EmbedCore)
 			{
-				var esRoot = Path.GetFullPath(Path.Combine(settings.InstallPath, wsettings.EnterpriseServerPath));
+				var esRoot = Path.GetFullPath(Path.Combine(settings.InstallPath, wsettings.CorePath));
 				string esJsonFile;
 				IisApplicationLayout esLayout = null;
 				if (layout != null)
 				{
-					esLayout = IisApplicationLayout.FindNet10(esRoot, Settings.EnterpriseServer)
+					esLayout = IisApplicationLayout.FindNet10(esRoot, Settings.Core)
 						?? throw new InvalidOperationException("The embedded Core must be a .NET 10 installation.");
 					var portalBin = Path.GetDirectoryName(layout.AssemblyPath);
 					var esBin = Path.GetDirectoryName(esLayout.AssemblyPath);
@@ -1563,12 +1563,12 @@ public abstract partial class Installer
 						throw new InvalidOperationException("The Portal and embedded Core must be on the same volume.");
 					appsettings.probingPaths = string.Join(";", Path.Combine("..", "bin", "netstandard"),
 						esProbe, Path.Combine(esProbe, "Code"), Path.Combine(esProbe, "netstandard"));
-					appsettings.exposeWebServices = webSettings.ExposeEnterpriseServerWebServices ? "EnterpriseServer" : "false";
+					appsettings.exposeWebServices = webSettings.ExposeCoreWebServices ? "EnterpriseServer" : "false";
 					esJsonFile = Path.Combine(esLayout.ContentRoot, "appsettings.json");
 				}
 				else
 				{
-					appsettings.probingPaths = @$"..\bin\netstandard;..\{webSettings.EnterpriseServerPath}\bin_dotnet;..\{webSettings.EnterpriseServerPath}\bin\netstandard";
+					appsettings.probingPaths = @$"..\bin\netstandard;..\{webSettings.CorePath}\bin_dotnet;..\{webSettings.CorePath}\bin\netstandard";
 					appsettings.probingPaths = appsettings.probingPaths.Replace('\\', Path.DirectorySeparatorChar);
 					esJsonFile = Path.Combine(esRoot, "bin_dotnet", "appsettings.json");
 				}
@@ -1576,9 +1576,9 @@ public abstract partial class Installer
 				{
 					var esSettings = JsonConvert.DeserializeObject<AppSettings>(File.ReadAllText(esJsonFile),
 						new VersionConverter(), new StringEnumConverter()) ?? new AppSettings();
-					appsettings.EnterpriseServer = esSettings.EnterpriseServer;
+					appsettings.Core = esSettings.Core;
 
-					var esCstring = appsettings.EnterpriseServer?.ConnectionString;
+					var esCstring = appsettings.Core?.ConnectionString;
 					var csb = new ConnectionStringBuilder(esCstring);
 					if ((csb["DbType"] as string)?.Contains("Sqlite") == true)
 					{
@@ -1594,16 +1594,16 @@ public abstract partial class Installer
 							else if (layout == null)
 							{
 								cspath = Regex.Replace(cspath, $@"^\.\.{Regex.Escape(Path.DirectorySeparatorChar.ToString())}", "");
-								csb["Data Source"] = Path.Combine("..", Settings.WebPortal.EnterpriseServerPath, cspath);
+								csb["Data Source"] = Path.Combine("..", Settings.WebPortal.CorePath, cspath);
 							}
 						}
-						appsettings.EnterpriseServer.ConnectionString = csb.ConnectionString;
+						appsettings.Core.ConnectionString = csb.ConnectionString;
 					}
 				}
 				else throw new NotSupportedException("Core settings file not found. You must install Core prior to installing the WebPortal with embedded Core.");
 			}
 		}
-		else if (settings is EnterpriseServerSettings esettings)
+		else if (settings is CoreSettings esettings)
 		{
 			var connectionString = DatabaseUtils.BuildConnectionString(esettings.DatabaseType, esettings.DatabaseServer,
 				esettings.DatabasePort, esettings.DatabaseName, esettings.DatabaseUser, esettings.DatabasePassword, null, false);
@@ -1617,7 +1617,7 @@ public abstract partial class Installer
 				connectionString = csb.ConnectionString;
 			}
 
-			appsettings.EnterpriseServer ??= new AppSettings.EnterpriseServerSetting();
+			appsettings.Core ??= new AppSettings.CoreSetting();
 			if (IsUpdateAction)
 			{
 				esettings.CryptoKey = GetEnterpriseUpdateCryptoKey(esettings);
@@ -1625,11 +1625,11 @@ public abstract partial class Installer
 					throw new InvalidOperationException("Cannot update Core: the existing encryption key was not found in the installer settings, appsettings.json, or Web.config.");
 			}
 			else if (string.IsNullOrEmpty(esettings.CryptoKey))
-				esettings.CryptoKey = appsettings.EnterpriseServer.CryptoKey;
+				esettings.CryptoKey = appsettings.Core.CryptoKey;
 			if (string.IsNullOrEmpty(esettings.CryptoKey)) esettings.CryptoKey = CryptoUtils.GetRandomString(20);
-			appsettings.EnterpriseServer.CryptoKey = esettings.CryptoKey;
-			appsettings.EnterpriseServer.ConnectionString = connectionString;
-			appsettings.EnterpriseServer.EncryptionEnabled = true;
+			appsettings.Core.CryptoKey = esettings.CryptoKey;
+			appsettings.Core.ConnectionString = connectionString;
+			appsettings.Core.EncryptionEnabled = true;
 			appsettings.Scheduler ??= new AppSettings.SchedulerSetting();
 			appsettings.Scheduler.Enabled = true;
 		}

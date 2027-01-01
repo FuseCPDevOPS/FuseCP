@@ -200,8 +200,8 @@ namespace FuseCP.UniversalInstaller
 			public virtual SetupWizard CheckPrerequisites() => this;
 			public virtual SetupWizard ConfirmUninstall(ComponentSettings settings) => this;
 			public virtual SetupWizard Database() => this;
-			public virtual SetupWizard EmbedEnterpriseServer() => this;
-			public virtual SetupWizard EnterpriseServerUrl() => this;
+			public virtual SetupWizard EmbedCore() => this;
+			public virtual SetupWizard CoreServerUrl() => this;
 			public virtual SetupWizard Progress() => this;
 			public virtual SetupWizard Download() => this;
 			public virtual SetupWizard Finish() => this;

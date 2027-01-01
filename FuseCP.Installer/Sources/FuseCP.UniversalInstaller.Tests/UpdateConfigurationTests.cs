@@ -124,7 +124,7 @@ public class UpdateConfigurationTests
 	{
 		installer.Settings.Standalone.InstallPath = destination;
 		installer.Settings.Server.InstallPath = Path.Combine(destination, "Server");
-		installer.Settings.EnterpriseServer.InstallPath = Path.Combine(destination, "EnterpriseServer");
+		installer.Settings.Core.InstallPath = Path.Combine(destination, "EnterpriseServer");
 		installer.Settings.WebPortal.InstallPath = Path.Combine(destination, "Portal");
 		installer.Settings.WebDavPortal.InstallPath = Path.Combine(destination, "WebDavPortal");
 		WriteFile(destination, @"Server\Web.config", "server");
@@ -264,83 +264,83 @@ public class UpdateConfigurationTests
 	[TestMethod]
 	public void EnterpriseConfigurationKeepsExistingEncryptionKeys()
 	{
-		installer.Settings.EnterpriseServer.InstallPath = destination;
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.Sqlite;
-		installer.Settings.EnterpriseServer.DatabaseName = "test.db";
+		installer.Settings.Core.InstallPath = destination;
+		installer.Settings.Core.DatabaseType = DbType.Sqlite;
+		installer.Settings.Core.DatabaseName = "test.db";
 		WriteFile(destination, @"bin_dotnet\appsettings.json",
 			"{\"CustomSection\":{\"Enabled\":true},\"EnterpriseServer\":{\"CryptoKey\":\"existing-key\",\"AltCryptoKey\":\"alternate-key\",\"CustomOption\":\"keep\"}}");
 
-		installer.ConfigureAppsettings(installer.Settings.EnterpriseServer);
+		installer.ConfigureAppsettings(installer.Settings.Core);
 
 		var settings = JsonConvert.DeserializeObject<AppSettings>(
 			File.ReadAllText(FilePath(destination, @"bin_dotnet\appsettings.json")));
-		Assert.AreEqual("existing-key", settings.EnterpriseServer.CryptoKey);
-		Assert.AreEqual("alternate-key", settings.EnterpriseServer.AltCryptoKey);
-		Assert.AreEqual("existing-key", installer.Settings.EnterpriseServer.CryptoKey);
+		Assert.AreEqual("existing-key", settings.Core.CryptoKey);
+		Assert.AreEqual("alternate-key", settings.Core.AltCryptoKey);
+		Assert.AreEqual("existing-key", installer.Settings.Core.CryptoKey);
 		Assert.IsTrue((bool)settings.OtherSettings["CustomSection"]["Enabled"]);
-		Assert.AreEqual("keep", (string)settings.EnterpriseServer.OtherSettings["CustomOption"]);
+		Assert.AreEqual("keep", (string)settings.Core.OtherSettings["CustomOption"]);
 	}
 
 	[TestMethod]
 	public void EnterpriseUpdateUsesLegacyKeyOrFailsWithoutOne()
 	{
-		installer.Settings.EnterpriseServer.InstallPath = destination;
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.Sqlite;
-		installer.Settings.EnterpriseServer.DatabaseName = "test.db";
+		installer.Settings.Core.InstallPath = destination;
+		installer.Settings.Core.DatabaseType = DbType.Sqlite;
+		installer.Settings.Core.DatabaseName = "test.db";
 		WriteFile(destination, "Web.config", "<configuration><appSettings><add key=\"FuseCP.CryptoKey\" value=\"legacy-key\" /></appSettings></configuration>");
 
-		installer.ConfigureAppsettings(installer.Settings.EnterpriseServer);
-		Assert.AreEqual("legacy-key", installer.Settings.EnterpriseServer.CryptoKey);
+		installer.ConfigureAppsettings(installer.Settings.Core);
+		Assert.AreEqual("legacy-key", installer.Settings.Core.CryptoKey);
 
-		installer.Settings.EnterpriseServer.CryptoKey = null;
+		installer.Settings.Core.CryptoKey = null;
 		File.Delete(FilePath(destination, @"bin_dotnet\appsettings.json"));
 		File.WriteAllText(Path.Combine(destination, "Web.config"), "<configuration />");
-		Assert.ThrowsExactly<InvalidOperationException>(() => installer.ConfigureAppsettings(installer.Settings.EnterpriseServer));
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.ConfigureAppsettings(installer.Settings.Core));
 		Assert.IsFalse(File.Exists(FilePath(destination, @"bin_dotnet\appsettings.json")));
 	}
 
 	[TestMethod]
 	public void EnterpriseUpdateRejectsAConflictingEncryptionKey()
 	{
-		installer.Settings.EnterpriseServer.InstallPath = destination;
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.Sqlite;
-		installer.Settings.EnterpriseServer.DatabaseName = "test.db";
-		installer.Settings.EnterpriseServer.CryptoKey = "different-key";
+		installer.Settings.Core.InstallPath = destination;
+		installer.Settings.Core.DatabaseType = DbType.Sqlite;
+		installer.Settings.Core.DatabaseName = "test.db";
+		installer.Settings.Core.CryptoKey = "different-key";
 		const string original = "{\"EnterpriseServer\":{\"CryptoKey\":\"existing-key\"}}";
 		WriteFile(destination, @"bin_dotnet\appsettings.json", original);
 
-		Assert.ThrowsExactly<InvalidOperationException>(() => installer.ConfigureAppsettings(installer.Settings.EnterpriseServer));
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.ConfigureAppsettings(installer.Settings.Core));
 		Assert.AreEqual(original, File.ReadAllText(FilePath(destination, @"bin_dotnet\appsettings.json")));
 	}
 
 	[TestMethod]
 	public void EnterpriseUpdateDoesNotUseNewPackageDefaultAsExistingKey()
 	{
-		installer.Settings.EnterpriseServer.InstallPath = destination;
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.Sqlite;
-		installer.Settings.EnterpriseServer.DatabaseName = "test.db";
+		installer.Settings.Core.InstallPath = destination;
+		installer.Settings.Core.DatabaseType = DbType.Sqlite;
+		installer.Settings.Core.DatabaseName = "test.db";
 		WriteFile(destination, "Web.config", "<configuration><appSettings><add key=\"FuseCP.CryptoKey\" value=\"legacy-key\" /></appSettings></configuration>");
 		WriteFile(source, @"bin_dotnet\appsettings.json", "{\"EnterpriseServer\":{\"CryptoKey\":\"package-default\"}}");
 
 		installer.CopyFiles(source, destination, true, installer.StandardUpdateFilter);
-		installer.ConfigureAppsettings(installer.Settings.EnterpriseServer);
+		installer.ConfigureAppsettings(installer.Settings.Core);
 
 		var settings = JsonConvert.DeserializeObject<AppSettings>(
 			File.ReadAllText(FilePath(destination, @"bin_dotnet\appsettings.json")));
-		Assert.AreEqual("legacy-key", settings.EnterpriseServer.CryptoKey);
+		Assert.AreEqual("legacy-key", settings.Core.CryptoKey);
 	}
 
 	[TestMethod]
 	public void EnterpriseUpdateRejectsPackageDefaultWhenOriginalKeyIsMissing()
 	{
-		installer.Settings.EnterpriseServer.InstallPath = destination;
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.Sqlite;
-		installer.Settings.EnterpriseServer.DatabaseName = "test.db";
+		installer.Settings.Core.InstallPath = destination;
+		installer.Settings.Core.DatabaseType = DbType.Sqlite;
+		installer.Settings.Core.DatabaseName = "test.db";
 		WriteFile(destination, "Web.config", "<configuration />");
 		WriteFile(source, @"bin_dotnet\appsettings.json", "{\"EnterpriseServer\":{\"CryptoKey\":\"package-default\"}}");
 
 		installer.CopyFiles(source, destination, true, installer.StandardUpdateFilter);
 
-		Assert.ThrowsExactly<InvalidOperationException>(() => installer.ConfigureAppsettings(installer.Settings.EnterpriseServer));
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.ConfigureAppsettings(installer.Settings.Core));
 	}
 }

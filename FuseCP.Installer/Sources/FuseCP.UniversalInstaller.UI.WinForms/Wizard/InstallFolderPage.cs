@@ -124,7 +124,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 				{
 					if (standalone.WebDavOptionEditable) standalone.IncludeWebDavPortal = chkStandaloneWebDav.Checked;
 					Installer.Current.Settings.Server.InstallPath = Path.Combine(installFolder, Installer.Current.ServerFolder);
-					Installer.Current.Settings.EnterpriseServer.InstallPath = Path.Combine(installFolder, Installer.Current.EnterpriseServerFolder);
+					Installer.Current.Settings.Core.InstallPath = Path.Combine(installFolder, Installer.Current.CoreFolder);
 					Installer.Current.Settings.WebDavPortal.InstallPath = Path.Combine(installFolder, Installer.Current.WebDavPortalFolder);
 					Installer.Current.Settings.WebPortal.InstallPath = Path.Combine(installFolder, Installer.Current.WebPortalFolder);
 				}

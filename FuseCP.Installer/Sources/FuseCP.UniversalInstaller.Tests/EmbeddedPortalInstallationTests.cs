@@ -77,7 +77,7 @@ public class EmbeddedPortalInstallationTests
 		installer.Settings.Installer.TempPath = Path.Combine(root, "Temp");
 		installer.Settings.Installer.Action = SetupActions.Install;
 		installer.Settings.WebPortal.InstallPath = portal;
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.SqlServer;
+		installer.Settings.Core.DatabaseType = DbType.SqlServer;
 		WriteHost(package, "WebPortal");
 		WriteHost(Path.Combine(package, "EmbeddedEnterprise"), "Core");
 		Directory.CreateDirectory(Path.Combine(package, "App_Data"));
@@ -109,12 +109,12 @@ public class EmbeddedPortalInstallationTests
 		Assert.IsTrue(File.Exists(Path.Combine(portal, "bin", "FuseCP.WebPortal.dll")));
 		Assert.IsTrue(File.Exists(Path.Combine(enterprise, "bin", "FuseCP.Core.dll")));
 		Assert.IsFalse(Directory.Exists(Path.Combine(portal, "EmbeddedEnterprise")));
-		Assert.AreEqual(enterprise, installer.Settings.EnterpriseServer.InstallPath);
-		Assert.AreEqual(enterprise, Path.GetFullPath(installer.Settings.WebPortal.EnterpriseServerPath, portal));
-		Assert.IsTrue(installer.Settings.WebPortal.EmbedEnterpriseServer);
-		Assert.IsFalse(installer.Settings.WebPortal.ExposeEnterpriseServerWebServices);
+		Assert.AreEqual(enterprise, installer.Settings.Core.InstallPath);
+		Assert.AreEqual(enterprise, Path.GetFullPath(installer.Settings.WebPortal.CorePath, portal));
+		Assert.IsTrue(installer.Settings.WebPortal.EmbedCore);
+		Assert.IsFalse(installer.Settings.WebPortal.ExposeCoreWebServices);
 		Assert.IsTrue(installer.Settings.WebPortal.RunOnNetCore);
-		Assert.IsTrue(installer.Settings.EnterpriseServer.RunOnNetCore);
+		Assert.IsTrue(installer.Settings.Core.RunOnNetCore);
 		CollectionAssert.AreEqual(new[] { "scheduler check", "IIS check", "count database", "prerequisites", "user", "database",
 			"enterprise configuration", "portal configuration", "scheduler configuration", "enterprise permissions", "enterprise owner",
 			"portal permissions", "portal owner", "IIS check", "portal website" }, installer.Steps);
@@ -129,12 +129,12 @@ public class EmbeddedPortalInstallationTests
 			"<configuration><system.webServer><handlers><add modules=\"AspNetCoreModuleV2\" /></handlers><aspNetCore processPath=\"dotnet\" arguments=\".\\FuseCP.Core.dll\" /></system.webServer></configuration>");
 		File.WriteAllText(Path.Combine(enterprisePackage, "bin", "appsettings.json"), "{}");
 		installer.ConfigureRealSettings = true;
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.SqlServer;
-		installer.Settings.EnterpriseServer.DatabaseServer = "invalid.example.test";
-		installer.Settings.EnterpriseServer.DatabaseName = "disposable";
-		installer.Settings.EnterpriseServer.DatabaseUser = "test-user";
-		installer.Settings.EnterpriseServer.DatabasePassword = "test-password";
-		installer.Settings.EnterpriseServer.CryptoKey = "test-crypto-key";
+		installer.Settings.Core.DatabaseType = DbType.SqlServer;
+		installer.Settings.Core.DatabaseServer = "invalid.example.test";
+		installer.Settings.Core.DatabaseName = "disposable";
+		installer.Settings.Core.DatabaseUser = "test-user";
+		installer.Settings.Core.DatabasePassword = "test-password";
+		installer.Settings.Core.CryptoKey = "test-crypto-key";
 
 		installer.InstallFreshEmbeddedWebPortal();
 
@@ -218,7 +218,7 @@ public class EmbeddedPortalInstallationTests
 	[TestMethod]
 	public void UnsupportedDatabaseStopsBeforeFilesOrDatabaseAreChanged()
 	{
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.Sqlite;
+		installer.Settings.Core.DatabaseType = DbType.Sqlite;
 		Assert.ThrowsExactly<NotSupportedException>(() => installer.InstallFreshEmbeddedWebPortal());
 		Assert.IsFalse(Directory.Exists(portal));
 		Assert.IsTrue(Directory.Exists(package));
@@ -299,7 +299,7 @@ public class LinuxEmbeddedPortalInstallationTests
 		installer.Settings.Installer.Action = SetupActions.Install;
 		installer.Settings.WebPortal.InstallPath = portal;
 		installer.Settings.WebPortal.Username = "root";
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.MariaDb;
+		installer.Settings.Core.DatabaseType = DbType.MariaDb;
 		WriteHost(package, "FuseCP.WebPortal");
 		WriteHost(Path.Combine(package, "EmbeddedEnterprise"), "FuseCP.Core");
 		string portalContent = Path.Combine(package, "bin_dotnet");
@@ -345,13 +345,13 @@ public class LinuxEmbeddedPortalInstallationTests
 		Assert.IsTrue(File.Exists(Path.Combine(portal, "bin_dotnet", "App_Data", "SiteSettings.config")));
 		Assert.IsTrue(File.Exists(Path.Combine(enterprise, "bin_dotnet", "FuseCP.Core.dll")));
 		Assert.AreEqual("fusecp-portal", installer.Settings.WebPortal.Username);
-		Assert.AreEqual(installer.Settings.WebPortal.Username, installer.Settings.EnterpriseServer.Username);
-		Assert.AreEqual(enterprise, installer.Settings.EnterpriseServer.InstallPath);
-		Assert.AreEqual(Path.Combine("..", "Portal.Enterprise"), installer.Settings.WebPortal.EnterpriseServerPath);
-		Assert.IsTrue(installer.Settings.WebPortal.EmbedEnterpriseServer);
-		Assert.IsFalse(installer.Settings.WebPortal.ExposeEnterpriseServerWebServices);
+		Assert.AreEqual(installer.Settings.WebPortal.Username, installer.Settings.Core.Username);
+		Assert.AreEqual(enterprise, installer.Settings.Core.InstallPath);
+		Assert.AreEqual(Path.Combine("..", "Portal.Enterprise"), installer.Settings.WebPortal.CorePath);
+		Assert.IsTrue(installer.Settings.WebPortal.EmbedCore);
+		Assert.IsFalse(installer.Settings.WebPortal.ExposeCoreWebServices);
 		Assert.IsTrue(installer.Settings.WebPortal.RunOnNetCore);
-		Assert.IsTrue(installer.Settings.EnterpriseServer.RunOnNetCore);
+		Assert.IsTrue(installer.Settings.Core.RunOnNetCore);
 		CollectionAssert.AreEqual(new[]
 		{
 			"systemd check", "count database", "prerequisites", "portal account", "database",
@@ -392,8 +392,8 @@ public class LinuxEmbeddedPortalInstallationTests
 		File.WriteAllText(Path.Combine(enterpriseBin, "appsettings.json"),
 			"{\"EnterpriseServer\":{\"ConnectionString\":\"DbType=MariaDb;Server=localhost;Database=fusecp;\"}}");
 		installer.Settings.WebPortal.InstallPath = portal;
-		installer.Settings.WebPortal.EmbedEnterpriseServer = true;
-		installer.Settings.WebPortal.EnterpriseServerPath = Path.Combine("..", "Portal.Enterprise");
+		installer.Settings.WebPortal.EmbedCore = true;
+		installer.Settings.WebPortal.CorePath = Path.Combine("..", "Portal.Enterprise");
 		installer.Settings.WebPortal.Urls = "http://127.0.0.1:19002";
 		installer.ConfigureRealSettings = true;
 
@@ -416,7 +416,7 @@ public class LinuxEmbeddedPortalInstallationTests
 	[DataRow(DbType.SqliteFX)]
 	public void FreshInstallAcceptsSupportedEnterpriseDatabaseProviders(DbType databaseType)
 	{
-		installer.Settings.EnterpriseServer.DatabaseType = databaseType;
+		installer.Settings.Core.DatabaseType = databaseType;
 
 		installer.InstallFreshEmbeddedWebPortal();
 
@@ -427,7 +427,7 @@ public class LinuxEmbeddedPortalInstallationTests
 	[TestMethod]
 	public void UnknownDatabaseStopsBeforeChangingInstallPaths()
 	{
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.Unknown;
+		installer.Settings.Core.DatabaseType = DbType.Unknown;
 
 		Assert.ThrowsExactly<NotSupportedException>(() => installer.InstallFreshEmbeddedWebPortal());
 
@@ -470,8 +470,8 @@ public class LinuxEmbeddedPortalInstallationTests
 
 		Assert.ThrowsExactly<InvalidOperationException>(() =>
 		{
-			if (update) installer.UpdateEnterpriseServer();
-			else installer.InstallEnterpriseServer();
+			if (update) installer.UpdateCore();
+			else installer.InstallCore();
 		});
 
 		Assert.IsTrue(Directory.Exists(package));
@@ -483,7 +483,7 @@ public class LinuxEmbeddedPortalInstallationTests
 	[DataRow(true)]
 	public void SignerConflictStopsEmbeddedPortalBeforeInstallOrUpdate(bool update)
 	{
-		installer.Settings.WebPortal.EmbedEnterpriseServer = true;
+		installer.Settings.WebPortal.EmbedCore = true;
 		installer.SignerConflict = true;
 
 		Assert.ThrowsExactly<InvalidOperationException>(() =>
@@ -502,7 +502,7 @@ public class LinuxEmbeddedPortalInstallationTests
 	[DataRow(true)]
 	public void PortalWithoutEmbeddedEnterpriseDoesNotPreflightSigner(bool update)
 	{
-		installer.Settings.WebPortal.EmbedEnterpriseServer = false;
+		installer.Settings.WebPortal.EmbedCore = false;
 		installer.SignerConflict = true;
 		installer.StopAtPrerequisites = true;
 
@@ -521,7 +521,7 @@ public class LinuxEmbeddedPortalInstallationTests
 	{
 		installer.SignerConflict = true;
 
-		Assert.ThrowsExactly<InvalidOperationException>(() => installer.SetupEnterpriseServer());
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.SetupCore());
 
 		Assert.AreEqual(0, installer.Steps.Count);
 	}
@@ -529,7 +529,7 @@ public class LinuxEmbeddedPortalInstallationTests
 	[TestMethod]
 	public void SignerConflictStopsEmbeddedPortalSetupBeforeMutation()
 	{
-		installer.Settings.WebPortal.EmbedEnterpriseServer = true;
+		installer.Settings.WebPortal.EmbedCore = true;
 		installer.SignerConflict = true;
 
 		Assert.ThrowsExactly<InvalidOperationException>(() => installer.SetupWebPortal());

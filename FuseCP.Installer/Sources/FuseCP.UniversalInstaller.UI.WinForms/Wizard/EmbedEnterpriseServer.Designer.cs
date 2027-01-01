@@ -15,7 +15,7 @@
 
 namespace FuseCP.UniversalInstaller.WinForms
 {
-	partial class EmbedEnterpriseServerPage
+	partial class EmbedCorePage
 	{
 		/// <summary> 
 		/// Required designer variable.
@@ -81,14 +81,14 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.chkExpose.Text = "Expose Core Webservices";
 			this.chkExpose.UseVisualStyleBackColor = true;
 			// 
-			// EmbedEnterpriseServerPage
+			// EmbedCorePage
 			// 
 			this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
 			this.Controls.Add(this.chkExpose);
 			this.Controls.Add(this.chkBoxEmbed);
 			this.Controls.Add(this.lblIntro);
-			this.Name = "EmbedEnterpriseServerPage";
+			this.Name = "EmbedCorePage";
 			this.Size = new System.Drawing.Size(457, 228);
 			this.ResumeLayout(false);
 			this.PerformLayout();

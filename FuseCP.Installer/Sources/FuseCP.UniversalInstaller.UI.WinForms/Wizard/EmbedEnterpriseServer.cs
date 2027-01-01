@@ -22,10 +22,10 @@ using FuseCP.UniversalInstaller;
 
 namespace FuseCP.UniversalInstaller.WinForms
 {
-	public partial class EmbedEnterpriseServerPage : BannerWizardPage
+	public partial class EmbedCorePage : BannerWizardPage
 	{
 		public WebPortalSettings Settings => Installer.Current.Settings.WebPortal;
-		public EmbedEnterpriseServerPage()
+		public EmbedCorePage()
 		{
 			InitializeComponent();
 		}
@@ -38,8 +38,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 			LoadUrl();
 			
-			chkBoxEmbed.Checked = Settings.EmbedEnterpriseServer;
-			chkExpose.Checked = Settings.ExposeEnterpriseServerWebServices;
+			chkBoxEmbed.Checked = Settings.EmbedCore;
+			chkExpose.Checked = Settings.ExposeCoreWebServices;
 			chkExpose.Enabled = chkBoxEmbed.Checked;
 
 			AllowMoveBack = true;
@@ -52,7 +52,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			get
 			{
 				var installerPath = Settings.InstallPath;
-				var webClientsPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.Settings.EnterpriseServer.InstallFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
+				var webClientsPath = Path.GetFullPath(Path.Combine(installerPath, "..", Installer.Current.Settings.Core.InstallFolder, "bin", "Code", "FuseCP.Web.Clients.dll"));
 				return File.Exists(webClientsPath);
 			}
 		}
@@ -68,7 +68,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		{
 			try
 			{
-				Settings.EnterpriseServerUrl = string.Empty;
+				Settings.CoreUrl = string.Empty;
 
 				string installFolder = Settings.InstallPath;
 				string path = Path.Combine(installFolder, @"App_Data\SiteSettings.config");
@@ -89,21 +89,21 @@ namespace FuseCP.UniversalInstaller.WinForms
 					return;
 				}
 
-				Settings.EnterpriseServerUrl = urlNode.InnerText;
-				Settings.EmbedEnterpriseServer = urlNode.InnerText.StartsWith("assembly://");
-				if (Settings.EmbedEnterpriseServer && string.IsNullOrEmpty(Settings.EnterpriseServerPath))
+				Settings.CoreUrl = urlNode.InnerText;
+				Settings.EmbedCore = urlNode.InnerText.StartsWith("assembly://");
+				if (Settings.EmbedCore && string.IsNullOrEmpty(Settings.CorePath))
 				{
 					// Prefer the renamed Core folder; fall back to legacy pre-rename
 					// folders so upgrades from beta installations keep resolving.
-					if (Directory.Exists(Path.Combine(Settings.InstallPath, "..", Installer.Current.EnterpriseServerFolder)))
+					if (Directory.Exists(Path.Combine(Settings.InstallPath, "..", Installer.Current.CoreFolder)))
 					{
-						Settings.EnterpriseServerPath = Path.Combine("..", Installer.Current.EnterpriseServerFolder);
+						Settings.CorePath = Path.Combine("..", Installer.Current.CoreFolder);
 					} else if (Directory.Exists(Path.Combine(Settings.InstallPath, "..", Installer.Current.LegacyEnterpriseServerFolder)))
 					{
-						Settings.EnterpriseServerPath = Path.Combine("..", Installer.Current.LegacyEnterpriseServerFolder);
+						Settings.CorePath = Path.Combine("..", Installer.Current.LegacyEnterpriseServerFolder);
 					} else if (Directory.Exists(Path.Combine(Settings.InstallPath, "..", Installer.Current.LegacyEnterpriseServerAltFolder)))
 					{
-						Settings.EnterpriseServerPath = Path.Combine("..", Installer.Current.LegacyEnterpriseServerAltFolder);
+						Settings.CorePath = Path.Combine("..", Installer.Current.LegacyEnterpriseServerAltFolder);
 					}
 				}
 			}
@@ -123,9 +123,9 @@ namespace FuseCP.UniversalInstaller.WinForms
 					return;
 				}
 				var embed = chkBoxEmbed.Checked;
-				Settings.EmbedEnterpriseServer = embed;
-				Settings.ExposeEnterpriseServerWebServices = chkExpose.Checked;
-				if (embed) Settings.EnterpriseServerUrl = "assembly://FuseCP.Core";
+				Settings.EmbedCore = embed;
+				Settings.ExposeCoreWebServices = chkExpose.Checked;
+				if (embed) Settings.CoreUrl = "assembly://FuseCP.Core";
 			}
 			catch
 			{
@@ -138,7 +138,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 
 		private bool CheckFields() => true;
 
-		private string DefaultEntServerPath => Path.Combine("..", Global.EntServer.ComponentName);
+		private string DefaultCorePath => Path.Combine("..", Global.Core.ComponentName);
 		private string AbsolutePath(string relativePath) => Path.IsPathRooted(relativePath) ? relativePath :
 			Path.GetFullPath(Path.Combine(Settings.InstallPath, relativePath));
 		private string RelativePath(string absolutePath) => GetRelativePath(Settings.InstallPath, absolutePath);

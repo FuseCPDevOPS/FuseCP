@@ -27,7 +27,7 @@ public class InstallerDefaultsTests
 		var root = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "FuseCP");
 		var server = new ServerSettings();
 		Assert.AreEqual(Path.Combine(root, "Agent"), server.InstallPath);
-		Assert.AreEqual(Path.Combine(root, "Core"), new EnterpriseServerSettings().InstallPath);
+		Assert.AreEqual(Path.Combine(root, "Core"), new CoreSettings().InstallPath);
 		Assert.AreEqual(Path.Combine(root, "Portal"), new WebPortalSettings().InstallPath);
 		server.InstallPath = Path.Combine(root, "Custom");
 		Assert.AreEqual(Path.Combine(root, "Custom"), server.InstallPath);
@@ -38,7 +38,7 @@ public class InstallerDefaultsTests
 	{
 		Assert.AreEqual("FCPAgent-host", Installer.DefaultWindowsUsername(new ServerSettings(), "host"));
 		Assert.AreEqual("FCPAgent-12345678901", Installer.DefaultWindowsUsername(new ServerSettings(), "123456789012345"));
-		Assert.AreEqual("FCPCore", Installer.DefaultWindowsUsername(new EnterpriseServerSettings(), "host"));
+		Assert.AreEqual("FCPCore", Installer.DefaultWindowsUsername(new CoreSettings(), "host"));
 		Assert.AreEqual("FCPPortal", Installer.DefaultWindowsUsername(new WebPortalSettings(), "host"));
 		Assert.ThrowsExactly<ArgumentException>(() => Installer.DefaultWindowsUsername(new ServerSettings(), ""));
 	}

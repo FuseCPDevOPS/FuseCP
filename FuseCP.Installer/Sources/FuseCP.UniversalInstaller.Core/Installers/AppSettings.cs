@@ -41,7 +41,7 @@ namespace FuseCP.UniversalInstaller
 			[JsonExtensionData]
 			public IDictionary<string, JToken> OtherSettings { get; set; }
 		}
-		public class EnterpriseServerSetting
+		public class CoreSetting
 		{
 			public string WebApplicationPath { get; set; }
 			public int? ServerRequestTimeout { get; set; }
@@ -105,7 +105,9 @@ namespace FuseCP.UniversalInstaller
 		public string AllowedHosts { get; set; } = null;
 		public ServerSetting Server { get; set; }
 		public AgentSetting Agent { get; set; }
-		public EnterpriseServerSetting EnterpriseServer { get; set; }
+		// Wire key pinned: FuseCP.Agent reads this section name from appsettings.hardened.json.
+		[JsonProperty("EnterpriseServer")]
+		public CoreSetting Core { get; set; }
 		public SchedulerSetting Scheduler { get; set; }
 		public CertificateSetting Certificate { get; set; }
 		public LettuceEncryptSetting LettuceEncrypt { get; set; }

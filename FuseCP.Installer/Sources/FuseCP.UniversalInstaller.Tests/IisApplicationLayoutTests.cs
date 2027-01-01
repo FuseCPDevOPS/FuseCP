@@ -48,7 +48,7 @@ public class IisApplicationLayoutTests
 		public bool RemovedWebsite { get; private set; }
 		public override void InstallNet10Runtime() => throw new InvalidOperationException("Hosting Bundle missing.");
 		public override void RemoveServerWebsite() => RemovedWebsite = true;
-		public override void RemoveEnterpriseServerWebsite() => RemovedWebsite = true;
+		public override void RemoveCoreWebsite() => RemovedWebsite = true;
 		public override void RemoveWebPortalWebsite() => RemovedWebsite = true;
 	}
 
@@ -102,7 +102,7 @@ public class IisApplicationLayoutTests
 		CommonSettings settings = component switch
 		{
 			"Server" => installer.Settings.Server,
-			"EnterpriseServer" => installer.Settings.EnterpriseServer,
+			"EnterpriseServer" => installer.Settings.Core,
 			"WebPortal" => installer.Settings.WebPortal,
 			_ => throw new ArgumentOutOfRangeException(nameof(component))
 		};
@@ -181,7 +181,7 @@ public class IisApplicationLayoutTests
 		CommonSettings settings = component switch
 		{
 			"Server" => installer.Settings.Server,
-			"EnterpriseServer" => installer.Settings.EnterpriseServer,
+			"EnterpriseServer" => installer.Settings.Core,
 			"WebPortal" => installer.Settings.WebPortal,
 			_ => throw new ArgumentOutOfRangeException(nameof(component))
 		};
@@ -193,7 +193,7 @@ public class IisApplicationLayoutTests
 			switch (component)
 			{
 				case "Server": installer.SetupServer(); break;
-				case "EnterpriseServer": installer.SetupEnterpriseServer(); break;
+				case "EnterpriseServer": installer.SetupCore(); break;
 				case "WebPortal": installer.SetupWebPortal(); break;
 			}
 		});
@@ -288,7 +288,7 @@ public class IisApplicationLayoutTests
 		WriteFile(@"bin_dotnet\FuseCP.Core.dll", "fixture");
 		WriteFile(@"bin_dotnet\Web.config", HostConfig(".\\FuseCP.Core.dll"));
 
-		var layout = IisApplicationLayout.FindNet10(root, new EnterpriseServerSettings());
+		var layout = IisApplicationLayout.FindNet10(root, new CoreSettings());
 
 		Assert.AreEqual(Path.Combine(root, "bin_dotnet"), layout.ContentRoot);
 	}
@@ -301,7 +301,7 @@ public class IisApplicationLayoutTests
 		WriteFile(@"bin\FuseCP.Core.dll", "fixture");
 		WriteFile(@"bin\Web.config", HostConfig(".\\FuseCP.Core.dll"));
 
-		var layout = IisApplicationLayout.FindNet10(root, new EnterpriseServerSettings());
+		var layout = IisApplicationLayout.FindNet10(root, new CoreSettings());
 
 		Assert.AreEqual(Path.Combine(root, "bin"), layout.ContentRoot);
 	}
@@ -374,11 +374,11 @@ public class IisApplicationLayoutTests
 		var config = HostConfig(@".\bin\FuseCP.Core.dll");
 		WriteFile("Web.config", config);
 		var installer = new TestInstaller();
-		installer.Settings.EnterpriseServer.InstallPath = root;
-		installer.Settings.EnterpriseServer.RunOnNetCore = true;
-		installer.Settings.EnterpriseServer.DatabaseType = DbType.Sqlite;
-		installer.Settings.EnterpriseServer.DatabaseName = "test.db";
-		installer.Settings.EnterpriseServer.CryptoKey = "existing-key";
+		installer.Settings.Core.InstallPath = root;
+		installer.Settings.Core.RunOnNetCore = true;
+		installer.Settings.Core.DatabaseType = DbType.Sqlite;
+		installer.Settings.Core.DatabaseName = "test.db";
+		installer.Settings.Core.CryptoKey = "existing-key";
 
 		installer.ConfigureEnterpriseServer();
 
@@ -409,9 +409,9 @@ public class IisApplicationLayoutTests
 		var installer = new TestInstaller();
 		installer.Settings.WebPortal.InstallPath = Path.Combine(root, "Portal");
 		installer.Settings.WebPortal.RunOnNetCore = true;
-		installer.Settings.WebPortal.EnterpriseServerPath = Path.Combine("..", "Enterprise");
-		installer.Settings.WebPortal.EmbedEnterpriseServer = true;
-		installer.Settings.WebPortal.ExposeEnterpriseServerWebServices = false;
+		installer.Settings.WebPortal.CorePath = Path.Combine("..", "Enterprise");
+		installer.Settings.WebPortal.EmbedCore = true;
+		installer.Settings.WebPortal.ExposeCoreWebServices = false;
 
 		installer.ConfigureWebPortal();
 
@@ -441,8 +441,8 @@ public class IisApplicationLayoutTests
 		var installer = new TestInstaller();
 		installer.Settings.WebPortal.InstallPath = root;
 		installer.Settings.WebPortal.RunOnNetCore = true;
-		installer.Settings.WebPortal.EmbedEnterpriseServer = false;
-		installer.Settings.WebPortal.EnterpriseServerUrl = "http://localhost:9002";
+		installer.Settings.WebPortal.EmbedCore = false;
+		installer.Settings.WebPortal.CoreUrl = "http://localhost:9002";
 
 		installer.ConfigureWebPortal();
 
@@ -462,8 +462,8 @@ public class IisApplicationLayoutTests
 		var installer = new TestInstaller();
 		installer.Settings.WebPortal.InstallPath = Path.Combine(root, "Portal");
 		installer.Settings.WebPortal.RunOnNetCore = true;
-		installer.Settings.WebPortal.EnterpriseServerPath = Path.Combine("..", "Enterprise");
-		installer.Settings.WebPortal.EmbedEnterpriseServer = true;
+		installer.Settings.WebPortal.CorePath = Path.Combine("..", "Enterprise");
+		installer.Settings.WebPortal.EmbedCore = true;
 
 		var error = Assert.ThrowsExactly<InvalidOperationException>(() =>
 			installer.ConfigureAppsettings(installer.Settings.WebPortal));
@@ -480,8 +480,8 @@ public class IisApplicationLayoutTests
 		var installer = new LegacyConfigurationInstaller();
 		installer.Settings.Server.InstallPath = root;
 		installer.Settings.Server.RunOnNetCore = true;
-		installer.Settings.EnterpriseServer.InstallPath = root;
-		installer.Settings.EnterpriseServer.RunOnNetCore = true;
+		installer.Settings.Core.InstallPath = root;
+		installer.Settings.Core.RunOnNetCore = true;
 
 		installer.ConfigureServer();
 		installer.ConfigureEnterpriseServer();

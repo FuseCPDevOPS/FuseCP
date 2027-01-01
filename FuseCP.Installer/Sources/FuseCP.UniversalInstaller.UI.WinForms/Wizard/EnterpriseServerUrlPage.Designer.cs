@@ -15,7 +15,7 @@
 
 namespace FuseCP.UniversalInstaller.WinForms
 {
-	partial class EnterpriseServerUrlPage
+	partial class CoreServerUrlPage
 	{
 		/// <summary> 
 		/// Required designer variable.
@@ -47,7 +47,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.txtURL = new System.Windows.Forms.TextBox();
 			this.lblIntro = new System.Windows.Forms.Label();
 			this.chkBoxEmbed = new System.Windows.Forms.CheckBox();
-			this.lblEnterpriseServerPath = new System.Windows.Forms.Label();
+			this.lblCorePath = new System.Windows.Forms.Label();
 			this.txtPath = new System.Windows.Forms.TextBox();
 			this.folderBrowserDialog = new System.Windows.Forms.FolderBrowserDialog();
 			this.chooseFolderButton = new System.Windows.Forms.Button();
@@ -93,14 +93,14 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.chkBoxEmbed.UseVisualStyleBackColor = true;
 			this.chkBoxEmbed.CheckedChanged += new System.EventHandler(this.chkBoxEmbed_CheckedChanged);
 			// 
-			// lblEnterpriseServerPath
+			// lblCorePath
 			// 
-			this.lblEnterpriseServerPath.AutoSize = true;
-			this.lblEnterpriseServerPath.Location = new System.Drawing.Point(3, 143);
-			this.lblEnterpriseServerPath.Name = "lblEnterpriseServerPath";
-			this.lblEnterpriseServerPath.Size = new System.Drawing.Size(128, 13);
-			this.lblEnterpriseServerPath.TabIndex = 16;
-			this.lblEnterpriseServerPath.Text = "Path to Core:";
+			this.lblCorePath.AutoSize = true;
+			this.lblCorePath.Location = new System.Drawing.Point(3, 143);
+			this.lblCorePath.Name = "lblCorePath";
+			this.lblCorePath.Size = new System.Drawing.Size(128, 13);
+			this.lblCorePath.TabIndex = 16;
+			this.lblCorePath.Text = "Path to Core:";
 			// 
 			// txtPath
 			// 
@@ -136,7 +136,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.Controls.Add(this.chkExpose);
 			this.Controls.Add(this.chooseFolderButton);
 			this.Controls.Add(this.txtPath);
-			this.Controls.Add(this.lblEnterpriseServerPath);
+			this.Controls.Add(this.lblCorePath);
 			this.Controls.Add(this.chkBoxEmbed);
 			this.Controls.Add(this.lblURL);
 			this.Controls.Add(this.txtURL);
@@ -154,7 +154,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		private System.Windows.Forms.TextBox txtURL;
 		private System.Windows.Forms.Label lblIntro;
         private System.Windows.Forms.CheckBox chkBoxEmbed;
-        private System.Windows.Forms.Label lblEnterpriseServerPath;
+        private System.Windows.Forms.Label lblCorePath;
         private System.Windows.Forms.TextBox txtPath;
         private System.Windows.Forms.FolderBrowserDialog folderBrowserDialog;
         private System.Windows.Forms.Button chooseFolderButton;

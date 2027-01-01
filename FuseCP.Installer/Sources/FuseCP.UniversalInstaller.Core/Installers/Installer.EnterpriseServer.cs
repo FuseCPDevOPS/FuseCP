@@ -33,45 +33,45 @@ namespace FuseCP.UniversalInstaller;
 
 public abstract partial class Installer
 {
-	public virtual string EnterpriseServerSiteId => $"{FuseCP}EnterpriseServer";
-	public virtual string UnixEnterpriseServerServiceId => "fusecp-core";
-	public virtual void InstallEnterpriseServerPrerequisites() { }
-	public virtual void RemoveEnterpriseServerPrerequisites() { }
-	public virtual void CreateEnterpriseServerUser() => CreateUser(Settings.EnterpriseServer);
-	public virtual void RemoveEnterpriseServerUser() => RemoveUser(Settings.EnterpriseServer.Username);
+	public virtual string CoreSiteId => $"{FuseCP}EnterpriseServer";
+	public virtual string UnixCoreServiceId => "fusecp-core";
+	public virtual void InstallCorePrerequisites() { }
+	public virtual void RemoveCorePrerequisites() { }
+	public virtual void CreateEnterpriseServerUser() => CreateUser(Settings.Core);
+	public virtual void RemoveCoreUser() => RemoveUser(Settings.Core.Username);
 	public virtual void SetEnterpriseServerFilePermissions()
 	{
-		if (!OSInfo.IsWindows) SetFilePermissions(Settings.EnterpriseServer.InstallPath);
+		if (!OSInfo.IsWindows) SetFilePermissions(Settings.Core.InstallPath);
 		else
 		{
-			var user = Settings.WebPortal.EmbedEnterpriseServer ? Settings.WebPortal.Username : Settings.EnterpriseServer.Username;
+			var user = Settings.WebPortal.EmbedCore ? Settings.WebPortal.Username : Settings.Core.Username;
 			if (!string.IsNullOrEmpty(user))
 			{
-				SetFilePermissions(Settings.EnterpriseServer.InstallPath, user);
+				SetFilePermissions(Settings.Core.InstallPath, user);
 			}
-			if (Settings.WebPortal.EmbedEnterpriseServer)
+			if (Settings.WebPortal.EmbedCore)
 			{
-				user = Settings.EnterpriseServer.Username;
+				user = Settings.Core.Username;
 				if (!string.IsNullOrEmpty(user))
 				{
-					SetFilePermissions(Settings.EnterpriseServer.InstallPath, user);
+					SetFilePermissions(Settings.Core.InstallPath, user);
 				}
 			}
 		}
 	}
 	public virtual void SetEnterpriseServerFileOwner()
 	{
-		var user = string.IsNullOrEmpty(Settings.EnterpriseServer.Username) && Settings.WebPortal.EmbedEnterpriseServer ?
-			Settings.WebPortal.Username : Settings.EnterpriseServer.Username;
-		SetFileOwner(Settings.EnterpriseServer.InstallPath, user, FuseCPGroup);
+		var user = string.IsNullOrEmpty(Settings.Core.Username) && Settings.WebPortal.EmbedCore ?
+			Settings.WebPortal.Username : Settings.Core.Username;
+		SetFileOwner(Settings.Core.InstallPath, user, FuseCPGroup);
 	}
-	public virtual void InstallEnterpriseServer()
+	public virtual void InstallCore()
 	{
-		var modernWindows = IsWindows && Settings.EnterpriseServer.RunOnNetCore;
+		var modernWindows = IsWindows && Settings.Core.RunOnNetCore;
 		if (modernWindows) CheckFreshSchedulerService();
 		ResetEstimatedOutputLines();
 		CountInstallDatabaseStatements();
-		InstallEnterpriseServerPrerequisites();
+		InstallCorePrerequisites();
 		CopyEnterpriseServer(true, this.StandardInstallFilter);
 		CreateEnterpriseServerUser();
 		InstallDatabase();
@@ -79,34 +79,34 @@ public abstract partial class Installer
 		if (!modernWindows) RemoveSchedulerService();
 		SetEnterpriseServerFilePermissions();
 		SetEnterpriseServerFileOwner();
-		InstallEnterpriseServerWebsite();
+		InstallCoreWebsite();
 	}
-	public virtual void UpdateEnterpriseServer()
+	public virtual void UpdateCore()
 	{
 		ResetEstimatedOutputLines();
 		CountUpdateDatabaseStatements();
-		InstallEnterpriseServerPrerequisites();
+		InstallCorePrerequisites();
 		RemoveSchedulerService();
 		DisableEnterpriseServerWebsite();
 		CopyEnterpriseServer(true, StandardUpdateFilter);
 		UpdateDatabase();
-		UpdateEnterpriseServerConfig();
+		UpdateCoreConfig();
 		ConfigureEnterpriseServer();
 		SetEnterpriseServerFilePermissions();
 		SetEnterpriseServerFileOwner();
 		EnableEnterpriseServerWebsite();
 	}
-	public virtual void SetupEnterpriseServer()
+	public virtual void SetupCore()
 	{
-		CheckNet10SetupPrerequisites(Settings.EnterpriseServer);
+		CheckNet10SetupPrerequisites(Settings.Core);
 		ResetEstimatedOutputLines();
-		RemoveEnterpriseServerWebsite();
+		RemoveCoreWebsite();
 		ConfigureEnterpriseServer();
-		InstallEnterpriseServerWebsite();
+		InstallCoreWebsite();
 	}
-	public virtual void UpdateEnterpriseServerConfig()
+	public virtual void UpdateCoreConfig()
 	{
-		var configFile = Path.Combine(Settings.EnterpriseServer.InstallPath, "Web.config");
+		var configFile = Path.Combine(Settings.Core.InstallPath, "Web.config");
 		var config = XElement.Load(configFile);
 		var sections = config.Element("configSections");
 		// Remove WSE3
@@ -249,7 +249,7 @@ public abstract partial class Installer
 
 	public virtual string ConnectionString()
 	{
-		var settings = Settings.EnterpriseServer;
+		var settings = Settings.Core;
 		var connstr = settings.DbInstallConnectionString;
 		if (settings.DatabaseType == global::FuseCP.Core.Data.DbType.Sqlite ||
 			settings.DatabaseType == global::FuseCP.Core.Data.DbType.SqliteFX)
@@ -257,7 +257,7 @@ public abstract partial class Installer
 			var csb = new ConnectionStringBuilder(connstr);
 			if (csb["Data Source"] != null)
 			{
-				csb["Data Source"] = Path.Combine(Settings.EnterpriseServer.InstallPath, (string)csb["Data Source"]);
+				csb["Data Source"] = Path.Combine(Settings.Core.InstallPath, (string)csb["Data Source"]);
 			}
 			connstr = csb.ConnectionString;
 		}
@@ -274,7 +274,7 @@ public abstract partial class Installer
 		Transaction(() =>
 		{
 			Info("Install Database...");
-			var settings = Settings.EnterpriseServer;
+			var settings = Settings.Core;
 			connstr = ConnectionString();
 			if (string.IsNullOrEmpty(connstr) ||
 				!CheckDatabaseInstallConnection(connstr)) throw new DataException("Unable to connect to database.");
@@ -321,7 +321,7 @@ public abstract partial class Installer
 	protected virtual void SetFreshDatabaseAdminPassword(string connectionString, string database, string password) =>
 		DatabaseUtils.SetServerAdminPassword(connectionString, database, password);
 
-	internal static void PrepareGeneratedServerAdminPassword(EnterpriseServerSettings settings)
+	internal static void PrepareGeneratedServerAdminPassword(CoreSettings settings)
 	{
 		if (settings == null) throw new ArgumentNullException(nameof(settings));
 		if (string.IsNullOrEmpty(settings.ServerAdminPassword))
@@ -338,8 +338,8 @@ public abstract partial class Installer
 	public virtual void UpdateDatabase()
 	{
 		Info("Update Database");
-		var settings = Settings.EnterpriseServer;
-		var configFile = Path.Combine(Settings.EnterpriseServer.InstallPath, "Web.config");
+		var settings = Settings.Core;
+		var configFile = Path.Combine(Settings.Core.InstallPath, "Web.config");
 		var config = XElement.Load(configFile);
 		var connectionStrings = config.Element("connectionStrings");
 		var cstringElement = connectionStrings.Elements("add").FirstOrDefault(e => e.Attribute("name")?.Value == "EnterpriseServer");
@@ -374,7 +374,7 @@ public abstract partial class Installer
 			{
 				if (csb["Data Source"] != null)
 				{
-					csb["Data Source"] = Path.GetFullPath(Path.Combine(Settings.EnterpriseServer.InstallPath, (string)csb["Data Source"]));
+					csb["Data Source"] = Path.GetFullPath(Path.Combine(Settings.Core.InstallPath, (string)csb["Data Source"]));
 				}
 				cstring = csb.ConnectionString;
 			}
@@ -388,7 +388,7 @@ public abstract partial class Installer
 	public virtual void DeleteDatabase()
 	{
 		Info("Delete Database");
-		var settings = Settings.EnterpriseServer;
+		var settings = Settings.Core;
 		var connstr = ConnectionString();
 		DatabaseUtils.DeleteDatabase(connstr, settings.DatabaseName);
 		if (string.IsNullOrEmpty(settings.DatabaseUser))
@@ -406,7 +406,7 @@ public abstract partial class Installer
 	}
 	public virtual void CountInstallDatabaseStatements()
 	{
-		var settings = Settings.EnterpriseServer;
+		var settings = Settings.Core;
 		var connstr = ConnectionString();
 		if (string.IsNullOrEmpty(settings.DatabaseUser))
 		{
@@ -421,7 +421,7 @@ public abstract partial class Installer
 	}
 	public virtual void CountUpdateDatabaseStatements()
 	{
-		var settings = Settings.EnterpriseServer;
+		var settings = Settings.Core;
 		var connstr = ConnectionString();
 		var user = settings.DatabaseUser;
 		var password = settings.DatabasePassword;
@@ -435,17 +435,17 @@ public abstract partial class Installer
 		estimatedOutputLines = null;
 		CalculateEstimateOutputLines = calculateEstimatedOutputLines;
 	}
-	public virtual void InstallEnterpriseServerWebsite()
+	public virtual void InstallCoreWebsite()
 	{
-		var web = Settings.EnterpriseServer.InstallPath;
+		var web = Settings.Core.InstallPath;
 		var dll = Path.Combine(web, "bin_dotnet", "FuseCP.Core.dll");
-		InstallWebsite(EnterpriseServerSiteId,
+		InstallWebsite(CoreSiteId,
 			web,
-			Settings.EnterpriseServer,
+			Settings.Core,
 			FuseCPUnixGroup,
 			dll,
 			"FuseCP.Core service, the EnterpriseServer for the FuseCP control panel.",
-			UnixEnterpriseServerServiceId);
+			UnixCoreServiceId);
 	}
 
 	public virtual void EnableEnterpriseServerWebsite() { }
@@ -458,33 +458,33 @@ public abstract partial class Installer
         RemoveService(SchedulerServiceId);
     }
 	public virtual void ConfigureSchedulerService() { }
-    public virtual void RemoveEnterpriseServerWebsite() {
-		RemoveWebsite(EnterpriseServerSiteId, Settings.EnterpriseServer);
+    public virtual void RemoveCoreWebsite() {
+		RemoveWebsite(CoreSiteId, Settings.Core);
 	}
-	public virtual void RemoveEnterpriseServerFolder()
+	public virtual void RemoveCoreFolder()
 	{
-		var dir = Settings.EnterpriseServer.InstallPath;
+		var dir = Settings.Core.InstallPath;
 		RemoveComponentFolder(dir);
 		InstallLog("Removed Core files");
 	}
 
-	public virtual void RemoveEnterpriseServer()
+	public virtual void RemoveCore()
 	{
-		RemoveEnterpriseServerWebsite();
+		RemoveCoreWebsite();
 		DeleteDatabase();
-		RemoveEnterpriseServerFolder();
-		RemoveEnterpriseServerUser();
+		RemoveCoreFolder();
+		RemoveCoreUser();
 	}
 	public virtual void ReadEnterpriseServerConfiguration() => ReadEnterpriseServerConfigurationNetFX();
 
 	public virtual void ReadEnterpriseServerConfigurationNetFX()
 	{
 
-		var confFile = Path.Combine(Settings.EnterpriseServer.InstallPath, "Web.config");
+		var confFile = Path.Combine(Settings.Core.InstallPath, "Web.config");
 
 		if (!File.Exists(confFile)) return;
 
-		Settings.EnterpriseServer = new EnterpriseServerSettings();
+		Settings.Core = new CoreSettings();
 
 		var webconf = XElement.Load(confFile);
 		var configuration = webconf.Element("configuration");
@@ -493,10 +493,10 @@ public abstract partial class Installer
 		var cert = configuration?.Element("system.serviceModel/behaviors/serviceBehaviors/behavior/serviceCredentials/serviceCertificate");
 		if (cert != null)
 		{
-			Settings.EnterpriseServer.CertificateStoreLocation = cert.Attribute("storeLocation")?.Value;
-			Settings.EnterpriseServer.CertificateStoreName = cert.Attribute("storeName")?.Value;
-			Settings.EnterpriseServer.CertificateFindType = cert.Attribute("x509FindType")?.Value;
-			Settings.EnterpriseServer.CertificateFindValue = cert.Attribute("findValue")?.Value;
+			Settings.Core.CertificateStoreLocation = cert.Attribute("storeLocation")?.Value;
+			Settings.Core.CertificateStoreName = cert.Attribute("storeName")?.Value;
+			Settings.Core.CertificateFindType = cert.Attribute("x509FindType")?.Value;
+			Settings.Core.CertificateFindValue = cert.Attribute("findValue")?.Value;
 		}
 
 		// connection string
@@ -508,24 +508,24 @@ public abstract partial class Installer
 		ParseConnectionString(cstring?.Attribute("value")?.Value, out dbtype, out server, out user, out password, out windowsAuthentication,
 			out trustCertificate);
 
-		Settings.EnterpriseServer.DatabaseType = dbtype;
-		Settings.EnterpriseServer.DatabaseServer = server;
-		Settings.EnterpriseServer.DatabaseUser = user;
-		Settings.EnterpriseServer.DatabasePassword = password;
-		Settings.EnterpriseServer.DatabaseWindowsAuthentication = windowsAuthentication;
-		Settings.EnterpriseServer.DatabaseTrustServerCertificate = trustCertificate;
+		Settings.Core.DatabaseType = dbtype;
+		Settings.Core.DatabaseServer = server;
+		Settings.Core.DatabaseUser = user;
+		Settings.Core.DatabasePassword = password;
+		Settings.Core.DatabaseWindowsAuthentication = windowsAuthentication;
+		Settings.Core.DatabaseTrustServerCertificate = trustCertificate;
 
 		// CryptoKey
 		var cryptoKey = configuration?.Elements("appSettings/add").FirstOrDefault(e => e.Attribute("key")?.Value == "CryptoKey");
-		Settings.EnterpriseServer.CryptoKey = cryptoKey?.Attribute("value")?.Value;
+		Settings.Core.CryptoKey = cryptoKey?.Attribute("value")?.Value;
 	}
 
 	public virtual void ConfigureEnterpriseServerNetFX(bool webPortalEmbedded = false)
 	{
-		var settings = Settings.EnterpriseServer;
+		var settings = Settings.Core;
 
 		var confFile = webPortalEmbedded ? Path.Combine(Settings.WebPortal.InstallPath, "Web.config") :
-			Path.Combine(Settings.EnterpriseServer.InstallPath, "Web.config");
+			Path.Combine(Settings.Core.InstallPath, "Web.config");
 
 		if (!File.Exists(confFile)) return;
 
@@ -539,7 +539,7 @@ public abstract partial class Installer
 		if (webPortalEmbedded)
 		{
 			// read CryptoKey
-			var esConfFile = Path.GetFullPath(Path.Combine(Settings.WebPortal.InstallPath, Settings.WebPortal.EnterpriseServerPath, "Web.config"));
+			var esConfFile = Path.GetFullPath(Path.Combine(Settings.WebPortal.InstallPath, Settings.WebPortal.CorePath, "Web.config"));
 			if (File.Exists(esConfFile))
 			{
 				var esConf = XElement.Load(esConfFile);
@@ -578,7 +578,7 @@ public abstract partial class Installer
 						{
 							if (csb["Data Source"] != null)
 							{
-								csb["Data Source"] = Path.Combine(Settings.WebPortal.EnterpriseServerPath, (string)csb["Data Source"]);
+								csb["Data Source"] = Path.Combine(Settings.WebPortal.CorePath, (string)csb["Data Source"]);
 							}
 							esConString.Attribute("connectionString").SetValue(csb.ConnectionString);
 						}
@@ -618,7 +618,7 @@ public abstract partial class Installer
 			var connectionStrings = configuration.Element("connectionStrings");
 			var cstring = connectionStrings.Elements("add").FirstOrDefault(e => e.Attribute("name")?.Value == "EnterpriseServer");
 			var connectionString = DatabaseUtils.BuildConnectionString(settings.DatabaseType, settings.DatabaseServer,
-				settings.DatabasePort, settings.DatabaseName, settings.DatabaseUser, settings.DatabasePassword, Settings.WebPortal.EnterpriseServerPath, webPortalEmbedded && Settings.WebPortal.EmbedEnterpriseServer);
+				settings.DatabasePort, settings.DatabaseName, settings.DatabaseUser, settings.DatabasePassword, Settings.WebPortal.CorePath, webPortalEmbedded && Settings.WebPortal.EmbedCore);
 			cstring.Attribute("connectionString").SetValue(connectionString);
 
 			// Swagger Version
@@ -627,24 +627,24 @@ public abstract partial class Installer
 			var versionInfo = swagsetting?.Elements("setting").FirstOrDefault(e => e.Attribute("name")?.Value == "InfoVersion");
 			if (versionInfo != null)
 			{
-				versionInfo.Attribute("value").SetValue(Settings.EnterpriseServer.Version.ToString());
+				versionInfo.Attribute("value").SetValue(Settings.Core.Version.ToString());
 			}
 		}
 
 		configuration.Save(confFile);
 	}
-	public virtual void ConfigureEnterpriseServerNetCore() => ConfigureAppsettings(Settings.EnterpriseServer);
+	public virtual void ConfigureEnterpriseServerNetCore() => ConfigureAppsettings(Settings.Core);
 	public virtual void ConfigureEnterpriseServer()
 	{
 		ConfigureEnterpriseServerNetCore();
-		if (!IsNet10WindowsHost(Settings.EnterpriseServer))
+		if (!IsNet10WindowsHost(Settings.Core))
 			ConfigureEnterpriseServerNetFX();
         InstallLog("Configured Core.");
 	}
 	public virtual void CopyEnterpriseServer(bool clearDestination = false, Func<string, string> filter = null)
 	{
 		filter ??= SetupFilter;
-		var websitePath = Settings.EnterpriseServer.InstallPath;
+		var websitePath = Settings.Core.InstallPath;
 		InstallWebRootPath = Path.GetDirectoryName(websitePath);
 		CopyFiles(ComponentTempPath, websitePath, clearDestination, filter);
 	}

@@ -56,14 +56,14 @@ namespace FuseCP.UniversalInstaller {
 				Add(new WinForms.DatabasePage());
 				return this;
 			}
-			public override UI.SetupWizard EmbedEnterpriseServer()
+			public override UI.SetupWizard EmbedCore()
 			{
-				Add(new WinForms.EmbedEnterpriseServerPage());
+				Add(new WinForms.EmbedCorePage());
 				return this;
 			}
-			public override UI.SetupWizard EnterpriseServerUrl()
+			public override UI.SetupWizard CoreServerUrl()
 			{
-				Add(new WinForms.EnterpriseServerUrlPage());
+				Add(new WinForms.CoreServerUrlPage());
 				return this;
 			}
 			public override UI.SetupWizard Finish()

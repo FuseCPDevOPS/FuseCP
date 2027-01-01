@@ -328,16 +328,16 @@ Add-AppxPackage ""{tmpFile}""");
 
     public override void InstallStandaloneServerPrerequisites()
     {
-		RequireCertificateIntegrationPrerequisites(Settings.Server, Settings.EnterpriseServer);
-        if (Settings.EnterpriseServer.RunOnNetCore || Settings.WebPortal.RunOnNetCore) InstallNet10Runtime();
+		RequireCertificateIntegrationPrerequisites(Settings.Server, Settings.Core);
+        if (Settings.Core.RunOnNetCore || Settings.WebPortal.RunOnNetCore) InstallNet10Runtime();
         InstallNet48();
         ConfigureAspNetTempFolderPermissions();
         InstallWindowsFeatures();
     }
-    public override void InstallEnterpriseServerPrerequisites()
+    public override void InstallCorePrerequisites()
     {
-		RequireCertificateIntegrationPrerequisites(Settings.EnterpriseServer);
-		InstallComponentPrerequisites(Settings.EnterpriseServer, true);
+		RequireCertificateIntegrationPrerequisites(Settings.Core);
+		InstallComponentPrerequisites(Settings.Core, true);
     }
     public override void InstallWebDavPortalPrerequisites()
     {
@@ -358,8 +358,8 @@ Add-AppxPackage ""{tmpFile}""");
 		}
 		RequireCertificateIntegrationPrerequisites(Settings.WebPortal);
 		string embeddedEnterprisePackage = Path.Combine(ComponentTempPath, "EmbeddedEnterprise");
-		if (Settings.WebPortal.EmbedEnterpriseServer && Directory.Exists(embeddedEnterprisePackage))
-			RequireCertificateIntegrationPrerequisites(embeddedEnterprisePackage, Settings.EnterpriseServer);
+		if (Settings.WebPortal.EmbedCore && Directory.Exists(embeddedEnterprisePackage))
+			RequireCertificateIntegrationPrerequisites(embeddedEnterprisePackage, Settings.Core);
 		InstallComponentPrerequisites(Settings.WebPortal, true);
     }
 	public override bool IsRunningAsAdmin
@@ -395,7 +395,7 @@ Add-AppxPackage ""{tmpFile}""");
 	private string ModernSiteName(string legacyName, CommonSettings setting)
 	{
 		if (setting is ServerSettings && legacyName == ServerSiteId) return $"{FuseCP}-Agent";
-		if (setting is EnterpriseServerSettings && legacyName == EnterpriseServerSiteId) return $"{FuseCP}-Core";
+		if (setting is CoreSettings && legacyName == CoreSiteId) return $"{FuseCP}-Core";
 		if (setting is WebPortalSettings && legacyName == WebPortalSiteId) return $"{FuseCP}-Portal";
 		if (setting is WebDavPortalSettings && legacyName == WebDavPortalSiteId) return $"{FuseCP}-WebDavPortal";
 		return legacyName;
@@ -407,7 +407,7 @@ Add-AppxPackage ""{tmpFile}""");
 	private string IntermediateSiteName(string legacyName, CommonSettings setting)
 	{
 		if (setting is ServerSettings && legacyName == ServerSiteId) return $"{FuseCP}-Server";
-		if (setting is EnterpriseServerSettings && legacyName == EnterpriseServerSiteId) return $"{FuseCP}-EnterpriseServer";
+		if (setting is CoreSettings && legacyName == CoreSiteId) return $"{FuseCP}-EnterpriseServer";
 		return null;
 	}
 
@@ -1198,7 +1198,7 @@ Add-AppxPackage ""{tmpFile}""");
 @"- Remove FuseCP Server website
 - Delete FuseCP Server folder.
 - Remove firewall rule.";
-			case Global.EntServer.ComponentCode:
+			case Global.Core.ComponentCode:
 				return
 @"- Remove FuseCP Core website.
 - Delete FuseCP Core folder.

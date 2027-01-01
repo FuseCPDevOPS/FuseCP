@@ -54,22 +54,22 @@ public class SchedulerInstallationTests
 		public override ServiceController ServiceController => Services;
 		public override bool IsWindows => true;
 		public override void CountInstallDatabaseStatements() => InstallSteps.Add("count");
-		public override void InstallEnterpriseServerPrerequisites() => InstallSteps.Add("prerequisites");
+		public override void InstallCorePrerequisites() => InstallSteps.Add("prerequisites");
 		public override void CopyEnterpriseServer(bool clearDestination = false, Func<string, string> filter = null) => InstallSteps.Add("copy");
 		public override void CreateEnterpriseServerUser() => InstallSteps.Add("user");
 		public override void InstallDatabase() => InstallSteps.Add("database");
 		public override void ConfigureEnterpriseServer() => InstallSteps.Add("configuration");
 		public override void SetEnterpriseServerFilePermissions() => InstallSteps.Add("permissions");
 		public override void SetEnterpriseServerFileOwner() => InstallSteps.Add("owner");
-		public override void InstallEnterpriseServerWebsite() => InstallSteps.Add("website");
+		public override void InstallCoreWebsite() => InstallSteps.Add("website");
 	}
 
 	[TestMethod]
 	public void FreshModernEnterpriseDoesNotManageAnAbsentScheduler()
 	{
 		var installer = new TestInstaller();
-		installer.Settings.EnterpriseServer.RunOnNetCore = true;
-		installer.InstallEnterpriseServer();
+		installer.Settings.Core.RunOnNetCore = true;
+		installer.InstallCore();
 		CollectionAssert.AreEqual(new[] { "inspect" }, installer.Services.Operations);
 		Assert.IsTrue(installer.InstallSteps.Contains("website"));
 	}
@@ -78,9 +78,9 @@ public class SchedulerInstallationTests
 	public void FreshModernEnterpriseRejectsExistingSchedulerBeforeInstallation()
 	{
 		var installer = new TestInstaller();
-		installer.Settings.EnterpriseServer.RunOnNetCore = true;
+		installer.Settings.Core.RunOnNetCore = true;
 		installer.Services.Existing = new OSService { Id = "fusecp.schedulerservice" };
-		Assert.ThrowsExactly<InvalidOperationException>(() => installer.InstallEnterpriseServer());
+		Assert.ThrowsExactly<InvalidOperationException>(() => installer.InstallCore());
 		Assert.AreEqual(0, installer.InstallSteps.Count);
 		CollectionAssert.AreEqual(new[] { "inspect" }, installer.Services.Operations);
 	}

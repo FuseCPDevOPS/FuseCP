@@ -37,7 +37,7 @@ public static class FinishSummary
 		if (settings == null)
 			return lines;
 		var serverPassword = settings.Server?.ServerPasswordDisplay;
-		var adminPassword = settings.EnterpriseServer?.ServerAdminPasswordDisplay;
+		var adminPassword = settings.Core?.ServerAdminPasswordDisplay;
 		var joinToken = BuildServerJoinToken(settings);
 		if (string.IsNullOrEmpty(serverPassword) && string.IsNullOrEmpty(adminPassword) && joinToken == null)
 			return lines;

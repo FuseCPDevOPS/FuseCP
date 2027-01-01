@@ -87,7 +87,7 @@ public class BaseSetup
 				else
 				{
 					var version = Installer.Current.Settings.Installer.Component.Version;
-					Settings.EnterpriseServer.Version = Settings.Server.Version =
+					Settings.Core.Version = Settings.Server.Version =
 						Settings.WebPortal.Version = version;
 				}
 
@@ -118,7 +118,7 @@ public class BaseSetup
 	public virtual ComponentInfo Component => null;
 
 	public virtual bool IsServer => ComponentSettings is ServerSettings;
-	public virtual bool IsEnterpriseServer => ComponentSettings is EnterpriseServerSettings;
+	public virtual bool IsCoreServer => ComponentSettings is CoreSettings;
 	public virtual bool IsStandalone => ComponentSettings is StandaloneSettings;
 	public virtual bool IsWebPortal => ComponentSettings is WebPortalSettings;
 	public virtual bool IsWebDavPortal => ComponentSettings is WebDavPortalSettings;
@@ -170,23 +170,23 @@ public class BaseSetup
 							wizard = wizard.ServerPassword();
 					}
 
-					if (IsEnterpriseServer && !setup) wizard = wizard.Database();
+					if (IsCoreServer && !setup) wizard = wizard.Database();
 					if (IsWebPortal)
 					{
-						wizard = wizard.EnterpriseServerUrl();
+						wizard = wizard.CoreServerUrl();
 					}
 				}
 				else
 				{
-					// Set EnterpriseServer setting for embedded EnterpriseServer
-					Settings.EnterpriseServer.WebSiteDomain = "";
-					Settings.EnterpriseServer.WebSitePort = 9002;
-					Settings.EnterpriseServer.WebSiteIp = "";
-					Settings.EnterpriseServer.Username = "";
-					Settings.EnterpriseServer.Password = "";
-					Settings.EnterpriseServer.Urls = "http://localhost:9002";
-					Settings.EnterpriseServer.ConfigureCertificateManually = true;
-					Settings.WebPortal.EmbedEnterpriseServer = true;
+					// Set the Core settings for embedded Core
+					Settings.Core.WebSiteDomain = "";
+					Settings.Core.WebSitePort = 9002;
+					Settings.Core.WebSiteIp = "";
+					Settings.Core.Username = "";
+					Settings.Core.Password = "";
+					Settings.Core.Urls = "http://localhost:9002";
+					Settings.Core.ConfigureCertificateManually = true;
+					Settings.WebPortal.EmbedCore = true;
 
 					if (!setup) wizard = wizard.InstallFolder(Settings.Standalone);
 					wizard = wizard

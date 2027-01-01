@@ -87,7 +87,7 @@ public class IisSiteNamingTests
 		(CommonSettings settings, string legacy) selected = component switch
 		{
 			"Server" => (installer.Settings.Server, installer.ServerSiteId),
-			"EnterpriseServer" => (installer.Settings.EnterpriseServer, installer.EnterpriseServerSiteId),
+			"EnterpriseServer" => (installer.Settings.Core, installer.CoreSiteId),
 			"Portal" => (installer.Settings.WebPortal, installer.WebPortalSiteId),
 			"WebDavPortal" => (installer.Settings.WebDavPortal, installer.WebDavPortalSiteId),
 			_ => throw new ArgumentOutOfRangeException(nameof(component))
@@ -104,7 +104,7 @@ public class IisSiteNamingTests
 		switch (component)
 		{
 			case "Server": installer.InstallServerWebsite(); break;
-			case "EnterpriseServer": installer.InstallEnterpriseServerWebsite(); break;
+			case "EnterpriseServer": installer.InstallCoreWebsite(); break;
 			case "Portal": installer.InstallWebPortalWebsite(); break;
 			case "WebDavPortal": installer.InstallWebDavPortalWebsite(); break;
 			default: throw new ArgumentOutOfRangeException(nameof(component));

@@ -88,7 +88,7 @@ public class StandaloneWebDavTests
 		installer.Settings.Standalone.IncludeWebDavPortal = includeWebDav;
 		installer.InstallStandaloneServer();
 
-		Assert.IsTrue(installer.Settings.WebPortal.EmbedEnterpriseServer);
+		Assert.IsTrue(installer.Settings.WebPortal.EmbedCore);
 		Assert.Contains("server site", installer.Steps);
 		Assert.Contains("portal site", installer.Steps);
 		Assert.AreEqual(includeWebDav, installer.WebDavCopied);

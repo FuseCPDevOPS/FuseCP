@@ -32,7 +32,7 @@ public sealed class IisApplicationLayout
 		var assembly = settings switch
 		{
 			ServerSettings => "FuseCP.Agent",
-			EnterpriseServerSettings => "FuseCP.Core",
+			CoreSettings => "FuseCP.Core",
 			WebPortalSettings => "FuseCP.WebPortal",
 			WebDavPortalSettings => "FuseCP.WebDavPortal",
 			_ => throw new ArgumentException("Unsupported IIS component.", nameof(settings))
