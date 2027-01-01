@@ -15,10 +15,6 @@
 
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace FuseCP.UniversalInstaller;
 
@@ -115,73 +111,18 @@ public static class FinishSummary
 	}
 
 	/// <summary>
-	/// Best-effort human-readable operating-system description for the join token hint, using the
-	/// same RuntimeInformation.OSDescription convention the installer already logs as "OS:". Returns
-	/// null when undetectable or outside the portal's 100-character limit so the field stays omitted.
+	/// Best-effort human-readable operating-system description for the join token hint; the shared
+	/// wire-format implementation lives in <see cref="ServerJoinTokenFormat"/> so the Agent-linked
+	/// copy produces identical tokens.
 	/// </summary>
-	public static string DetectOperatingSystemText()
-	{
-		try
-		{
-			string description = System.Runtime.InteropServices.RuntimeInformation.OSDescription?.Trim();
-			if (string.IsNullOrWhiteSpace(description) || description.Length > 100)
-				return null;
-			return description;
-		}
-		catch
-		{
-			return null;
-		}
-	}
+	public static string DetectOperatingSystemText() => ServerJoinTokenFormat.DetectOperatingSystemText();
 
 	/// <summary>
 	/// Builds a server join token: fcp-join:v1:&lt;base64url(UTF-8 JSON {"name","url","thumbprint","os"})&gt;
-	/// with thumbprint and os optional. Returns null when the name or URL is unusable. The fingerprint
-	/// is included only for https URLs and only when it is a well-formed SHA-256 hash, mirroring the
-	/// portal's join-token validation rules (FuseCP.Web.Clients.ServerJoinToken); both implementations
-	/// are pinned by shared golden test vectors.
+	/// with thumbprint and os optional. Returns null when the name or URL is unusable. Delegates to
+	/// <see cref="ServerJoinTokenFormat"/>, mirroring the portal's validation rules
+	/// (FuseCP.Web.Clients.ServerJoinToken); pinned by shared golden test vectors.
 	/// </summary>
-	public static string BuildServerJoinToken(string name, string url, string certificateFingerprint, string operatingSystem = null)
-	{
-		if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
-			return null;
-		name = name.Trim();
-		url = url.Trim();
-		if (!System.Uri.TryCreate(url, System.UriKind.Absolute, out var uri))
-			return null;
-		if (!string.Equals(uri.Scheme, System.Uri.UriSchemeHttp, System.StringComparison.OrdinalIgnoreCase) &&
-			!string.Equals(uri.Scheme, System.Uri.UriSchemeHttps, System.StringComparison.OrdinalIgnoreCase))
-			return null;
-
-		string thumbprint = null;
-		if (string.Equals(uri.Scheme, System.Uri.UriSchemeHttps, System.StringComparison.OrdinalIgnoreCase) &&
-			!string.IsNullOrWhiteSpace(certificateFingerprint))
-		{
-			string candidate = certificateFingerprint.Trim();
-			if (Regex.IsMatch(candidate, "^[0-9A-Fa-f]{64}$"))
-				thumbprint = candidate.ToUpperInvariant();
-		}
-
-		var payload = new JoinTokenPayload
-		{
-			name = name,
-			url = url,
-			thumbprint = thumbprint,
-			os = string.IsNullOrWhiteSpace(operatingSystem) ? null : operatingSystem.Trim()
-		};
-		byte[] bytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(payload));
-		return ServerJoinTokenPrefix + System.Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-	}
-
-	private const string ServerJoinTokenPrefix = "fcp-join:v1:";
-
-	private sealed class JoinTokenPayload
-	{
-		public string name { get; set; }
-		public string url { get; set; }
-		public string thumbprint { get; set; }
-		// Omitted when absent so tokens without OS detection keep their historical encoding.
-		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-		public string os { get; set; }
-	}
+	public static string BuildServerJoinToken(string name, string url, string certificateFingerprint, string operatingSystem = null) =>
+		ServerJoinTokenFormat.Build(name, url, certificateFingerprint, operatingSystem);
 }

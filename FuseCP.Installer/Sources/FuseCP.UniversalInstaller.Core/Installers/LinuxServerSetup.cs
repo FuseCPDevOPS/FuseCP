@@ -125,13 +125,14 @@ public static class LinuxServerSetup
 				Console.WriteLine($"Transfer {ConfigurationDirectory}/server.crt through a trusted channel and configure Core to trust it.");
 		}
 		// Parity with the Windows/console installer finish summary: offer the paste-ready join token
-		// carrying name, URL, certificate pin and detected OS - never the Server password.
-		string joinToken = FinishSummary.BuildServerJoinToken(
+		// carrying name, URL, certificate pin and detected OS - never the Server password. The format
+		// lives in shared source so this Agent-linked compilation emits identical tokens.
+		string joinToken = ServerJoinTokenFormat.Build(
 			System.Environment.MachineName,
 			new UriBuilder(options.CertificateMode == LinuxServerCertificateMode.Http ? "http" : "https",
 				options.Host, options.Port).Uri.AbsoluteUri,
 			fingerprint,
-			FinishSummary.DetectOperatingSystemText());
+			ServerJoinTokenFormat.DetectOperatingSystemText());
 		if (!string.IsNullOrEmpty(joinToken))
 		{
 			Console.WriteLine();

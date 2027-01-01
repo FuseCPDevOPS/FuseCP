@@ -86,6 +86,7 @@
     <ItemGroup>
         <Compile Include="..\VersionInfo.cs" Link="VersionInfo.cs" />
         <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\LinuxServerSetup.cs" Link="LinuxServerSetup.cs" />
+        <Compile Include="..\..\..\FuseCP.Installer\Sources\FuseCP.UniversalInstaller.Core\Installers\ServerJoinTokenFormat.cs" Link="ServerJoinTokenFormat.cs" />
     </ItemGroup>
     <ItemGroup>
         <Folder Include="WebServices\FuseCP.Build\FuseCP.Build.WebServices\" />
