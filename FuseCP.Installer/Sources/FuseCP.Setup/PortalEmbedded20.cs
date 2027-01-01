@@ -56,7 +56,7 @@ namespace FuseCP.Setup
 				.Database();
 		}
 
-		public Result Install(object args) => InstallOrSetup(args, "Install Portal with embedded Enterprise",
+		public Result Install(object args) => InstallOrSetup(args, "Install Portal with embedded Core",
 			Installer.Current.InstallFreshEmbeddedWebPortal);
 
 		private Result Unsupported()

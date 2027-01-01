@@ -496,16 +496,16 @@ Urls: [?Urls                                                                    
 				do
 				{
 					var form = new ConsoleForm(@"
-EnterpriseServer Settings:
-==========================
+Core Settings:
+==============
 
-[x] Embed EnterpriseServer into WebPortal
+[x] Embed Core into WebPortal
 
-EnterpriseServer URL: [?EnterpriseServerUrl                                          ]
+Core URL: [?EnterpriseServerUrl                                          ]
 
-[x] Expose EnterpriseServer Webservices
+[x] Expose Core Webservices
 
-Path to EnterpriseServer: [?EnterpriseServerPath                                      ]
+Path to Core: [?EnterpriseServerPath                                      ]
 
 " + message + @"
 
@@ -535,7 +535,7 @@ Path to EnterpriseServer: [?EnterpriseServerPath                                
 						}
 						else
 						{
-							message = "EnterpriseServer path does not exist!";
+							message = "Core path does not exist!";
 							exit = false;
 						}
 					}
@@ -550,12 +550,12 @@ Path to EnterpriseServer: [?EnterpriseServerPath                                
 			AddInteractivePage(() =>
 			{
 				var form = new ConsoleForm(@"
-EnterpriseServer Settings:
-==========================
+Core Settings:
+==============
 
-[x] Embed EnterpriseServer into WebPortal
+[x] Embed Core into WebPortal
 
-[x] Expose EnterpriseServer Webservices
+[x] Expose Core Webservices
 
 [  Next  ]  [  Back  ]
 ")
@@ -1280,13 +1280,14 @@ Configure Certificate Manually:
 			{
 				if (!Installer.Current.HasError)
 				{
+					var recordValues = FinishSummary.BuildRecordValues(Installer.Current.Settings);
 					var form = new ConsoleForm($@"
 Successful Installation
 =======================
 
 FuseCP Installer successfully has:
 {string.Join(NewLine, Installer.Current.InstallLogs
-	.Select(line => $"- {line}"))}
+	.Select(line => $"- {line}"))}{(recordValues.Count == 0 ? "" : NewLine + NewLine + string.Join(NewLine, recordValues))}
 
 [  Finish  ]");
 

@@ -52,7 +52,7 @@ public class CertificateScriptRunnerTests
 		try
 		{
 			installer.RunCaptured("[Console]::Out.WriteLine('probe-output-line'); exit 0;", out scriptPath);
-			StringAssert.Contains(string.Join("\n", installer.InstallLogs), "[fusecp-capture-probe.ps1] probe-output-line");
+			StringAssert.Contains(string.Join("\n", installer.InstallLogs), "[certificate integration] probe-output-line");
 		}
 		finally
 		{
@@ -83,7 +83,7 @@ public class CertificateScriptRunnerTests
 			StringAssert.Contains(failure.Message, "exit code 3");
 			StringAssert.Contains(failure.Message, "probe-failure-detail");
 			StringAssert.Contains(failure.Message, "Command:");
-			StringAssert.Contains(string.Join("\n", installer.InstallLogs), "[fusecp-capture-probe.ps1] probe-failure-detail");
+			StringAssert.Contains(string.Join("\n", installer.InstallLogs), "[certificate integration] probe-failure-detail");
 		}
 		finally
 		{

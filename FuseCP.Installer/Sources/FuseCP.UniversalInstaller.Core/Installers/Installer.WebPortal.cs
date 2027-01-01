@@ -66,7 +66,7 @@ public abstract partial class Installer
 		var enterprisePath = Path.Combine(parent, Path.GetFileName(portalPath) + ".Enterprise");
 		if (Directory.Exists(portalPath) || File.Exists(portalPath) ||
 			Directory.Exists(enterprisePath) || File.Exists(enterprisePath))
-			throw new IOException("The Portal or embedded Enterprise destination already exists. Choose a new installation path.");
+			throw new IOException("The Portal or embedded Core destination already exists. Choose a new installation path.");
 	}
 
 	public virtual void InstallWebPortal()
@@ -92,7 +92,7 @@ public abstract partial class Installer
 			throw new NotSupportedException("The fresh embedded Portal test supports SQL Server only.");
 		if (linuxSystemd && (!Enum.IsDefined(enterprise.DatabaseType) ||
 			enterprise.DatabaseType == global::FuseCP.Core.Data.DbType.Unknown))
-			throw new NotSupportedException("Select a supported Enterprise database provider before installing the Linux Portal.");
+			throw new NotSupportedException("Select a supported Core database provider before installing the Linux Portal.");
 		var portalPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(portal.InstallPath));
 		var parent = Path.GetDirectoryName(portalPath)
 			?? throw new InvalidOperationException("The Portal installation must have a parent directory.");
@@ -104,7 +104,7 @@ public abstract partial class Installer
 		{
 			if (IisApplicationLayout.FindNet10(ComponentTempPath, portal) == null ||
 				IisApplicationLayout.FindNet10(embeddedPackage, enterprise) == null)
-				throw new InvalidDataException("A fresh embedded Portal package requires matching .NET 10 Portal and Enterprise layouts.");
+				throw new InvalidDataException("A fresh embedded Portal package requires matching .NET 10 Portal and Core layouts.");
 		}
 		else
 		{

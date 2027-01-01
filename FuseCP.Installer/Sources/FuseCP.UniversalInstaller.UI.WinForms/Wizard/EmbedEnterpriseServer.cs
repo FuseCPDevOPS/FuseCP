@@ -33,8 +33,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 		protected override void InitializePageInternal()
 		{
 			base.InitializePageInternal();
-			Text = "Embed Enterprise Server";
-			Description = "Embed Enterprise Server";
+			Text = "Embed Core";
+			Description = "Embed Core";
 
 			LoadUrl();
 			

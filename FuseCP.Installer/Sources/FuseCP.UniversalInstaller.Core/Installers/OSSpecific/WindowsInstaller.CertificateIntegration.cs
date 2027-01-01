@@ -197,6 +197,17 @@ public partial class WindowsInstaller
 	protected virtual void RunCertificateIntegrationScript(string scriptName, params string[] arguments)
 		=> RunCertificateIntegrationScript(scriptName, captureOutput: false, arguments);
 
+	// Friendly step names keep PowerShell script file names out of user-visible install logs;
+	// unknown scripts (for example test probes) never surface their file name either.
+	private static string GetCertificateStepLabel(string scriptName) => scriptName switch
+	{
+		"Install-ServerCertificateActivator.ps1" => "Server certificate activator",
+		"Install-ServerCertificateSigner.ps1" => "Core certificate signer",
+		"Initialize-ServerCertificateAuthority.ps1" => "Server certificate authority initialization",
+		"Install-PortalLetsEncrypt.ps1" => "Portal Let's Encrypt certificate",
+		_ => null
+	};
+
 	protected virtual void RunCertificateIntegrationScript(string scriptName, bool captureOutput, string[] arguments)
 	{
 		string scriptPath = Path.Combine(CertificateToolsPath, scriptName);
@@ -219,13 +230,17 @@ public partial class WindowsInstaller
 			.Concat(arguments))
 			startInfo.ArgumentList.Add(argument);
 
-		InstallLog($"Running Windows certificate integration step: {scriptName}.");
+		string stepLabel = GetCertificateStepLabel(scriptName);
+		if (stepLabel == null)
+			InstallLog("Running Windows certificate integration step.");
+		else
+			InstallLog($"Running Windows certificate integration step: {stepLabel}.");
 		using Process process = Process.Start(startInfo)
 			?? throw new InvalidOperationException($"Could not start PowerShell for '{scriptName}'.");
 		var tail = new Queue<string>();
 		void Record(string line)
 		{
-			InstallLog($"[{scriptName}] {line}");
+			InstallLog($"[{stepLabel ?? "certificate integration"}] {line}");
 			tail.Enqueue(line);
 			while (tail.Count > 20)
 				tail.Dequeue();
@@ -271,7 +286,7 @@ public partial class WindowsInstaller
 			enterprisePath, Settings.EnterpriseServer);
 		if (layout == null)
 		{
-			InstallLog("Skipped the Windows certificate signer because this Enterprise installation does not use .NET 10.");
+			InstallLog("Skipped the Windows certificate signer because this Core installation does not use .NET 10.");
 			return;
 		}
 

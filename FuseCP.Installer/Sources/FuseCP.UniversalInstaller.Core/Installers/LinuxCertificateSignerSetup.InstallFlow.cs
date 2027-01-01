@@ -41,15 +41,15 @@ public static partial class LinuxCertificateSignerSetup
 		}
 		if (Installer.Current.Settings.Installer.IsUnattended || Console.IsInputRedirected)
 		{
-			Console.WriteLine("Enterprise certificate authority provisioning was skipped (unattended or non-interactive install).");
+			Console.WriteLine("Core certificate authority provisioning was skipped (unattended or non-interactive install).");
 			Console.WriteLine($"Run {LinuxEnterpriseCertificateSignerService.SetupCommand} later, or re-run with -linux-ca-provision=<absolute-backup-path> for automatic provisioning.");
 			return;
 		}
 
 		Console.WriteLine();
-		Console.WriteLine("The Enterprise certificate authority is not provisioned yet. It signs the");
+		Console.WriteLine("The Core certificate authority is not provisioned yet. It signs the");
 		Console.WriteLine("certificates used by managed servers, and its private key should be backed up offline.");
-		if (!PromptYesNo($"Provision the Enterprise certificate authority for '{processUnit}' now?"))
+		if (!PromptYesNo($"Provision the Core certificate authority for '{processUnit}' now?"))
 		{
 			Console.WriteLine($"Skipped. Run {LinuxEnterpriseCertificateSignerService.SetupCommand} to provision it later.");
 			return;
@@ -101,8 +101,8 @@ public static partial class LinuxCertificateSignerSetup
 		string signerUnit = LinuxEnterpriseCertificateSignerService.ServiceId + ".service";
 		if (!confirm($"Restart '{processUnit}' and enable+start {signerUnit} now?"))
 		{
-			writeLine("Left the Enterprise certificate signer disabled and stopped.");
-			writeLine($"To apply the provisioning later, restart Enterprise so it receives the new environment: systemctl restart {processUnit}");
+			writeLine("Left the Core certificate signer disabled and stopped.");
+			writeLine($"To apply the provisioning later, restart Core so it receives the new environment: systemctl restart {processUnit}");
 			writeLine($"Then enable the signer when ready: systemctl enable --now {signerUnit}");
 			return;
 		}

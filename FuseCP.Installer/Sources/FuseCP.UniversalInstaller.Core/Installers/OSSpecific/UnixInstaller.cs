@@ -94,7 +94,7 @@ public abstract class UnixInstaller : Installer
 			return selected;
 		return Settings.Installer.InstalledComponents.FirstOrDefault(component =>
 			string.Equals(component.ComponentCode, "enterprise server", StringComparison.OrdinalIgnoreCase))
-			?? throw new InvalidOperationException("A selected Enterprise release is required to install the Linux signer runtime.");
+			?? throw new InvalidOperationException("A selected Core release is required to install the Linux signer runtime.");
 	}
 
 	private static string GetLinuxSignerPackagePrefix(ComponentInfo component) =>
@@ -246,7 +246,7 @@ public abstract class UnixInstaller : Installer
 			catch (Exception recoveryError)
 			{
 				throw new AggregateException(
-					"The Enterprise operation failed and automatic signer runtime recovery remains pending.",
+					"The Core operation failed and automatic signer runtime recovery remains pending.",
 					updateError, recoveryError);
 			}
 			throw;
@@ -271,7 +271,7 @@ public abstract class UnixInstaller : Installer
 		LinuxEnterpriseCertificateSignerService.ValidateRemoval();
 		LinuxEnterpriseCertificateSignerService.ValidateRecoveryRemoval();
 		if (lease.GetRecoveryState() != LinuxEnterpriseCertificateSignerRuntime.RecoveryState.Clean)
-			throw new InvalidOperationException("Recover the interrupted signer runtime upgrade before removing Enterprise.");
+			throw new InvalidOperationException("Recover the interrupted signer runtime upgrade before removing Core.");
 	}
 
 	public virtual void InstallAspNetCoreSharedServer()
@@ -527,7 +527,7 @@ public abstract class UnixInstaller : Installer
 	{
 		if (IsLinuxSystemd)
 		{
-			InstallLog($"Preserved the Enterprise service account {Settings.EnterpriseServer.Username}.");
+			InstallLog($"Preserved the Core service account {Settings.EnterpriseServer.Username}.");
 			return;
 		}
 		base.RemoveEnterpriseServerUser();
@@ -924,7 +924,7 @@ public abstract class UnixInstaller : Installer
 		string assembly = Path.GetFullPath(Path.Combine(
 			Settings.EnterpriseServer.InstallPath, "bin_dotnet", "FuseCP.Core.dll"));
 		if (!File.Exists(assembly) && !Debugger.IsAttached)
-			throw new FileNotFoundException($"The Enterprise service assembly {assembly} was not found.");
+			throw new FileNotFoundException($"The Core service assembly {assembly} was not found.");
 		string dotnet = Shell.Find("dotnet")
 			?? throw new FileNotFoundException(".NET 10 runtime was installed but the dotnet executable was not found.");
 		return LinuxEnterpriseCertificateSignerService.CreateEnterpriseServiceDescription(
@@ -1021,7 +1021,7 @@ public abstract class UnixInstaller : Installer
 			case Global.StandaloneServer.ComponentCode:
 				return
 @"- Remove FuseCP WebPortal website.
-- Delete FuseCP WebPortal, EnterpriseServer & Server folder.
+- Delete FuseCP WebPortal, Core & Server folder.
 - Remove firewall rule.";
 			default: throw new NotSupportedException();
 		}

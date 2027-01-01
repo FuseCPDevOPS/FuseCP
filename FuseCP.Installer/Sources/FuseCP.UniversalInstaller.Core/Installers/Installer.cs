@@ -1387,7 +1387,7 @@ public abstract partial class Installer
 			var relativePath = Path.GetRelativePath(updateBackupDestination, oldRoot);
 			if (Path.IsPathRooted(relativePath) || relativePath == ".." ||
 				relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-				throw new InvalidOperationException("The Enterprise Server installation is outside the update backup.");
+				throw new InvalidOperationException("The Core installation is outside the update backup.");
 			oldRoot = Path.Combine(BackupPath, relativePath);
 		}
 
@@ -1396,7 +1396,7 @@ public abstract partial class Installer
 		{
 			if (string.IsNullOrEmpty(candidate)) return;
 			if (!string.IsNullOrEmpty(key) && key != candidate)
-				throw new InvalidOperationException("Cannot update Enterprise Server: its existing encryption keys do not match.");
+				throw new InvalidOperationException("Cannot update Core: its existing encryption keys do not match.");
 			key = candidate;
 		}
 
@@ -1555,12 +1555,12 @@ public abstract partial class Installer
 				if (layout != null)
 				{
 					esLayout = IisApplicationLayout.FindNet10(esRoot, Settings.EnterpriseServer)
-						?? throw new InvalidOperationException("The embedded Enterprise Server must be a .NET 10 installation.");
+						?? throw new InvalidOperationException("The embedded Core must be a .NET 10 installation.");
 					var portalBin = Path.GetDirectoryName(layout.AssemblyPath);
 					var esBin = Path.GetDirectoryName(esLayout.AssemblyPath);
 					var esProbe = Path.GetRelativePath(portalBin, esBin);
 					if (Path.IsPathRooted(esProbe))
-						throw new InvalidOperationException("The Portal and embedded Enterprise Server must be on the same volume.");
+						throw new InvalidOperationException("The Portal and embedded Core must be on the same volume.");
 					appsettings.probingPaths = string.Join(";", Path.Combine("..", "bin", "netstandard"),
 						esProbe, Path.Combine(esProbe, "Code"), Path.Combine(esProbe, "netstandard"));
 					appsettings.exposeWebServices = webSettings.ExposeEnterpriseServerWebServices ? "EnterpriseServer" : "false";
@@ -1600,7 +1600,7 @@ public abstract partial class Installer
 						appsettings.EnterpriseServer.ConnectionString = csb.ConnectionString;
 					}
 				}
-				else throw new NotSupportedException("EnterpriseServer settings file not found. You must install EnterpriseServer prior to install WebPortal with embedded EnterpriseServer.");
+				else throw new NotSupportedException("Core settings file not found. You must install Core prior to installing the WebPortal with embedded Core.");
 			}
 		}
 		else if (settings is EnterpriseServerSettings esettings)
@@ -1622,7 +1622,7 @@ public abstract partial class Installer
 			{
 				esettings.CryptoKey = GetEnterpriseUpdateCryptoKey(esettings);
 				if (string.IsNullOrEmpty(esettings.CryptoKey))
-					throw new InvalidOperationException("Cannot update Enterprise Server: the existing encryption key was not found in the installer settings, appsettings.json, or Web.config.");
+					throw new InvalidOperationException("Cannot update Core: the existing encryption key was not found in the installer settings, appsettings.json, or Web.config.");
 			}
 			else if (string.IsNullOrEmpty(esettings.CryptoKey))
 				esettings.CryptoKey = appsettings.EnterpriseServer.CryptoKey;

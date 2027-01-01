@@ -465,7 +465,7 @@ public abstract partial class Installer
 	{
 		var dir = Settings.EnterpriseServer.InstallPath;
 		RemoveComponentFolder(dir);
-		InstallLog("Removed EnterpriseServer files");
+		InstallLog("Removed Core files");
 	}
 
 	public virtual void RemoveEnterpriseServer()
@@ -591,7 +591,7 @@ public abstract partial class Installer
 				var swagger = configuration.Element("swaggerwcf");
 				swagger.ReplaceWith(esSwagger);
 			}
-			else throw new NotSupportedException("EnterpriseServer settings file not found. You must install EnterpriseServer prior to install WebPortal with embedded WnterpriseServer.");
+			else throw new NotSupportedException("Core settings file not found. You must install Core prior to installing the WebPortal with embedded Core.");
 		}
 
 		// CryptoKey
@@ -639,7 +639,7 @@ public abstract partial class Installer
 		ConfigureEnterpriseServerNetCore();
 		if (!IsNet10WindowsHost(Settings.EnterpriseServer))
 			ConfigureEnterpriseServerNetFX();
-        InstallLog("Configured Enterprise Server.");
+        InstallLog("Configured Core.");
 	}
 	public virtual void CopyEnterpriseServer(bool clearDestination = false, Func<string, string> filter = null)
 	{

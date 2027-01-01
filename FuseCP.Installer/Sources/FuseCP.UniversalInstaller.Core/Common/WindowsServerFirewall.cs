@@ -72,7 +72,7 @@ public static class WindowsServerFirewall
 		dynamic rule = Activator.CreateInstance(type);
 		rule.Name = name;
 		rule.Grouping = Group;
-		rule.Description = "FuseCP Server access from the configured Enterprise Server.";
+		rule.Description = "FuseCP Server access from the configured Core.";
 		rule.Direction = 1;
 		rule.Action = 1;
 		rule.Protocol = 6;

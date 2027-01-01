@@ -57,7 +57,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.lblIntro.Name = "lblIntro";
 			this.lblIntro.Size = new System.Drawing.Size(457, 58);
 			this.lblIntro.TabIndex = 12;
-			this.lblIntro.Text = "Please, specify if you want to embed EnterpriseServer into the Portal application" +
+			this.lblIntro.Text = "Please, specify if you want to embed Core into the Portal application" +
     " website. Click Next to continue.";
 			// 
 			// chkBoxEmbed
@@ -67,7 +67,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.chkBoxEmbed.Name = "chkBoxEmbed";
 			this.chkBoxEmbed.Size = new System.Drawing.Size(232, 17);
 			this.chkBoxEmbed.TabIndex = 15;
-			this.chkBoxEmbed.Text = "Embed Enterprise Server into Portal website";
+			this.chkBoxEmbed.Text = "Embed Core into Portal website";
 			this.chkBoxEmbed.UseVisualStyleBackColor = true;
 			this.chkBoxEmbed.CheckedChanged += new System.EventHandler(this.chkBoxEmbed_CheckedChanged);
 			// 
@@ -78,7 +78,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.chkExpose.Name = "chkExpose";
 			this.chkExpose.Size = new System.Drawing.Size(210, 17);
 			this.chkExpose.TabIndex = 19;
-			this.chkExpose.Text = "Expose Enterprise Server Webservices";
+			this.chkExpose.Text = "Expose Core Webservices";
 			this.chkExpose.UseVisualStyleBackColor = true;
 			// 
 			// EmbedEnterpriseServerPage

@@ -53,7 +53,7 @@ public static partial class LinuxCertificateSignerSetup
 
 		if (Directory.Exists(AuthorityDirectory) || File.Exists(SignerConfiguration))
 		{
-			Console.WriteLine("The Enterprise certificate authority is already provisioned; leaving it as-is.");
+			Console.WriteLine("The Core certificate authority is already provisioned; leaving it as-is.");
 			Console.WriteLine($"Inspect '{AuthorityDirectory}' and '{SignerConfiguration}'.");
 			return;
 		}
@@ -89,7 +89,7 @@ public static partial class LinuxCertificateSignerSetup
 		{
 			if (!Directory.Exists(LocalEnterpriseDirectory))
 				throw new DirectoryNotFoundException(
-					$"The standalone Enterprise installation directory '{LocalEnterpriseDirectory}' was not found; install FuseCP Enterprise on this host first.");
+					$"The standalone Core installation directory '{LocalEnterpriseDirectory}' was not found; install FuseCP Core on this host first.");
 			string stage = LinuxEnterpriseCertificateSignerRuntime.Stage(LocalEnterpriseDirectory);
 			LinuxEnterpriseCertificateSignerRuntime.PublishFresh(stage);
 		}
@@ -149,7 +149,7 @@ public static partial class LinuxCertificateSignerSetup
 			processUnit = DetectLoadedProcessUnit();
 		if (string.IsNullOrWhiteSpace(processUnit))
 			throw new InvalidOperationException(
-				"No loaded Enterprise or Portal systemd unit was found; use the interactive certificate signer setup instead.");
+				"No loaded Core or Portal systemd unit was found; use the interactive certificate signer setup instead.");
 		byte[] passphrase = GeneratePassphrase();
 		try
 		{
@@ -158,7 +158,7 @@ public static partial class LinuxCertificateSignerSetup
 				["processUnit"] = processUnit,
 				["passphraseBase64"] = Convert.ToBase64String(passphrase)
 			});
-			Console.WriteLine($"Provisioning the Enterprise certificate authority automatically for '{processUnit}'...");
+			Console.WriteLine($"Provisioning the Core certificate authority automatically for '{processUnit}'...");
 			(int exitCode, string standardOutput, string standardError) =
 				RunStagedAssembly("--linux-certificate-signer-provision", request);
 			if (exitCode != 0)
@@ -225,7 +225,7 @@ public static partial class LinuxCertificateSignerSetup
 		start.ArgumentList.Add(assembly);
 		start.ArgumentList.Add(flag);
 		using Process process = Process.Start(start)
-			?? throw new InvalidOperationException("Could not start the staged Enterprise assembly.");
+			?? throw new InvalidOperationException("Could not start the staged Core assembly.");
 		Task<string> stdout = start.RedirectStandardOutput
 			? process.StandardOutput.ReadToEndAsync()
 			: Task.FromResult(string.Empty);

@@ -60,7 +60,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.lblURL.Name = "lblURL";
 			this.lblURL.Size = new System.Drawing.Size(139, 23);
 			this.lblURL.TabIndex = 13;
-			this.lblURL.Text = "Enterprise Server URL:";
+			this.lblURL.Text = "Core URL:";
 			// 
 			// txtURL
 			// 
@@ -78,8 +78,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.lblIntro.Name = "lblIntro";
 			this.lblIntro.Size = new System.Drawing.Size(457, 58);
 			this.lblIntro.TabIndex = 12;
-			this.lblIntro.Text = "Please, specify the URL which will be used to access the Enterprise Server from t" +
-    "he Portal. Click Next to continue.";
+			this.lblIntro.Text = "Please, specify the URL which will be used to access the Core fro" +
+    "m the Portal. Click Next to continue.";
 			// 
 			// chkBoxEmbed
 			// 
@@ -88,8 +88,8 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.chkBoxEmbed.Name = "chkBoxEmbed";
 			this.chkBoxEmbed.Size = new System.Drawing.Size(439, 30);
 			this.chkBoxEmbed.TabIndex = 15;
-			this.chkBoxEmbed.Text = "Embed Enterprise Server into Portal website (FuseCP runs faster when you em" +
-	"bed\r\nEnterprise Server):";
+			this.chkBoxEmbed.Text = "Embed Core into Portal website (FuseCP runs faster when you " +
+	"embed\r\nCore):";
 			this.chkBoxEmbed.UseVisualStyleBackColor = true;
 			this.chkBoxEmbed.CheckedChanged += new System.EventHandler(this.chkBoxEmbed_CheckedChanged);
 			// 
@@ -100,7 +100,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.lblEnterpriseServerPath.Name = "lblEnterpriseServerPath";
 			this.lblEnterpriseServerPath.Size = new System.Drawing.Size(128, 13);
 			this.lblEnterpriseServerPath.TabIndex = 16;
-			this.lblEnterpriseServerPath.Text = "Path to Enterprise Server:";
+			this.lblEnterpriseServerPath.Text = "Path to Core:";
 			// 
 			// txtPath
 			// 
@@ -126,7 +126,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 			this.chkExpose.Name = "chkExpose";
 			this.chkExpose.Size = new System.Drawing.Size(210, 17);
 			this.chkExpose.TabIndex = 19;
-			this.chkExpose.Text = "Expose Enterprise Server Webservices";
+			this.chkExpose.Text = "Expose Core Webservices";
 			this.chkExpose.UseVisualStyleBackColor = true;
 			// 
 			// UrlPage

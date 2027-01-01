@@ -468,7 +468,7 @@ public class IisApplicationLayoutTests
 		var error = Assert.ThrowsExactly<InvalidOperationException>(() =>
 			installer.ConfigureAppsettings(installer.Settings.WebPortal));
 
-		StringAssert.Contains(error.Message, "embedded Enterprise Server must be a .NET 10 installation");
+		StringAssert.Contains(error.Message, "embedded Core must be a .NET 10 installation");
 		Assert.IsFalse(File.Exists(Path.Combine(installer.Settings.WebPortal.InstallPath, "appsettings.json")));
 	}
 

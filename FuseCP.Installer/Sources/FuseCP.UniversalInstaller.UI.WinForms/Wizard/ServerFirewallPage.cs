@@ -27,13 +27,13 @@ namespace FuseCP.UniversalInstaller.WinForms
 			{
 				Location = new Point(20, 15),
 				Size = new Size(410, 25),
-				Text = "Allow the Enterprise Server through Windows Firewall"
+				Text = "Allow the Core server through Windows Firewall"
 			};
 			var label = new Label
 			{
 				Location = new Point(20, 55),
 				Size = new Size(415, 35),
-				Text = "Enterprise Server IP address or CIDR subnet:"
+				Text = "Core server IP address or CIDR subnet:"
 			};
 			remoteAddress = new TextBox { Location = new Point(20, 90), Size = new Size(300, 23), Enabled = false };
 			includePublicProfile = new CheckBox
@@ -61,7 +61,7 @@ namespace FuseCP.UniversalInstaller.WinForms
 		{
 			base.InitializePageInternal();
 			Text = "Server Firewall";
-			Description = "Optionally allow an Enterprise Server to connect.";
+			Description = "Optionally allow a Core server to connect.";
 			AllowMoveBack = true;
 			AllowMoveNext = true;
 			AllowCancel = true;

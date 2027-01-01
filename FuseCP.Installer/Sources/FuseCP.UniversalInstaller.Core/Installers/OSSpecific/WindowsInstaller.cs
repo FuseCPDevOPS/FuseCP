@@ -769,10 +769,14 @@ Add-AppxPackage ""{tmpFile}""");
 				var store = new X509Store(setting.CertificateStoreName, (StoreLocation)Enum.Parse(typeof(StoreLocation),
 					setting.CertificateStoreLocation));
 				store.Open(OpenFlags.MaxAllowed);
-				var cert = store.Certificates.Find((X509FindType)Enum.Parse(typeof(X509FindType), setting.CertificateFindType),
-					setting.CertificateFindValue, true)[0];
+				var cert = store.Certificates.Find((X509FindType)Enum.Parse(typeof(X509FindType),
+					setting.CertificateFindType), setting.CertificateFindValue, true)[0];
 				if (setting is ServerSettings)
-					Settings.Server.CertificateFingerprintDisplay = cert.GetCertHashString(HashAlgorithmName.SHA256);
+				{
+					var fingerprint = cert.GetCertHashString(HashAlgorithmName.SHA256);
+					InstallLog($"Server certificate SHA-256 fingerprint: {fingerprint}");
+					Settings.Server.CertificateFingerprintDisplay = fingerprint;
+				}
 				var certData = cert.Export(X509ContentType.Pfx);
 				store.Close();
 				var convertedCert = X509CertificateLoader.LoadPkcs12(
@@ -1213,7 +1217,7 @@ Add-AppxPackage ""{tmpFile}""");
 			case Global.StandaloneServer.ComponentCode:
 				return
 @"- Remove FuseCP WebPortal website.
-- Delete FuseCP WebPortal, EnterpriseServer & Server folder.
+- Delete FuseCP WebPortal, Core & Server folder.
 - Remove firewall rule.";
 			default: throw new NotSupportedException();
 		}

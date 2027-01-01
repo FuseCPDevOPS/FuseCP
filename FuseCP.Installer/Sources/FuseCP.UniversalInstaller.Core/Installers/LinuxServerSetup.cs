@@ -61,11 +61,11 @@ public static class LinuxServerSetup
 		if (!File.Exists(ServerExecutable))
 			throw new FileNotFoundException("Install the Linux Server package before running setup.", ServerExecutable);
 
-		Console.WriteLine("FuseCP Server runs as root. Restrict its network access to trusted Enterprise hosts.");
+		Console.WriteLine("FuseCP Server runs as root. Restrict its network access to trusted Core hosts.");
 		Console.WriteLine("The listener binds all network interfaces; configure your firewall separately.");
 		var options = new LinuxServerSetupOptions
 		{
-			Host = ReadRequired("Server DNS name or IP address used by Enterprise: "),
+			Host = ReadRequired("Server DNS name or IP address used by Core: "),
 			Port = ReadPort(),
 			// Generated, not typed: the password is entered once into the
 			// Enterprise configuration and never touched again afterwards.
@@ -114,15 +114,15 @@ public static class LinuxServerSetup
 		Console.WriteLine();
 		Console.WriteLine("Generated Server password (printed once; stored only as a SHA hash and not recoverable):");
 		Console.WriteLine($"    {options.ServerPassword}");
-		Console.WriteLine("Enter this password in Enterprise when adding this Server. It is required once;");
-		Console.WriteLine("Enterprise then authenticates automatically and the password is never needed again.");
+		Console.WriteLine("Enter this password in Core when adding this Server. It is required once;");
+		Console.WriteLine("Core then authenticates automatically and the password is never needed again.");
 		Console.WriteLine();
 		if (fingerprint != null)
 		{
 			Console.WriteLine($"Server certificate SHA-256 fingerprint: {fingerprint}");
-			Console.WriteLine("Verify the fingerprint through a trusted channel when configuring Enterprise.");
+			Console.WriteLine("Verify the fingerprint through a trusted channel when configuring Core.");
 			if (options.CertificateMode == LinuxServerCertificateMode.SelfSigned)
-				Console.WriteLine($"Transfer {ConfigurationDirectory}/server.crt through a trusted channel and configure Enterprise to trust it.");
+				Console.WriteLine($"Transfer {ConfigurationDirectory}/server.crt through a trusted channel and configure Core to trust it.");
 		}
 		Console.WriteLine();
 		if (!Directory.Exists("/run/systemd/system"))
