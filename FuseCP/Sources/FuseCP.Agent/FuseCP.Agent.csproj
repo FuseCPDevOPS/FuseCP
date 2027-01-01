@@ -65,10 +65,7 @@
                  CopyToPublishDirectory="Never" />
     </ItemGroup>
     <ItemGroup>
-        <Reference Include="Microsoft.Web.Administration">
-          <HintPath>..\..\Lib\References\Microsoft\Microsoft.Web.Administration.dll</HintPath>
-          <Private>true</Private>
-        </Reference>
+        <PackageReference Include="Microsoft.Web.Administration" Version="11.1.0" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="RazorBlade" Version="1.0.0" GeneratePathProperty="true" PrivateAssets="all" ExcludeAssets="all" />

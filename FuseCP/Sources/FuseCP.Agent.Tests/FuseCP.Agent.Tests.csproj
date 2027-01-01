@@ -11,9 +11,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Reference Include="Microsoft.Web.Administration">
-            <HintPath>..\..\Lib\References\Microsoft\Microsoft.Web.Administration.dll</HintPath>
-        </Reference>
+        <PackageReference Include="Microsoft.Web.Administration" Version="11.1.0" />
     </ItemGroup>
 
     <ItemGroup>

@@ -28,10 +28,7 @@
             <HintPath>..\..\Lib\Microsoft.Practices.ObjectBuilder.dll</HintPath>
             <SpecificVersion>False</SpecificVersion>
         </Reference>
-        <Reference Include="Microsoft.Web.Administration, Version=7.9.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
-            <HintPath>..\..\Lib\References\Microsoft\Windows2012\Microsoft.Web.Administration.dll</HintPath>
-            <SpecificVersion>False</SpecificVersion>
-        </Reference>
+        <PackageReference Include="Microsoft.Web.Administration" Version="11.1.0" />
         <Reference Include="Microsoft.Web.Deployment, Version=9.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
             <HintPath>..\..\Lib\References\Microsoft\Microsoft.Web.Deployment.dll</HintPath>
             <Private>True</Private>

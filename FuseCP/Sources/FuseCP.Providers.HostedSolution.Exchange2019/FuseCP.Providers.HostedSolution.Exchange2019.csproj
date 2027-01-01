@@ -50,10 +50,7 @@
 			<HintPath>..\..\Lib\References\Microsoft\Exchange2019\Microsoft.Exchange.Net.dll</HintPath>
 			<Private>False</Private>
 		</Reference>
-		<Reference Include="Microsoft.Web.Administration, Version=7.9.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
-			<HintPath>..\..\Lib\References\Microsoft\Microsoft.Web.Administration.dll</HintPath>
-			<SpecificVersion>False</SpecificVersion>
-		</Reference>
+		<PackageReference Include="Microsoft.Web.Administration" Version="11.1.0" />
 		<Reference Include="System.DirectoryServices" />
 	</ItemGroup>
 	<ItemGroup>
