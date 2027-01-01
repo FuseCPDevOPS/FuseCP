@@ -61,7 +61,7 @@ namespace FuseCP.Portal
 
 				return $"url={url} pid={pid ?? "-"} UserID={userId ?? "-"} SpaceID={spaceId ?? "-"} user={userName}";
 			}
-			catch
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 			{
 				return "request info unavailable";
 			}
@@ -79,8 +79,9 @@ namespace FuseCP.Portal
 					Console.Error.Flush();
 				}
 			}
-			catch
+			catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException))
 			{
+				// Console output is the last-resort diagnostics sink; a write failure here must not propagate.
 			}
 		}
 	}

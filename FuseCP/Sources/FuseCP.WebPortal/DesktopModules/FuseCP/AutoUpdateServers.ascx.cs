@@ -43,7 +43,7 @@ namespace FuseCP.Portal {
 		private sealed class PendingAgentBatch
 		{
 			public int[] ServerIds;
-			public DateTime CreatedUtc = DateTime.UtcNow;
+			public readonly DateTime CreatedUtc = DateTime.UtcNow;
 			public ServerUpdateBatchResult Snapshot;
 			public DateTime SnapshotUtc;
 		}
@@ -366,7 +366,7 @@ namespace FuseCP.Portal {
 
 		private void UpdateLocalHostComponent(string component) {
 			var button = component == "core" ? btnUpdateLocalCore : btnUpdateLocalPortal;
-			var targetVersion = button.CommandArgument as string;
+			var targetVersion = button.CommandArgument;
 			if (string.IsNullOrWhiteSpace(targetVersion))
 				return;
 
@@ -528,7 +528,6 @@ namespace FuseCP.Portal {
 				return row;
 			}
 
-			bool settled = record != null && record.State == ServerProbeState.Unavailable;
 			bool stillChecking = record != null && record.State == ServerProbeState.Checking &&
 				(DateTime.UtcNow - record.UpdatedUtc) <= ServerProbeDisplayGrace;
 
@@ -573,16 +572,15 @@ namespace FuseCP.Portal {
 			}
 
 			foreach (var serverId in toStart) {
-				var id = serverId;
 				_ = Task.Run(() => {
 					ServerInstallInfo info = null;
 					try {
-						info = ES.Services.Servers.GetServerInstallInfo(id);
+						info = ES.Services.Servers.GetServerInstallInfo(serverId);
 					} catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException) && !(ex is AccessViolationException)) {
 						// Detached probes degrade to "unavailable"; the page never observes this.
 					}
 					lock (ServerProbeGate) {
-						ServerProbes[id] = new ServerProbeRecord {
+						ServerProbes[serverId] = new ServerProbeRecord {
 							State = info != null && !string.IsNullOrWhiteSpace(info.Version)
 								? ServerProbeState.Resolved
 								: ServerProbeState.Unavailable,
@@ -611,11 +609,7 @@ namespace FuseCP.Portal {
 		private static int PendingProbeCount {
 			get {
 				lock (ServerProbeGate) {
-					var count = 0;
-					foreach (var record in ServerProbes.Values) {
-						if (record.State == ServerProbeState.Checking) count++;
-					}
-					return count;
+					return ServerProbes.Values.Count(record => record.State == ServerProbeState.Checking);
 				}
 			}
 		}
