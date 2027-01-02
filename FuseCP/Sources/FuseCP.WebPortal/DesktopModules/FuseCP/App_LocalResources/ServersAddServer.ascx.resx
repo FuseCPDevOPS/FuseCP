@@ -183,4 +183,7 @@
   <data name="locDetectedOsPrefix.Text" xml:space="preserve">
     <value>Detected system: </value>
   </data>
+  <data name="locDetectedOsGuessSuffix.Text" xml:space="preserve">
+    <value> (best guess - verify the system provider)</value>
+  </data>
 </root>
