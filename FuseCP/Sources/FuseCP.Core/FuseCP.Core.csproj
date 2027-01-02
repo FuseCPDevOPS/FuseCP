@@ -119,6 +119,15 @@
         <Message Text="Copied Core.Web.config" Importance="high" />
     </Target>
 
+    <Target Name="RemoveForeignAgentLogoFromPublish" AfterTargets="ComputeFilesToPublish" BeforeTargets="_HandleFileConflictsForPublish">
+        <PropertyGroup>
+            <_AgentLogoPath>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../FuseCP.Agent/wwwroot/img/logo.png'))</_AgentLogoPath>
+        </PropertyGroup>
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="$(_AgentLogoPath)" />
+        </ItemGroup>
+    </Target>
+
     <Target Name="CopyNativeDlls" AfterTargets="CopyFilesToOutputDirectory">
         <ItemGroup>
             <ESDataFiles64 Include="..\FuseCP.Core.Data\bin\$(Configuration)\native\x64\**\*.*" />
