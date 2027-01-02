@@ -541,6 +541,23 @@ function git {
     Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
     Remove-Item -LiteralPath (Join-Path $directory 'FuseCP-Installer-Setup-Windows-x64.exe')
     Assert-Throws { & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template }
+
+    Set-Content -LiteralPath (Join-Path $directory 'FuseCP-Installer-Windows-x64.zip') -Value 'installer-fixture' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $directory 'FuseCP-Agent-Windows-x64.7z') -Value 'agent-fixture' -Encoding utf8NoBOM
+    $skipPath = & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template -SkipInstallerSetupCheck
+    $skipManifest = @(Get-Content -LiteralPath $skipPath -Raw | ConvertFrom-Json -AsHashtable)
+    Assert-True ($skipManifest.Count -eq 6) 'A Windows-only local manifest must list every template component plus setup2.'
+    $skipAgent = @($skipManifest | Where-Object { $_.code -ceq 'agent' })[0]
+    $skipAgentHash = (Get-FileHash -LiteralPath (Join-Path $directory $skipAgent.fullFile) -Algorithm SHA256).Hash
+    Assert-True ($skipAgent.fullSha256 -ieq $skipAgentHash) 'Skip-switch manifest checksum did not match the staged package.'
+    $skipChecksums = @(Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS'))
+    Assert-True (@($skipChecksums | Where-Object { $_ -match 'FuseCP-Installer-Setup-Windows-x64\.exe' }).Count -eq 0) 'SHA256SUMS must omit the Inno Setup package when it is unavailable and the skip switch is used.'
+    Assert-True ($skipChecksums.Count -eq 8) 'Unexpected checksum count for the local skip-switch bundle.'
+    Set-Content -LiteralPath (Join-Path $directory 'FuseCP-Installer-Setup-Windows-x64.exe') -Value 'setup-fixture' -Encoding utf8NoBOM
+    $null = & $manifestScript -Version '2.0.0' -AssetDirectory $directory -TemplatePath $template -SkipInstallerSetupCheck
+    $withSetupChecksums = @(Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS'))
+    Assert-True (@($withSetupChecksums | Where-Object { $_ -match 'FuseCP-Installer-Setup-Windows-x64\.exe' }).Count -eq 1) 'SHA256SUMS must include the Inno Setup package when it is present.'
+    Assert-True ($withSetupChecksums.Count -eq 9) 'Unexpected checksum count when the Inno Setup package is present.'
 }
 finally {
     foreach ($package in ($packages + $publishedPackages)) {

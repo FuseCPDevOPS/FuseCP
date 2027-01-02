@@ -5,7 +5,8 @@ param(
     [string] $AssetDirectory,
     [Parameter(Mandatory)]
     [string] $TemplatePath,
-    [string] $LinuxManifestPath
+    [string] $LinuxManifestPath,
+    [switch] $SkipInstallerSetupCheck
 )
 
 $ErrorActionPreference = 'Stop'
@@ -174,7 +175,9 @@ if (!(Test-Path -LiteralPath $installer -PathType Leaf) -or (Get-Item -LiteralPa
 }
 
 $installerSetup = Join-Path $AssetDirectory 'FuseCP-Installer-Setup-Windows-x64.exe'
-if (!(Test-Path -LiteralPath $installerSetup -PathType Leaf) -or (Get-Item -LiteralPath $installerSetup).Length -eq 0) {
+$installerSetupPresent = (Test-Path -LiteralPath $installerSetup -PathType Leaf) -and
+    (Get-Item -LiteralPath $installerSetup).Length -ne 0
+if (!$installerSetupPresent -and !$SkipInstallerSetupCheck) {
     throw "Required installer setup package is missing or empty: $installerSetup"
 }
 
@@ -183,6 +186,9 @@ ConvertTo-Json -InputObject $components -Depth 10 | Set-Content -LiteralPath $ma
 $files = @($components | ForEach-Object { $_.fullFile }) +
     @($components | Where-Object { $_.Contains('updateFile') } | ForEach-Object { $_.updateFile }) +
     @('FuseCP-Installer-Windows-x64.zip', 'FuseCP-Installer-Setup-Windows-x64.exe', 'release.json')
+if (!$installerSetupPresent) {
+    $files = @($files | Where-Object { $_ -ine 'FuseCP-Installer-Setup-Windows-x64.exe' })
+}
 $checksums = foreach ($file in $files) {
     $hash = (Get-FileHash -LiteralPath (Join-Path $AssetDirectory $file) -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $file"

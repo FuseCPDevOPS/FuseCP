@@ -875,6 +875,20 @@ before transfer and verify the transferred files against the attested
 `-local-setup-test` options. The Windows runtime prerequisites above must be
 downloaded and installed manually on an offline server.
 
+For local testing, `FuseCP/Tools/New-OfflineTestBundle.ps1` generates this bundle layout
+from a local build: run `deploy-debug.bat`, then the script (parameters `-DeployFolder`,
+`-OutputFolder`, `-Version`; defaults `FuseCP\Deploy\Debug` to `FuseCP\Build\OfflineBundle`
+at version `2.0.0`). It stages copies of the deploy artifacts, builds the embedded Portal
+package, generates `release.json` and `SHA256SUMS` with the release-publishing scripts
+(accepting a missing Inno Setup EXE only through its skip switch, which the wrapper sets
+when that asset was not built), and extracts `FuseCP-Installer-Windows-x64.zip` beside
+the manifest so offline mode activates automatically next to `FuseCP.Installer.exe`.
+The result carries a `LOCAL-TEST-BUILD.txt` marker: local debug packages have no release
+attestation and exist to exercise the offline mechanism on disposable machines, never as
+a substitute for verifying published releases through their attestations and
+`SHA256SUMS`. Differential update packages and the WebDAV Portal are not part of the
+generated bundle.
+
 GitHub component packages require `fullSha256` and, when an update package is
 used, `updateSha256` in the component's `release.json` entry. Each value is the
 64-character hexadecimal SHA-256 of the corresponding archive or file. The
