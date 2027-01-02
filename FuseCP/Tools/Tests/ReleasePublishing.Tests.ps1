@@ -66,6 +66,10 @@ try {
     Assert-True (!$linuxPortalPackageBuilder.Contains('bin/wwwroot')) 'Linux Portal package publish must not stage build outputs into the repository; stale files under bin are picked up by the Portal content globs and break later publishes.'
     Assert-True ($webPortalProject.Contains('<Content Remove="bin\**\*.*"')) 'Portal publish content must exclude bin so stale build outputs cannot leak into publish output.'
     Assert-True ($webPortalProject.Contains('<Content Remove="obj\**\*.*"')) 'Portal publish content must exclude obj so stale build outputs cannot leak into publish output.'
+    $coreProject = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.Core\FuseCP.Core.csproj') -Raw
+    $agentProject = Get-Content -LiteralPath (Join-Path $repository 'FuseCP\Sources\FuseCP.Agent\FuseCP.Agent.csproj') -Raw
+    Assert-True ($coreProject.Contains('<Target Name="RemoveForeignAgentLogoFromPublish" AfterTargets="ComputeFilesToPublish" BeforeTargets="_HandleFileConflictsForPublish">')) 'Core publish must drop the transitively leaked Agent logo before the duplicate-publish-output check; fresh Linux checkouts activate the conditional Agent reference in FuseCP.Agent.Client.csproj.'
+    Assert-True ($agentProject -match '(?s)<None Include="wwwroot\\img\\logo\.png">\s*<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>') 'Agent must keep copying wwwroot/img/logo.png into its output; Pages/Index.cshtml serves it.'
     Assert-True ($linuxServerBuilder.Contains('test-live-certificate.sh')) 'Linux Agent package build must exercise the live-certificate guard.'
     Assert-True ($linuxServerBuilder.Contains('build-packages.sh')) 'Linux Agent package build must produce the Debian and RPM packages.'
     Assert-True ($linuxServerBuilder.Contains('--self-contained true')) 'Linux Agent packages must remain self-contained: they bundle their .NET runtime and therefore declare no system runtime dependencies in the package metadata.'
@@ -558,6 +562,37 @@ function git {
     $withSetupChecksums = @(Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS'))
     Assert-True (@($withSetupChecksums | Where-Object { $_ -match 'FuseCP-Installer-Setup-Windows-x64\.exe' }).Count -eq 1) 'SHA256SUMS must include the Inno Setup package when it is present.'
     Assert-True ($withSetupChecksums.Count -eq 9) 'Unexpected checksum count when the Inno Setup package is present.'
+
+    $bundleDeploy = Join-Path $directory 'wrapper-deploy'
+    $bundleOutput = Join-Path $directory 'wrapper-bundle'
+    New-Item -ItemType Directory -Path $bundleDeploy | Out-Null
+    Copy-Item -LiteralPath (Join-Path $directory 'FuseCP-Portal-Windows-x64.7z') -Destination (Join-Path $bundleDeploy 'FuseCP-Portal.7z')
+    Copy-Item -LiteralPath (Join-Path $directory 'FuseCP-Core-Windows-x64.7z') -Destination (Join-Path $bundleDeploy 'FuseCP-Core.7z')
+    Copy-Item -LiteralPath (Join-Path $directory 'Setup2.dll-Windows-x64.7z') -Destination (Join-Path $bundleDeploy 'Setup2.dll.7z')
+    Set-Content -LiteralPath (Join-Path $bundleDeploy 'FuseCP-Agent.7z') -Value 'agent-package-fixture' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $bundleDeploy 'FuseCP-StandaloneServerSetup.7z') -Value 'standalone-package-fixture' -Encoding utf8NoBOM
+    $installerZipStaging = Join-Path $directory 'installer-zip-staging'
+    New-Item -ItemType Directory -Path $installerZipStaging | Out-Null
+    Set-Content -LiteralPath (Join-Path $installerZipStaging 'FuseCP.Installer.exe') -Value 'installer-fixture' -Encoding utf8NoBOM
+    Compress-Archive -LiteralPath (Join-Path $installerZipStaging 'FuseCP.Installer.exe') -DestinationPath (Join-Path $bundleDeploy 'FuseCP-Installer.zip') -Force
+
+    $null = & (Join-Path $tools 'New-OfflineTestBundle.ps1') -DeployFolder $bundleDeploy -OutputFolder $bundleOutput -Version '2.0.0'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bundleOutput 'FuseCP.Installer.exe') -PathType Leaf) 'The bundle wrapper must extract the installer beside release.json.'
+    Assert-True ((Test-Path -LiteralPath (Join-Path $bundleDeploy 'FuseCP-Agent.7z') -PathType Leaf) -and
+        !(Test-Path -LiteralPath (Join-Path $bundleDeploy 'FuseCP-Agent-Windows-x64.7z'))) 'The bundle wrapper must not rename packages inside the deploy folder.'
+    $bundleManifest = @(Get-Content -LiteralPath (Join-Path $bundleOutput 'release.json') -Raw | ConvertFrom-Json -AsHashtable)
+    $bundleCodes = @($bundleManifest | ForEach-Object { $_.code } | Sort-Object)
+    Assert-True (($bundleCodes -join ',') -ceq 'agent,core,portal,portal-embedded,setup2,standalone') 'The bundle wrapper manifest lists unexpected components.'
+    foreach ($component in $bundleManifest) {
+        Assert-True ($component.version -ceq 'v2.0.0' -and !$component.beta) 'The bundle wrapper manifest lost the stable release identity.'
+        $actual = (Get-FileHash -LiteralPath (Join-Path $bundleOutput $component.fullFile) -Algorithm SHA256).Hash
+        Assert-True ($component.fullSha256 -ieq $actual) "The bundle wrapper checksum did not match: $($component.fullFile)"
+    }
+    $bundleChecksums = @(Get-Content -LiteralPath (Join-Path $bundleOutput 'SHA256SUMS'))
+    Assert-True (@($bundleChecksums | Where-Object { $_ -match 'FuseCP-Installer-Setup-Windows-x64\.exe' }).Count -eq 0) 'Bundle checksums must omit the missing Inno Setup package.'
+    Assert-True ($bundleChecksums.Count -eq 8) 'Unexpected bundle checksum count.'
+    $bundleMarker = Get-Content -LiteralPath (Join-Path $bundleOutput 'LOCAL-TEST-BUILD.txt') -Raw
+    Assert-True ($bundleMarker.Contains('LOCAL TEST BUNDLE') -and $bundleMarker.Contains('v2.0.0')) 'The bundle marker must identify the local test build and its version.'
 }
 finally {
     foreach ($package in ($packages + $publishedPackages)) {
@@ -578,7 +613,7 @@ finally {
         $path = Join-Path $directory $file
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
     }
-    foreach ($folder in @('installer-tools-source', 'installer-tools-output')) {
+    foreach ($folder in @('installer-tools-source', 'installer-tools-output', 'wrapper-deploy', 'wrapper-bundle', 'installer-zip-staging')) {
         $path = Join-Path $directory $folder
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
     }
