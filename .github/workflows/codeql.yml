@@ -79,7 +79,15 @@ jobs:
         with:
           # Use the latest available .NET 10 SDK instead of an exact patch pin.
           dotnet-version: '10.0.x'
-          cache: true
+
+      - name: Cache NuGet packages
+        if: matrix.language == 'csharp'
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.vbproj', '**/*.fsproj', '**/Directory.Build.props', '**/Directory.Build.targets', '**/Directory.Packages.props', '**/nuget.config', '**/NuGet.Config') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
 
       - name: Build C# solutions for CodeQL
         if: matrix.language == 'csharp'

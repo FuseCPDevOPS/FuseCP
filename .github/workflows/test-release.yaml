@@ -150,7 +150,14 @@ jobs:
       with:
         # Use the latest available .NET 10 SDK instead of an exact patch pin.
         dotnet-version: '10.0.x'
-        cache: true
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v5
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.vbproj', '**/*.fsproj', '**/Directory.Build.props', '**/Directory.Build.targets', '**/Directory.Packages.props', '**/nuget.config', '**/NuGet.Config') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
 
     - name: Install Development Certificates
       continue-on-error: true
@@ -301,7 +308,14 @@ jobs:
       uses: actions/setup-dotnet@v5
       with:
         dotnet-version: '10.0.x'
-        cache: true
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v5
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.vbproj', '**/*.fsproj', '**/Directory.Build.props', '**/Directory.Build.targets', '**/Directory.Packages.props', '**/nuget.config', '**/NuGet.Config') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
 
     - name: Test Linux console selection
       shell: pwsh
@@ -376,7 +390,14 @@ jobs:
       uses: actions/setup-dotnet@v5
       with:
         dotnet-version: '10.0.x'
-        cache: true
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v5
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.vbproj', '**/*.fsproj', '**/Directory.Build.props', '**/Directory.Build.targets', '**/Directory.Packages.props', '**/nuget.config', '**/NuGet.Config') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
 
     - name: Publish Linux Agent and check provider payload
       shell: pwsh
@@ -447,7 +468,14 @@ jobs:
       uses: actions/setup-dotnet@v5
       with:
         dotnet-version: '10.0.x'
-        cache: true
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v5
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.vbproj', '**/*.fsproj', '**/Directory.Build.props', '**/Directory.Build.targets', '**/Directory.Packages.props', '**/nuget.config', '**/NuGet.Config') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
 
     - name: Install package build tools
       run: |
