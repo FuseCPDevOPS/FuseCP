@@ -79,6 +79,7 @@ jobs:
         with:
           # Use the latest available .NET 10 SDK instead of an exact patch pin.
           dotnet-version: '10.0.x'
+          cache: true
 
       - name: Build C# solutions for CodeQL
         if: matrix.language == 'csharp'
